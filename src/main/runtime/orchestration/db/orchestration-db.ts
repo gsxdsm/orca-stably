@@ -109,6 +109,7 @@ import { FederationRelayReportStore } from '../legacy-remote/federation-relay-re
 import { FederationRelayAckStore } from './federation/federation-relay-ack'
 import { FederationRelayImportStore } from '../legacy-remote-home/federation-relay-import'
 import { OrchestrationResetStore } from './reset/orchestration-reset'
+import { WorkerScheduledWaitStore } from './worker-scheduled-waits'
 
 export class OrchestrationDb extends OrchestrationConnection {
   readonly runs = new RunStore(this)
@@ -150,6 +151,7 @@ export class OrchestrationDb extends OrchestrationConnection {
   readonly terminalReleases = new WorkerTerminalReleaseStore(this)
   readonly terminalArchives = new WorkerTerminalArchiveStore(this)
   readonly terminalAutoRelease = new WorkerTerminalAutoReleaseStore(this)
+  readonly scheduledWaits = new WorkerScheduledWaitStore(this)
   readonly sessionParties = new SessionPartyStore(this)
   readonly legacyPrincipals = new LegacyPrincipalStore(this)
   readonly legacyCandidates = new LegacyCandidateStore(this)
