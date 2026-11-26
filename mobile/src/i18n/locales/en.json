@@ -94,6 +94,11 @@
       "chatDescription": "Read formatted messages and code.",
       "tuiDescription": "Control the agent in the terminal."
     },
+    "nativeChatSettingsScreen": {
+      "composerHeading": "COMPOSER",
+      "hardwareEnterToSend": "Enter to send (hardware keyboard)",
+      "hardwareEnterDescription": "Return sends a chat message; Shift+Return adds a new line. The on-screen keyboard always adds a new line. Terminal keys are unchanged."
+    },
     "nativeChatText": {
       "heading": "Text",
       "footer": "Pinch to resize text in chat.",

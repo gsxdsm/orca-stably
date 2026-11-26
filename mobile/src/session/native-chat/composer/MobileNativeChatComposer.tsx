@@ -311,13 +311,14 @@ export function MobileNativeChatComposer({
                 mentionBots={mentionBots}
                 draftScopeKey={draftScopeKey}
                 onChangeText={menu.onFieldChange}
-                onKeyboardSubmit={() => {
+                dictating={micActive || micStarting || micProcessing}
+                onKeyboardSubmit={(alternate) => {
                   if (menu.submit()) {
                     return
                   }
                   if (editSession || value.trim() !== '' || attachmentCount > 0) {
-                    void handleSend(editSession ? undefined : { alternate: true }, true)
-                  } else {
+                    void handleSend(editSession || !alternate ? undefined : { alternate: true }, true)
+                  } else if (alternate) {
                     // Nothing of its own to send, so the head card goes; the queue decides whether it may.
                     headChord?.run(followUp?.action === 'queue' && followUp.offersChoice)
                   }
