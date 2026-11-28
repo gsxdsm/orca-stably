@@ -1,3 +1,4 @@
+import { watchBotChatId } from './watch-chat-address'
 import { botHasConnector } from '../../../src/shared/bot-types'
 import { accessRequestPerson } from '../../../src/shared/bots/bot-access-request'
 import type { BotChatTreeChat } from '../../../src/shared/bots/bot-chat-tree'
@@ -31,11 +32,50 @@ type Activity = {
   items: WatchSnapshotItem[]
 }
 
-function chatSessionKey(hostId: string, chat: BotChatTreeChat): string | undefined {
+function chatSessionKey(hostId: string, botId: string, chat: BotChatTreeChat): string | undefined {
   if (!chat.run) {
-    return watchSessionKey(hostId, 'chat', chat.liveSessionId ?? chat.chatId)
+    return watchSessionKey(hostId, 'chat', watchBotChatId(botChatAddress(botId, chat)))
   }
   return chat.run.paneKey ? watchSessionKey(hostId, 'term', chat.run.paneKey) : undefined
+}
+
+function botChatAddress(botId: string, chat: BotChatTreeChat) {
+  return { botId, chatId: chat.origin === 'home' ? null : chat.chatId }
+}
+
+export async function readWatchBotChat(
+  client: RpcClient,
+  address: { botId: string; chatId: string | null },
+  timeoutMs: number
+): Promise<{ kind: 'live'; sessionId: string } | { kind: 'missing' | 'unavailable' }> {
+  try {
+    const response = await botChatTreeRead.request(
+      client,
+      { botId: address.botId },
+      {
+        timeoutMs,
+        budgetSpansConnect: true
+      }
+    )
+    if (!response.ok && response.error.message === 'bot_not_found') {
+      return { kind: 'missing' }
+    }
+    const tree = readHostMethodReply(response, botChatTreeRead.interpret)
+    if (tree.kind !== 'answered') {
+      return { kind: 'unavailable' }
+    }
+    const chat = tree.value.chats.find(
+      (row) =>
+        !row.closed &&
+        !row.run &&
+        (address.chatId === null ? row.origin === 'home' : row.chatId === address.chatId)
+    )
+    return chat
+      ? { kind: 'live', sessionId: chat.liveSessionId ?? chat.chatId }
+      : { kind: 'missing' }
+  } catch {
+    return { kind: 'unavailable' }
+  }
 }
 
 async function readBotActivity(
@@ -83,13 +123,14 @@ async function readBotActivity(
     if (chat.closed) {
       continue
     }
-    const sessionKey = chatSessionKey(hostId, chat)
+    const sessionKey = chatSessionKey(hostId, bot.id, chat)
     if (sessionKey && threadKeys.length < 8) {
       threadKeys.push(sessionKey)
       if (!chat.run) {
         watchChats.push({
           hostId,
           sessionId: chat.liveSessionId ?? chat.chatId,
+          botChat: botChatAddress(bot.id, chat),
           workspaceId: bot.folderWorkspaceId,
           workspaceName: bot.name,
           agent: bot.agent,

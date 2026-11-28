@@ -47,7 +47,7 @@ struct ReplyView: View {
         .padding(.horizontal, 4)
       }
     } else {
-      Text("Session ended").font(.headline)
+      Text("Conversation unavailable").font(.headline)
     }
   }
 }

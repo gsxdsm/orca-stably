@@ -314,7 +314,7 @@ final class WatchSessionModel: ObservableObject {
       return
     }
     guard let current = self.session(session.key) else {
-      replyOutcomes[session.key] = "Session ended"
+      replyOutcomes[session.key] = "Looking up the conversation. Try again."
       return
     }
     switch WatchActions.sendText(session: current, text: text, nextId: nextId()) {

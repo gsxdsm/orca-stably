@@ -64,7 +64,7 @@ enum WatchOutcomeCopy {
 enum WatchDetailCopy {
   /// The row can leave the snapshot before the reply is readable. Keep the outcome.
   static func missingSession(_ outcome: String?) -> String {
-    outcome ?? "Session ended"
+    outcome ?? "Conversation unavailable"
   }
 }
 

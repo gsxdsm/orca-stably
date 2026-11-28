@@ -51,7 +51,7 @@ final class WatchViewModelTests: XCTestCase {
     XCTAssertEqual(WatchDetailCopy.missingSession("That prompt changed"), "That prompt changed")
     XCTAssertEqual(WatchDetailCopy.missingSession("Sent ✓"), "Sent ✓")
     XCTAssertEqual(WatchDetailCopy.missingSession("Already gone"), "Already gone")
-    XCTAssertEqual(WatchDetailCopy.missingSession(nil), "Session ended")
+    XCTAssertEqual(WatchDetailCopy.missingSession(nil), "Conversation unavailable")
   }
 
   func testDenyUsesInjectedId() throws {

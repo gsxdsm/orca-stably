@@ -54,7 +54,9 @@ struct WatchNotificationTarget: Equatable, Sendable {
       return nil
     }
     let key = "\(host.hostId)|\(address)"
-    return snapshot.sessions.contains(where: { $0.key == key }) ? key : nil
+    return snapshot.sessions.first {
+      $0.key == key || ($0.hostId == host.hostId && sessionId != nil && $0.runtimeSessionId == sessionId)
+    }?.key
   }
 
   func permissionChoice(session: WatchSession, prompt: WatchPrompt?, snapshot: WatchSnapshot) -> WatchSuggestedReply? {

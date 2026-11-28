@@ -48,6 +48,7 @@ struct WatchSession: Codable, Equatable, Sendable {
   var pendingPromptId: String?
   var canStop: Bool? = nil
   var suggestedAsk: WatchSuggestedAsk? = nil
+  var runtimeSessionId: String? = nil
 }
 
 struct WatchPromptOption: Codable, Equatable, Sendable {

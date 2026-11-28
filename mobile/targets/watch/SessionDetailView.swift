@@ -79,6 +79,7 @@ struct SessionDetailView: View {
         }
         .onChange(of: replies) { _, next in
           if next.last?.state == .sending { scrollToLatest += 1 }
+          if next.last?.state == .sent { Task { await load() } }
         }
         .onChange(of: model.suggestedReplies[session.key]) { _, next in
           if next?.state == .undoable { scrollToLatest += 1 }

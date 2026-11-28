@@ -72,7 +72,7 @@ function harness(
       pushes.push(snapshot)
     },
     respond: (hostId, input) => respondImpl(hostId, input),
-    async sendChat(_hostId, _sessionId, _text, clientOperationId) {
+    async sendChat(_target, _text, clientOperationId) {
       chatSends.push(clientOperationId)
       return chatOutcome === 'rejected'
         ? { outcome: chatOutcome, detail: 'host refused the envelope' }
@@ -324,7 +324,13 @@ describe('watch command routing', () => {
         sessionKey: 'host-1|chat|missing',
         text: 'hi'
       })
-    ).toEqual({ v: 1, id: 'missing', ok: false, reason: 'not_found' })
+    ).toEqual({
+      v: 1,
+      id: 'missing',
+      ok: false,
+      reason: 'not_found',
+      detail: 'This conversation is no longer available on the host.'
+    })
     expect(await gate.controller.handleCommand({ v: 1, id: 'bad', type: 'frob' })).toEqual({
       v: 1,
       id: 'bad',

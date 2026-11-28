@@ -1,4 +1,9 @@
-import { chatPaneKey } from '../../../src/shared/agent-session/view/structured-agent-session-projection'
+import {
+  watchChatAliases,
+  watchChatKey,
+  watchSessionKey,
+  type WatchBotChatAddress
+} from './watch-chat-address'
 import { isNativeChatSupportedAgent } from '../../../src/shared/native-chat/native-chat-agent-support'
 import type {
   WatchBot,
@@ -28,12 +33,13 @@ const STATUS_RANK: Record<WatchSession['status'], number> = {
   idle: 2
 }
 
-export type WatchSessionKind = 'chat' | 'term' | 'item'
 export type WatchSnapshotItem = WatchSession & { workspaceId: string }
 
 export type WatchSnapshotChat = {
   hostId: string
   sessionId: string
+  botChat?: WatchBotChatAddress
+  previousSessionIds?: readonly string[]
   workspaceId: string
   workspaceName: string
   agent: string
@@ -78,25 +84,6 @@ export type WatchSnapshotInput = {
   usage?: ReadonlyArray<WatchUsage>
 }
 
-export function watchSessionKey(hostId: string, kind: WatchSessionKind, id: string): string {
-  return `${hostId}|${kind}|${id}`
-}
-
-export function parseWatchSessionKey(
-  key: string
-): { hostId: string; kind: WatchSessionKind; id: string } | null {
-  const first = key.indexOf('|')
-  const second = key.indexOf('|', first + 1)
-  if (first <= 0 || second <= first + 1 || second >= key.length - 1) {
-    return null
-  }
-  const kind = key.slice(first + 1, second)
-  if (kind !== 'chat' && kind !== 'term' && kind !== 'item') {
-    return null
-  }
-  return { hostId: key.slice(0, first), kind, id: key.slice(second + 1) }
-}
-
 export function clipWatchText(value: string | undefined, limit: number): string | undefined {
   const trimmed = value?.trim()
   if (!trimmed) {
@@ -125,7 +112,12 @@ function jsonBytes(value: unknown): number {
 }
 
 export function buildWatchSnapshot(input: WatchSnapshotInput): WatchSnapshot {
-  const prompts = input.prompts
+  const aliases = watchChatAliases(input.chats, true)
+  const activeAliases = watchChatAliases(input.chats, false)
+  const prompts = input.prompts.map((prompt) => ({
+    ...prompt,
+    sessionKey: activeAliases.get(prompt.sessionKey) ?? prompt.sessionKey
+  }))
   const promptBySession = new Map<string, WatchPrompt>()
   for (const prompt of [...prompts].sort((a, b) => b.createdAt - a.createdAt)) {
     if (!promptBySession.has(prompt.sessionKey)) {
@@ -140,7 +132,7 @@ export function buildWatchSnapshot(input: WatchSnapshotInput): WatchSnapshot {
   }))
 
   for (const chat of input.chats) {
-    const key = watchSessionKey(chat.hostId, 'chat', chat.sessionId)
+    const key = watchChatKey(chat)
     const prompt = promptBySession.get(key)
     const status =
       prompt || chat.projectedStatus === 'attention'
@@ -152,6 +144,7 @@ export function buildWatchSnapshot(input: WatchSnapshotInput): WatchSnapshot {
     const latest = clipWatchText(chat.lastAssistantMessage ?? chat.latestPrompt, LATEST_LIMIT)
     sessions.push({
       key,
+      ...(chat.botChat ? { runtimeSessionId: chat.sessionId } : {}),
       hostId: chat.hostId,
       title: firstText([chat.conversationName, chat.latestPrompt, chat.agent], chat.sessionId),
       agent: clipWatchText(chat.agent, 80) ?? 'unknown',
@@ -217,6 +210,7 @@ export function buildWatchSnapshot(input: WatchSnapshotInput): WatchSnapshot {
     .slice(0, FEED_LIMIT)
     .map((item) => ({
       ...item,
+      ...(item.sessionKey ? { sessionKey: aliases.get(item.sessionKey) ?? item.sessionKey } : {}),
       title: clipWatchText(item.title, LATEST_LIMIT) ?? '',
       body: clipWatchText(item.body, LATEST_LIMIT) ?? ''
     }))
@@ -245,17 +239,11 @@ export function buildWatchSnapshot(input: WatchSnapshotInput): WatchSnapshot {
     .sort((a, b) => b.updatedAt - a.updatedAt)
     .slice(0, BOTS_LIMIT)
     .map((row) => ({ ...row, name: clipWatchText(row.name, 100) ?? 'Bot' }))
-  const paneAliases = new Map(
-    input.chats.map(({ hostId, sessionId }) => [
-      watchSessionKey(hostId, 'term', chatPaneKey(sessionId)),
-      watchSessionKey(hostId, 'chat', sessionId)
-    ])
-  )
   const needsYou =
     input.needsYou &&
     buildWatchNeeds(
       input.needsYou.map((row) => {
-        const alias = row.sessionKey && paneAliases.get(row.sessionKey)
+        const alias = row.sessionKey && aliases.get(row.sessionKey)
         return alias ? { ...row, sessionKey: alias } : row
       }),
       sessions,
@@ -315,3 +303,5 @@ export function buildWatchSnapshot(input: WatchSnapshotInput): WatchSnapshot {
   }
   return snapshot
 }
+
+export { parseWatchSessionKey, watchSessionKey } from './watch-chat-address'

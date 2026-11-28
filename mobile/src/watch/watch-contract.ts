@@ -48,6 +48,7 @@ export type WatchSuggestedAsk = z.infer<typeof watchSuggestedAskSchema>
 export const watchSessionSchema = z.strictObject({
   key: watchId,
   hostId: watchId,
+  runtimeSessionId: watchId.optional(),
   title: z.string().min(1),
   agent: z.string().min(1),
   workspace: z.string().min(1),

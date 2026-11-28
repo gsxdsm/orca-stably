@@ -20,10 +20,8 @@ import {
   QUEUE_FOLLOW_UPS_PREFERENCE
 } from '../session/native-chat/preferences/mobile-native-chat-host-preference'
 import { subscribeTranscriptAfterHold } from '../session/native-chat/agent-session/mobile-structured-transcript-subscription'
-import { structuredSessionOperationId } from '../session/native-chat/agent-session/structured-session-operation-id'
 import { watchStructuredChatDelivery } from './watch-structured-chat-delivery'
 import { watchSendOutcomeFromHost, type WatchSendResult } from './watch-gateway'
-import { openMobileNativeChatSendBudget } from '../session/native-chat/composer/delivery/mobile-native-chat-send'
 
 const JOURNAL_WAIT_MS = 2_500
 
@@ -103,8 +101,9 @@ export async function sendWatchStructuredChat(input: {
   client: RpcClient
   sessionId: string
   text: string
+  clientMessageId: string
+  deadline: number
 }): Promise<WatchSendResult> {
-  const deadline = openMobileNativeChatSendBudget()
   const holderId = structuredAgentSessionHolderId('mobile-chat')
   const held = callAgentSession(input.client, 'agentSession.hold', {
     sessionId: input.sessionId,
@@ -122,7 +121,7 @@ export async function sendWatchStructuredChat(input: {
       QUEUE_FOLLOW_UPS_PREFERENCE
     ).getSnapshot()
     let detail: string | undefined
-    const clientMessageId = structuredSessionOperationId()
+    let staleTarget = false
     const outcome = await sendMobileStructuredAgentSessionMessage({
       client: input.client,
       sessionId: input.sessionId,
@@ -130,17 +129,20 @@ export async function sendWatchStructuredChat(input: {
       text: input.text,
       attachments: [],
       ...watchStructuredChatDelivery(state, { queueCapable, queueFollowUps }),
-      clientMessageId,
-      deadline,
+      clientMessageId: input.clientMessageId,
+      deadline: input.deadline,
+      onStaleTarget: () => {
+        staleTarget = true
+      },
       onError: (message) => {
         detail = message
       }
     })
     const replyDetail = watchReplyDetail(detail)
     return {
-      outcome: watchSendOutcomeFromHost(outcome),
+      outcome: staleTarget ? 'stale-target' : watchSendOutcomeFromHost(outcome),
       ...(outcome === 'accepted' || outcome === 'queued'
-        ? { messageId: agentJournalSubmissionKey(clientMessageId) }
+        ? { messageId: agentJournalSubmissionKey(input.clientMessageId) }
         : {}),
       ...(replyDetail ? { detail: replyDetail } : {})
     }

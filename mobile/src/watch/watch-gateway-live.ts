@@ -21,7 +21,12 @@ import {
   type WatchStoredPrompt,
   type WatchWorktreeRow
 } from './watch-host-snapshot-read'
-import { sendWatchStructuredChat } from './watch-structured-chat-send'
+import {
+  preserveWatchChatAliases,
+  rememberWatchChatSession,
+  resolveWatchChat,
+  sendWatchChatReply
+} from './watch-chat-reply'
 import { sendWatchTerminalText } from './watch-terminal-send'
 import { boundWatchThreadPage, readWatchThreadHistory } from './watch-thread-history'
 import { sendWatchItemReply } from './watch-item-reply'
@@ -92,7 +97,18 @@ export function startWatchGateway(options: {
     },
     async readHistory(target, before) {
       const client = hosts.get(target.hostId)?.client
-      const history = client && (await readWatchThreadHistory(client, target, before))
+      if (!client) {
+        return null
+      }
+      const chat = before
+        ? { kind: 'live' as const, sessionId: target.id }
+        : await resolveWatchChat(client, target)
+      if (chat.kind !== 'live' || hosts.get(target.hostId)?.client !== client) {
+        return null
+      }
+      const { sessionId: id } = chat
+      rememberWatchChatSession(activity.get(target.hostId)?.chats, target, id)
+      const history = await readWatchThreadHistory(client, { ...target, id }, before)
       return history && hosts.get(target.hostId)?.client === client
         ? boundWatchThreadPage(history)
         : null
@@ -132,12 +148,16 @@ export function startWatchGateway(options: {
         }
       }
     },
-    async sendChat(hostId, sessionId, text) {
-      const client = hosts.get(hostId)?.client
+    async sendChat(target, text) {
+      const client = hosts.get(target.hostId)?.client
       if (!client) {
         return { outcome: 'unavailable' }
       }
-      return sendWatchStructuredChat({ client, sessionId, text })
+      return sendWatchChatReply(client, target, text, (sessionId) => {
+        if (hosts.get(target.hostId)?.client === client) {
+          rememberWatchChatSession(activity.get(target.hostId)?.chats, target, sessionId)
+        }
+      })
     },
     async sendTerminal(hostId, target, text) {
       const client = hosts.get(hostId)?.client
@@ -215,6 +235,7 @@ export function startWatchGateway(options: {
       hostId: host.hostId,
       now,
       onActivity: (next) => {
+        next.chats = preserveWatchChatAliases(next.chats, activity.get(host.hostId)?.chats)
         activity.set(host.hostId, next)
         controller.publish()
       },
@@ -257,7 +278,6 @@ export function startWatchGateway(options: {
           stops.get(host.hostId)?.()
           rows.delete(host.hostId)
           prompts.delete(host.hostId)
-          activity.delete(host.hostId)
           usage.delete(host.hostId)
           stops.set(host.hostId, watchHost(host))
         } else if (previous.connection !== host.connection || previous.name !== host.name) {

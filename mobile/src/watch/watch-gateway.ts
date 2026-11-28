@@ -27,6 +27,8 @@ export type WatchSendOutcome =
   | 'unknown'
   | 'unavailable'
   | 'no-fence'
+  | 'stale-target'
+  | 'not-found'
 
 export type WatchSendResult = {
   outcome: WatchSendOutcome
@@ -46,8 +48,7 @@ export type WatchGatewayHandlers = {
     | { ok: false; reason: 'stale' | 'not_found' | 'rejected' | 'unavailable' | 'unknown' }
   >
   sendChat: (
-    hostId: string,
-    sessionId: string,
+    target: WatchThreadTarget,
     text: string,
     clientOperationId: string
   ) => Promise<WatchSendResult>
@@ -199,13 +200,14 @@ export function createWatchGatewayController(handlers: WatchGatewayHandlers) {
         return failure(command.id, 'invalid')
       }
       const live = findLiveWatchThread(handlers.sources(), command.sessionKey)
+      const id = live?.id ?? parsed.id
       handlers.openSession({
         hostId: parsed.hostId,
         kind: parsed.kind,
-        id: parsed.id,
+        id,
         ...(live?.workspaceId ? { workspaceId: live.workspaceId } : {}),
         ...(parsed.kind === 'term' ? { paneKey: parsed.id } : {}),
-        ...(parsed.kind === 'chat' ? { paneKey: chatPaneKey(parsed.id) } : {})
+        ...(parsed.kind === 'chat' ? { paneKey: chatPaneKey(id) } : {})
       })
       return success(command.id, current())
     }
@@ -221,13 +223,26 @@ export function createWatchGatewayController(handlers: WatchGatewayHandlers) {
       })
       return result.ok ? success(command.id, current()) : failure(command.id, result.reason)
     }
+    const parsed = parseWatchSessionKey(command.sessionKey)
+    if (!parsed) {
+      return failure(command.id, 'invalid')
+    }
     const live = findLiveWatchThread(handlers.sources(), command.sessionKey)
-    if (!live) {
+    if (!live && !connection(parsed.hostId)) {
       return failure(command.id, 'not_found')
     }
-    const blocked = hostReady(live.hostId, command.id)
+    const blocked = hostReady(parsed.hostId, command.id)
     if (blocked) {
       return blocked
+    }
+    if (!live) {
+      return failure(
+        command.id,
+        'not_found',
+        command.type === 'send'
+          ? 'This conversation is no longer available on the host.'
+          : undefined
+      )
     }
     if (command.type === 'send' && command.suggestedItemReply && live.kind !== 'item') {
       return failure(command.id, 'invalid')
@@ -247,7 +262,7 @@ export function createWatchGatewayController(handlers: WatchGatewayHandlers) {
         ? (command.type === 'stop' ? live.canStop : live.kind === 'chat') &&
           (await handlers.controlAgent?.(live, command.type))
         : live.kind === 'chat'
-          ? await handlers.sendChat(live.hostId, live.id, command.text, command.id)
+          ? await handlers.sendChat(live, command.text, command.id)
           : live.kind === 'item'
             ? await handlers.sendItem?.(live, command.text, command.id, command.suggestedItemReply)
             : await handlers.sendTerminal(
@@ -266,10 +281,13 @@ export function createWatchGatewayController(handlers: WatchGatewayHandlers) {
     }
     return failure(
       command.id,
-      result.outcome === 'rejected' || result.outcome === 'unknown'
-        ? result.outcome
-        : 'unavailable',
-      result.detail
+      result.outcome === 'not-found'
+        ? 'not_found'
+        : result.outcome === 'rejected' || result.outcome === 'unknown'
+          ? result.outcome
+          : 'unavailable',
+      result.detail ??
+        (result.outcome === 'not-found' ? 'This conversation is closed or was removed.' : undefined)
     )
   }
 

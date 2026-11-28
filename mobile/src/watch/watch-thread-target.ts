@@ -2,13 +2,16 @@ import type { WatchFeedItem } from './watch-contract'
 import type { WatchGatewaySources } from './watch-gateway'
 import {
   parseWatchSessionKey,
+  watchBotChatAddress,
+  watchChatKey,
   watchSessionKey,
-  type WatchSnapshotChat,
-  type WatchSnapshotTerminal
-} from './watch-snapshot'
+  type WatchBotChatAddress
+} from './watch-chat-address'
+import type { WatchSnapshotChat, WatchSnapshotTerminal } from './watch-snapshot'
 import { isNativeChatSupportedAgent } from '../../../src/shared/native-chat/native-chat-agent-support'
 
 export type WatchThreadTarget = NonNullable<ReturnType<typeof parseWatchSessionKey>> & {
+  botChat?: WatchBotChatAddress
   workspaceId?: string
   agent?: string
   providerSession?: WatchSnapshotTerminal['providerSession']
@@ -29,11 +32,22 @@ export function findLiveWatchThread(
   }
   if (parsed.kind === 'chat') {
     const chat = sources.chats.find(
-      (session) => session.hostId === parsed.hostId && session.sessionId === parsed.id
+      (session) =>
+        watchChatKey(session) === key ||
+        (session.hostId === parsed.hostId &&
+          (session.sessionId === parsed.id || session.previousSessionIds?.includes(parsed.id)))
     )
-    return chat
-      ? { ...parsed, workspaceId: chat.workspaceId, canStop: chat.projectedStatus === 'working' }
-      : null
+    const botChat = chat?.botChat ?? watchBotChatAddress(parsed.id)
+    if (!chat) {
+      return botChat ? { ...parsed, botChat } : null
+    }
+    return {
+      ...parsed,
+      id: chat.sessionId,
+      ...(botChat ? { botChat } : {}),
+      workspaceId: chat.workspaceId,
+      canStop: chat.projectedStatus === 'working'
+    }
   }
   const terminal = sources.terminals.find(
     (session) =>
@@ -57,16 +71,30 @@ export function mergeWatchThreadChats(
   activity: readonly WatchSnapshotChat[],
   feed: readonly WatchFeedItem[]
 ): WatchSnapshotChat[] {
+  const botAliases = new Set(
+    activity.flatMap((chat) =>
+      (chat.previousSessionIds ?? []).map((id) => watchSessionKey(chat.hostId, 'chat', id))
+    )
+  )
   const chats = new Map(
     activity.map((chat) => [watchSessionKey(chat.hostId, 'chat', chat.sessionId), chat])
   )
   for (const chat of live) {
     const key = watchSessionKey(chat.hostId, 'chat', chat.sessionId)
-    chats.set(key, { ...chats.get(key), ...chat })
+    if (!botAliases.has(key)) {
+      chats.set(key, { ...chats.get(key), ...chat })
+    }
   }
   for (const { sessionKey, workspaceId, title, at } of feed) {
     const target = sessionKey && parseWatchSessionKey(sessionKey)
-    if (sessionKey && target && target.kind === 'chat' && workspaceId && !chats.has(sessionKey)) {
+    if (
+      sessionKey &&
+      target &&
+      target.kind === 'chat' &&
+      workspaceId &&
+      !chats.has(sessionKey) &&
+      !botAliases.has(sessionKey)
+    ) {
       chats.set(sessionKey, {
         hostId: target.hostId,
         sessionId: target.id,
