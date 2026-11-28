@@ -92,6 +92,10 @@ function makeReplyResponse(identifier: string, userText: string): NotificationRe
           body: 'Done',
           categoryIdentifier: null,
           sound: null,
+          launchImageName: null,
+          badge: null,
+          attachments: [],
+          threadIdentifier: null,
           data: CHAT_PUSH_DATA
         },
         trigger: null
