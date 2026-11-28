@@ -39,9 +39,7 @@ final class WatchViewModelTests: XCTestCase {
     )
   }
 
-  func testReachabilityAndReplyCopy() {
-    XCTAssertNil(WatchReachabilityCopy.label(reachable: true))
-    XCTAssertEqual(WatchReachabilityCopy.label(reachable: false), "iPhone not reachable")
+  func testReplyCopy() {
     XCTAssertEqual(WatchOutcomeCopy.text(for: WatchReply(v: 1, id: "cmd-1", ok: true)), "Sent ✓")
     XCTAssertEqual(WatchOutcomeCopy.text(for: WatchReply(v: 1, id: "cmd-1", ok: false, reason: "stale")), "That prompt changed")
     XCTAssertEqual(WatchOutcomeCopy.text(for: WatchReply(v: 1, id: "cmd-1", ok: false, reason: "not_found")), "Already gone")
@@ -52,6 +50,21 @@ final class WatchViewModelTests: XCTestCase {
     XCTAssertEqual(WatchDetailCopy.missingSession("Sent ✓"), "Sent ✓")
     XCTAssertEqual(WatchDetailCopy.missingSession("Already gone"), "Already gone")
     XCTAssertEqual(WatchDetailCopy.missingSession(nil), "Conversation unavailable")
+  }
+
+  func testPhoneStatusClearsOnAcknowledgementAndKeepsSetupIssues() {
+    var status = WatchPhoneStatus()
+    XCTAssertNil(status.label)
+    status.record(WatchTransportFailure.reply(id: "cmd-1", issue: .timedOut))
+    XCTAssertEqual(status.label, "Waiting for iPhone…")
+    status.record(WatchReply(v: 1, id: "cmd-1", ok: true))
+    XCTAssertNil(status.label)
+    status.recordSetup(.appMissing)
+    status.record(WatchReply(v: 1, id: "cmd-2", ok: true))
+    XCTAssertEqual(status.label, "Install Orca on iPhone")
+    status.record(WatchTransportFailure.reply(id: "cmd-3", issue: .appMissing))
+    status.recordSetup(nil)
+    XCTAssertNil(status.label)
   }
 
   func testDenyUsesInjectedId() throws {

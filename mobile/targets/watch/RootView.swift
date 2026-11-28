@@ -4,11 +4,23 @@ private enum WatchTab: Hashable {
   case needsYou, bots, sessions, updates, usage
 }
 
+private struct WatchThreadVisibilityKey: EnvironmentKey {
+  static let defaultValue: ((Bool) -> Void)? = nil
+}
+
+extension EnvironmentValues {
+  var watchThreadVisibility: ((Bool) -> Void)? {
+    get { self[WatchThreadVisibilityKey.self] }
+    set { self[WatchThreadVisibilityKey.self] = newValue }
+  }
+}
+
 struct RootView: View {
   @ObservedObject var model: WatchSessionModel
   @ObservedObject var notifications: WatchNotificationDelegate
   @Environment(\.colorScheme) private var scheme
   @State private var tab: WatchTab = .needsYou
+  @State private var showingThread = false
   @State private var linkVersion = 0
   @State private var updatesPath: [String] = []
   @State private var waitingNotification: WatchNotificationTarget?
@@ -53,7 +65,8 @@ struct RootView: View {
         }.tag(WatchTab.updates)
         NavigationStack { UsageView(model: model) }.id(linkVersion).tag(WatchTab.usage)
       }
-      .tabViewStyle(.page)
+      .tabViewStyle(.page(indexDisplayMode: showingThread ? .never : .automatic))
+      .environment(\.watchThreadVisibility, { showingThread = $0 })
     }
   }
 

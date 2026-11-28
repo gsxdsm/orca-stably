@@ -6,6 +6,7 @@ struct SessionDetailView: View {
   @Environment(\.orcaPalette) private var palette
   @Environment(\.scenePhase) private var scenePhase
   @Environment(\.isLuminanceReduced) private var dimmed
+  @Environment(\.watchThreadVisibility) private var threadVisibility
   @State private var thread = WatchThread()
   @State private var historyError = false
   @State private var reading = false
@@ -25,32 +26,9 @@ struct SessionDetailView: View {
     if let session = model.session(sessionKey) {
       transcript(session)
         .safeAreaInset(edge: .bottom, spacing: 0) {
-          VStack(spacing: 2) {
-            if session.status == .working || session.status == .needsInput {
-              Label(WatchSections.title(session.status), systemImage: statusIcon(session.status))
-                .font(.caption2.weight(.semibold))
-                .foregroundStyle(palette.status(session.status))
-            }
-            if session.canSend {
-              HStack(spacing: 4) {
-                Button { showingReply = true } label: {
-                  Label("Reply", systemImage: "arrowshape.turn.up.left")
-                    .frame(maxWidth: .infinity)
-                }
-                .buttonStyle(OrcaWideButtonStyle(fill: palette.primary, ink: palette.primaryForeground))
-                if session.canStop == true {
-                  Button(role: .destructive) { confirmingStop = true } label: {
-                    Image(systemName: "stop.fill")
-                  }.accessibilityLabel("Stop agent")
-                }
-              }
-              .disabled(model.busy)
-            }
-          }
-          .padding(.horizontal, 4)
-          .padding(.top, 3)
-          .background(.thinMaterial)
+          threadControls(session)
         }
+        .ignoresSafeArea(.container, edges: .bottom)
         .sheet(isPresented: $model.showingPrompt) {
           PromptSheet(model: model, sessionKey: session.key)
         }
@@ -60,13 +38,6 @@ struct SessionDetailView: View {
         .alert("Stop the agent?", isPresented: $confirmingStop) {
           Button("Stop", role: .destructive) { model.controlAgent(session: session, resume: false) }
           Button("Cancel", role: .cancel) {}
-        }
-        .toolbar {
-          Button { model.openOnPhone(session: session) } label: {
-            Image(systemName: "iphone")
-          }
-          .accessibilityLabel("Open on iPhone")
-          .disabled(model.busy)
         }
         .task(id: scenePhase == .background || dimmed) {
           guard scenePhase != .background else { return }
@@ -84,10 +55,65 @@ struct SessionDetailView: View {
         .onChange(of: model.suggestedReplies[session.key]) { _, next in
           if next?.state == .undoable { scrollToLatest += 1 }
         }
+        .onAppear { threadVisibility?(true) }
+        .onDisappear { threadVisibility?(false) }
     } else {
       Text(WatchDetailCopy.missingSession(model.replyOutcome(for: sessionKey)))
         .font(.headline)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+  }
+
+  private func threadControls(_ session: WatchSession) -> some View {
+    HStack(spacing: 8) {
+      if session.canSend {
+        Button { showingReply = true } label: {
+          Label("Reply", systemImage: "arrowshape.turn.up.left")
+            .labelStyle(.iconOnly)
+            .frame(width: 44, height: 44)
+            .contentShape(Rectangle())
+        }
+        .accessibilityLabel("Reply")
+        .foregroundStyle(dimmed ? palette.foreground : palette.primaryForeground)
+        .background(dimmed ? palette.muted : palette.primary, in: Circle())
+
+        if session.canStop == true {
+          Button { confirmingStop = true } label: {
+            Image(systemName: "stop.fill")
+              .frame(width: 44, height: 44)
+              .contentShape(Rectangle())
+          }
+          .accessibilityLabel("Stop agent")
+          .foregroundStyle(dimmed ? palette.mutedForeground : palette.destructive)
+        } else if thread.canContinue && session.status != .working && model.prompt(for: session) == nil {
+          Button { model.controlAgent(session: session, resume: true) } label: {
+            Image(systemName: "play.fill")
+              .frame(width: 44, height: 44)
+              .contentShape(Rectangle())
+          }
+          .accessibilityLabel("Continue agent")
+          .disabled(model.agentOutcomes[session.key] == "Continuing")
+        }
+      }
+      Button { model.openOnPhone(session: session) } label: {
+        Image(systemName: "iphone")
+          .frame(width: 44, height: 44)
+          .contentShape(Rectangle())
+      }
+      .accessibilityLabel("Open on iPhone")
+      .foregroundStyle(palette.mutedForeground)
+    }
+    .font(.body.weight(.semibold))
+    .buttonStyle(.plain)
+    .disabled(model.busy)
+    .frame(maxWidth: .infinity)
+    .padding(.bottom, 10)
+    .background {
+      if dimmed {
+        palette.background
+      } else {
+        Rectangle().fill(.thinMaterial)
+      }
     }
   }
 
@@ -96,12 +122,15 @@ struct SessionDetailView: View {
       ScrollView {
         LazyVStack(alignment: .leading, spacing: 8) {
           VStack(alignment: .leading, spacing: 4) {
-            Label(WatchSections.title(session.status), systemImage: statusIcon(session.status))
-              .font(.caption.weight(.semibold))
-              .foregroundStyle(palette.status(session.status))
-            Text(session.title)
-              .font(.headline)
-              .lineLimit(2)
+            HStack(alignment: .firstTextBaseline, spacing: 5) {
+              Text(session.title)
+                .font(.headline)
+                .lineLimit(2)
+              Label(WatchSections.title(session.status), systemImage: statusIcon(session.status))
+                .labelStyle(.iconOnly)
+                .font(.caption2.weight(.semibold))
+                .foregroundStyle(palette.status(session.status))
+            }
             Text(session.agent)
               .font(.caption)
               .foregroundStyle(palette.mutedForeground)
@@ -154,17 +183,11 @@ struct SessionDetailView: View {
             }
             .disabled(model.busy)
           }
-          if thread.canContinue && session.canSend && session.status != .working && model.prompt(for: session) == nil {
-            Button { model.controlAgent(session: session, resume: true) } label: {
-              Label("Continue agent", systemImage: "play.fill")
-            }
-            .disabled(model.busy || model.agentOutcomes[session.key] == "Continuing")
-          }
           if let outcome = model.agentOutcomes[session.key] {
             Text(outcome).font(.caption2).foregroundStyle(palette.mutedForeground)
           }
-          if !model.reachable {
-            Label("iPhone not reachable", systemImage: "iphone.slash")
+          if let status = model.phoneStatusLabel {
+            Text(status)
               .font(.caption2)
               .foregroundStyle(palette.mutedForeground)
           }

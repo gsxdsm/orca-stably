@@ -4,7 +4,7 @@ import WidgetKit
 @MainActor
 final class WatchSessionModel: ObservableObject {
   @Published var snapshot: WatchSnapshot?
-  @Published var reachable: Bool
+  @Published private var phoneStatus: WatchPhoneStatus
   @Published var phase: String?
   @Published var outcome: String?
   @Published var selectedKey: String?
@@ -39,7 +39,7 @@ final class WatchSessionModel: ObservableObject {
     self.screen = launch.screen
     self.screenshot = launch.screenshot
     self.snapshot = snapshot
-    self.reachable = launch.reachable
+    self.phoneStatus = WatchPhoneStatus(setupIssue: launch.phoneIssue)
     self.phase = launch.phase
     self.outcome = launch.outcome
     self.cache = cache
@@ -99,8 +99,8 @@ final class WatchSessionModel: ObservableObject {
     phone.onSnapshot = { [weak self] snapshot in
       self?.replace(snapshot)
     }
-    phone.onReachable = { [weak self] reachable in
-      self?.reachable = reachable
+    phone.onSetupIssue = { [weak self] issue in
+      self?.phoneStatus.recordSetup(issue)
     }
     phone.activate()
     if !screenshot {
@@ -136,9 +136,7 @@ final class WatchSessionModel: ObservableObject {
     return WatchAge.updatedLabel(generatedAt: generatedAt, now: now)
   }
 
-  var reachabilityLabel: String? {
-    WatchReachabilityCopy.label(reachable: reachable)
-  }
+  var phoneStatusLabel: String? { phase ?? phoneStatus.label }
 
   func needsInputCount() -> Int {
     snapshot.map(WatchSnapshotCache.count) ?? 0
@@ -232,7 +230,9 @@ final class WatchSessionModel: ObservableObject {
 
   func loadHistory(sessionKey: String, before: String?) async -> WatchReply {
     let command = WatchCommand.history(id: nextId(), sessionKey: sessionKey, before: before)
-    return await send(command)
+    let reply = await send(command)
+    if reply.ok && !busy { phoneStatus.record(reply) }
+    return reply
   }
 
   func reconcileReplies(sessionKey: String, with messages: [WatchThreadMessage]) {
@@ -356,6 +356,7 @@ final class WatchSessionModel: ObservableObject {
   }
 
   private func finish(_ command: WatchCommand, reply: WatchReply, draftToClear: String?) {
+    phoneStatus.record(reply)
     busy = false
     if command.type == "send", let key = command.sessionKey {
       replyOutcomes[key] = WatchOutcomeCopy.text(for: reply)

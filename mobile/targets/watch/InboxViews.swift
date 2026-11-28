@@ -26,7 +26,7 @@ struct WatchPageHeader: View {
         Label(title, systemImage: symbol)
           .font(.headline)
           .accessibilityAddTraits(.isHeader)
-        Text(model.phase ?? model.reachabilityLabel ??
+        Text(model.phoneStatusLabel ??
           (model.snapshot == nil ? "Waiting for iPhone" : model.updatedLabel))
           .font(.caption2)
           .foregroundStyle(palette.mutedForeground)

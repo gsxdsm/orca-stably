@@ -94,6 +94,6 @@ final class WatchContractTests: XCTestCase {
     let failure = WatchTransportFailure.reply(id: "cmd-1")
     XCTAssertEqual(failure.reason, "phone_unavailable")
     XCTAssertEqual(failure.ok, false)
-    XCTAssertEqual(WatchOutcomeCopy.text(for: failure), "Open Orca on iPhone")
+    XCTAssertEqual(WatchOutcomeCopy.text(for: failure), "Waiting for iPhone…")
   }
 }

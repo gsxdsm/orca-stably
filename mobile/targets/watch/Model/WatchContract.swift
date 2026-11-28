@@ -249,8 +249,8 @@ struct WatchReply: Codable, Equatable, Sendable {
 }
 
 enum WatchTransportFailure {
-  static func reply(id: String) -> WatchReply {
-    WatchReply(v: 1, id: id, ok: false, reason: "phone_unavailable")
+  static func reply(id: String, issue: WatchPhoneIssue = .waiting) -> WatchReply {
+    WatchReply(v: 1, id: id, ok: false, reason: issue.rawValue)
   }
 }
 

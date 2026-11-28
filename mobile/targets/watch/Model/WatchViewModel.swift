@@ -24,10 +24,36 @@ enum WatchAge {
   }
 }
 
-enum WatchReachabilityCopy {
-  /// Connected is the normal case, so the status line stays quiet until the phone is unreachable.
-  static func label(reachable: Bool) -> String? {
-    reachable ? nil : "iPhone not reachable"
+enum WatchPhoneIssue: String {
+  case waiting = "phone_unavailable"
+  case timedOut = "phone_timeout"
+  case notPaired = "phone_not_paired"
+  case appMissing = "phone_app_missing"
+
+  var label: String {
+    switch self {
+    case .waiting, .timedOut: "Waiting for iPhone…"
+    case .notPaired: "Pair this watch with an iPhone"
+    case .appMissing: "Install Orca on iPhone"
+    }
+  }
+}
+
+struct WatchPhoneStatus {
+  private(set) var setupIssue: WatchPhoneIssue?
+  private(set) var requestIssue: WatchPhoneIssue?
+
+  var label: String? { (setupIssue ?? requestIssue)?.label }
+
+  mutating func recordSetup(_ issue: WatchPhoneIssue?) {
+    setupIssue = issue
+    if issue == nil && (requestIssue == .appMissing || requestIssue == .notPaired) {
+      requestIssue = nil
+    }
+  }
+
+  mutating func record(_ reply: WatchReply) {
+    requestIssue = reply.ok ? nil : reply.reason.flatMap(WatchPhoneIssue.init(rawValue:))
   }
 }
 
@@ -36,11 +62,14 @@ enum WatchOutcomeCopy {
     if reply.ok {
       return "Sent ✓"
     }
-    if reply.reason == "unknown" {
+    if reply.reason == "unknown" || reply.reason == WatchPhoneIssue.timedOut.rawValue {
       return "Delivery unconfirmed. Check the chat before sending again."
     }
     if let detail = reply.detail, !detail.isEmpty {
       return detail
+    }
+    if let reason = reply.reason, let issue = WatchPhoneIssue(rawValue: reason) {
+      return issue.label
     }
     switch reply.reason {
     case "stale":
@@ -51,8 +80,6 @@ enum WatchOutcomeCopy {
       return "Rejected"
     case "unavailable":
       return "Unavailable"
-    case "phone_unavailable":
-      return "Open Orca on iPhone"
     case "invalid":
       return "Invalid"
     default:
