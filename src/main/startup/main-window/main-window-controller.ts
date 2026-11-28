@@ -1,4 +1,5 @@
 import { app, type BrowserWindow } from 'electron'
+import { applyStudioDevDockIcon } from '../profile-startup/studio-dev-branding'
 import { createMainWindow, loadMainWindow } from '../../window/createMainWindow'
 import {
   recordCrashBreadcrumb,
@@ -100,6 +101,7 @@ export async function openMainWindow(options: MainWindowOpenOptions = {}): Promi
   }
   if (state.isServeMode) {
     applyServeDesktopWindowActivationPolicy({ warn: console.warn, background: revealInBackground })
+    applyStudioDevDockIcon()
   }
   const window = createMainWindow(state.nativeSettings, {
     getIsQuitting: () => state.isQuitting,
