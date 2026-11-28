@@ -150,6 +150,9 @@ struct NeedsYouView: View {
   var body: some View {
     VStack(spacing: 0) {
       WatchPageHeader(model: model, title: "Needs You", symbol: "tray")
+      if let key = model.lastSuggestedSession, let delivery = model.suggestedReplies[key] {
+        WatchSuggestionStatus(model: model, key: key, delivery: delivery).padding(.bottom, 4)
+      }
       if model.snapshot == nil {
         WatchEmptyState(title: "Open Orca on iPhone", symbol: "iphone")
       } else if model.snapshot?.hosts.isEmpty == true {
@@ -165,6 +168,7 @@ struct NeedsYouView: View {
                   SessionDetailView(model: model, sessionKey: session.key)
                 } label: { rowView(row, navigates: true) }
                 .buttonStyle(.plain)
+                WatchReplyChips(model: model, session: session, compact: true)
               } else {
                 NavigationLink {
                   WatchNoticeView(model: model, hostId: row.hostId, title: row.title)

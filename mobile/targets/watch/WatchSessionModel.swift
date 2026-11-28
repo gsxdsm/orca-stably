@@ -13,12 +13,15 @@ final class WatchSessionModel: ObservableObject {
   @Published private var replyOutcomes: [String: String] = [:]
   @Published private(set) var threadReplies: [String: [WatchThreadReply]] = [:]
   @Published private(set) var agentOutcomes: [String: String] = [:]
+  @Published private(set) var suggestedReplies: [String: WatchSuggestionDelivery] = [:]
+  @Published private(set) var lastSuggestedSession: String?
   @Published private var confirmation: (prompt: WatchPrompt, optionId: String)?
   @Published var busy = false
   @Published private(set) var now: Date
 
   let screen: WatchScreen
   let screenshot: Bool
+  private var suggestionTimer: Task<Void, Never>?
 
   private let cache: WatchSnapshotCache
   private let writesCache: Bool
@@ -249,6 +252,61 @@ final class WatchSessionModel: ObservableObject {
     sendThreadDraft(session: session, knownMessages: knownMessages)
   }
 
+  func stageSuggestion(_ choice: WatchSuggestedReply, session: WatchSession, knownMessages: [WatchThreadMessage] = []) {
+    guard !busy, suggestionTimer == nil, currentSuggestion(choice, key: session.key) else { return }
+    let id = nextId()
+    lastSuggestedSession = session.key
+    suggestedReplies[session.key] = WatchSuggestionDelivery(commandId: id, choice: choice)
+    suggestionTimer = Task { [weak self] in
+      do { try await Task.sleep(for: .seconds(3)) } catch { return }
+      self?.dispatchSuggestion(choice, session: session, id: id, knownMessages: knownMessages)
+    }
+  }
+
+  func undoSuggestion(key: String, id: String) {
+    guard var delivery = suggestedReplies[key], delivery.undo(id) else { return }
+    suggestionTimer?.cancel()
+    suggestionTimer = nil
+    suggestedReplies[key] = delivery
+  }
+
+  var suggestionPending: Bool { suggestionTimer != nil }
+
+  private func currentSuggestion(_ choice: WatchSuggestedReply, key: String) -> Bool {
+    guard let session = session(key) else { return false }
+    return WatchSuggestedReply.groups(session: session, prompt: prompt(for: session))
+      .contains { $0.choices.contains(choice) }
+  }
+
+  private func dispatchSuggestion(_ choice: WatchSuggestedReply, session: WatchSession, id: String,
+                                  knownMessages: [WatchThreadMessage]) {
+    suggestionTimer = nil
+    let key = session.key
+    guard var delivery = suggestedReplies[key], delivery.begin(id) else { return }
+    guard !busy && currentSuggestion(choice, key: key) else {
+      delivery.state = .failed(busy ? "Another action is in progress" : "That request changed")
+      suggestedReplies[key] = delivery
+      return
+    }
+    suggestedReplies[key] = delivery
+    let command: WatchCommand
+    switch choice.target {
+    case .permission(let promptId, let optionId, _):
+      command = .respond(id: id, hostId: session.hostId, promptId: promptId, optionId: optionId)
+    case .item(let suggestion):
+      command = .send(id: id, sessionKey: key, text: choice.label, suggestion: suggestion)
+    case .message:
+      command = .send(id: id, sessionKey: key, text: choice.label)
+    }
+    if command.type == "send" {
+      threadReplies[key, default: []].append(WatchThreadReply(
+        id: id, text: choice.label, at: Date(), state: .sending,
+        earlierMessageIds: Set(knownMessages.map(\.id))
+      ))
+    }
+    perform(command, suggestionKey: key)
+  }
+
   private func submit(
     session: WatchSession, text: String, knownMessages: [WatchThreadMessage]
   ) {
@@ -286,11 +344,14 @@ final class WatchSessionModel: ObservableObject {
     )
   }
 
-  private func perform(_ command: WatchCommand, draftToClear: String? = nil) {
+  private func perform(_ command: WatchCommand, draftToClear: String? = nil, suggestionKey: String? = nil) {
     busy = true
     Task {
       let reply = await client.perform(command)
       finish(command, reply: reply, draftToClear: draftToClear)
+      if let suggestionKey, suggestedReplies[suggestionKey]?.commandId == command.id {
+        suggestedReplies[suggestionKey]?.state = reply.ok ? .sent : .failed(WatchOutcomeCopy.text(for: reply))
+      }
     }
   }
 

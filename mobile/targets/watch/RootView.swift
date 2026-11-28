@@ -25,6 +25,7 @@ struct RootView: View {
         openNotification()
       }
       .onChange(of: model.snapshot) { openNotification() }
+      .onChange(of: model.busy) { _, busy in if !busy { openNotification() } }
       .onOpenURL { url in
         guard url.scheme == "orca-watch" else { return }
         linkVersion += 1
@@ -58,10 +59,15 @@ struct RootView: View {
 
   private func openNotification() {
     guard let waitingNotification, let snapshot = model.snapshot,
-          let sessionKey = waitingNotification.sessionKey(in: snapshot) else { return }
-    self.waitingNotification = nil
+          let sessionKey = waitingNotification.sessionKey(in: snapshot),
+          let session = model.session(sessionKey) else { return }
     tab = .updates
     updatesPath = [sessionKey]
+    if waitingNotification.promptRole != nil && model.busy { return }
+    self.waitingNotification = nil
+    if let choice = waitingNotification.permissionChoice(session: session, prompt: model.prompt(for: session), snapshot: snapshot) {
+      model.stageSuggestion(choice, session: session)
+    }
   }
 
   @ViewBuilder private var screenshot: some View {

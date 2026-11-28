@@ -22,6 +22,7 @@ import {
 import type { RpcClient } from '../transport/rpc/rpc-client-contract'
 import type { WatchBot, WatchNeed } from './watch-contract'
 import { watchSessionKey, type WatchSnapshotChat, type WatchSnapshotItem } from './watch-snapshot'
+import { watchItemSuggestedAsk } from './watch-item-suggestions'
 
 type Activity = {
   bots: WatchBot[]
@@ -120,11 +121,13 @@ async function readBotActivity(
       }
       // A server's pane key names a terminal on that server, never on the host that listed it.
       const workerKey =
-        worker.paneKey && worker.host !== 'remote' && !worker.hostId
-          ? watchSessionKey(hostId, 'term', worker.paneKey)
-          : item
-            ? watchSessionKey(hostId, 'item', item.uid)
-            : undefined
+        item?.status === 'needs_you'
+          ? watchSessionKey(hostId, 'item', item.uid)
+          : worker.paneKey && worker.host !== 'remote' && !worker.hostId
+            ? watchSessionKey(hostId, 'term', worker.paneKey)
+            : item
+              ? watchSessionKey(hostId, 'item', item.uid)
+              : undefined
       add(
         `worker:${worker.dispatchId ?? worker.key}`,
         item?.title ?? worker.title,
@@ -144,6 +147,12 @@ async function readBotActivity(
     )
   for (const { item, needs } of orderedItems.slice(0, 12)) {
     const key = watchSessionKey(hostId, 'item', item.uid)
+    const suggestedAsk = needs
+      ? (watchItemSuggestedAsk(item) ??
+        (item.question || item.waitingAsk
+          ? { id: item.waitingAsk ?? item.question?.eventId ?? key, groups: [] }
+          : null))
+      : null
     if (needs && !matchedItems.has(item.uid)) {
       add(`item:${item.uid}`, item.title, item.lastActivityAt, key)
     }
@@ -156,7 +165,8 @@ async function readBotActivity(
       agent: bot.name,
       status: needs ? 'needs-input' : 'idle',
       updatedAt: item.lastActivityAt,
-      canSend: true
+      canSend: true,
+      ...(suggestedAsk ? { suggestedAsk } : {})
     })
     if (threadKeys.length < 12) {
       threadKeys.push(key)

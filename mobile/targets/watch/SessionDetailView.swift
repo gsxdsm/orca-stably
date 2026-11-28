@@ -80,6 +80,9 @@ struct SessionDetailView: View {
         .onChange(of: replies) { _, next in
           if next.last?.state == .sending { scrollToLatest += 1 }
         }
+        .onChange(of: model.suggestedReplies[session.key]) { _, next in
+          if next?.state == .undoable { scrollToLatest += 1 }
+        }
     } else {
       Text(WatchDetailCopy.missingSession(model.replyOutcome(for: sessionKey)))
         .font(.headline)
@@ -145,7 +148,10 @@ struct SessionDetailView: View {
             )
           }
           if let prompt = model.prompt(for: session) {
-            promptCard(prompt)
+            Button(prompt.kind == "permission" ? "Permission details" : "View question") {
+              model.showingPrompt = true
+            }
+            .disabled(model.busy)
           }
           if thread.canContinue && session.canSend && session.status != .working && model.prompt(for: session) == nil {
             Button { model.controlAgent(session: session, resume: true) } label: {
@@ -161,6 +167,7 @@ struct SessionDetailView: View {
               .font(.caption2)
               .foregroundStyle(palette.mutedForeground)
           }
+          WatchReplyChips(model: model, session: session, knownMessages: thread.messages)
           Color.clear.frame(height: 1).id("latest")
             .onAppear { bottomVisible = true }
             .onDisappear { bottomVisible = false }
@@ -210,25 +217,4 @@ struct SessionDetailView: View {
     }
   }
 
-  private func promptCard(_ prompt: WatchPrompt) -> some View {
-    VStack(alignment: .leading, spacing: 6) {
-      Label(prompt.title, systemImage: "exclamationmark.circle")
-        .font(.footnote.weight(.semibold))
-        .foregroundStyle(palette.warning)
-      if prompt.kind == "permission" {
-        ForEach(prompt.options.filter { $0.role == .approve || $0.role == .deny }, id: \.optionId) { option in
-          Button(option.role == .approve ? "Allow once" : option.label) {
-            model.choose(prompt: prompt, option: option)
-          }
-          .disabled(model.busy)
-        }
-      }
-      Button("All options") { model.showingPrompt = true }
-        .disabled(model.busy)
-    }
-    .font(.caption)
-    .padding(8)
-    .frame(maxWidth: .infinity, alignment: .leading)
-    .background(palette.card, in: RoundedRectangle(cornerRadius: 12))
-  }
 }

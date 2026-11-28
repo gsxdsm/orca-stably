@@ -24,7 +24,7 @@ import {
 import { sendWatchStructuredChat } from './watch-structured-chat-send'
 import { sendWatchTerminalText } from './watch-terminal-send'
 import { boundWatchThreadPage, readWatchThreadHistory } from './watch-thread-history'
-import { commentOnBotItem } from '../bots/items/bot-item-operations'
+import { sendWatchItemReply } from './watch-item-reply'
 import { controlWatchAgent } from './watch-agent-control'
 
 export type WatchLiveHost = WatchHost & { client: RpcClient }
@@ -97,31 +97,11 @@ export function startWatchGateway(options: {
         ? boundWatchThreadPage(history)
         : null
     },
-    async sendItem({ hostId, id }, text, requestId) {
+    async sendItem({ hostId, id }, text, requestId, suggested) {
       const client = hosts.get(hostId)?.client
-      if (!client) {
-        return { outcome: 'unavailable' }
-      }
-      const result = await commentOnBotItem(client, id, text, { requestId })
-      if (result.kind === 'done') {
-        const value = result.result
-        const messageId =
-          value &&
-          typeof value === 'object' &&
-          'eventId' in value &&
-          typeof value.eventId === 'string'
-            ? value.eventId
-            : undefined
-        return { outcome: 'accepted', ...(messageId ? { messageId } : {}) }
-      }
-      return {
-        outcome:
-          result.kind === 'refused'
-            ? 'rejected'
-            : result.kind === 'unknown'
-              ? 'unknown'
-              : 'unavailable'
-      }
+      return client
+        ? sendWatchItemReply(client, id, text, requestId, suggested)
+        : { outcome: 'unavailable' }
     },
     async respond(hostId, input) {
       const client = hosts.get(hostId)?.client

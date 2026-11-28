@@ -47,6 +47,7 @@ struct WatchSession: Codable, Equatable, Sendable {
   var canSend: Bool
   var pendingPromptId: String?
   var canStop: Bool? = nil
+  var suggestedAsk: WatchSuggestedAsk? = nil
 }
 
 struct WatchPromptOption: Codable, Equatable, Sendable {
@@ -146,6 +147,7 @@ struct WatchCommand: Equatable, Sendable {
   var sessionKey: String?
   var text: String?
   var before: String?
+  var suggestedItemReply: WatchSuggestedItemReply?
 
   static func refresh(id: String) -> WatchCommand {
     WatchCommand(id: id, type: "refresh")
@@ -155,8 +157,8 @@ struct WatchCommand: Equatable, Sendable {
     WatchCommand(id: id, type: "respond", hostId: hostId, promptId: promptId, optionId: optionId)
   }
 
-  static func send(id: String, sessionKey: String, text: String) -> WatchCommand {
-    WatchCommand(id: id, type: "send", sessionKey: sessionKey, text: text)
+  static func send(id: String, sessionKey: String, text: String, suggestion: WatchSuggestedItemReply? = nil) -> WatchCommand {
+    WatchCommand(id: id, type: "send", sessionKey: sessionKey, text: text, suggestedItemReply: suggestion)
   }
 
   static func history(id: String, sessionKey: String, before: String?) -> WatchCommand {
@@ -194,6 +196,9 @@ struct WatchCommand: Equatable, Sendable {
     }
     if let before {
       values["before"] = before
+    }
+    if let suggestedItemReply {
+      values["suggestedItemReply"] = ["askId": suggestedItemReply.askId, "optionId": suggestedItemReply.optionId]
     }
     return values
   }

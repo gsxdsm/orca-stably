@@ -2,6 +2,32 @@ import XCTest
 @testable import OrcaWatchModel
 
 final class WatchThreadTests: XCTestCase {
+  func testUndoWinsAgainstScheduledDeliveryAndRejectsAnOldTimer() {
+    let choice = WatchSuggestedReply(id: "yes", label: "Yes", target: .message(updatedAt: 10))
+    var delivery = WatchSuggestionDelivery(commandId: "first", choice: choice)
+    XCTAssertTrue(delivery.undo("first"))
+    XCTAssertFalse(delivery.begin("first"))
+    delivery = WatchSuggestionDelivery(commandId: "next", choice: choice)
+    XCTAssertFalse(delivery.begin("first"))
+    XCTAssertTrue(delivery.begin("next"))
+    XCTAssertFalse(delivery.undo("next"))
+  }
+
+  func testNotificationApprovalMustMatchThePairedPromptAndExactOption() throws {
+    var snapshot = try FixtureFiles.snapshot()
+    snapshot.hosts[0].fingerprint = "paired-a"
+    let prompt = try XCTUnwrap(snapshot.prompts.first)
+    let session = try XCTUnwrap(snapshot.sessions.first { $0.key == prompt.sessionKey })
+    let payload: [AnyHashable: Any] = ["orca": [
+      "hostFingerprint": "paired-a",
+      "prompt": ["promptId": prompt.promptId, "options": [["role": "approve", "optionId": "allow"]]]
+    ]]
+    let target = WatchNotificationTarget(userInfo: payload, promptRole: .approve)
+    XCTAssertEqual(target.sessionKey(in: snapshot), session.key)
+    XCTAssertEqual(target.permissionChoice(session: session, prompt: prompt, snapshot: snapshot)?.label, "Allow once")
+    let otherRole = WatchNotificationTarget(userInfo: payload, promptRole: .deny)
+    XCTAssertNil(otherRole.permissionChoice(session: session, prompt: prompt, snapshot: snapshot))
+  }
   func testPaceUsesThePhoneBandsAndSuppressesExpiredMarkers() {
     let reset = Date(timeIntervalSince1970: 180_000)
     let now = reset.addingTimeInterval(-3 * 3600)

@@ -23,6 +23,28 @@ export const watchHostSchema = z.strictObject({
   fingerprint: watchId.optional()
 })
 
+const watchSuggestedAskSchema = z.strictObject({
+  id: watchId,
+  groups: z
+    .array(
+      z.strictObject({
+        question: z.string().max(160),
+        options: z
+          .array(
+            z.strictObject({
+              id: watchId,
+              label: z.string().max(120),
+              recommended: z.literal(true).optional()
+            })
+          )
+          .max(8)
+      })
+    )
+    .max(4)
+})
+
+export type WatchSuggestedAsk = z.infer<typeof watchSuggestedAskSchema>
+
 export const watchSessionSchema = z.strictObject({
   key: watchId,
   hostId: watchId,
@@ -35,7 +57,8 @@ export const watchSessionSchema = z.strictObject({
   updatedAt: z.number(),
   canSend: z.boolean(),
   canStop: z.boolean().optional(),
-  pendingPromptId: watchId.optional()
+  pendingPromptId: watchId.optional(),
+  suggestedAsk: watchSuggestedAskSchema.optional()
 })
 
 export const watchPromptOptionSchema = z.strictObject({
@@ -150,7 +173,8 @@ export const watchCommandSchema = z.discriminatedUnion('type', [
     ...watchCommandBase,
     type: z.literal('send'),
     sessionKey: watchId,
-    text: z.string().min(1).max(2000)
+    text: z.string().min(1).max(2000),
+    suggestedItemReply: z.strictObject({ askId: watchId, optionId: watchId }).optional()
   }),
   z.strictObject({
     ...watchCommandBase,
@@ -206,3 +230,6 @@ export type WatchReply = z.infer<typeof watchReplySchema>
 export type WatchFailureReason = z.infer<typeof watchFailureReason>
 export type WatchThreadPage = z.infer<typeof watchThreadPageSchema>
 export type WatchThreadMessage = z.infer<typeof watchThreadMessageSchema>
+export type WatchSuggestedItemReply = NonNullable<
+  Extract<WatchCommand, { type: 'send' }>['suggestedItemReply']
+>

@@ -13,8 +13,15 @@ final class WatchNotificationDelegate: NSObject, ObservableObject, WKApplication
     _ center: UNUserNotificationCenter,
     didReceive response: UNNotificationResponse
   ) async {
-    guard response.actionIdentifier == UNNotificationDefaultActionIdentifier else { return }
-    let target = WatchNotificationTarget(userInfo: response.notification.request.content.userInfo)
+    let content = response.notification.request.content
+    let role: WatchOptionRole?
+    switch response.actionIdentifier {
+    case UNNotificationDefaultActionIdentifier: role = nil
+    case "approve" where content.categoryIdentifier == "orca.prompt": role = .approve
+    case "deny" where content.categoryIdentifier == "orca.prompt": role = .deny
+    default: return
+    }
+    let target = WatchNotificationTarget(userInfo: content.userInfo, promptRole: role)
     await MainActor.run { self.target = target }
   }
 }

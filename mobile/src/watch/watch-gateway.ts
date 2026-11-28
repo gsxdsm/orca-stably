@@ -3,6 +3,7 @@ import type {
   WatchHost,
   WatchReply,
   WatchSnapshot,
+  WatchSuggestedItemReply,
   WatchThreadPage
 } from './watch-contract'
 import { watchCommandSchema } from './watch-contract'
@@ -58,7 +59,8 @@ export type WatchGatewayHandlers = {
   sendItem?: (
     target: WatchThreadTarget,
     text: string,
-    requestId: string
+    requestId: string,
+    suggested?: WatchSuggestedItemReply
   ) => Promise<WatchSendResult>
   readHistory?: (target: WatchThreadTarget, before?: string) => Promise<WatchThreadPage | null>
   controlAgent?: (target: WatchThreadTarget, action: WatchAgentAction) => Promise<WatchSendResult>
@@ -227,6 +229,9 @@ export function createWatchGatewayController(handlers: WatchGatewayHandlers) {
     if (blocked) {
       return blocked
     }
+    if (command.type === 'send' && command.suggestedItemReply && live.kind !== 'item') {
+      return failure(command.id, 'invalid')
+    }
     if (command.type === 'history') {
       try {
         const history = await handlers.readHistory?.(live, command.before)
@@ -244,7 +249,7 @@ export function createWatchGatewayController(handlers: WatchGatewayHandlers) {
         : live.kind === 'chat'
           ? await handlers.sendChat(live.hostId, live.id, command.text, command.id)
           : live.kind === 'item'
-            ? await handlers.sendItem?.(live, command.text, command.id)
+            ? await handlers.sendItem?.(live, command.text, command.id, command.suggestedItemReply)
             : await handlers.sendTerminal(
                 live.hostId,
                 { workspaceId: live.workspaceId, paneKey: live.id },
