@@ -28,6 +28,7 @@ export class SqliteIdleShrinkTimer {
         // Best-effort release of idle SQLite page cache.
       }
     }, this.delayMs)
-    this.timer.unref?.()
+    const timer = this.timer as { unref?: () => void } | null
+    timer?.unref?.()
   }
 }
