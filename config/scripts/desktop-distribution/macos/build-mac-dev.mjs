@@ -1,10 +1,48 @@
 import { execFileSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, symlinkSync } from 'node:fs'
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  symlinkSync
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
-import { getLocalBuildIdentity } from './build-mac-local.mjs'
 
 const FORK_TEAM_ID = '6A5DP22787'
+
+function formatUtcMinuteStamp(date = new Date()) {
+  const pad = (n) => String(n).padStart(2, '0')
+  return (
+    `${date.getUTCFullYear()}${pad(date.getUTCMonth() + 1)}${pad(date.getUTCDate())}` +
+    `${pad(date.getUTCHours())}${pad(date.getUTCMinutes())}`
+  )
+}
+
+function getDevBuildIdentity() {
+  const packageJson = JSON.parse(readFileSync(resolve('package.json'), 'utf8'))
+  const baseVersion = String(packageJson.version || '').trim()
+  if (!/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(baseVersion)) {
+    throw new Error(`Package version is not valid semver: ${baseVersion}`)
+  }
+  const rawCommit =
+    process.env.ORCA_DEV_ARTIFACT_SHA?.trim() ||
+    process.env.ORCA_BUILD_COMMIT?.trim() ||
+    execFileSync('git', ['rev-parse', '--short=11', 'HEAD'], { encoding: 'utf8' }).trim()
+  const commit = rawCommit.replace(/[^0-9A-Za-z-]/g, '').slice(0, 12)
+  if (!commit) {
+    throw new Error('Git commit identity is empty.')
+  }
+  const explicitVersion =
+    process.env.ORCA_DEV_BUILD_VERSION?.trim() || process.env.ORCA_LOCAL_BUILD_VERSION?.trim()
+  const suffix = `dev.${formatUtcMinuteStamp()}.${commit}`
+  const version =
+    explicitVersion ||
+    (baseVersion.includes('-') ? `${baseVersion}.${suffix}` : `${baseVersion}-${suffix}`)
+  return { commit, version }
+}
 
 function findDeveloperIdIdentity() {
   try {
@@ -69,7 +107,7 @@ function packageAdhocArtifacts(appPath, distDir, sha) {
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === resolve(import.meta.filename)) {
-  const identity = getLocalBuildIdentity()
+  const identity = getDevBuildIdentity()
   const devId = process.env.ORCA_MAC_DEV_SIGN_IDENTITY ?? findDeveloperIdIdentity()
   const signingEnv = devId
     ? { CSC_NAME: devId }
