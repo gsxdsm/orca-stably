@@ -54,7 +54,7 @@ export function NavBarButton({
       ref={ref}
       style={({ pressed }) => [
         styles.button,
-        { width: size, height: size },
+        size !== NAV_BAR_BUTTON_SIZE && { width: size, height: size },
         onSheet && styles.onSheet,
         active && styles.active,
         pressed && styles.pressed,

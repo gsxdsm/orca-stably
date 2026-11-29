@@ -12,6 +12,8 @@ import type {
   AntigravityAccountUsageRecorder,
   AntigravityUsageReadStart
 } from '../providers/antigravity/antigravity-account-usage'
+import { fetchAntigravityRateLimits } from '../providers/antigravity/antigravity-usage-fetcher'
+import { antigravityUsageDisabledSnapshot } from '../providers/antigravity/antigravity-usage-snapshot'
 import { RateLimitServiceFetchPolicy } from './service-fetch-policy'
 import { hasUsageWindows, withoutResetWindows } from './service-result-policy'
 
@@ -112,6 +114,43 @@ export abstract class RateLimitServiceAntigravityAccounts extends RateLimitServi
       })
       .catch(() => {})
   }
+  protected antigravityUsageWithoutFetch(
+    previous: ProviderRateLimits | null,
+    acpEnabled: boolean
+  ): ProviderRateLimits {
+    return acpEnabled
+      ? (previous ?? antigravityUsageDisabledSnapshot())
+      : this.antigravityUsageWithoutAcp()
+  }
+
+  protected fetchCycleAntigravityUsage(options: {
+    signal: AbortSignal
+    acpEnabled: boolean
+    fetchAllowed: boolean
+    target: RateLimitRuntimeTarget
+    previous: ProviderRateLimits | null
+    read: AntigravityAccountRead | null
+    generation: number
+  }): Promise<PromiseSettledResult<ProviderRateLimits>> {
+    // Hidden meters and statusline-only mode skip the ACP port scan.
+    const reading = options.fetchAllowed
+      ? fetchAntigravityRateLimits({
+          signal: options.signal,
+          target: options.target,
+          previous: options.previous
+        }).then((limits) =>
+          // A kept reading already has its original attribution.
+          limits === options.previous
+            ? limits
+            : this.attributeAntigravityReading(options.read, options.generation, limits)
+        )
+      : Promise.resolve(this.antigravityUsageWithoutFetch(options.previous, options.acpEnabled))
+    return reading.then(
+      (value) => ({ status: 'fulfilled', value }) as const,
+      (reason) => ({ status: 'rejected', reason }) as const
+    )
+  }
+
   protected async beginAntigravityAccountRead(
     recorder: AntigravityAccountUsageRecorder
   ): Promise<AntigravityAccountRead | null> {
