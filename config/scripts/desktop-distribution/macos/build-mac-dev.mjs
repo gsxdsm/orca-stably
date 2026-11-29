@@ -120,7 +120,7 @@ if (process.argv[1] && resolve(process.argv[1]) === resolve(import.meta.filename
     'exec',
     'electron-builder',
     '--config',
-    'config/electron-builder.config.cjs',
+    'config/electron-builder.mac-dev.config.cjs',
     '--mac',
     '--arm64',
     ...(devId ? [] : ['--dir'])
