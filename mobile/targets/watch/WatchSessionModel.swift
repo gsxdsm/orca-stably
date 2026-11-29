@@ -121,13 +121,7 @@ final class WatchSessionModel: ObservableObject {
     }
   }
 
-  var groups: [(title: String, sessions: [WatchSession])] {
-    WatchSections.grouped(snapshot?.sessions ?? [])
-  }
-
-  var feed: [WatchFeedItem] {
-    WatchFeedList.newest(snapshot?.feed ?? [])
-  }
+  var lists: WatchLists { WatchLists(snapshot) }
 
   var updatedLabel: String {
     guard let generatedAt = snapshot?.generatedAt else {

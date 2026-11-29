@@ -1,15 +1,5 @@
 import SwiftUI
 
-private struct InboxRow: Identifiable {
-  var id: String
-  var hostId: String
-  var title: String
-  var bot: String?
-  var sessionKey: String?
-  var promptId: String?
-  var updatedAt: Int64
-}
-
 func watchHostName(_ id: String, snapshot: WatchSnapshot?) -> String {
   snapshot?.hosts.first { $0.hostId == id }?.name ?? id
 }
@@ -74,14 +64,15 @@ struct WatchRow<Content: View>: View {
   let symbol: String
   let tint: Color
   var navigates = false
+  var needsInput = false
   @ViewBuilder var content: Content
   @Environment(\.orcaPalette) private var palette
 
   var body: some View {
     HStack(alignment: .center, spacing: 7) {
-      Image(systemName: symbol)
+      Image(systemName: needsInput ? "exclamationmark.circle.fill" : symbol)
         .font(.footnote.weight(.semibold))
-        .foregroundStyle(tint)
+        .foregroundStyle(needsInput ? palette.warning : tint)
         .frame(width: 22)
         .accessibilityHidden(true)
       VStack(alignment: .leading, spacing: 3) { content }
@@ -97,6 +88,40 @@ struct WatchRow<Content: View>: View {
     .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
     .background(palette.card, in: RoundedRectangle(cornerRadius: 13))
     .accessibilityElement(children: .combine)
+    .accessibilityValue(needsInput ? "Needs input" : "")
+  }
+}
+
+struct WatchOrderedList<Row, ID: Hashable, Content: View>: View {
+  let rows: [Row]
+  let id: KeyPath<Row, ID>
+  @ViewBuilder let row: (Row) -> Content
+  @State private var scrollingRows: [Row]?
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+  var body: some View {
+    if #available(watchOS 11.0, *) {
+      scroll.onScrollPhaseChange { _, phase in
+        if phase == .idle {
+          scrollingRows = nil
+        } else if scrollingRows == nil {
+          scrollingRows = rows
+        }
+      }
+    } else {
+      scroll
+    }
+  }
+
+  private var scroll: some View {
+    let visible = scrollingRows ?? rows
+    return ScrollView {
+      LazyVStack(alignment: .leading, spacing: 6) {
+        ForEach(visible, id: id, content: row)
+      }
+      .padding(.horizontal, 4)
+      .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: visible.map { $0[keyPath: id] })
+    }
   }
 }
 
@@ -104,32 +129,7 @@ struct NeedsYouView: View {
   @ObservedObject var model: WatchSessionModel
   @Environment(\.orcaPalette) private var palette
 
-  private var rows: [InboxRow] {
-    guard let snapshot = model.snapshot else { return [] }
-    if let needs = snapshot.needsYou {
-      return needs.map { need in
-        InboxRow(id: "\(need.hostId.count):\(need.hostId)\(need.key)", hostId: need.hostId, title: need.title,
-                 bot: need.botId.flatMap { id in snapshot.bots?.first { $0.hostId == need.hostId && $0.botId == id }?.name ?? id },
-                 sessionKey: need.sessionKey, promptId: need.promptId, updatedAt: need.updatedAt)
-      }.sorted { $0.updatedAt > $1.updatedAt }
-    }
-    let sessions = snapshot.sessions.filter { $0.status == .needsInput || $0.pendingPromptId != nil }.map { session in
-      let prompt = snapshot.prompts.first { $0.hostId == session.hostId && $0.promptId == session.pendingPromptId }
-      return InboxRow(id: "\(session.hostId.count):\(session.hostId)\(session.key)", hostId: session.hostId,
-                      title: prompt?.title ?? session.title, bot: session.agent, sessionKey: session.key,
-                      promptId: prompt?.promptId, updatedAt: session.updatedAt)
-    }
-    let unmatched = snapshot.prompts.filter { prompt in
-      !snapshot.sessions.contains { $0.hostId == prompt.hostId && $0.pendingPromptId == prompt.promptId }
-    }.map { prompt in
-      InboxRow(id: "prompt:\(prompt.hostId.count):\(prompt.hostId)\(prompt.promptId)", hostId: prompt.hostId,
-               title: prompt.title, bot: nil, sessionKey: prompt.sessionKey, promptId: prompt.promptId,
-               updatedAt: prompt.createdAt)
-    }
-    return (sessions + unmatched).sorted { $0.updatedAt > $1.updatedAt }
-  }
-
-  private func session(for row: InboxRow) -> WatchSession? {
+  private func session(for row: WatchNeed) -> WatchSession? {
     guard let snapshot = model.snapshot else { return nil }
     let prompt = row.promptId.flatMap { id in
       snapshot.prompts.first { $0.hostId == row.hostId && $0.promptId == id }
@@ -148,6 +148,7 @@ struct NeedsYouView: View {
   }
 
   var body: some View {
+    let rows = model.lists.needs
     VStack(spacing: 0) {
       WatchPageHeader(model: model, title: "Needs You", symbol: "tray")
       if let key = model.lastSuggestedSession, let delivery = model.suggestedReplies[key] {
@@ -160,35 +161,35 @@ struct NeedsYouView: View {
       } else if rows.isEmpty {
         WatchEmptyState(title: "You’re all caught up", symbol: "checkmark.circle")
       } else {
-        ScrollView {
-          LazyVStack(alignment: .leading, spacing: 6) {
-            ForEach(rows) { row in
-              if let session = session(for: row) {
-                NavigationLink {
-                  SessionDetailView(model: model, sessionKey: session.key)
-                } label: { rowView(row, navigates: true) }
-                .buttonStyle(.plain)
-                WatchReplyRows(model: model, session: session, compact: true)
-              } else {
-                NavigationLink {
-                  WatchNoticeView(model: model, hostId: row.hostId, title: row.title)
-                } label: {
-                  rowView(row, navigates: true)
-                }
-                .buttonStyle(.plain)
+        WatchOrderedList(rows: rows, id: \.hostIdAndKey) { row in
+          VStack(alignment: .leading, spacing: 6) {
+            if let session = session(for: row) {
+              NavigationLink {
+                SessionDetailView(model: model, sessionKey: session.key)
+              } label: { rowView(row, navigates: true) }
+              .buttonStyle(.plain)
+              WatchReplyRows(model: model, session: session, compact: true)
+            } else {
+              NavigationLink {
+                WatchNoticeView(model: model, hostId: row.hostId, title: row.title)
+              } label: {
+                rowView(row, navigates: true)
               }
+              .buttonStyle(.plain)
             }
-          }.padding(.horizontal, 4)
+          }
         }
       }
     }.background(palette.background)
   }
 
-  private func rowView(_ row: InboxRow, navigates: Bool) -> some View {
-    WatchRow(symbol: row.promptId == nil ? "bubble.left" : "exclamationmark.circle.fill",
-             tint: palette.warning, navigates: navigates) {
+  private func rowView(_ row: WatchNeed, navigates: Bool) -> some View {
+    let bot = row.botId.map { id in
+      model.snapshot?.bots?.first { $0.hostId == row.hostId && $0.botId == id }?.name ?? id
+    } ?? (model.snapshot?.needsYou == nil ? model.session(row.sessionKey)?.agent : nil)
+    return WatchRow(symbol: "bubble.left", tint: palette.warning, navigates: navigates, needsInput: true) {
       Text(row.title).font(.footnote.weight(.semibold)).foregroundStyle(palette.foreground).lineLimit(2)
-      Text([row.bot, watchHostName(row.hostId, snapshot: model.snapshot)].compactMap { $0 }.joined(separator: " · "))
+      Text([bot, watchHostName(row.hostId, snapshot: model.snapshot)].compactMap { $0 }.joined(separator: " · "))
         .font(.caption2).foregroundStyle(palette.mutedForeground).lineLimit(1)
       Text(WatchAge.relative(from: row.updatedAt, now: model.now))
         .font(.caption2).foregroundStyle(palette.mutedForeground)
@@ -225,41 +226,37 @@ struct BotsView: View {
   @Environment(\.orcaPalette) private var palette
 
   var body: some View {
+    let lists = model.lists
+    let bots = lists.bots
+    let sessions = lists.sessions
     VStack(spacing: 0) {
       WatchPageHeader(model: model, title: "Bots", symbol: "sparkles")
-      if let bots = model.snapshot?.bots, !bots.isEmpty {
-        ScrollView {
-          LazyVStack(alignment: .leading, spacing: 6) {
-            ForEach(bots.sorted { $0.updatedAt > $1.updatedAt }, id: \.hostIdAndBotId) { bot in
-              NavigationLink {
-                botThreads(bot)
-              } label: {
-                WatchRow(symbol: "sparkle", tint: bot.status == "needs-you" ? palette.warning : palette.primary,
-                         navigates: true) {
-                  Text(bot.name).font(.footnote.weight(.semibold)).lineLimit(1)
-                  Text("\(botStatus(bot.status)) · \(watchHostName(bot.hostId, snapshot: model.snapshot))")
-                    .font(.caption2).foregroundStyle(palette.mutedForeground).lineLimit(1)
-                  Text(WatchAge.relative(from: bot.updatedAt, now: model.now))
-                    .font(.caption2).foregroundStyle(palette.mutedForeground)
-                }
-              }
-              .buttonStyle(.plain)
-            }
-          }.padding(.horizontal, 4)
-        }
-      } else if model.snapshot?.bots == nil, let sessions = model.snapshot?.sessions, !sessions.isEmpty {
-        ScrollView {
-          VStack(alignment: .leading) {
-            ForEach(sessions, id: \.key) { session in
-              NavigationLink { SessionDetailView(model: model, sessionKey: session.key) } label: {
-                VStack(alignment: .leading) {
-                  Text(session.agent)
-                  Text("\(watchHostName(session.hostId, snapshot: model.snapshot)) · \(WatchAge.relative(from: session.updatedAt, now: model.now))")
-                    .font(.caption2).foregroundStyle(palette.mutedForeground)
-                }
-              }
+      if !bots.isEmpty {
+        WatchOrderedList(rows: bots, id: \.hostIdAndBotId) { bot in
+          NavigationLink {
+            BotThreadsView(model: model, bot: bot)
+          } label: {
+            WatchRow(symbol: "sparkle", tint: palette.primary, navigates: true, needsInput: bot.status == "needs-you") {
+              Text(bot.name).font(.footnote.weight(.semibold)).lineLimit(1)
+              Text("\(botStatus(bot.status)) · \(watchHostName(bot.hostId, snapshot: model.snapshot))")
+                .font(.caption2).foregroundStyle(palette.mutedForeground).lineLimit(1)
+              Text(WatchAge.relative(from: bot.updatedAt, now: model.now))
+                .font(.caption2).foregroundStyle(palette.mutedForeground)
             }
           }
+          .buttonStyle(.plain)
+        }
+      } else if model.snapshot?.bots == nil, !sessions.isEmpty {
+        WatchOrderedList(rows: sessions, id: \.key) { session in
+          NavigationLink { SessionDetailView(model: model, sessionKey: session.key) } label: {
+            WatchRow(symbol: "bubble.left", tint: palette.status(session.status),
+                     navigates: true, needsInput: session.status == .needsInput) {
+              Text(session.agent)
+              Text("\(watchHostName(session.hostId, snapshot: model.snapshot)) · \(WatchAge.relative(from: session.updatedAt, now: model.now))")
+                .font(.caption2).foregroundStyle(palette.mutedForeground)
+            }
+          }
+          .buttonStyle(.plain)
         }
       } else {
         WatchEmptyState(title: model.snapshot == nil ? "Open Orca on iPhone" : "No bots", symbol: "sparkles")
@@ -275,30 +272,30 @@ struct BotsView: View {
     default: "Idle"
     }
   }
+}
 
-  @ViewBuilder private func botThreads(_ bot: WatchBot) -> some View {
+private struct BotThreadsView: View {
+  @ObservedObject var model: WatchSessionModel
+  let bot: WatchBot
+  @Environment(\.orcaPalette) private var palette
+
+  var body: some View {
     let current = model.snapshot?.bots?.first { $0.hostIdAndBotId == bot.hostIdAndBotId } ?? bot
-    let keys = current.threadKeys ?? model.snapshot?.needsYou?.compactMap {
-      $0.hostId == bot.hostId && $0.botId == bot.botId ? $0.sessionKey : nil
-    } ?? []
-    let sessions = keys.compactMap { model.session($0) }
+    let sessions = model.lists.threads(for: current)
     if sessions.isEmpty {
       WatchEmptyState(title: "No recent threads", symbol: "bubble.left.and.bubble.right")
         .navigationTitle(bot.name)
     } else {
-      ScrollView {
-        LazyVStack(spacing: 6) {
-          ForEach(sessions, id: \.key) { session in
-            NavigationLink {
-              SessionDetailView(model: model, sessionKey: session.key)
-            } label: {
-              WatchRow(symbol: "bubble.left", tint: palette.status(session.status), navigates: true) {
-                Text(session.title).font(.footnote.weight(.semibold)).lineLimit(2)
-                Text(WatchSections.title(session.status)).font(.caption2).foregroundStyle(palette.mutedForeground)
-              }
-            }.buttonStyle(.plain)
+      WatchOrderedList(rows: sessions, id: \.key) { session in
+        NavigationLink {
+          SessionDetailView(model: model, sessionKey: session.key)
+        } label: {
+          WatchRow(symbol: "bubble.left", tint: palette.status(session.status), navigates: true,
+                   needsInput: session.status == .needsInput) {
+            Text(session.title).font(.footnote.weight(.semibold)).lineLimit(2)
+            Text(WatchSections.title(session.status)).font(.caption2).foregroundStyle(palette.mutedForeground)
           }
-        }.padding(.horizontal, 4)
+        }.buttonStyle(.plain)
       }.navigationTitle(bot.name)
     }
   }
@@ -306,4 +303,8 @@ struct BotsView: View {
 
 private extension WatchBot {
   var hostIdAndBotId: String { "\(hostId.count):\(hostId)\(botId)" }
+}
+
+private extension WatchNeed {
+  var hostIdAndKey: String { "\(hostId.count):\(hostId)\(key)" }
 }

@@ -17,6 +17,7 @@ import type {
 } from './watch-contract'
 
 import { buildWatchNeeds } from './watch-needs'
+import { compareWatchSessions, orderWatchBots, watchActivityRank } from './watch-snapshot-order'
 
 export const WATCH_SNAPSHOT_BYTE_LIMIT = 60 * 1024
 const LATEST_LIMIT = 280
@@ -25,13 +26,6 @@ const FEED_LIMIT = 20
 const BOTS_LIMIT = 40
 const NEEDS_LIMIT = 80
 const USAGE_LIMIT = 32
-
-const STATUS_RANK: Record<WatchSession['status'], number> = {
-  'needs-input': 0,
-  working: 1,
-  done: 2,
-  idle: 2
-}
 
 export type WatchSnapshotItem = WatchSession & { workspaceId: string }
 
@@ -202,15 +196,34 @@ export function buildWatchSnapshot(input: WatchSnapshotInput): WatchSnapshot {
     })
   }
 
-  sessions.sort(
-    (a, b) => STATUS_RANK[a.status] - STATUS_RANK[b.status] || b.updatedAt - a.updatedAt
-  )
+  const activityNeeds = input.needsYou?.map((row) => {
+    const alias = row.sessionKey && aliases.get(row.sessionKey)
+    return alias ? { ...row, sessionKey: alias } : row
+  })
+  const needsKeys = new Set(activityNeeds?.map((row) => row.sessionKey))
+  for (const session of sessions) {
+    const promptId = promptBySession.get(session.key)?.promptId ?? session.pendingPromptId
+    if (promptId || needsKeys.has(session.key)) {
+      session.status = 'needs-input'
+      delete session.canStop
+    }
+    if (promptId) {
+      session.pendingPromptId = promptId
+    }
+  }
+  sessions.sort(compareWatchSessions)
+  const sessionsByKey = new Map(sessions.map((session) => [session.key, session]))
+  const feedRank = (item: WatchFeedItem) =>
+    watchActivityRank((item.sessionKey && sessionsByKey.get(item.sessionKey)?.status) || item.kind)
   const feed = [...input.feed]
-    .sort((a, b) => b.at - a.at)
+    .map((item) => ({
+      ...item,
+      ...(item.sessionKey ? { sessionKey: aliases.get(item.sessionKey) ?? item.sessionKey } : {})
+    }))
+    .sort((a, b) => feedRank(a) - feedRank(b) || b.at - a.at)
     .slice(0, FEED_LIMIT)
     .map((item) => ({
       ...item,
-      ...(item.sessionKey ? { sessionKey: aliases.get(item.sessionKey) ?? item.sessionKey } : {}),
       title: clipWatchText(item.title, LATEST_LIMIT) ?? '',
       body: clipWatchText(item.body, LATEST_LIMIT) ?? ''
     }))
@@ -234,23 +247,16 @@ export function buildWatchSnapshot(input: WatchSnapshotInput): WatchSnapshot {
     }
   })
 
-  const bots = input.bots
-    ?.slice()
-    .sort((a, b) => b.updatedAt - a.updatedAt)
-    .slice(0, BOTS_LIMIT)
-    .map((row) => ({ ...row, name: clipWatchText(row.name, 100) ?? 'Bot' }))
-  const needsYou =
-    input.needsYou &&
-    buildWatchNeeds(
-      input.needsYou.map((row) => {
-        const alias = row.sessionKey && aliases.get(row.sessionKey)
-        return alias ? { ...row, sessionKey: alias } : row
-      }),
-      sessions,
-      visiblePrompts
-    )
-      .slice(0, NEEDS_LIMIT)
-      .map((row) => ({ ...row, title: clipWatchText(row.title, 160) ?? 'Needs you' }))
+  const allNeeds = activityNeeds && buildWatchNeeds(activityNeeds, sessions, visiblePrompts)
+  const bots =
+    input.bots &&
+    orderWatchBots(input.bots, allNeeds, sessionsByKey, aliases)
+      .slice(0, BOTS_LIMIT)
+      .map((row) => ({ ...row, name: clipWatchText(row.name, 100) ?? 'Bot' }))
+  const needsYou = allNeeds?.slice(0, NEEDS_LIMIT).map((row) => ({
+    ...row,
+    title: clipWatchText(row.title, 160) ?? 'Needs you'
+  }))
   const usage = input.usage
     ?.slice()
     .sort((a, b) => b.updatedAt - a.updatedAt)

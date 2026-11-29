@@ -23,6 +23,7 @@ import {
 import type { RpcClient } from '../transport/rpc/rpc-client-contract'
 import type { WatchBot, WatchNeed } from './watch-contract'
 import { watchSessionKey, type WatchSnapshotChat, type WatchSnapshotItem } from './watch-snapshot'
+import { compareWatchSessions } from './watch-snapshot-order'
 import { watchItemSuggestedAsk } from './watch-item-suggestions'
 
 type Activity = {
@@ -124,7 +125,7 @@ async function readBotActivity(
       continue
     }
     const sessionKey = chatSessionKey(hostId, bot.id, chat)
-    if (sessionKey && threadKeys.length < 8) {
+    if (sessionKey) {
       threadKeys.push(sessionKey)
       if (!chat.run) {
         watchChats.push({
@@ -179,15 +180,16 @@ async function readBotActivity(
   }
   const staleDays = botItemStaleDays(bot.itemsStale)
   const orderedItems = items
-    .map((item) => ({
-      item,
-      needs: botItemGroupOf(item, staleDays, now) === 'needs_you'
-    }))
-    .sort(
-      (a, b) => Number(b.needs) - Number(a.needs) || b.item.lastActivityAt - a.item.lastActivityAt
-    )
-  for (const { item, needs } of orderedItems.slice(0, 12)) {
+    .map((item) => {
+      const group = botItemGroupOf(item, staleDays, now)
+      const status =
+        group === 'needs_you' ? 'needs-input' : group === 'working' ? 'working' : 'idle'
+      return { item, status, updatedAt: item.lastActivityAt } as const
+    })
+    .sort(compareWatchSessions)
+  for (const { item, status, updatedAt } of orderedItems.slice(0, 12)) {
     const key = watchSessionKey(hostId, 'item', item.uid)
+    const needs = status === 'needs-input'
     const suggestedAsk = needs
       ? (watchItemSuggestedAsk(item) ??
         (item.question || item.waitingAsk
@@ -204,14 +206,12 @@ async function readBotActivity(
       workspace: bot.name,
       workspaceId: bot.folderWorkspaceId,
       agent: bot.name,
-      status: needs ? 'needs-input' : 'idle',
-      updatedAt: item.lastActivityAt,
+      status,
+      updatedAt,
       canSend: true,
       ...(suggestedAsk ? { suggestedAsk } : {})
     })
-    if (threadKeys.length < 12) {
-      threadKeys.push(key)
-    }
+    threadKeys.push(key)
   }
   for (const request of access) {
     add(

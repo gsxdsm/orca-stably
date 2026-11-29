@@ -23,7 +23,13 @@ private struct GlanceSummary: Decodable {
   let v: Int
   let generatedAt: Int64
   let needsYouCount: Int
+  let firstActivity: GlanceActivity?
   let usage: [GlanceUsage]?
+}
+
+private struct GlanceActivity: Decodable {
+  let title: String
+  let status: String
 }
 
 struct GlanceEntry: TimelineEntry {
@@ -31,6 +37,7 @@ struct GlanceEntry: TimelineEntry {
   fileprivate let count: Int?
   fileprivate let generatedAt: Date?
   fileprivate let usage: GlanceUsage?
+  fileprivate var activity: GlanceActivity? = nil
 
   fileprivate var stale: Bool {
     guard let generatedAt else { return true }
@@ -61,7 +68,8 @@ struct GlanceProvider: TimelineProvider {
       [1, 5, 10, 15].map { date.addingTimeInterval(Double($0) * 60) }
     }).filter { $0 > now }.sorted()
     let entries = [entry] + transitions.map {
-      GlanceEntry(date: $0, count: entry.count, generatedAt: entry.generatedAt, usage: entry.usage)
+      GlanceEntry(date: $0, count: entry.count, generatedAt: entry.generatedAt, usage: entry.usage,
+                  activity: entry.activity)
     }
     completion(Timeline(entries: entries, policy: .after(now.addingTimeInterval(5 * 60))))
   }
@@ -81,7 +89,8 @@ struct GlanceProvider: TimelineProvider {
         return $0.updatedAt > $1.updatedAt
       }.first
       return GlanceEntry(date: date, count: summary.needsYouCount,
-                         generatedAt: Date(timeIntervalSince1970: Double(summary.generatedAt) / 1000), usage: usage)
+                         generatedAt: Date(timeIntervalSince1970: Double(summary.generatedAt) / 1000), usage: usage,
+                         activity: summary.firstActivity)
     }
     let count = defaults?.object(forKey: "needsInputCount") as? Int
     return GlanceEntry(date: date, count: count, generatedAt: nil, usage: nil)
@@ -110,6 +119,11 @@ struct NeedsInputWidgetView: View {
         VStack(alignment: .leading, spacing: 3) {
           Label("Needs You", systemImage: "tray").font(.caption.weight(.semibold)).lineLimit(1)
             .widgetAccentable()
+          if let activity = entry.activity {
+            Label(activity.title, systemImage: activityIcon(activity.status))
+              .font(.caption2).lineLimit(1)
+              .accessibilityValue(activity.status == "needs-input" ? "Needs input" : "")
+          }
           if let count = entry.count {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
               Text(count.formatted()).font(.title3.weight(.semibold)).monospacedDigit()
@@ -123,6 +137,15 @@ struct NeedsInputWidgetView: View {
           .accessibilityElement(children: .combine)
       }
     }.privacySensitive()
+  }
+
+  private func activityIcon(_ status: String) -> String {
+    switch status {
+    case "needs-input": "exclamationmark.circle.fill"
+    case "working": "clock"
+    case "done": "checkmark.circle"
+    default: "bubble.left"
+    }
   }
 }
 

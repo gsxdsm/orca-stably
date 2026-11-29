@@ -2,14 +2,37 @@ import XCTest
 @testable import OrcaWatchModel
 
 final class WatchViewModelTests: XCTestCase {
-  func testGroupsNeedsInputFirstByNewest() throws {
-    let snapshot = try FixtureFiles.snapshot()
-    let grouped = WatchSections.grouped(snapshot.sessions)
-    XCTAssertEqual(grouped.map(\.title), ["Needs input", "Working", "Done", "Idle"])
-    XCTAssertEqual(grouped[0].sessions.map(\.key), ["host-a|chat|ses-1", "host-a|chat|ses-9"])
-    XCTAssertEqual(grouped[1].sessions.map(\.key), ["host-b|term|pty-1"])
-    XCTAssertEqual(grouped[2].sessions.map(\.key), ["host-a|chat|ses-3"])
-    XCTAssertEqual(grouped[3].sessions.map(\.key), ["host-b|chat|ses-2"])
+  func testOrdersCurrentActivityBeforeRecencyAcrossLists() throws {
+    var snapshot = try FixtureFiles.snapshot()
+    snapshot.sessions[0].updatedAt = 1762272010000
+    snapshot.sessions[3].status = .idle
+    snapshot.bots = [
+      WatchBot(hostId: "host-b", botId: "recent", name: "Recent", status: "idle", updatedAt: 90),
+      WatchBot(hostId: "host-b", botId: "working", name: "Working", status: "idle", updatedAt: 80,
+               threadKeys: ["host-b|term|pty-1"]),
+      WatchBot(hostId: "host-a", botId: "attention", name: "Attention", status: "idle", updatedAt: 10,
+               threadKeys: ["host-a|chat|ses-3", "host-a|chat|ses-9", "host-a|chat|ses-1"])
+    ]
+    snapshot.feed.append(WatchFeedItem(id: "working", hostId: "host-b", sessionKey: "host-b|term|pty-1",
+                                       title: "Working", body: "", at: 1, kind: .other))
+    let lists = WatchLists(snapshot)
+    XCTAssertEqual(lists.sessions.map(\.key), [
+      "host-a|chat|ses-1", "host-a|chat|ses-9", "host-b|term|pty-1",
+      "host-b|chat|ses-2", "host-a|chat|ses-3"
+    ])
+    XCTAssertEqual(lists.bots.map(\.botId), ["attention", "working", "recent"])
+    XCTAssertEqual(lists.threads(for: try XCTUnwrap(lists.bots.first)).map(\.key),
+                   ["host-a|chat|ses-1", "host-a|chat|ses-9", "host-a|chat|ses-3"])
+    XCTAssertEqual(lists.needs.map(\.sessionKey), ["host-a|chat|ses-1", "host-a|chat|ses-9"])
+    XCTAssertEqual(Array(lists.feed.prefix(2).map(\.id)), ["feed-1", "working"])
+
+    snapshot.sessions[3].pendingPromptId = nil
+    snapshot.sessions[4].status = .done
+    snapshot.prompts = []
+    let resolved = WatchLists(snapshot)
+    XCTAssertEqual(resolved.bots.map(\.botId), ["working", "recent", "attention"])
+    XCTAssertEqual(resolved.feed.first?.id, "working")
+    XCTAssertTrue(resolved.needs.isEmpty)
   }
 
   func testRelativeAgeUsesLiteralInstants() {
@@ -153,15 +176,17 @@ final class WatchViewModelTests: XCTestCase {
     XCTAssertEqual(unchanged.sessions.first { $0.key == "host-a|chat|ses-1" }?.status, .needsInput)
   }
 
-  func testFeedKeepsTwentyNewest() {
-    let older = WatchFeedItem(id: "old", hostId: "host-a", title: "Old", body: "Old", at: 10, kind: .other)
+  func testFeedKeepsAttentionItemAheadOfTwentyNewerUpdates() throws {
+    let older = WatchFeedItem(id: "old", hostId: "host-a", title: "Old", body: "Old", at: 10, kind: .needsInput)
     var items = [older]
     for index in 1...20 {
       items.append(WatchFeedItem(id: "id-\(index)", hostId: "host-a", title: "T", body: "B", at: Int64(index * 100), kind: .bell))
     }
-    let newest = WatchFeedList.newest(items)
-    XCTAssertEqual(newest.count, 20)
-    XCTAssertEqual(newest.first?.id, "id-20")
-    XCTAssertFalse(newest.contains { $0.id == "old" })
+    var snapshot = try FixtureFiles.snapshot()
+    snapshot.feed = items
+    let feed = WatchLists(snapshot).feed
+    XCTAssertEqual(feed.count, 20)
+    XCTAssertEqual(Array(feed.prefix(2).map(\.id)), ["old", "id-20"])
+    XCTAssertFalse(feed.contains { $0.id == "id-1" })
   }
 }
