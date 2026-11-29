@@ -75,7 +75,7 @@ export abstract class UpdaterScheduling extends UpdaterCheckFailure {
     ) {
       return false
     }
-    if (!app.isPackaged || this.isAutoUpdateDisabled()) {
+    if (!app.isPackaged) {
       this.sendStatus({ state: 'not-available' })
       return false
     }

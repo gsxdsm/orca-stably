@@ -10,6 +10,7 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
+import { prepareMacDevSources } from './prepare-mac-dev-sources.mjs'
 
 const FORK_TEAM_ID = '6A5DP22787'
 
@@ -116,6 +117,11 @@ if (process.argv[1] && resolve(process.argv[1]) === resolve(import.meta.filename
   console.log(
     `[build:mac:dev] version=${identity.version} commit=${identity.commit} sign=${devId ?? 'ad-hoc (-)'}`
   )
+  prepareMacDevSources()
+  const pnpm = process.platform === 'win32' ? 'pnpm.cmd' : 'pnpm'
+  for (const script of ['build:desktop:assets', 'build:native', 'ensure:electron-runtime']) {
+    execFileSync(pnpm, ['run', script], { stdio: 'inherit' })
+  }
   const builderArgs = [
     'exec',
     'electron-builder',
@@ -125,7 +131,7 @@ if (process.argv[1] && resolve(process.argv[1]) === resolve(import.meta.filename
     '--arm64',
     ...(devId ? [] : ['--dir'])
   ]
-  execFileSync(process.platform === 'win32' ? 'pnpm.cmd' : 'pnpm', builderArgs, {
+  execFileSync(pnpm, builderArgs, {
     env: {
       ...process.env,
       ...signingEnv,

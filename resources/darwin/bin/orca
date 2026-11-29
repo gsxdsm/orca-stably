@@ -39,13 +39,7 @@ if [ -z "$APP_PATH" ]; then
 fi
 
 CONTENTS="$APP_PATH/Contents"
-if [ -x "$CONTENTS/MacOS/Orca Dev" ]; then
-	ELECTRON="$CONTENTS/MacOS/Orca Dev"
-	: "${ORCA_USER_DATA_PATH:=$HOME/Library/Application Support/orca-dev}"
-	export ORCA_USER_DATA_PATH
-else
-	ELECTRON="$CONTENTS/MacOS/Orca"
-fi
+ELECTRON="$CONTENTS/MacOS/Orca"
 CLI="$CONTENTS/Resources/app.asar.unpacked/out/cli/index.js"
 
 export ORCA_NODE_OPTIONS="${NODE_OPTIONS-}"
