@@ -1,4 +1,5 @@
-import { execFileSync } from 'node:child_process'
+import { execFileSync, spawn } from 'node:child_process'
+import { once } from 'node:events'
 import {
   existsSync,
   mkdirSync,
@@ -10,6 +11,7 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
+import { createInterface } from 'node:readline'
 import { prepareMacDevSources } from './prepare-mac-dev-sources.mjs'
 
 const FORK_TEAM_ID = '6A5DP22787'
@@ -107,6 +109,32 @@ function packageAdhocArtifacts(appPath, distDir, sha) {
   console.log(`[build:mac:dev] zip=${zipPath}\n[build:mac:dev] dmg=${dmgPath}`)
 }
 
+async function buildDesktopAssets(pnpm) {
+  const script = 'build:desktop:assets'
+  const build = spawn(pnpm, ['run', script], { stdio: ['inherit', 'inherit', 'pipe'] })
+  let mobileWebBuildIdMismatch = false
+  const errors = createInterface({ input: build.stderr })
+  errors.on('line', (line) => {
+    console.error(line)
+    if (
+      /^\[verify-mobile-web-app-bundle\] (buildId is not reproducible:|.+ is stale: it carries buildId )/.test(
+        line
+      )
+    ) {
+      mobileWebBuildIdMismatch = true
+    }
+  })
+  const [code, signal] = await once(build, 'close')
+  if (code === 0) {
+    return
+  }
+  if (signal || !mobileWebBuildIdMismatch) {
+    throw new Error(`${script} failed (${signal ?? `exit ${code}`})`)
+  }
+  console.log('[build:mac:dev] mobile web build IDs differed, rebuilding and verifying once')
+  execFileSync(pnpm, ['run', 'build:mobile-web'], { stdio: 'inherit' })
+}
+
 if (process.argv[1] && resolve(process.argv[1]) === resolve(import.meta.filename)) {
   const identity = getDevBuildIdentity()
   const devId = process.env.ORCA_MAC_DEV_SIGN_IDENTITY ?? findDeveloperIdIdentity()
@@ -119,7 +147,8 @@ if (process.argv[1] && resolve(process.argv[1]) === resolve(import.meta.filename
   )
   prepareMacDevSources()
   const pnpm = process.platform === 'win32' ? 'pnpm.cmd' : 'pnpm'
-  for (const script of ['build:desktop:assets', 'build:native', 'ensure:electron-runtime']) {
+  await buildDesktopAssets(pnpm)
+  for (const script of ['build:native', 'ensure:electron-runtime']) {
     execFileSync(pnpm, ['run', script], { stdio: 'inherit' })
   }
   const builderArgs = [
