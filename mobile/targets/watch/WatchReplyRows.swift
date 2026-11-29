@@ -1,6 +1,6 @@
 import SwiftUI
 
-struct WatchReplyChips: View {
+struct WatchReplyRows: View {
   @ObservedObject var model: WatchSessionModel
   let session: WatchSession
   var knownMessages: [WatchThreadMessage] = []
@@ -29,19 +29,22 @@ struct WatchReplyChips: View {
               if !compact, let detail = model.prompt(for: session)?.detail, !detail.isEmpty {
                 Text(detail).font(.caption2).foregroundStyle(palette.mutedForeground).lineLimit(3)
               }
-              LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 4) {
+              VStack(alignment: .leading, spacing: 4) {
                 ForEach(choices) { choice in
                   Button {
                     model.stageSuggestion(choice, session: session, knownMessages: knownMessages)
                   } label: {
-                    HStack(spacing: 4) {
+                    HStack(alignment: .firstTextBaseline, spacing: 4) {
                       if choice.recommended { Image(systemName: "star.fill").accessibilityHidden(true) }
-                      Text(choice.label).lineLimit(3)
+                      Text(choice.label)
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
                     }
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(choice.recommended ? palette.warning : palette.foreground)
-                    .padding(.horizontal, 5)
-                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 6)
+                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                     .background(palette.muted, in: RoundedRectangle(cornerRadius: 12))
                     .overlay {
                       if choice.recommended {

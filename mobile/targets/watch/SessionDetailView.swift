@@ -191,7 +191,7 @@ struct SessionDetailView: View {
               .font(.caption2)
               .foregroundStyle(palette.mutedForeground)
           }
-          WatchReplyChips(model: model, session: session, knownMessages: thread.messages)
+          WatchReplyRows(model: model, session: session, knownMessages: thread.messages)
           Color.clear.frame(height: 1).id("latest")
             .onAppear { bottomVisible = true }
             .onDisappear { bottomVisible = false }

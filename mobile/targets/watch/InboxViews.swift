@@ -168,7 +168,7 @@ struct NeedsYouView: View {
                   SessionDetailView(model: model, sessionKey: session.key)
                 } label: { rowView(row, navigates: true) }
                 .buttonStyle(.plain)
-                WatchReplyChips(model: model, session: session, compact: true)
+                WatchReplyRows(model: model, session: session, compact: true)
               } else {
                 NavigationLink {
                   WatchNoticeView(model: model, hostId: row.hostId, title: row.title)
