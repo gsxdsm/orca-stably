@@ -1,4 +1,5 @@
 /* eslint-disable max-lines -- Why: dictation target, announcement and silence wiring share one hook so a transcript has one delivery path. */
+import { translate } from '../i18n/mobile-i18n'
 import {
   useCallback,
   useEffect,
@@ -88,7 +89,7 @@ export function useMobileScreenDictation(
         return
       }
       triggerError()
-      showToast(dictationFailureMessage(message))
+      showToast(dictationFailureMessage(message, translate))
     },
     [setShowDictationSetup, showToast]
   )
