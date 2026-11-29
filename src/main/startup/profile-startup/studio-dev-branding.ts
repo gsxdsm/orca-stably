@@ -24,8 +24,8 @@ export function applyStudioDevDockIcon(): boolean {
   if (app.isPackaged || process.platform !== 'darwin') {
     return false
   }
-  const iconPath = process.env[DEV_DOCK_ICON_PATH_ENV]?.trim()
-  if (!iconPath || !existsSync(iconPath)) {
+  const iconPath = getStudioDevDockIconPath()
+  if (!iconPath) {
     return false
   }
   const image = nativeImage.createFromPath(iconPath)
@@ -34,6 +34,45 @@ export function applyStudioDevDockIcon(): boolean {
   }
   app.dock?.setIcon(image)
   return true
+}
+
+export function scheduleStudioDevDockIconReapply(): void {
+  if (!applyStudioDevDockIcon()) {
+    return
+  }
+  // app.dock.show() in --serve mode is async; re-apply after AppKit finishes showing the Dock tile.
+  for (const delayMs of [300, 1200]) {
+    const timer = setTimeout(() => {
+      applyStudioDevDockIcon()
+    }, delayMs)
+    timer.unref?.()
+  }
+}
+
+export function getStudioDevDockIconPath(): string | null {
+  if (app.isPackaged || process.platform !== 'darwin') {
+    return null
+  }
+  const iconPath = process.env[DEV_DOCK_ICON_PATH_ENV]?.trim()
+  return iconPath && existsSync(iconPath) ? iconPath : null
+}
+
+export function applyStudioDevAboutPanelOverrides(
+  options: Electron.AboutPanelOptionsOptions
+): Electron.AboutPanelOptionsOptions {
+  if (app.isPackaged || process.platform !== 'darwin') {
+    return options
+  }
+  const hasDevVersion = Boolean(process.env[DEV_BUILD_VERSION_ENV]?.trim())
+  const iconPath = getStudioDevDockIconPath()
+  if (!hasDevVersion && !iconPath) {
+    return options
+  }
+  return {
+    ...options,
+    ...(hasDevVersion ? { version: '' } : {}),
+    ...(iconPath ? { iconPath } : {})
+  }
 }
 
 export function applyStartupAppIconWithDevOverride(value: unknown): void {
