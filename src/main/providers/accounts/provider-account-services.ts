@@ -15,6 +15,17 @@ import { UsageLastGoodStore } from '../../rate-limits/usage-last-good/usage-last
 import { resolveKimiHome } from '../../kimi/kimi-runtime-home'
 import { resolveLocalAccountUsageTarget } from '../../../shared/agent-accounts/local-account-runtime'
 import { resolveCodexRateLimitHomeUnlessStopped } from '../../rate-limits/providers/codex/codex-rate-limit-wsl-home-gate'
+import {
+  getAntigravityAccountService,
+  setAntigravityNativeCredentialChangeListener
+} from '../../antigravity/native-account-host'
+import { setAntigravityStatusLineListener } from '../../antigravity/statusline/antigravity-statusline-feed'
+import { syncAntigravityStatusLine } from '../../antigravity/statusline/antigravity-statusline-install'
+import {
+  antigravityUsageReadsAcp,
+  antigravityUsageReadsStatusLine,
+  normalizeAntigravityUsageSource
+} from '../../../shared/agent-usage/rate-limits/antigravity-usage-source'
 import { createAccountRuntimeTargetSettingsSync } from '../../rate-limits/service/account-runtime-target-sync'
 import { resolveInactiveCodexAccounts } from '../../rate-limits/inactive-codex-accounts'
 import { normalizeClaudeRuntimeSelection } from '../../claude-accounts/selection/runtime-selection'
@@ -104,6 +115,7 @@ export function createProviderAccountServices(
   rateLimits.setKimiHomeResolver(() =>
     resolveKimiHome(resolveLocalAccountUsageTarget(store.getSettings()))
   )
+  rateLimits.setAntigravityFetchTarget(resolveLocalAccountUsageTarget(store.getSettings()))
   rateLimits.setClaudeFetchTarget(getInitialClaudeRateLimitTarget(store.getSettings()))
   void rateLimits.setUsageLastGoodStore(
     new UsageLastGoodStore(
@@ -168,6 +180,33 @@ export function createProviderAccountServices(
         )
       })
     }
+    if ('antigravityUsageSource' in updates || 'agentStatusHooksEnabled' in updates) {
+      const nextSource = normalizeAntigravityUsageSource(settings.antigravityUsageSource)
+      if (hasAppEnvironment()) {
+        try {
+          syncAntigravityStatusLine(
+            settings.agentStatusHooksEnabled !== false &&
+              antigravityUsageReadsStatusLine(nextSource)
+          )
+        } catch (error) {
+          console.warn(
+            '[antigravity] Failed to sync status-line feed after settings change:',
+            error
+          )
+        }
+      }
+      if ('antigravityUsageSource' in updates) {
+        rateLimits.applyAntigravityUsageSourceChange(nextSource)
+        if (antigravityUsageReadsAcp(nextSource)) {
+          void rateLimits.refresh().catch((error: unknown) => {
+            console.warn(
+              '[rate-limits] Failed to refresh Antigravity usage after source change:',
+              error
+            )
+          })
+        }
+      }
+    }
   })
   rateLimits.setClaudeAuthPreparationResolver((target) =>
     claudeRuntimeAuth.prepareForRateLimitFetch(target)
@@ -211,8 +250,38 @@ export function createProviderAccountServices(
     }
   })
   rateLimits.setClaudeOAuthUsageEnabledResolver(() => store.getSettings().claudeOAuthUsageEnabled)
+  // Reuse the meter switch so hidden Antigravity usage does not scan ports unless paired clients watch.
+  rateLimits.setAntigravityUsageEnabledResolver(() => store.isStatusBarItemEnabled('antigravity'))
+  rateLimits.setAntigravityUsageSourceResolver(() =>
+    normalizeAntigravityUsageSource(store.getSettings().antigravityUsageSource)
+  )
+  setAntigravityStatusLineListener((reading) => {
+    rateLimits.ingestLiveAntigravityRateLimits(reading)
+  })
+  if (hasAppEnvironment()) {
+    try {
+      const initialSettings = store.getSettings()
+      syncAntigravityStatusLine(
+        initialSettings.agentStatusHooksEnabled !== false &&
+          antigravityUsageReadsStatusLine(
+            normalizeAntigravityUsageSource(initialSettings.antigravityUsageSource)
+          )
+      )
+    } catch (error) {
+      console.warn('[antigravity] Failed to sync status-line feed on startup:', error)
+    }
+  }
   // Hidden Muse meters must not spawn the Muse CLI.
   rateLimits.setMuseUsageEnabledResolver(() => store.isStatusBarItemEnabled('muse'))
+  setAntigravityNativeCredentialChangeListener(() =>
+    rateLimits.invalidateAntigravityCredentialState()
+  )
+  // agy has one shared login: attribute readings to saved accounts instead of switching to read others.
+  rateLimits.setAntigravityAccountUsageRecorder({
+    begin: async (target) => (await getAntigravityAccountService(target)).beginUsageRead(),
+    finish: async (target, login, limits) =>
+      (await getAntigravityAccountService(target)).finishUsageRead(login, limits)
+  })
   rateLimits.setNetworkProxySettingsResolver(() => store.getSettings())
   rateLimits.setInactiveClaudeAccountsResolver(() => {
     const settings = store.getSettings()

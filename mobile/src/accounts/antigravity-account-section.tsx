@@ -25,6 +25,10 @@ import {
 import { useThemedStyles } from '../theme/themed-styles'
 import { stylesSheet } from './mobile-accounts-screen-styles'
 import { UsageMeterList } from './provider-usage-section'
+import {
+  AntigravityUsageSourcePicker,
+  useHostAntigravityUsageSource
+} from './AntigravityUsageSourcePicker'
 
 export type ProviderAccountSwitch = {
   /** The host takes a phone's OpenCode, Devin and Antigravity switches. */
@@ -170,17 +174,32 @@ export function AntigravityAccountSection({
   )
 }
 
-/** Antigravity's quota meters, which the generic Other agents list leaves out. */
+/** Antigravity's quota meters, which the generic Other agents list leaves out, and the host's usage source. */
 export function AntigravityUsageSection({
   snapshot,
-  now
+  now,
+  client,
+  live,
+  reloadKey,
+  switchBlocked,
+  onNotice,
+  onSwitched
 }: {
   snapshot: AccountsSnapshot
   now: number
+  client: RpcClient | null
+  live: boolean
+  reloadKey: number
+  switchBlocked: boolean
+  onNotice: (notice: { title: string; message: string }) => void
+  onSwitched: () => Promise<void>
 }) {
   const styles = useThemedStyles(stylesSheet)
   const t = useMobileTranslation()
-  if (!hasRenderableProviderUsage(snapshot, 'antigravity')) {
+  const usageSource = useHostAntigravityUsageSource({ client, connected: live, reloadKey })
+  const showUsage = hasRenderableProviderUsage(snapshot, 'antigravity')
+  const showSourcePicker = usageSource.source !== null
+  if (!showUsage && !showSourcePicker) {
     return null
   }
   const limits = snapshot.rateLimits.antigravity ?? null
@@ -194,16 +213,40 @@ export function AntigravityUsageSection({
         <Text style={styles.sectionHeading}>{t('accounts.screen.antigravity', 'Antigravity')}</Text>
       </View>
       <View style={styles.card}>
-        <View style={styles.row}>
-          <View style={styles.rowMain}>
-            <UsageMeterList meters={meters} now={now} />
-            {limits?.error ? (
-              <Text style={styles.errorText} numberOfLines={3}>
-                {limits.error}
-              </Text>
-            ) : null}
+        {showUsage ? (
+          <View style={styles.row}>
+            <View style={styles.rowMain}>
+              <UsageMeterList meters={meters} now={now} />
+              {limits?.error ? (
+                <Text style={styles.errorText} numberOfLines={3}>
+                  {limits.error}
+                </Text>
+              ) : null}
+            </View>
           </View>
-        </View>
+        ) : null}
+        {showSourcePicker ? (
+          <AntigravityUsageSourcePicker
+            source={usageSource.source}
+            saving={usageSource.saving}
+            disabled={switchBlocked}
+            onSelect={(next) => {
+              void usageSource.select(next).then((errorMessage) => {
+                if (errorMessage) {
+                  onNotice({
+                    title: t(
+                      'accounts.antigravity.usageSource.updateFailed',
+                      'Could not update Antigravity usage source'
+                    ),
+                    message: errorMessage
+                  })
+                  return
+                }
+                void onSwitched()
+              })
+            }}
+          />
+        ) : null}
       </View>
     </View>
   )

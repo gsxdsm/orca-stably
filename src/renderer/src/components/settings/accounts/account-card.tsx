@@ -41,6 +41,7 @@ export function AccountCard({
   title,
   tags,
   active = false,
+  activeLabel,
   attention,
   detail,
   tooltip,
@@ -52,6 +53,7 @@ export function AccountCard({
   /** Tags before Active, such as the account's runtime. */
   tags?: React.ReactNode
   active?: boolean
+  activeLabel?: string
   attention?: boolean | string
   detail?: React.ReactNode
   /** Optional tooltip for the card's primary area (e.g. last signed-in time), reachable even when disabled. */
@@ -69,7 +71,7 @@ export function AccountCard({
         {active ? (
           <AccountCardTag tone="active">
             <Check className="size-2.5 stroke-[2.5]" aria-hidden="true" />
-            {t('auto.components.settings.AccountsPane.e74831fb6b', 'Active')}
+            {activeLabel ?? t('auto.components.settings.AccountsPane.e74831fb6b', 'Active')}
           </AccountCardTag>
         ) : null}
         {typeof attention === 'string' ? (

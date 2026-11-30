@@ -125,16 +125,7 @@ export function MobileAccountsScreen() {
   })
   // Stored accounts wait on the stream's first answer for their usage.
   const showRefreshLine = useRefreshHint(showsAccounts && !live && offlineBanner === null)
-  const {
-    supported: codexResetSupported,
-    resetting: resettingCodex,
-    resetScope,
-    scopeLabel: resetScopeLabel,
-    confirmReset: confirmCodexReset,
-    confirmation: codexResetConfirmation,
-    acceptReset: acceptCodexReset,
-    cancelReset: cancelCodexReset
-  } = useCodexResetCreditAction({
+  const codexReset = useCodexResetCreditAction({
     client,
     connected: connState === 'connected',
     snapshot,
@@ -142,6 +133,7 @@ export function MobileAccountsScreen() {
     onSnapshot: acceptSnapshot,
     onNotice: setNotice
   })
+  const switchBlocked = busyAccountId !== null || codexReset.resetting || !live
 
   useFocusEffect(
     useCallback(() => {
@@ -175,25 +167,22 @@ export function MobileAccountsScreen() {
 
   const selectAccount = useCallback(
     async (provider: ProviderKey, accountId: string | null) => {
-      if (!client) {
-        return
-      }
       const codexTarget = provider === 'codex' ? snapshot?.rateLimits.codexTarget : null
-      if (provider === 'codex' && !codexTarget) {
+      if (!client || (provider === 'codex' && !codexTarget)) {
         return
       }
       setBusyAccountId(accountId ?? `${provider}:default`)
+      const isWslCodex = codexTarget?.runtime === 'wsl'
       const method =
         provider === 'claude'
           ? 'accounts.selectClaude'
-          : codexTarget?.runtime === 'wsl'
+          : isWslCodex
             ? 'accounts.selectCodexForTarget'
             : 'accounts.selectCodex'
       const title = t('accounts.screen.switchFailed', 'Could not switch account')
       try {
         // Use distinct WSL-targeted RPC: older hosts silently strip unknown fields, so version skew must fail before mutation.
-        const params =
-          codexTarget?.runtime === 'wsl' ? { accountId, target: codexTarget } : { accountId }
+        const params = isWslCodex ? { accountId, target: codexTarget } : { accountId }
         const res = await client.sendRequest(method, params)
         if (!res.ok) {
           setNotice({ title, message: res.error.message })
@@ -224,8 +213,6 @@ export function MobileAccountsScreen() {
     const resetCredit =
       provider === 'codex' ? getCodexResetCreditSummary(activeUsage, now, t) : null
     const Icon = provider === 'claude' ? ClaudeIcon : OpenAIIcon
-    // Stored rows may name a selection or Codex target the desktop has since changed.
-    const switchBlocked = busyAccountId !== null || resettingCodex || !live
     const spinner = <ActivityIndicator size="small" color={colors.textSecondary} />
     return (
       <View>
@@ -312,19 +299,33 @@ export function MobileAccountsScreen() {
             )
           })}
           {signIn.addRow(provider, state.accounts)}
-          {resetCredit && codexResetSupported && resetScope && connState === 'connected' ? (
+          {resetCredit &&
+          codexReset.supported &&
+          codexReset.resetScope &&
+          connState === 'connected' ? (
             <CodexResetCreditAction
               key="codex-reset"
               summary={resetCredit}
-              scopeLabel={resetScopeLabel}
-              busy={resettingCodex}
-              disabled={resettingCodex || busyAccountId !== null || connState !== 'connected'}
-              onPress={confirmCodexReset}
+              scopeLabel={codexReset.scopeLabel}
+              busy={codexReset.resetting}
+              disabled={codexReset.resetting || busyAccountId !== null || connState !== 'connected'}
+              onPress={codexReset.confirmReset}
             />
           ) : null}
         </ListGroup>
       </View>
     )
+  }
+
+  const providerProps = {
+    client,
+    live,
+    snapshot,
+    now,
+    reloadKey: providerAccountsReload,
+    switchBlocked,
+    onSwitched: refresh,
+    onNotice: setNotice
   }
 
   return (
@@ -390,20 +391,14 @@ export function MobileAccountsScreen() {
                 <ProviderUsageSection provider="grok" snapshot={snapshot} now={now} />
                 <ProviderUsageSection provider="cursor" snapshot={snapshot} now={now} />
                 <ProviderUsageSection provider="zcode" snapshot={snapshot} now={now} />
-                <AntigravityUsageSection snapshot={snapshot} now={now} />
+                <AntigravityUsageSection {...providerProps} snapshot={snapshot} />
               </>
             ) : null}
             <ProviderAccountSections
-              client={client}
-              live={live}
+              {...providerProps}
               snapshot={snapshot ? withoutDedicatedUsage(snapshot) : null}
-              now={now}
-              reloadKey={providerAccountsReload}
               busyAccountId={busyAccountId}
-              switchBlocked={busyAccountId !== null || resettingCodex || !live}
               onBusyAccountId={setBusyAccountId}
-              onSwitched={refresh}
-              onNotice={setNotice}
               onToast={showToast}
             />
             {signIn.supported ? null : <ManageOnDesktopHint />}
@@ -412,12 +407,12 @@ export function MobileAccountsScreen() {
       </ScrollView>
       {signIn.overlay}
       <ConfirmModal
-        visible={codexResetConfirmation !== null}
-        title={codexResetConfirmation?.title ?? ''}
-        message={codexResetConfirmation?.message}
+        visible={codexReset.confirmation !== null}
+        title={codexReset.confirmation?.title ?? ''}
+        message={codexReset.confirmation?.message}
         confirmLabel={t('accounts.screen.useReset', 'Use reset')}
-        onConfirm={acceptCodexReset}
-        onCancel={cancelCodexReset}
+        onConfirm={codexReset.acceptReset}
+        onCancel={codexReset.cancelReset}
       />
       <TransientToast message={toastMessage} bottomInset={insets.bottom} />
       <ConfirmModal

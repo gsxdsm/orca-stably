@@ -80,6 +80,9 @@ export function ProviderIcon({
   if (provider === 'kimi') {
     return <AgentIcon agent="kimi" size={size} />
   }
+  if (provider === 'antigravity') {
+    return <AgentIcon agent="antigravity" size={13} />
+  }
   if (provider === 'minimax') {
     return <MiniMaxIcon size={size} />
   }
