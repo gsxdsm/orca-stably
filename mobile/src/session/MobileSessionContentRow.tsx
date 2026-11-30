@@ -13,6 +13,11 @@ import type { MobileSessionController } from './use-mobile-session-controller'
 import { MobileSessionActiveContent } from './MobileSessionActiveContent'
 import { MobileSessionCommandDock } from './MobileSessionCommandDock'
 import {
+  ComposerUsageClientContext,
+  ComposerUsageTabAgentContext
+} from '../composer-usage/composer-usage-client-context'
+import { getMobileTerminalTabHostAgentIdentity } from './tabs/mobile-terminal-tab-agent'
+import {
   sideStripMargin,
   sideStripPadding,
   SideStripReservedByRowProvider,
@@ -41,9 +46,15 @@ export function MobileSessionContentRow({ controller }: { controller: MobileSess
     createWarning,
     dictation,
     cancelDictation,
-    handleSessionContentRowLayout
+    handleSessionContentRowLayout,
+    client,
+    connState
   } = controller
   const dictationLive = useMobileDictationLive(dictation, cancelDictation, hostId)
+  const tabAgent =
+    (controller.activeSessionTab &&
+      getMobileTerminalTabHostAgentIdentity(controller.activeSessionTab, controller.terminals)) ??
+    null
   // The phone dock's open keys cover the terminal's bottom; its output lifts by that much.
   const [dockOverlap, setDockOverlap] = useState(0)
   const [terminalHeight, setTerminalHeight] = useState(0)
@@ -103,22 +114,26 @@ export function MobileSessionContentRow({ controller }: { controller: MobileSess
               </Pressable>
             </View>
           ) : null}
-          <MobileDictationLiveContext.Provider value={dictationLive}>
-            <MobileSessionDockOverlapContext.Provider value={dockOverlap}>
-              <MobileSessionActiveContent
-                controller={controller}
-                onTerminalHeightChange={setTerminalHeight}
-              />
-            </MobileSessionDockOverlapContext.Provider>
-            {/* Why: translate instead of resize so keyboard toggles don't trigger a server-side PTY viewport change. */}
-            <View style={sideStripMargin(strip.main)}>
-              <MobileSessionCommandDock
-                controller={controller}
-                terminalHeight={terminalHeight}
-                onOverlapChange={setDockOverlap}
-              />
-            </View>
-          </MobileDictationLiveContext.Provider>
+          <ComposerUsageClientContext.Provider value={connState === 'connected' ? client : null}>
+            <ComposerUsageTabAgentContext.Provider value={tabAgent}>
+              <MobileDictationLiveContext.Provider value={dictationLive}>
+                <MobileSessionDockOverlapContext.Provider value={dockOverlap}>
+                  <MobileSessionActiveContent
+                    controller={controller}
+                    onTerminalHeightChange={setTerminalHeight}
+                  />
+                </MobileSessionDockOverlapContext.Provider>
+                {/* Why: translate instead of resize so keyboard toggles don't trigger a server-side PTY viewport change. */}
+                <View style={sideStripMargin(strip.main)}>
+                  <MobileSessionCommandDock
+                    controller={controller}
+                    terminalHeight={terminalHeight}
+                    onOverlapChange={setDockOverlap}
+                  />
+                </View>
+              </MobileDictationLiveContext.Provider>
+            </ComposerUsageTabAgentContext.Provider>
+          </ComposerUsageClientContext.Provider>
         </View>
         {canDockPanel && activePanel !== null && (
           <SessionDockColumn
