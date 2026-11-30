@@ -8,8 +8,6 @@ inline src/main/ssh/connection/ssh-connection.ts
 inline src/renderer/src/components/terminal-pane/pty-transport/remote-runtime/remote-runtime-pty-transport.ts
 inline mobile/src/host-screen/workspace-actions/use-host-worktree-actions.ts
 inline mobile/src/host-screen/workspace-list/host-workspace-list.tsx
-inline mobile/src/mobile-web-shell/MobileWebShellScreen.tsx
-inline mobile/src/session/MobileSessionActiveContent.tsx
 inline mobile/src/session/MobileSessionSheets.tsx
 inline mobile/src/session/native-chat/MobileNativeChatOverlay.tsx
 inline mobile/src/session/native-chat/MobileNativeChatView.tsx
@@ -19,7 +17,6 @@ inline mobile/src/session/native-chat/transcript/sending/use-mobile-native-chat-
 inline mobile/src/session/native-chat/transcript/viewport/MobileNativeChatPageList.tsx
 inline mobile/src/session/native-chat/use-mobile-native-chat-controller.ts
 inline mobile/src/session/use-mobile-screen-dictation.ts
-inline mobile/src/terminal/session/input-controls/use-mobile-session-terminal-send-actions.ts
 inline mobile/src/terminal/session/streaming/use-mobile-session-terminal-subscription.ts
 inline mobile/src/terminal/webview/use-terminal-webview-controller.ts
 inline src/main/acp/session/start/acp-structured-handshake.ts
