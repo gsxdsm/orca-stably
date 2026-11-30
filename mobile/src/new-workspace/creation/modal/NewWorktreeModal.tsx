@@ -68,6 +68,7 @@ function NewWorktreeModalContent(props: NewWorktreeModalProps) {
     client: desktopClient,
     serverClients,
     hostId,
+    initialRepoId,
     hostLabelById,
     existingWorktreePaths,
     existingWorktrees,
@@ -95,7 +96,9 @@ function NewWorktreeModalContent(props: NewWorktreeModalProps) {
       ? {
           initialRepo: { id: folderLaunch.repoId, executionHostId: folderLaunch.executionHostId }
         }
-      : {})
+      : initialRepoId
+        ? { initialRepo: { id: initialRepoId } }
+        : {})
   })
   const navigation = useNewWorktreeDrawerNavigation(visible)
   // A folder's form adds to that folder's repos only, so it offers no new project.
