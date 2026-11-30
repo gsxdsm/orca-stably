@@ -86,21 +86,20 @@ export function useMobilePanZoom(
   const pinch = useRef<Pinch | null>(null)
   const tap = useRef<{ start: PanZoomPoint; moved: boolean } | null>(null)
   const lastTap = useRef<Tap | null>(null)
-  // Updated inside the gesture, so a second finger sees the pinch before React renders it.
-  const zoomRef = useRef(1)
+  // Keep the latest gesture view available between pointer events before React renders it.
+  const manualViewRef = useRef<PanZoomView | null>(null)
   const dismissRef = useRef(dismiss)
   dismissRef.current = dismiss ?? null
   const swipeRef = useRef<ImageViewerSwipe | null>(null)
-  const commitView = (next: PanZoomView | null): PanZoomView | null => {
-    zoomRef.current = next?.zoom ?? 1
-    return next
+  const updateView = (next: PanZoomView | null): void => {
+    manualViewRef.current = next
+    setManualView(next)
   }
 
   const [viewContent, setViewContent] = useState(content)
   if (viewContent?.width !== content?.width || viewContent?.height !== content?.height) {
     setViewContent(content)
-    setManualView(null)
-    zoomRef.current = 1
+    updateView(null)
   }
 
   useEffect(() => {
@@ -134,8 +133,8 @@ export function useMobilePanZoom(
   useBackClaim(
     dismiss
       ? () => {
-          if (zoomRef.current !== 1) {
-            setManualView(commitView(null))
+          if ((manualViewRef.current?.zoom ?? 1) !== 1) {
+            updateView(null)
             return true
           }
           dismissRef.current?.onBack()
@@ -143,7 +142,7 @@ export function useMobilePanZoom(
         }
       : manualView && manualView.zoom !== 1
         ? () => {
-            setManualView(commitView(null))
+            updateView(null)
             return true
           }
         : null
@@ -157,17 +156,17 @@ export function useMobilePanZoom(
     const zoomAt = (from: PanZoomView, nextZoom: number, anchor: PanZoomPoint, g: Geometry) =>
       zoomViewAt({ ...g, view: from, nextZoom, anchor, contain: true })
     const toggleZoom = (point: PanZoomPoint, g: Geometry): void => {
-      setManualView((current) => {
-        // A drag at fit leaves a view at zoom 1; that still counts as fitted, so zoom in from where it sits.
-        if (current && current.zoom !== 1) {
-          return commitView(null)
-        }
-        // Prefer actual size when it is a real step up from fit; otherwise a fixed magnification.
-        const actual = 1 / g.fitScale
-        return commitView(
-          zoomAt(containedView(current, g), actual > 1.5 ? actual : DOUBLE_TAP_ZOOM, point, g)
-        )
-      })
+      const current = manualViewRef.current
+      // A drag at fit leaves a view at zoom 1; that still counts as fitted, so zoom in from where it sits.
+      if (current && current.zoom !== 1) {
+        updateView(null)
+        return
+      }
+      // Prefer actual size when it is a real step up from fit; otherwise a fixed magnification.
+      const actual = 1 / g.fitScale
+      updateView(
+        zoomAt(containedView(current, g), actual > 1.5 ? actual : DOUBLE_TAP_ZOOM, point, g)
+      )
     }
     const endPointer = (event: React.PointerEvent<HTMLDivElement>): void => {
       pointers.current.delete(event.pointerId)
@@ -236,7 +235,11 @@ export function useMobilePanZoom(
             : null
           return
         }
-        swipeRef.current = beginImageViewerSwipe(point, event.timeStamp, zoomRef.current === 1)
+        swipeRef.current = beginImageViewerSwipe(
+          point,
+          event.timeStamp,
+          (manualViewRef.current?.zoom ?? 1) === 1
+        )
       },
       onPointerMove: (event) => {
         const last = pointers.current.get(event.pointerId)
@@ -272,39 +275,35 @@ export function useMobilePanZoom(
         if (previousPinch && pointers.current.size === 2) {
           const next = pinchOf([...pointers.current.values()])
           pinch.current = next
-          setManualView((current) => {
-            const from = containedView(current, geometry)
-            // Zoom by the spread and carry the content under the old midpoint to the new one.
-            return commitView(
-              zoomViewAt({
-                ...geometry,
-                view: from,
-                nextZoom: from.zoom * (next.distance / previousPinch.distance),
-                anchor: previousPinch.mid,
-                target: next.mid,
-                contain: true
-              })
-            )
-          })
+          const from = containedView(manualViewRef.current, geometry)
+          // Zoom by the spread and carry the content under the old midpoint to the new one.
+          updateView(
+            zoomViewAt({
+              ...geometry,
+              view: from,
+              nextZoom: from.zoom * (next.distance / previousPinch.distance),
+              anchor: previousPinch.mid,
+              target: next.mid,
+              contain: true
+            })
+          )
           return
         }
         if (pointers.current.size !== 1) {
           return
         }
         const delta = { x: point.x - last.x, y: point.y - last.y }
-        setManualView((current) => {
-          const from = containedView(current, geometry)
-          return commitView(
-            panView(
-              from,
-              delta,
-              geometry.fitScale * from.zoom,
-              geometry.content,
-              geometry.viewport,
-              geometry.insets
-            )
+        const from = containedView(manualViewRef.current, geometry)
+        updateView(
+          panView(
+            from,
+            delta,
+            geometry.fitScale * from.zoom,
+            geometry.content,
+            geometry.viewport,
+            geometry.insets
           )
-        })
+        )
       },
       onPointerUp: endPointer,
       onPointerCancel: endPointer

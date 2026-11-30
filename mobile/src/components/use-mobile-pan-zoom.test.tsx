@@ -1,9 +1,9 @@
-import { createElement, useEffect } from 'react'
+import { createElement, useEffect, type PointerEvent } from 'react'
 import { act, create, type ReactTestRenderer } from 'react-test-renderer'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { PanZoomSize } from '../../../src/shared/document-preview/pan-zoom-view'
 
-const back = vi.hoisted(() => ({ press: null as (() => boolean) | null }))
+const back = vi.hoisted((): { press: (() => boolean) | null } => ({ press: null }))
 
 vi.mock('react-native', () => ({
   BackHandler: {
@@ -24,7 +24,7 @@ import {
   type MobilePanZoomDismiss
 } from '../files/media/presentation/use-mobile-pan-zoom'
 
-// SAFETY: the hook only reads client size, bounds, and pointer capture from the canvas.
+// oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the hook only reads client size, bounds, and pointer capture from the canvas.
 const canvas = {
   clientWidth: 320,
   clientHeight: 640,
@@ -63,7 +63,7 @@ describe('useMobilePanZoom dismiss', () => {
     dismiss?: MobilePanZoomDismiss | null
     content: PanZoomSize | null
   }): null {
-    const zoom = useMobilePanZoom(content, false, dismiss)
+    const zoom = useMobilePanZoom(content, false, undefined, dismiss)
     useEffect(() => {
       zoom.setCanvas(canvas)
     }, [zoom.setCanvas])
@@ -106,6 +106,7 @@ describe('useMobilePanZoom dismiss', () => {
           : kind === 'cancel'
             ? 'pointercancel'
             : 'pointerup'
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the stub supplies every pointer event field the hook reads.
     const event = {
       pointerId: id,
       clientX: x,
@@ -113,17 +114,17 @@ describe('useMobilePanZoom dismiss', () => {
       timeStamp: time,
       type,
       currentTarget: canvas
-    }
+    } as unknown as PointerEvent<HTMLDivElement>
     const handlers = latest?.handlers
     act(() => {
       if (kind === 'down') {
-        handlers?.onPointerDown?.(event as never)
+        handlers?.onPointerDown?.(event)
       } else if (kind === 'move') {
-        handlers?.onPointerMove?.(event as never)
+        handlers?.onPointerMove?.(event)
       } else if (kind === 'cancel') {
-        handlers?.onPointerCancel?.(event as never)
+        handlers?.onPointerCancel?.(event)
       } else {
-        handlers?.onPointerUp?.(event as never)
+        handlers?.onPointerUp?.(event)
       }
     })
   }

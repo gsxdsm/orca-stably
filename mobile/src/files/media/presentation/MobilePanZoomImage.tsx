@@ -1,5 +1,8 @@
 import { useState, type SyntheticEvent } from 'react'
-import type { PanZoomInsets, PanZoomSize } from '../../../../../src/shared/document-preview/pan-zoom-view'
+import type {
+  PanZoomInsets,
+  PanZoomSize
+} from '../../../../../src/shared/document-preview/pan-zoom-view'
 import { useMobilePanZoom, type MobilePanZoomDismiss } from './use-mobile-pan-zoom'
 
 type Props = {
