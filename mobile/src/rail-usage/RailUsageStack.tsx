@@ -116,7 +116,6 @@ export function RailUsageStack({
     count: standalone ? 0 : usages.length,
     room,
     ring: DUO_STATUS_RING_DIAMETER,
-    minRing: DUO_STATUS_RING_DIAMETER * 0.75,
     overhang: RING_LABEL_OVERHANG,
     gap: COLUMN_GAP,
     minGap: MIN_RING_GAP,
