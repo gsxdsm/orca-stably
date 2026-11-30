@@ -15,6 +15,7 @@ const base = {
   paddingBottom: 16,
   itemsSlack: 3,
   hasItems: true,
+  hasJumpButtons: true,
   overflowHeight: 24,
   tightenTop: true
 }
@@ -44,7 +45,7 @@ describe('railRingStackFit', () => {
         })!
         const room =
           Math.min(band.bottom, windowHeight - strip.bottom) - Math.max(band.top, strip.top)
-        const fit = railRingStackFit({ ...base, room })
+        const fit = railRingStackFit({ ...base, room, hasJumpButtons: visibleJumpButtons > 0 })
         expect(fit.visibleCount).toBe(5)
         expect(fit.showItems).toBe(true)
         expect(fit.showOverflow).toBe(false)
@@ -59,6 +60,27 @@ describe('railRingStackFit', () => {
       expect(diameters[2]).toBeGreaterThanOrEqual(31)
     }
   )
+
+  it('keeps the rings full size without arrows when a short chat band needs tighter gaps', () => {
+    const fit = railRingStackFit({ ...base, room: 320, hasJumpButtons: false })
+    expect(fit).toMatchObject({
+      diameter: 41,
+      visibleCount: 5,
+      showItems: true,
+      showOverflow: false
+    })
+    expect(fit.paddingTop + 274 + 5 * fit.clearGap).toBeLessThanOrEqual(320)
+  })
+
+  it('uses overflow at full size when a short no-arrow band cannot fit all providers', () => {
+    const fit = railRingStackFit({ ...base, room: 295, hasJumpButtons: false })
+    expect(fit).toMatchObject({
+      diameter: 41,
+      visibleCount: 4,
+      showItems: true,
+      showOverflow: true
+    })
+  })
 
   it('keeps the status column clearance and fits on either side of a provider overflow boundary', () => {
     const fit = railRingStackFit({ ...base, count: 7, room: 262, tightenTop: false })

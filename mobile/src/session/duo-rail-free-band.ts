@@ -10,7 +10,14 @@ let shown: BridgeSideStripFree | null = null
 const listeners = new Set<() => void>()
 
 function same(a: BridgeSideStripFree | null, b: BridgeSideStripFree | null): boolean {
-  return a === b || (a !== null && b !== null && a.top === b.top && a.bottom === b.bottom)
+  return (
+    a === b ||
+    (a !== null &&
+      b !== null &&
+      a.top === b.top &&
+      a.bottom === b.bottom &&
+      a.hasJumpButtons === b.hasJumpButtons)
+  )
 }
 
 function refresh(): void {

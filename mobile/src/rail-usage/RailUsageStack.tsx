@@ -140,6 +140,7 @@ export function RailUsageStack({
     paddingBottom: COLUMN_PADDING_BOTTOM,
     itemsSlack: DUO_ITEMS_VISUAL_SLACK,
     hasItems: bots !== null,
+    hasJumpButtons: band?.hasJumpButtons ?? false,
     overflowHeight: DUO_USAGE_OVERFLOW_HEIGHT,
     tightenTop: !atStripTop
   })

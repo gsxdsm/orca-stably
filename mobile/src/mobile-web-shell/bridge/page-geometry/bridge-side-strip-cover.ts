@@ -17,6 +17,10 @@ const coordinate = z.number().finite().min(0).max(BRIDGE_MAX_SAFE_AREA_INSET)
  * The span of the strip a covering page leaves empty, from `top` to `bottom` in page points, such as
  * a collapsed chat's column between its back button and jump arrows. The shell may draw there.
  */
-export const BridgeSideStripFreeSchema = z.object({ top: coordinate, bottom: coordinate })
+export const BridgeSideStripFreeSchema = z.object({
+  top: coordinate,
+  bottom: coordinate,
+  hasJumpButtons: z.boolean().optional()
+})
 
 export type BridgeSideStripFree = z.infer<typeof BridgeSideStripFreeSchema>

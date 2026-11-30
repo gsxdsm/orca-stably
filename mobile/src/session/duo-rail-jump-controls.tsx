@@ -97,7 +97,7 @@ function useRailFrames(
       : 0
   // Without the status occlusions (a folded Duo that reports no fold division) the page draws no
   // rail Back or arrows, so it frees everything above the composer; the shell places the top itself.
-  const band =
+  const span =
     chatVisible && !expanded && !(keyboardInset > 0) && composerTop !== null
       ? strip !== null
         ? duoRailFreeBand({
@@ -113,10 +113,11 @@ function useRailFrames(
           ? { top: 0, bottom: composerTop - spacing.sm }
           : null
       : null
+  const hasJumpButtons = visibleJumpButtons > 0
   const [owner] = useState(() => Symbol('duo-rail-free-band'))
   useEffect(() => {
-    publishDuoRailFreeBand(owner, band)
-  }, [owner, band?.top, band?.bottom])
+    publishDuoRailFreeBand(owner, span ? { ...span, hasJumpButtons } : null)
+  }, [owner, span?.top, span?.bottom, hasJumpButtons])
   useEffect(() => () => releaseDuoRailFreeBand(owner), [owner])
   // Focus, not mount: the host stack keeps this chat mounted under any chat pushed over it.
   useFocusEffect(

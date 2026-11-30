@@ -1,7 +1,7 @@
-import { useEffect, useState, useCallback } from 'react'
+import { useEffect } from 'react'
 import { Alert, Linking, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { useFocusEffect, useNavigation, useNavigationContainerRef, useRouter } from 'expo-router'
+import { useNavigation, useNavigationContainerRef, useRouter } from 'expo-router'
 import { OrcaMobileWebShellView } from '../../modules/orca-mobile-web-shell/src/index'
 import { parseMobileWebShellLoadState } from '../../modules/orca-mobile-web-shell/src/load-state'
 import { HostRouteNoticeBanner } from '../components/host-connection/HostRouteNoticeBanner'
@@ -19,10 +19,8 @@ import { cancelledShellNavigationTarget } from './routing/cancelled-navigation-t
 import { playPageHaptic } from './native-capabilities/page-haptics'
 import { useMobileWebShellBridge } from './page-document/use-mobile-web-shell-bridge'
 import type { MobileWebShellRuntime } from './session/mobile-web-shell-runtime'
+import { useShellSideStrip } from './page-geometry/use-shell-side-strip'
 import { useKeyboardOcclusion } from '../platform/keyboard/keyboard-occlusion'
-import { useSideRailStrip } from '../layout/side-rail'
-import { useClaimSideRelease } from '../layout/released-side-inset'
-import { BRIDGE_TERMINAL_KEY_RAIL_GRANT } from './bridge/native-capabilities/bridge-terminal-key'
 import { useNativeDeviceVerbs } from '../platform/use-native-device-verbs'
 import { useNativeHostFileVerbs } from '../platform/host-file-handoff/use-native-host-file-verbs'
 import { useNativeImageActions } from '../platform/image-actions/native-image-actions'
@@ -34,7 +32,6 @@ import { useShellPageBack } from './routing/use-shell-page-back'
 import { useShellStackPop } from './routing/use-shell-stack-pop'
 import { usePageLocationOnFold } from './page-geometry/page-location-on-fold'
 import { usePageOpenTarget } from './routing/page-open-target'
-import { useDocumentReportEpoch } from './session/use-shell-document-facts'
 import { useMobileWebShellSession } from './session/use-mobile-web-shell-session'
 import { useShellPageStorageRefresh } from './page-storage/use-shell-page-storage-refresh'
 import { useDuoChatWidthPublish } from './use-duo-chat-width-publish'
@@ -60,11 +57,7 @@ import {
 } from './page-geometry/page-safe-area-insets'
 import { usePageFoldDivision, usePublishedFoldDivision } from './page-geometry/page-fold-division'
 import { usePublishedShellKeyRail, useShellKeyRail } from './terminal-controls/use-shell-key-rail'
-import { useShellUsageRail } from '../rail-usage/use-shell-usage-rail'
 import { TabletUsageRail, useTabletUsageRail } from '../rail-usage/TabletUsageRail'
-import { pageSideStripRoom } from '../rail-usage/side-strip-holder'
-import { useRailRingsDuringChats } from '../rail-usage/rail-rings-during-chats-preference'
-import type { BridgeSideStripFree } from './bridge/page-geometry/bridge-side-strip-cover'
 import { hostProfileUnreadableLine, pageFaultLine } from './diagnostics/shell-lifecycle-log'
 import { useShellRouteNotice } from './presentation/use-shell-route-notice'
 import { mobileWebShellScreenStylesSheet } from './presentation/mobile-web-shell-screen-styles'
@@ -150,60 +143,16 @@ export function MobileWebShellScreen({
     topCovered: noticeShown
   })
   const keyRail = useShellKeyRail({ sessionId: readySessionId, overlay, routeGrants })
-  // The session page lays its chat across the status column, so this screen gives up its padding while focused.
-  const [shellFocused, setShellFocused] = useState(false)
-  useFocusEffect(
-    useCallback(() => {
-      setShellFocused(true)
-      return () => setShellFocused(false)
-    }, [])
-  )
-  const strip = useSideRailStrip()
   const tabletRail = useTabletUsageRail(hostId, pageFold.onShellLayout, !overlay)
-  useClaimSideRelease(
-    shellFocused &&
-      strip !== null &&
-      !overlay &&
-      routeGrants.includes(BRIDGE_TERMINAL_KEY_RAIL_GRANT)
-  )
-  // What this document last reported about itself; a restarted document starts unknown.
-  const reportEpoch = useDocumentReportEpoch(documentLoaded)
-  const [pageLocation, setPageLocation] = useState<{
-    sessionId: string
-    epoch: number
-    href: string
-  } | null>(null)
-  const [pageCover, setPageCover] = useState<{
-    sessionId: string
-    epoch: number
-    covered: boolean
-    free: BridgeSideStripFree | null
-  } | null>(null)
-  const currentCover =
-    pageCover?.sessionId === readySessionId && pageCover.epoch === reportEpoch ? pageCover : null
-  const stripRoom = pageSideStripRoom({
-    ownsHostArea,
-    routeGrants,
-    covered: currentCover?.covered ?? null,
-    free: currentCover?.free ?? null,
-    location:
-      pageLocation?.sessionId === readySessionId && pageLocation.epoch === reportEpoch
-        ? pageLocation.href
-        : null,
-    keyRailClaimed: keyRail.keys.length > 0
-  })
-  // A chat that leaves part of the column empty shares it with the rings only when the user wants them there.
-  const ringsDuringChats = useRailRingsDuringChats()
-  useShellUsageRail(
+  const { recordRailPageLocation, reportSideStripCover } = useShellSideStrip({
+    documentLoaded,
     hostId,
-    shellFocused && !overlay && state.kind === 'ready'
-      ? stripRoom.kind === 'whole'
-        ? 'whole'
-        : stripRoom.kind === 'span' && ringsDuringChats
-          ? { top: stripRoom.top, bottom: stripRoom.bottom }
-          : null
-      : null
-  )
+    keyRailClaimed: keyRail.keys.length > 0,
+    overlay,
+    ownsHostArea,
+    readySessionId,
+    routeGrants
+  })
   const {
     snapshot,
     unreadable,
@@ -333,20 +282,14 @@ export function MobileWebShellScreen({
     // A caller that tracks the location takes it; pages from #34484 desktops report it only for a fold to reopen.
     onPageLocation: (href) => {
       openTarget.recordLocation(href)
-      if (readySessionId !== null) {
-        setPageLocation({ sessionId: readySessionId, epoch: reportEpoch, href })
-      }
+      recordRailPageLocation(href)
       return onPageLocation === undefined
         ? holdPageLocation(href, ownsHostArea)
         : onPageLocation(href)
     },
     // A newer build swaps in only on a resume where the page has nothing to lose (no draft, upload or open sheet).
     onPageSwapSafe: reportSwapSafe,
-    onSideStripCover: (covered, free) => {
-      if (readySessionId !== null) {
-        setPageCover({ sessionId: readySessionId, epoch: reportEpoch, covered, free })
-      }
-    },
+    onSideStripCover: reportSideStripCover,
     onTerminalKeyRailClaim: keyRail.reportClaim,
     onRouteParamClear: openTarget.onRouteParamClear,
     onRouteRefused: (issue) => {

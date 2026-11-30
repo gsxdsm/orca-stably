@@ -31,7 +31,7 @@ export function pageSideStripRoom(view: SideStripPageView): SideStripRoom {
   }
   // A page that names an empty span shows a chat, not a terminal.
   if (view.covered === true && view.free !== null) {
-    return { kind: 'span', top: view.free.top, bottom: view.free.bottom }
+    return { kind: 'span', ...view.free }
   }
   // A session route keeps the strip for its terminal key rail even while no terminal is up.
   if (!view.ownsHostArea && view.routeGrants.includes(BRIDGE_TERMINAL_KEY_RAIL_GRANT)) {

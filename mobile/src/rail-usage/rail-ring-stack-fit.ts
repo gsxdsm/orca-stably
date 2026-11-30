@@ -20,6 +20,7 @@ export function railRingStackFit({
   paddingBottom,
   itemsSlack,
   hasItems,
+  hasJumpButtons,
   overflowHeight,
   tightenTop
 }: {
@@ -34,10 +35,12 @@ export function railRingStackFit({
   paddingBottom: number
   itemsSlack: number
   hasItems: boolean
+  hasJumpButtons: boolean
   overflowHeight: number
   tightenTop: boolean
 }): RailRingStackFit {
-  const minScale = minRing / ring
+  const minimum = hasJumpButtons ? minRing : ring
+  const minScale = minimum / ring
   const ringUnit = ring + overhang
   const itemsUnit = ring + itemsSlack
   const units = count * ringUnit + (hasItems ? itemsUnit : 0)
@@ -67,7 +70,7 @@ export function railRingStackFit({
       (available - units * minScale) / Math.max(1, gapCount)
     )
     return {
-      diameter: minRing,
+      diameter: minimum,
       paddingTop: top,
       clearGap,
       visibleCount: count,
@@ -84,7 +87,7 @@ export function railRingStackFit({
     ? Math.max(0, Math.min(count - 1, Math.floor(withItems / (ringUnit * minScale + minGap))))
     : 0
   return {
-    diameter: minRing,
+    diameter: minimum,
     paddingTop: top,
     clearGap: minGap,
     visibleCount,

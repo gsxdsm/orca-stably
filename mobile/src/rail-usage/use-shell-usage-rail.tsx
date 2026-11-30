@@ -17,6 +17,7 @@ export function useShellUsageRail(
   hostId: string,
   room: 'whole' | BridgeSideStripFree | null
 ): void {
+  const hasJumpButtons = room !== null && room !== 'whole' && room.hasJumpButtons === true
   const hasStrip = useSideRailStrip() !== null
   const top = room === null || room === 'whole' ? null : room.top
   const bottom = room === null || room === 'whole' ? null : room.bottom
@@ -37,9 +38,9 @@ export function useShellUsageRail(
     return top === null || bottom === null ? (
       stack
     ) : (
-      <RailUsageSpan span={{ top, bottom }}>{stack}</RailUsageSpan>
+      <RailUsageSpan span={{ top, bottom, hasJumpButtons }}>{stack}</RailUsageSpan>
     )
-  }, [shown, hostId, top, bottom, bots, itemsControl])
+  }, [shown, hostId, top, bottom, hasJumpButtons, bots, itemsControl])
   const sheet = useMemo(
     () =>
       bots ? <RailBotItemsSheet visible={itemsOpen} onClose={closeItems} bots={bots} /> : null,
