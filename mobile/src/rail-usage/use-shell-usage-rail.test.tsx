@@ -1,0 +1,116 @@
+import { useState } from 'react'
+import { act, create, type ReactTestRenderer } from 'react-test-renderer'
+import { expect, it, vi } from 'vitest'
+import { makeTestBotItem } from '../../../src/shared/bots/bot-item.test-fixture'
+import { SideRailProvider } from '../layout/side-rail'
+import type { BridgeSideStripFree } from '../mobile-web-shell/bridge/page-geometry/bridge-side-strip-cover'
+import { useShellUsageRail } from './use-shell-usage-rail'
+
+const { rail } = vi.hoisted(() => ({ rail: { keyboard: 0 } }))
+vi.mock('../theme/use-mobile-color-scheme', () => ({ useMobileColors: () => ({}) }))
+vi.mock('../theme/themed-styles', () => ({
+  themedStyleSheet: () => ({}),
+  useThemedStyles: () => ({})
+}))
+vi.mock('react-native', () => ({
+  ScrollView: 'ScrollView',
+  View: 'View',
+  StyleSheet: { create: (styles: unknown) => styles },
+  useWindowDimensions: () => ({ width: 466, height: 680 })
+}))
+vi.mock('react-native-safe-area-context', () => ({
+  useSafeAreaInsets: () => ({ top: 0, left: 0, right: 84, bottom: 0 })
+}))
+vi.mock('../platform/keyboard/keyboard-occlusion', () => ({
+  useKeyboardOcclusion: () => rail.keyboard
+}))
+vi.mock('../layout/reserved-regions', () => ({
+  useReservedRegions: () => ({
+    occlusions: [{ x: 382, y: 0, width: 84, height: 150 }],
+    hasFoldDivision: false
+  })
+}))
+vi.mock('expo-router', () => ({ useFocusEffect: () => {} }))
+vi.mock('../transport/connection/host-client-hooks', () => ({
+  useHostClient: () => ({ client: null })
+}))
+vi.mock('../composer-usage/accounts-snapshot-store', () => ({ useAccountsSnapshot: () => null }))
+vi.mock('../composer-usage/use-reset-countdown-now', () => ({ useResetCountdownNow: () => 0 }))
+vi.mock('../composer-usage/ComposerUsageSheet', () => ({ ComposerUsageSheet: () => null }))
+vi.mock('../components/bottom-drawer/bottom-drawer-modal-host', () => ({
+  BottomDrawerModalHost: ({ children }: React.PropsWithChildren) => children
+}))
+vi.mock('../components/list/MobileEdgeFade', () => ({ MobileEdgeFade: () => null }))
+vi.mock('./RailUsageRing', () => ({ RailUsageRing: () => null }))
+vi.mock('./rail-usage-model', () => ({
+  listRailUsage: () => [{ provider: 'codex', windows: [] }],
+  railRingCenter: () => 42
+}))
+vi.mock('./use-host-rail-bots', () => ({
+  useHostRailBotsSource: (hostId: string | null) => hostId && { needsYou: 1 }
+}))
+vi.mock('./RailItemsButton', () => ({
+  RailItemsButton: ({ onPress }: { onPress: () => void }) => (
+    <button onClick={onPress}>Items</button>
+  )
+}))
+
+const item = makeTestBotItem(211, {
+  status: 'needs_you',
+  version: 7,
+  question: {
+    eventId: 'e6',
+    text: 'Can you sign in to the test account?',
+    gist: 'Test account sign-in',
+    decisions: [{ question: 'Can you sign in to the test account?', replies: [] }]
+  }
+})
+
+vi.mock('./RailBotItemsSheet', () => ({
+  RailBotItemsSheet: function Sheet({ visible, bots }: { visible: boolean; bots: unknown }) {
+    const [detail, setDetail] = useState(false)
+    if (!visible || !bots) {
+      return null
+    }
+    return detail ? (
+      <input aria-label={item.question?.text} autoFocus />
+    ) : (
+      <button onClick={() => setDetail(true)}>{item.number}</button>
+    )
+  }
+}))
+
+function Screen({ room }: { room: BridgeSideStripFree | null }) {
+  useShellUsageRail('host', room)
+  return null
+}
+
+function view(room: BridgeSideStripFree | null) {
+  return (
+    <SideRailProvider>
+      <Screen room={room} />
+    </SideRailProvider>
+  )
+}
+
+it('keeps the open item when its free-text keyboard covers the chat rail', () => {
+  let tree!: ReactTestRenderer
+  act(() => {
+    tree = create(view({ top: 200, bottom: 340 }))
+  })
+  act(() => tree.root.findByType('button').props.onClick())
+  act(() => tree.root.findAllByType('button')[1]!.props.onClick())
+  act(() => {
+    rail.keyboard = 440
+    tree.update(view({ top: 200, bottom: 340 }))
+  })
+  expect(tree.root.findAllByType('button')).toHaveLength(0)
+  expect(tree.root.findByType('input').props['aria-label']).toBe(
+    'Can you sign in to the test account?'
+  )
+  act(() => tree.update(view(null)))
+  expect(tree.root.findByType('input').props['aria-label']).toBe(
+    'Can you sign in to the test account?'
+  )
+  act(() => tree.unmount())
+})

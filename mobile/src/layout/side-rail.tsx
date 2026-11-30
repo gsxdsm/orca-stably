@@ -21,7 +21,7 @@ import {
 /** One screen's claim on the strip; each screen holds its own. */
 type SideRailOwner = symbol
 
-type RailContent = { owner: SideRailOwner; node: ReactNode }
+type RailContent = { owner: SideRailOwner; node: ReactNode; overlay: ReactNode }
 
 function createRailStore() {
   let content: RailContent | null = null
@@ -39,8 +39,8 @@ function createRailStore() {
         listeners.delete(listener)
       }
     },
-    show: (owner: SideRailOwner, node: ReactNode) => {
-      content = { owner, node }
+    show: (owner: SideRailOwner, node: ReactNode, overlay: ReactNode) => {
+      content = { owner, node, overlay }
       notify()
     },
     // Only the screen that showed it takes it down, so a screen leaving never hides its successor's.
@@ -102,19 +102,24 @@ function SideRailOutlet() {
     () => context?.store.read() ?? null
   )
   const strip = context?.strip
-  if (!strip || !content) {
+  if (!content) {
     return null
   }
   return (
-    <View
-      style={[
-        styles.outlet,
-        { width: strip.width, top: strip.top, bottom: strip.bottom },
-        strip.side === 'right' ? { right: 0 } : { left: 0 }
-      ]}
-    >
-      {content.node}
-    </View>
+    <>
+      {strip && content.node !== null ? (
+        <View
+          style={[
+            styles.outlet,
+            { width: strip.width, top: strip.top, bottom: strip.bottom },
+            strip.side === 'right' ? { right: 0 } : { left: 0 }
+          ]}
+        >
+          {content.node}
+        </View>
+      ) : null}
+      {content.overlay}
+    </>
   )
 }
 
@@ -127,18 +132,18 @@ export function useSideRailDirectionPadAvailable(): boolean {
   return useContext(SideRailContext)?.directionPadAvailable ?? false
 }
 
-/** Draws `node` in the side strip while this screen is mounted; null draws nothing. */
-export function useSideRailContent(node: ReactNode | null): void {
-  // The store outlives strip changes, which replace the context value; re-registering on them would flash the rail.
+/** The overlay stays mounted when the strip is covered by the keyboard. */
+export function useSideRailContent(node: ReactNode | null, overlay: ReactNode = null): void {
   const store = useContext(SideRailContext)?.store
   const [owner] = useState(() => Symbol('side-rail-owner'))
+  useEffect(() => () => store?.hide(owner), [store, owner])
   useEffect(() => {
-    if (!store || node === null) {
-      return
+    if (node === null && overlay === null) {
+      store?.hide(owner)
+    } else {
+      store?.show(owner, node, overlay)
     }
-    store.show(owner, node)
-    return () => store.hide(owner)
-  }, [store, owner, node])
+  }, [store, owner, node, overlay])
 }
 
 const styles = StyleSheet.create({

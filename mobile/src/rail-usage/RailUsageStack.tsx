@@ -22,7 +22,6 @@ import type { SideRailStrip } from '../layout/side-rail-strip'
 import { RailBotItemsSheet } from './RailBotItemsSheet'
 import { RailItemsButton } from './RailItemsButton'
 import type { RailBotsSource } from './rail-bot-targets'
-import { useHostRailBotsSource } from './use-host-rail-bots'
 import { listRailUsage, railRingCenter } from './rail-usage-model'
 import { RailUsageRing } from './RailUsageRing'
 import { RailBandAtStripTopContext } from './RailUsageSpan'
@@ -49,12 +48,21 @@ const FOCUS_ROW_MARGIN = 13
 /** The rings in a rail of their own (a tablet's), sized for its larger screen. */
 export const STANDALONE_RING_DIAMETER = 60
 
+type RailItemsControl = { visible: boolean; show: () => void }
+
 /** The host's usage rings and Items button for the Duo side rail; empty until it reports a provider. */
-export function HostRailUsageStack({ hostId }: { hostId: string }): React.JSX.Element | null {
+export function HostRailUsageStack({
+  hostId,
+  bots,
+  itemsControl
+}: {
+  hostId: string
+  bots: RailBotsSource | null
+  itemsControl: RailItemsControl
+}): React.JSX.Element | null {
   const { client } = useHostClient(hostId)
   const snapshot = useAccountsSnapshot(client)
-  const bots = useHostRailBotsSource(hostId)
-  return <RailUsageStack snapshot={snapshot} bots={bots} />
+  return <RailUsageStack snapshot={snapshot} bots={bots} itemsControl={itemsControl} />
 }
 
 /** The rings' axis: the status glyph's, so each ring sits under it. */
@@ -83,10 +91,12 @@ function useStatusColumnLift(atStripTop: boolean): number {
 
 /** A scrolling column of usage rings with an optional Items button above them; tapping a ring opens the usage sheet. */
 export function RailUsageStack({
+  itemsControl,
   snapshot,
   bots = null,
   standalone = false
 }: {
+  itemsControl?: RailItemsControl
   snapshot: AccountsSnapshot | null
   /** Bots reachable from the Items button above the rings; omit to show rings only. */
   bots?: RailBotsSource | null
@@ -153,8 +163,8 @@ export function RailUsageStack({
             <RailItemsButton
               size={standalone ? DUO_RAIL_CONTROL_SIZE : DUO_STATUS_RING_DIAMETER}
               needsYou={bots.needsYou}
-              active={itemsOpen}
-              onPress={() => setItemsOpen(true)}
+              active={itemsControl?.visible ?? itemsOpen}
+              onPress={itemsControl?.show ?? (() => setItemsOpen(true))}
             />
           </View>
         ) : null}
@@ -204,7 +214,11 @@ export function RailUsageStack({
         />
       </BottomDrawerModalHost>
       {bots ? (
-        <RailBotItemsSheet visible={itemsOpen} onClose={() => setItemsOpen(false)} bots={bots} />
+        <RailBotItemsSheet
+          visible={itemsOpen}
+          onClose={() => setItemsOpen(false)}
+          bots={itemsControl ? null : bots}
+        />
       ) : null}
     </>
   )

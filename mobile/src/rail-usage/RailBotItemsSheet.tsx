@@ -43,8 +43,21 @@ import { useRailBotItems } from './use-rail-bot-items'
 
 type SheetPage = 'filter' | `item:${string}`
 
+type RailBotItemsSheetProps = {
+  visible: boolean
+  onClose: () => void
+  bots: RailBotsSource | null
+}
+
 /** Combined bots Items drawer opened from the side rail: works from Home, any host screen, or a chat. */
 export function RailBotItemsSheet({
+  bots,
+  ...props
+}: RailBotItemsSheetProps): React.JSX.Element | null {
+  return bots ? <RailBotItemsDrawer {...props} bots={bots} /> : null
+}
+
+function RailBotItemsDrawer({
   visible,
   onClose,
   bots
