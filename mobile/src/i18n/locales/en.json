@@ -8510,7 +8510,8 @@
     },
     "sheet": {
       "title": "{{provider}} usage",
-      "description": "Pace compares what you have used with an even burn across each window."
+      "description": "Pace compares what you have used with an even burn across each window.",
+      "moreProviders": "Show more usage providers"
     },
     "window": {
       "sessionTitle": "{{length}} session",
