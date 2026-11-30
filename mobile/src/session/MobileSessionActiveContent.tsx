@@ -1,4 +1,3 @@
-/* eslint-disable max-lines -- Why: the active-content switch keeps every surface's props wiring in one place. */
 import { MobileSessionBotIdentity } from './native-chat/MobileSessionBotIdentity'
 import { MobileBotCardHostProvider } from './native-chat/transcript/bot-cards/MobileBotCardHostProvider'
 import { nativeChatTerminalRunner } from './native-chat/native-chat-terminal-runner'
@@ -38,12 +37,11 @@ import { useOpenHostAccounts } from '../accounts/use-open-mobile-accounts'
 import { useChatAccountSignIn } from '../accounts/sign-in/use-chat-account-sign-in'
 import { useHostProfile } from '../host-catalog/use-host-profile'
 import { useHostDisplay } from '../host-descriptors/use-host-display'
-import { FileReader } from '../files/session-documents/MobileSessionFileReader'
+import { MobileSessionFileTab } from './MobileSessionFileTab'
 import { MobileSessionContentState } from './MobileSessionContentState'
 import { MobileStateView } from '../components/feedback/MobileStateView'
 import { MarkdownReader } from '../files/session-documents/MobileSessionMarkdownReader'
 import { markdownTabDraftKey } from '../drafts/document-edit-draft-rows'
-import { workspaceDraftRowKey } from '../drafts/durable-draft-rows'
 import { loadMarkdownPreviewImage } from '../files/markdown/mobile-markdown-image-source'
 
 export function MobileSessionActiveContent(props: {
@@ -76,8 +74,6 @@ export function MobileSessionActiveContent(props: {
     terminalSplitActive,
     visibleTerminalHandles,
     notifyTerminalPaneFrame,
-    diffComments,
-    diffCommentBusy,
     createError,
     dictationMode,
     dictationEnabled,
@@ -97,11 +93,6 @@ export function MobileSessionActiveContent(props: {
     handleDictationPressIn,
     handleDictationPressOut,
     readMarkdownTab,
-    addDiffCommentForFile,
-    deleteDiffCommentForFile,
-    copyDiffCommentsToClipboard,
-    sendDiffCommentsToAgent,
-    sendingDiffCommentIds,
     updateMarkdownLocalContent,
     copyMarkdownText,
     discardMarkdownLocalContent,
@@ -179,9 +170,6 @@ export function MobileSessionActiveContent(props: {
     activeBrowserTab ||
     activePendingTerminalTab
   )
-  // Review notes are for working-tree diffs only.
-  const fileTabTakesNotes =
-    activeFileTab?.diffSource === 'staged' || activeFileTab?.diffSource === 'unstaged'
   const toast = renderAnimatedToast(toastMessage, toastAnimatedStyle)
   const content =
     showLoadingState || showEmptyState || showOfflineState ? (
@@ -219,35 +207,10 @@ export function MobileSessionActiveContent(props: {
       </View>
     ) : activeFileTab ? (
       <View style={styles.markdownFrame}>
-        <FileReader
-          documentId={JSON.stringify([hostId, executionHost, worktreeId, activeFileTab.id])}
-          client={client}
-          doc={controller.fileDocs.get(activeFileTab.id)}
-          title={activeFileTab.title || t('session.activeContent.fileTitle', 'File')}
-          relativePath={activeFileTab.relativePath}
-          language={activeFileTab.language}
-          noteDraftKey={
-            fileTabTakesNotes
-              ? workspaceDraftRowKey(
-                  'fileNote',
-                  { hostId, executionHost, worktreeId },
-                  activeFileTab.relativePath
-                )
-              : undefined
-          }
-          diffCommentActions={
-            fileTabTakesNotes
-              ? {
-                  comments: diffComments,
-                  sendingCommentIds: sendingDiffCommentIds,
-                  busy: diffCommentBusy,
-                  onAdd: addDiffCommentForFile,
-                  onDelete: deleteDiffCommentForFile,
-                  onCopyAll: copyDiffCommentsToClipboard,
-                  onSendAll: sendDiffCommentsToAgent
-                }
-              : undefined
-          }
+        <MobileSessionFileTab
+          controller={controller}
+          tab={activeFileTab}
+          executionHost={executionHost}
         />
         {toast}
       </View>

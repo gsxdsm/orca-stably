@@ -10,8 +10,8 @@ import {
   NATIVE_CHAT_FAB_SIZE,
   stylesSheet
 } from '../mobile-native-chat-view-styles'
-import { MobileEdgeFade } from '../../../components/list/MobileEdgeFade'
 import { useMobileTranslation } from '../../../i18n/use-mobile-translation'
+import { MobileEdgeFade } from '../../../components/list/MobileEdgeFade'
 import { useThemedStyles } from '../../../theme/themed-styles'
 import type { DuoRailControlFrame, DuoRailJumpFrames } from '../../../layout/duo-status-row'
 
@@ -102,6 +102,7 @@ function ChatJumpButton({
             frame ? { width: frame.size, height: frame.size } : null,
             pressed && { opacity: feedback.pressedOpacity }
           ]}
+          hitSlop={frame ? undefined : 3}
           onPress={onPress}
         >
           {/* The glyph is not the control. A page click on the path never reaches onPress. */}
@@ -177,8 +178,7 @@ export function MobileNativeChatFloatingControls({
   return (
     <>
       {/* Rows fade into the canvas under the tabs and above the composer, not at a hard edge. */}
-      {canvasFades ? <MobileEdgeFade edge="top" color={colors.chatCanvas} /> : null}
-      {canvasFades ? <MobileEdgeFade edge="bottom" color={colors.chatCanvas} /> : null}
+      {canvasFades ? <MobileNativeChatCanvasFades /> : null}
       <View
         pointerEvents="box-none"
         style={rail ? StyleSheet.absoluteFill : styles.floatingControls}
@@ -204,6 +204,16 @@ export function MobileNativeChatFloatingControls({
           icon={<ArrowDown size={iconSize} color={colors.textPrimary} strokeWidth={iconStroke} />}
         />
       </View>
+    </>
+  )
+}
+
+export function MobileNativeChatCanvasFades() {
+  const colors = useMobileColors()
+  return (
+    <>
+      <MobileEdgeFade edge="top" color={colors.chatCanvas} />
+      <MobileEdgeFade edge="bottom" color={colors.chatCanvas} />
     </>
   )
 }

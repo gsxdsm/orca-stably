@@ -221,7 +221,7 @@ function MobileNativeChatNativeRowList({
       <NativeJumpContext.Provider value={jump}>
         <FlatList
           ref={flatRef}
-          // SAFETY: CellRendererProps is not exported to app code, and its focus event is not the DOM FocusEvent. The cell forwards style, layout, and focus.
+          // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: FlatList passes the native cell event and layout props its own cell forwards.
           CellRendererComponent={PreviousMessageCell as never}
           data={rows}
           keyExtractor={rowKeys.keyOf}

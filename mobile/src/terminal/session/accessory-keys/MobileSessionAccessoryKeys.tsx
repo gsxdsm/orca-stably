@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef, type ComponentProps } from 'react'
 import {
   View,
   Text,
@@ -6,9 +6,7 @@ import {
   Pressable,
   type GestureResponderEvent,
   type HostInstance,
-  type ScrollViewInstance,
-  type StyleProp,
-  type ViewStyle
+  type ScrollViewInstance
 } from 'react-native'
 import { ClipboardPaste, Delete, Ellipsis } from 'lucide-react-native'
 import { createTerminalLiveAccessoryInput } from '../../live-input/terminal-live-accessory-input'
@@ -31,6 +29,7 @@ import type { AgentSmartKey } from '../../../../../src/shared/terminal/input/age
 import type { TerminalAccessoryKey } from '../../key-input/terminal-accessory-keys'
 import { resolveMobileTerminalTabSmartKeys } from '../../../session/tabs/mobile-terminal-tab-agent'
 import { MobileSessionSmartKeys } from './MobileSessionSmartKeys'
+import { TerminalInputModeButton } from './TerminalInputModeButton'
 import { MobileSessionLatchKeys } from './MobileSessionLatchKeys'
 import { hasStickyModifier } from '../../key-input/terminal-sticky-modifiers'
 import {
@@ -200,10 +199,9 @@ export function MobileSessionAccessoryKeys({
     </Pressable>
   )
   if (variant === 'phoneBar') {
-    const { showDelete } = deleteFit
     // Press and disabled feedback go last, so no key's own look can hide them.
     const barKeyStyle =
-      (look: StyleProp<ViewStyle>, off = !canSend) =>
+      (look: ComponentProps<typeof View>['style'], off = !canSend) =>
       ({ pressed }: { pressed: boolean }) => [
         styles.key,
         styles.phoneBarKey,
@@ -259,7 +257,7 @@ export function MobileSessionAccessoryKeys({
           <ClipboardPaste size={20} color={colors.textPrimary} strokeWidth={2} />
         </Pressable>
         {PHONE_BAR_ARROWS.map(heldKey)}
-        {showDelete ? heldKey(BACKSPACE_KEY) : null}
+        {deleteFit.showDelete ? heldKey(BACKSPACE_KEY) : null}
         <Pressable style={barKeyStyle(styles.phoneBarWord)} {...builtInPressProps(ENTER_KEY)}>
           {/* At a large text size, the word shrinks to fit its key. */}
           <Text
@@ -301,7 +299,7 @@ export function MobileSessionAccessoryKeys({
           <MobileTerminalPhoneDockKeys
             controller={controller}
             height={dockHeight}
-            showDelete={!showDelete}
+            showDelete={!deleteFit.showDelete}
             smartKeys={latestSmartKeys}
             pressProps={builtInPressProps}
             preparePress={prepareBuiltInPress}
@@ -321,6 +319,7 @@ export function MobileSessionAccessoryKeys({
       style={[styles.keyRow, variant === 'sheet' && styles.sheetKeyRow]}
       {...touch.rowTouchHandlers}
     >
+      <TerminalInputModeButton controller={controller} />
       {/* Why: default tap handling makes the first key tap dismiss the keyboard and get swallowed (#5106). */}
       <ScrollView
         ref={scrollRef}

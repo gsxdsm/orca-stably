@@ -79,6 +79,13 @@ vi.mock('../terminal/session/accessory-keys/terminal-dock-styles', () => ({
   TERMINAL_KEY_FONT_SIZE: 13
 }))
 vi.mock('../components/composer-input/TextField', () => ({ TextField: 'TextField' }))
+vi.mock('../components/composer-input/MessageBox', () => ({ MessageBox: 'MessageBox' }))
+vi.mock('./native-chat/input/MobileNativeChatStopButton', () => ({
+  MobileNativeChatStopButton: 'StopButton'
+}))
+vi.mock('../terminal/session/accessory-keys/TerminalInputModeButton', () => ({
+  TerminalInputModeButton: 'ModeButton'
+}))
 vi.mock('../terminal/session/input-controls/MobileTerminalLiveInputStatus', () => ({
   MobileTerminalLiveInputStatus: 'LiveInputStatus'
 }))

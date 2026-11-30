@@ -1,4 +1,4 @@
-import { useCallback } from 'react'
+import { useCallback, useRef } from 'react'
 import { Keyboard } from 'react-native'
 import { translate } from '../../../i18n/mobile-i18n'
 import { triggerError } from '../../../platform/haptics/haptics'
@@ -24,6 +24,8 @@ import { useMobileSessionTabActionSheetOpener } from '../../../session/tabs/use-
 import type { MobileSessionTerminalWebviewModel } from '../use-mobile-session-terminal-webview'
 import type { TerminalLiveInputSender } from '../../live-input/terminal-live-input-sender'
 import { useOptionalHostProtocolGates } from '../../../components/host-connection/host-protocol-gates-context'
+
+const TAB_ACTION_SHEET_KEYBOARD_FALLBACK_MS = 450
 
 export function useMobileSessionTerminalSendActions(scope: MobileSessionTerminalWebviewModel) {
   const {
@@ -56,10 +58,14 @@ export function useMobileSessionTerminalSendActions(scope: MobileSessionTerminal
     handleLiveInputSubmit,
     canSend,
     scheduleDelayedAction,
-    showToast
+    showToast,
+    messageInputRef,
+    terminalDraft,
+    setTerminalDraft,
+    toggleTerminalMessageMode
   } = scope
-  const hostPlatform = useOptionalHostProtocolGates()?.hostPlatform
-  const TERMINAL_KEYBOARD_DISMISS_ACTION_SHEET_FALLBACK_MS = 450
+  const sendingMessageRef = useRef(false)
+  const { hostPlatform } = useOptionalHostProtocolGates() ?? {}
 
   const dismissSoftwareKeyboard = useCallback(() => {
     dismissTerminalKeyboard({
@@ -67,6 +73,7 @@ export function useMobileSessionTerminalSendActions(scope: MobileSessionTerminal
       dismissKeyboard: () => Keyboard.dismiss(),
       liveInput: liveInputRef.current
     })
+    messageInputRef.current?.blur()
   }, [])
   const dismissKeyboardAfterAgentSend = useAgentSendKeyboardDismissal(
     dismissSoftwareKeyboard,
@@ -99,6 +106,55 @@ export function useMobileSessionTerminalSendActions(scope: MobileSessionTerminal
     },
     handleLiveInputCompositionEnd
   )
+
+  // Message mode: the composed line plus Enter; a refused send keeps the text to retry.
+  async function handleSendTerminalMessage() {
+    const draft = terminalDraft ?? ''
+    if (!client || !activeHandle || !canSend || sendingMessageRef.current || !draft.trim()) {
+      return
+    }
+    sendingMessageRef.current = true
+    const sendOrigin = { tab: activeSessionTab, generation: getSendCompletionGeneration() }
+    try {
+      const response = await sendUserInput(
+        client,
+        buildTerminalSendParams({
+          terminal: activeHandle,
+          text: normalizeTerminalTextInput(draft),
+          enter: true,
+          deviceToken: deviceTokenRef.current
+        }),
+        TERMINAL_INPUT_SEND_OPTIONS
+      )
+      const accepted = terminalInputSend.interpret(response) === true
+      if (accepted) {
+        terminalRefs.current.get(activeHandle)?.scrollToBottom()
+        setTerminalDraft(activeHandle, (current) => (current === draft ? '' : current))
+      } else {
+        triggerError()
+      }
+      dismissKeyboardAfterAgentSend(sendOrigin, accepted)
+    } catch {
+      triggerError()
+    } finally {
+      sendingMessageRef.current = false
+    }
+  }
+
+  const toggleInputMode = useCallback(() => {
+    if (!activeHandle) {
+      return
+    }
+    const keepKeyboard =
+      currentSoftKeyboardHeight() > 0 ||
+      liveInputRef.current?.isFocused() === true ||
+      messageInputRef.current?.isFocused() === true
+    clearTerminalLiveInputFocusTimer(liveInputFocusTimerRef)
+    const message = toggleTerminalMessageMode(activeHandle)
+    if (keepKeyboard) {
+      return (message ? messageInputRef : liveInputRef).current?.focus()
+    }
+  }, [activeHandle, toggleTerminalMessageMode])
 
   async function handleAccessoryKey(
     input: ReturnType<typeof createTerminalLiveAccessoryInput>,
@@ -177,7 +233,7 @@ export function useMobileSessionTerminalSendActions(scope: MobileSessionTerminal
       if (origin !== 'pointer') {
         terminalRefs.current.get(handle)?.scrollToBottom()
       }
-      return sendTerminalOrderedInput(
+      const response = await sendTerminalOrderedInput(
         rpc,
         buildTerminalSendParams({
           terminal: handle,
@@ -187,12 +243,8 @@ export function useMobileSessionTerminalSendActions(scope: MobileSessionTerminal
         }),
         TERMINAL_INPUT_SEND_OPTIONS,
         enqueue
-      ).then(
-        (response) => {
-          return terminalInputSend.interpret(response) === true
-        },
-        () => false
-      )
+      ).catch(() => null)
+      return response !== null && terminalInputSend.interpret(response) === true
     },
     [hostPlatform, sendTerminalOrderedInput, showToast, terminalRefs]
   )
@@ -228,28 +280,30 @@ export function useMobileSessionTerminalSendActions(scope: MobileSessionTerminal
         openSessionTabActionSheet(tab)
       }
 
-      clearTerminalLiveInputFocusTimer(liveInputFocusTimerRef)
-
-      if (currentSoftKeyboardHeight() <= 0) {
-        liveInputRef.current?.blur()
-        Keyboard.dismiss()
+      if (currentSoftKeyboardHeight() > 0) {
+        sessionTabActionSheetKeyboardHideSubRef.current = Keyboard.addListener(
+          'keyboardDidHide',
+          openAfterDismiss
+        )
+        dismissSoftwareKeyboard()
+        scheduleDelayedAction(openAfterDismiss, TAB_ACTION_SHEET_KEYBOARD_FALLBACK_MS)
+      } else {
+        dismissSoftwareKeyboard()
         openAfterDismiss()
-        return
       }
-
-      sessionTabActionSheetKeyboardHideSubRef.current = Keyboard.addListener(
-        'keyboardDidHide',
-        openAfterDismiss
-      )
-      liveInputRef.current?.blur()
-      Keyboard.dismiss()
-      scheduleDelayedAction(openAfterDismiss, TERMINAL_KEYBOARD_DISMISS_ACTION_SHEET_FALLBACK_MS)
     },
-    [clearSessionTabActionSheetKeyboardListener, openSessionTabActionSheet, scheduleDelayedAction]
+    [
+      clearSessionTabActionSheetKeyboardListener,
+      dismissSoftwareKeyboard,
+      openSessionTabActionSheet,
+      scheduleDelayedAction
+    ]
   )
 
   return {
     handleAccessoryKey,
+    handleSendTerminalMessage,
+    toggleInputMode,
     sendLiveTerminalInput,
     clearSessionTabActionSheetKeyboardListener,
     openSessionTabActionSheet,

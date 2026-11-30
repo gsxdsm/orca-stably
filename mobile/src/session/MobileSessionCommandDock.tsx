@@ -7,6 +7,14 @@ import Animated, {
   withTiming
 } from 'react-native-reanimated'
 import { composerInputStylesSheet } from '../components/composer-input/composer-input-styles'
+import { tuiAgentDisplayName } from '../../../src/shared/agent-launch/catalog/tui-agent-display-names'
+import { MessageBox } from '../components/composer-input/MessageBox'
+import { MobileNativeChatStopButton } from './native-chat/input/MobileNativeChatStopButton'
+import {
+  isMobileTerminalTabRunningAgent,
+  resolveMobileTerminalTabOwnedAgentId
+} from './tabs/mobile-terminal-tab-agent'
+import { TerminalInputModeButton } from '../terminal/session/accessory-keys/TerminalInputModeButton'
 import { TextField } from '../components/composer-input/TextField'
 import { MobileTerminalLiveInputStatus } from '../terminal/session/input-controls/MobileTerminalLiveInputStatus'
 import {
@@ -33,7 +41,9 @@ import { usePhoneDockExpansion } from '../terminal/session/accessory-keys/use-ph
 // Native iOS reports the lift as the keyboard starts its 250 ms move; Android and the page (even on an iPhone) report it once it has landed.
 const IOS_KEYBOARD_MOTION_MS = 250
 
-// The key row above one live field: every letter typed goes straight to the terminal, shell or agent.
+const ESC = '\x1b'
+
+// The key row above the input: Keys types straight into the terminal, Message writes a line and sends it.
 export function MobileSessionCommandDock({
   controller,
   terminalHeight,
@@ -94,11 +104,68 @@ export function MobileSessionCommandDock({
     handleDictationPressOut,
     isAttaching,
     isAttachmentBusy,
-    attachImage
+    attachImage,
+    terminalMessageMode,
+    liveInputRef,
+    messageInputRef,
+    messageDictationText
   } = controller
+  useLayoutEffect(() => {
+    // Switching to a terminal in the other mode moves the keyboard to the field that is shown.
+    const hidden = terminalMessageMode ? liveInputRef : messageInputRef
+    if (hidden?.current?.isFocused()) {
+      const visible = terminalMessageMode ? messageInputRef : liveInputRef
+      visible?.current?.focus()
+    }
+  }, [liveInputRef, messageInputRef, terminalMessageMode])
   if (!sessionCommandDockShown(controller)) {
     return null
   }
+  const inputActions = (
+    <MobileTerminalInputActions
+      canSend={canSend}
+      dictation={dictation}
+      dictationMode={dictationMode}
+      dictationEnabled={dictationEnabled}
+      buttonStyle={inputStyles.controlButton}
+      dictationCancelRef={dictationCancelRef}
+      disabledButtonStyle={inputStyles.disabled}
+      onDictationToggle={handleDictationToggle}
+      onDictationPressIn={handleDictationPressIn}
+      onDictationPressOut={handleDictationPressOut}
+      onDictationCancel={cancelDictation}
+    />
+  )
+  const leading = (
+    <>
+      <MobileTerminalLeadingButton
+        canSend={canSend && !isAttachmentBusy}
+        isAttaching={isAttaching}
+        keyboardUp={keyboardLift > 0}
+        dictating={
+          dictation.isStarting ||
+          dictation.isRecording ||
+          dictation.isProcessing ||
+          live?.failureReason != null
+        }
+        buttonStyle={inputStyles.controlButton}
+        disabledButtonStyle={inputStyles.disabled}
+        onAttachImage={() => void attachImage('library')}
+        onAttachFile={() => void attachImage('files')}
+        onDismissKeyboard={controller.dismissSoftwareKeyboard}
+      />
+      {phoneBar && !rail.keysInRail ? (
+        <TerminalInputModeButton controller={controller} iconOnly />
+      ) : null}
+    </>
+  )
+  const shown = (visible: boolean) => ({
+    style: visible ? undefined : dockStyles.hiddenField,
+    pointerEvents: visible ? ('auto' as const) : ('none' as const),
+    'aria-hidden': !visible,
+    accessibilityElementsHidden: !visible,
+    importantForAccessibility: visible ? ('auto' as const) : ('no-hide-descendants' as const)
+  })
   return (
     <Animated.View
       // The open keys sit in the dock but take no room from the terminal above it, so opening them
@@ -129,61 +196,151 @@ export function MobileSessionCommandDock({
           onCollapseDock={expansion.collapse}
         />
       )}
-      <View ref={keepsKeyboard} style={dockStyles.inputBar}>
-        <MobileTerminalLeadingButton
-          canSend={canSend && !isAttachmentBusy}
-          isAttaching={isAttaching}
-          keyboardUp={keyboardLift > 0}
-          dictating={
-            dictation.isStarting ||
-            dictation.isRecording ||
-            dictation.isProcessing ||
-            live?.failureReason != null
-          }
-          buttonStyle={inputStyles.controlButton}
-          disabledButtonStyle={inputStyles.disabled}
-          onAttachImage={() => void attachImage('library')}
-          onAttachFile={() => void attachImage('files')}
-          onDismissKeyboard={controller.dismissSoftwareKeyboard}
-        />
-        <LiveInputField
-          controller={controller}
-          onFocus={expansion.cancelAwait}
-          trailing={
-            <MobileTerminalLiveInputStatus
-              dictation={dictation}
-              cancelRef={dictationCancelRef}
-              dictationMode={dictationMode}
-              heard={liveDictationText}
-              isAttaching={isAttaching}
+      <View ref={keepsKeyboard}>
+        <View {...shown(!terminalMessageMode)}>
+          <View style={dockStyles.inputBar}>
+            {terminalMessageMode ? null : leading}
+            <LiveInputField
+              controller={controller}
+              hidden={terminalMessageMode}
+              onFocus={expansion.cancelAwait}
+              trailing={
+                terminalMessageMode ? null : (
+                  <MobileTerminalLiveInputStatus
+                    dictation={dictation}
+                    cancelRef={dictationCancelRef}
+                    dictationMode={dictationMode}
+                    heard={liveDictationText}
+                    isAttaching={isAttaching}
+                  />
+                )
+              }
             />
-          }
-        />
-        <MobileTerminalInputActions
-          canSend={canSend}
-          dictation={dictation}
-          dictationMode={dictationMode}
-          dictationEnabled={dictationEnabled}
-          buttonStyle={inputStyles.controlButton}
-          dictationCancelRef={dictationCancelRef}
-          disabledButtonStyle={inputStyles.disabled}
-          onDictationToggle={handleDictationToggle}
-          onDictationPressIn={handleDictationPressIn}
-          onDictationPressOut={handleDictationPressOut}
-          onDictationCancel={cancelDictation}
-        />
+            {terminalMessageMode ? null : inputActions}
+          </View>
+        </View>
+        <View {...shown(terminalMessageMode)}>
+          <TerminalMessageField
+            controller={controller}
+            onFocus={expansion.cancelAwait}
+            actions={terminalMessageMode ? inputActions : null}
+            leading={terminalMessageMode ? leading : null}
+            status={
+              terminalMessageMode ? (
+                <MobileTerminalLiveInputStatus
+                  dictation={dictation}
+                  cancelRef={dictationCancelRef}
+                  dictationMode={dictationMode}
+                  heard={messageDictationText}
+                  isAttaching={isAttaching}
+                />
+              ) : null
+            }
+          />
+        </View>
       </View>
     </Animated.View>
+  )
+}
+
+// Message mode: a line written here goes to the terminal with Enter when Send is tapped.
+function TerminalMessageField({
+  controller,
+  onFocus,
+  actions,
+  leading,
+  status
+}: {
+  controller: MobileSessionController
+  onFocus: () => void
+  actions: ReactNode
+  leading: ReactNode
+  status: ReactNode
+}) {
+  const dockStyles = useThemedStyles(terminalDockStylesSheet)
+  const t = useMobileTranslation()
+  const {
+    activeHandle,
+    activeSessionTab,
+    canCompose,
+    canSend,
+    terminalMessageMode,
+    terminalDraft,
+    setTerminalDraft,
+    messageInputRef,
+    handleSendTerminalMessage,
+    handleAccessoryKey,
+    dockKeys
+  } = controller
+  const draft = terminalDraft ?? ''
+  const terminalTab = activeSessionTab?.type === 'terminal' ? activeSessionTab : null
+  const runsAgent = terminalTab !== null && isMobileTerminalTabRunningAgent(terminalTab)
+  const agentId =
+    terminalTab && runsAgent ? resolveMobileTerminalTabOwnedAgentId(terminalTab) : null
+  const agentName = agentId ? tuiAgentDisplayName(agentId) : null
+  const showStop =
+    runsAgent && terminalTab?.agentStatus?.state === 'working' && draft.trim().length === 0
+  return (
+    <MessageBox
+      inputRef={messageInputRef}
+      monospace={!runsAgent}
+      style={dockStyles.composer}
+      value={draft}
+      onFocus={onFocus}
+      onChangeText={(text) => {
+        if (!activeHandle) {
+          return
+        }
+        if (!dockKeys.interceptTypedCharacter(draft, text, messageInputRef)) {
+          setTerminalDraft(activeHandle, text)
+        }
+      }}
+      placeholder={
+        runsAgent
+          ? t('session.commandDock.messageAgentPlaceholder', 'Message {{agent}}', {
+              agent: agentName ?? t('session.commandDock.theAgent', 'the agent')
+            })
+          : t('session.commandDock.writeCommandPlaceholder', 'Write a command, then send')
+      }
+      autoCapitalize="none"
+      autoCorrect={false}
+      spellCheck={false}
+      smartInsertDelete={false}
+      // Why: not autofill content, but keyboard must stay default so non-Latin IMEs remain selectable.
+      autoComplete="off"
+      keyboardType="default"
+      // Composing is local, so an outage must not lock the field or drop typed text.
+      editable={canCompose}
+      tabIndex={terminalMessageMode ? 0 : -1}
+      leading={leading}
+      middle={<View style={dockStyles.composerStatus}>{status}</View>}
+      trailing={
+        <>
+          {actions}
+          {showStop ? (
+            <MobileNativeChatStopButton
+              held={false}
+              onStop={() => void handleAccessoryKey({ bytes: ESC })}
+            />
+          ) : null}
+        </>
+      }
+      onSend={showStop ? undefined : () => void handleSendTerminalMessage()}
+      canSend={canSend && draft.trim().length > 0}
+      sendAccessibilityLabel={t('session.commandDock.sendCommand', 'Send command')}
+    />
   )
 }
 
 // Only this field reads the typed text, so a keystroke re-renders it and not the dock or session.
 function LiveInputField({
   controller,
+  hidden,
   onFocus,
   trailing
 }: {
   controller: MobileSessionController
+  hidden: boolean
   onFocus: () => void
   trailing: ReactNode
 }) {
@@ -235,6 +392,7 @@ function LiveInputField({
       returnKeyType="default"
       blurOnSubmit={false}
       editable={canSend}
+      tabIndex={hidden ? -1 : 0}
       importantForAutofill="no"
     />
   )

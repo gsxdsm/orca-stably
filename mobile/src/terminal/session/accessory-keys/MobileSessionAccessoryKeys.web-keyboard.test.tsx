@@ -18,7 +18,9 @@ vi.mock('../../../i18n/use-mobile-translation', () => ({
 vi.mock('lucide-react-native', () => ({
   ClipboardPaste: () => null,
   Delete: () => null,
-  Ellipsis: () => null
+  Ellipsis: () => null,
+  Keyboard: () => null,
+  PenLine: () => null
 }))
 // Agent icons load images; Smart Rail stays off here.
 vi.mock('./MobileSessionSmartKeys', () => ({ MobileSessionSmartKeys: () => null }))

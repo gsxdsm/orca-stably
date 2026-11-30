@@ -95,7 +95,13 @@ export function MobileSessionSurface({ controller }: { controller: MobileSession
       ),
     [homeChatId, sessionTabs, activeSessionTabId, switchSessionTab, openNativeSession, worktreeId]
   )
-  const onRailBack = useSessionRailBack(controller.requestLeaveSession)
+  const onRailBack = useSessionRailBack(() => {
+    if (sidebarOpen && !sidebarDocked) {
+      closeSidebar()
+    } else {
+      controller.requestLeaveSession()
+    }
+  })
   return (
     <SessionListLongPressOverride action={controller.requestLeaveToSessionList}>
       <KeyboardDuoRailJumpHost chatVisible={controller.showNativeChat}>

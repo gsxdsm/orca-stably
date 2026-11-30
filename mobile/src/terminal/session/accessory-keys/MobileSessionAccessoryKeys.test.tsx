@@ -437,6 +437,7 @@ it('outlines More while a Ctrl held from the sheet waits for the next key', () =
 it('gives the sheet the rest of the key row, without its own ⋯, Paste or custom keys', () => {
   const root = render(fakeController().controller, 'sheet')
   expect(labels(root)).toEqual([
+    'Keys mode: typing goes straight to the terminal. Switch to Message mode',
     'Escape',
     'Tab',
     'Control',
@@ -452,6 +453,7 @@ it('gives the sheet the rest of the key row, without its own ⋯, Paste or custo
 it('keeps the scrolling row as it was for tablets', () => {
   const root = render(fakeController().controller, 'row')
   expect(labels(root)).toEqual([
+    'Keys mode: typing goes straight to the terminal. Switch to Message mode',
     'Escape',
     'Tab',
     'Control',

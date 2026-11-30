@@ -1136,7 +1136,8 @@
     },
     "downloadProgress": {
       "megabytes": "{{received}} of {{total}} MB"
-    }
+    },
+    "updateFailedCachedVersion": "Couldn't download the latest app from this host. Showing the last version that worked."
   },
   "navigation": {
     "hostStackScreens": {
@@ -2623,7 +2624,9 @@
       "latchLocked": "Locked",
       "latchWithState": "{{key}}, {{state}}",
       "showKeyboard": "Show keyboard",
-      "pasteFromClipboard": "Paste from clipboard"
+      "pasteFromClipboard": "Paste from clipboard",
+      "keysMode": "Keys",
+      "messageMode": "Message"
     },
     "activeContent": {
       "creatingTab": "Creating...",
@@ -2636,6 +2639,10 @@
     "commandDock": {
       "liveInputLabel": "Live terminal input",
       "liveInputHint": "Typed text is sent directly to the active terminal",
+      "sendCommand": "Send command",
+      "messageAgentPlaceholder": "Message {{agent}}",
+      "theAgent": "the agent",
+      "writeCommandPlaceholder": "Write a command, then send",
       "typeIntoTerminal": "Type into terminal"
     },
     "contentRow": {
