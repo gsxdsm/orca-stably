@@ -22,6 +22,7 @@ import type {
   CompactionUpdate,
   InitializeResponse,
   ModelInfo,
+  PromptResponse,
   SessionNotification,
   SessionUpdate,
   ToolCallUpdate
@@ -143,6 +144,7 @@ export type AcpTurnEnding = {
   hookBlock?: AcpHookBlock
   /** Orca asked the agent to stop this prompt, whatever reason it then gave. */
   cancelRequested?: boolean
+  usage?: PromptResponse['usage']
 }
 
 /** Undefined means a normally ended /compact succeeded. */
