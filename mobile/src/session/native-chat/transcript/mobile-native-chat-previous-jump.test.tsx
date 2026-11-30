@@ -12,12 +12,14 @@ import type {
 } from './viewport/use-mobile-native-chat-tail-follow'
 
 const platform = vi.hoisted(() => ({ OS: 'web' }))
-const scrollerSlot = vi.hoisted(() => ({ current: null as ScrollNode | null }))
-const nativeApi = vi.hoisted(() => ({
-  offsets: [] as { offset: number; animated: boolean }[],
-  indexes: [] as { index: number; animated: boolean }[],
-  drags: 0
-}))
+const scrollerSlot = vi.hoisted((): { current: ScrollNode | null } => ({ current: null }))
+const nativeApi = vi.hoisted(
+  (): {
+    offsets: { offset: number; animated: boolean }[]
+    indexes: { index: number; animated: boolean }[]
+    drags: number
+  } => ({ offsets: [], indexes: [], drags: 0 })
+)
 
 vi.mock('react-native-gesture-handler', () => ({
   GestureDetector: 'GestureDetector'
@@ -112,10 +114,10 @@ function pageScroller(): ScrollNode {
     { id: 'm1', doc: 500 },
     { id: 'm2', doc: 1_000 }
   ]
-  const node = {
+  const node: ScrollNode & { top: number } = {
     scrollHeight: 1_400,
     clientHeight: 400,
-    writes: [] as number[],
+    writes: [],
     top: 0,
     get scrollTop(): number {
       return this.top
@@ -134,6 +136,9 @@ function pageScroller(): ScrollNode {
         return null
       }
       return {
+        getBoundingClientRect: node.getBoundingClientRect,
+        getAttribute: node.getAttribute,
+        querySelectorAll: node.querySelectorAll,
         children: docs.map((row) => ({
           getAttribute: (name: string) => (name === 'data-testid' ? `chat-row:${row.id}` : null),
           getBoundingClientRect: () => {
@@ -148,7 +153,7 @@ function pageScroller(): ScrollNode {
       }
     }
   }
-  return node as ScrollNode
+  return node
 }
 
 function scrollEvent(y: number) {
@@ -169,13 +174,13 @@ const messages: NativeChatMessage[] = ['m0', 'm1', 'm2'].map((id) => ({
   blocks: [{ type: 'text', text: id }]
 }))
 
-const rowKeys = {
+const rowKeys: MobileNativeChatRowKeys = {
   scope: 'chat',
   sourceHead: undefined,
   keyOf: (message: NativeChatMessage) => message.id,
   current: (key: string) => key,
   placement: (key: string) => key
-} as MobileNativeChatRowKeys
+}
 
 function tailOf(
   listRef: (list: MobileNativeChatListHandle | null) => void,
@@ -201,7 +206,6 @@ function tailOf(
     pinToTailAfterContentResize: () => {},
     jumpToTail: () => {},
     releaseFollow: () => {},
-    scrollRowToTop: () => {},
     beginUserScroll,
     endUserDrag: () => {},
     beginMomentum: () => {},
@@ -252,7 +256,7 @@ function Host(props: {
     emptyStateView: null,
     onScroll: () => {},
     hasHeader: false,
-    // SAFETY: this list mock never mounts the pinch detector. The gesture only satisfies the prop.
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the test replaces GestureDetector with a host tag that never reads the gesture.
     pinchGesture: {} as never
   })
 }

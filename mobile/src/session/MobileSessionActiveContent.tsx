@@ -1,4 +1,3 @@
-/* eslint-disable max-lines -- Why: the active-content switch keeps every surface's props wiring in one place. */
 import { MobileSessionBotIdentity } from './native-chat/MobileSessionBotIdentity'
 import { MobileBotCardHostProvider } from './native-chat/transcript/bot-cards/MobileBotCardHostProvider'
 import { nativeChatTerminalRunner } from './native-chat/native-chat-terminal-runner'
@@ -8,7 +7,8 @@ import {
   terminalPaneDirection,
   terminalPaneKeyboardLayout
 } from '../terminal/session/pane-layout/mobile-terminal-pane-layout'
-import { View, Text, Pressable, ActivityIndicator, StyleSheet } from 'react-native'
+import { useWindowDimensions, View, StyleSheet } from 'react-native'
+import { CircleAlert } from 'lucide-react-native'
 import {
   sideStripMargin,
   sideStripOffset,
@@ -18,16 +18,15 @@ import { MobileBrowserTabBody } from '../browser/MobileBrowserTabBody'
 import { TerminalPaneView } from '../terminal/session/pane-layout/TerminalPaneView'
 import { MountedTerminalPanes } from '../terminal/session/pane-layout/mounted-terminal-lru'
 import { MobileNativeChatOverlay } from './native-chat/MobileNativeChatOverlay'
-import { mobileSessionNativeChatHostOutage } from './native-chat/status/mobile-native-chat-host-outage'
+import { useMobileSessionNativeChatHostOutage } from './native-chat/status/mobile-native-chat-host-outage'
 import { MobileAgentMessageProvider } from './native-chat/transcript/agent-messages/MobileAgentMessageProvider'
 import { MobileNativeChatForkProvider } from './MobileNativeChatForkProvider'
 import { useMobileAgentMessageNavigation } from './use-mobile-agent-message-navigation'
 import { MobileNativeChatDictationPreviewContext } from './native-chat/composer/dictation/mobile-native-chat-dictation-preview-context'
 import { resolveMobileNativeChatSessionId } from './native-chat/conversation/mobile-native-chat-eligibility'
-import { colors } from '../theme/mobile-theme'
-import { useMobileColorScheme } from '../theme/use-mobile-color-scheme'
+import { useThemedStyles } from '../theme/themed-styles'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
-import { styles } from './mobile-session-styles'
+import { stylesSheet } from './mobile-session-styles'
 import { renderAnimatedToast } from '../components/feedback/TransientToast'
 import type { MobileSessionController } from './use-mobile-session-controller'
 import { useMobileSessionContentKeyboardLift } from '../terminal/session/input-controls/use-mobile-session-keyboard-lift'
@@ -35,13 +34,14 @@ import { useOpenUrlInOrca } from '../browser/tab-navigation/use-open-url-in-orca
 import { useMobileTerminalLinkOpen } from '../terminal/session/links/use-mobile-terminal-link-open'
 import { useWorkspaceExecutionHost } from '../navigation/workspace-execution-host'
 import { useOpenHostAccounts } from '../accounts/use-open-mobile-accounts'
+import { useChatAccountSignIn } from '../accounts/sign-in/use-chat-account-sign-in'
 import { useHostProfile } from '../host-catalog/use-host-profile'
 import { useHostDisplay } from '../host-descriptors/use-host-display'
-import { FileReader } from '../files/session-documents/MobileSessionFileReader'
+import { MobileSessionFileTab } from './MobileSessionFileTab'
 import { MobileSessionContentState } from './MobileSessionContentState'
+import { MobileStateView } from '../components/feedback/MobileStateView'
 import { MarkdownReader } from '../files/session-documents/MobileSessionMarkdownReader'
 import { markdownTabDraftKey } from '../drafts/document-edit-draft-rows'
-import { workspaceDraftRowKey } from '../drafts/durable-draft-rows'
 import { loadMarkdownPreviewImage } from '../files/markdown/mobile-markdown-image-source'
 
 export function MobileSessionActiveContent({
@@ -49,14 +49,19 @@ export function MobileSessionActiveContent({
 }: {
   controller: MobileSessionController
 }) {
-  useMobileColorScheme()
+  const styles = useThemedStyles(stylesSheet)
   const t = useMobileTranslation()
   const executionHost = useWorkspaceExecutionHost()
   const [paneFrame, setPaneFrame] = useState({ width: 0, height: 0 })
+  const windowWidth = useWindowDimensions().width
   const { main: stripInset } = useSessionSideStripInset(
     controller.canDockPanel && controller.activePanel !== null
   )
-  const paneDirection = terminalPaneDirection(paneFrame, controller.terminalSplitLayout)
+  const paneDirection = terminalPaneDirection(
+    paneFrame,
+    controller.terminalSplitLayout,
+    windowWidth
+  )
   const {
     hostId,
     worktreeId,
@@ -69,11 +74,7 @@ export function MobileSessionActiveContent({
     terminalSplitActive,
     visibleTerminalHandles,
     notifyTerminalPaneFrame,
-    diffComments,
-    diffCommentBusy,
     createError,
-    setCreateError,
-    setShowCreateTabDrawer,
     dictationMode,
     dictationEnabled,
     toastMessage,
@@ -90,14 +91,8 @@ export function MobileSessionActiveContent({
     handleDictationPressIn,
     handleDictationPressOut,
     readMarkdownTab,
-    addDiffCommentForFile,
-    deleteDiffCommentForFile,
-    copyDiffCommentsToClipboard,
-    sendDiffCommentsToAgent,
-    sendingDiffCommentIds,
     updateMarkdownLocalContent,
     copyMarkdownText,
-    copyMarkdownPath,
     discardMarkdownLocalContent,
     saveMarkdownTab,
     setTerminalWebViewRef,
@@ -133,12 +128,20 @@ export function MobileSessionActiveContent({
   const terminalLinks = useMobileTerminalLinkOpen(controller, openUrlInOrca)
   const hostProfile = useHostProfile(hostId)
   const hostTitle = useHostDisplay(hostProfile).title
-  const nativeChatHostOutage = mobileSessionNativeChatHostOutage(controller, hostTitle, t)
+  const nativeChatHostOutage = useMobileSessionNativeChatHostOutage(controller, hostTitle, t)
   const nativeChatImageSource = useMemo(
     () => (client ? { client, worktreeId } : undefined),
     [client, worktreeId]
   )
   const openNativeChatAccounts = useOpenHostAccounts(controller.router, hostId)
+  // Accounts open on the paired host, so a chat another server runs offers none.
+  const chatAccounts = useChatAccountSignIn({
+    client,
+    onPairedHost: executionHost === undefined,
+    hostName: hostTitle,
+    onSignedIn: showToast,
+    openAccounts: openNativeChatAccounts
+  })
   const navigateToSender = useCallback(
     (senderWorktreeId: string, paneKey: string) => {
       const execution = executionHost ? `&executionHost=${encodeURIComponent(executionHost)}` : ''
@@ -165,9 +168,6 @@ export function MobileSessionActiveContent({
     activeBrowserTab ||
     activePendingTerminalTab
   )
-  // Review notes are for working-tree diffs only.
-  const fileTabTakesNotes =
-    activeFileTab?.diffSource === 'staged' || activeFileTab?.diffSource === 'unstaged'
   const toast = renderAnimatedToast(toastMessage, toastAnimatedStyle)
   const content =
     showLoadingState || showEmptyState || showOfflineState ? (
@@ -180,10 +180,7 @@ export function MobileSessionActiveContent({
         createError={createError}
         onReconnect={forceReconnectHost ? () => void forceReconnectHost(hostId) : null}
         onRetryTabs={() => void retryPendingTerminalRecovery()}
-        onCreateTab={() => {
-          setCreateError('')
-          setShowCreateTabDrawer(true)
-        }}
+        onNewTab={controller.handleOpenNewTab}
       />
     ) : activeMarkdownTab ? (
       <View style={styles.markdownFrame}>
@@ -198,7 +195,6 @@ export function MobileSessionActiveContent({
           onChange={(content) => updateMarkdownLocalContent(activeMarkdownTab.id, content)}
           onSave={() => void saveMarkdownTab(activeMarkdownTab)}
           onCopy={(text) => void copyMarkdownText(text)}
-          onCopyPath={() => void copyMarkdownPath(activeMarkdownTab)}
           onDiscard={() => discardMarkdownLocalContent(activeMarkdownTab)}
           loadImageSource={(path) =>
             loadMarkdownPreviewImage(client, worktreeId, activeMarkdownTab.relativePath, path)
@@ -209,35 +205,10 @@ export function MobileSessionActiveContent({
       </View>
     ) : activeFileTab ? (
       <View style={styles.markdownFrame}>
-        <FileReader
-          documentId={JSON.stringify([hostId, executionHost, worktreeId, activeFileTab.id])}
-          client={client}
-          doc={controller.fileDocs.get(activeFileTab.id)}
-          title={activeFileTab.title || t('session.activeContent.fileTitle', 'File')}
-          relativePath={activeFileTab.relativePath}
-          language={activeFileTab.language}
-          noteDraftKey={
-            fileTabTakesNotes
-              ? workspaceDraftRowKey(
-                  'fileNote',
-                  { hostId, executionHost, worktreeId },
-                  activeFileTab.relativePath
-                )
-              : undefined
-          }
-          diffCommentActions={
-            fileTabTakesNotes
-              ? {
-                  comments: diffComments,
-                  sendingCommentIds: sendingDiffCommentIds,
-                  busy: diffCommentBusy,
-                  onAdd: addDiffCommentForFile,
-                  onDelete: deleteDiffCommentForFile,
-                  onCopyAll: copyDiffCommentsToClipboard,
-                  onSendAll: sendDiffCommentsToAgent
-                }
-              : undefined
-          }
+        <MobileSessionFileTab
+          controller={controller}
+          tab={activeFileTab}
+          executionHost={executionHost}
         />
         {toast}
       </View>
@@ -258,36 +229,27 @@ export function MobileSessionActiveContent({
         {toast}
       </View>
     ) : activePendingTerminalTab ? (
-      <View style={styles.emptyState}>
-        {!isPendingTerminalRecoveryParked && (
-          <ActivityIndicator size="small" color={colors.textSecondary} />
-        )}
-        <Text style={styles.emptyText}>
-          {isPendingTerminalRecoveryParked
-            ? t(
-                'session.activeContent.terminalTakingLonger',
-                'Terminal is taking longer than expected'
-              )
-            : activePendingTerminalTab.title ||
-              t('session.activeContent.loadingTerminal', 'Loading terminal')}
-        </Text>
-        {isPendingTerminalRecoveryParked && (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={t(
-              'session.activeContent.retryLoadingTerminal',
-              'Retry loading terminal'
-            )}
-            style={({ pressed }) => [
-              styles.createButton,
-              pressed && styles.newTerminalButtonPressed
-            ]}
-            onPress={() => void retryPendingTerminalRecovery()}
-          >
-            <Text style={styles.createButtonText}>{t('common.retry', 'Retry')}</Text>
-          </Pressable>
-        )}
-      </View>
+      isPendingTerminalRecoveryParked ? (
+        <MobileStateView
+          icon={CircleAlert}
+          title={t(
+            'session.activeContent.terminalTakingLonger',
+            'Terminal is taking longer than expected'
+          )}
+          action={{
+            label: t('common.retry', 'Retry'),
+            onPress: () => void retryPendingTerminalRecovery()
+          }}
+        />
+      ) : (
+        <MobileStateView
+          loading
+          title={
+            activePendingTerminalTab.title ||
+            t('session.activeContent.loadingTerminal', 'Loading terminal')
+          }
+        />
+      )
     ) : (
       <View style={styles.terminalFrame}>
         {/* Terminals keep clear of a released strip; the chat overlay below fills it. */}
@@ -394,10 +356,9 @@ export function MobileSessionActiveContent({
                     linkOpenMode={controller.linkOpenMode}
                     hostOutage={nativeChatHostOutage}
                     onRunInTerminal={nativeChatTerminalRunner(controller)}
-                    // Accounts open on the paired host, so a chat another server runs offers none.
-                    onOpenAccounts={
-                      executionHost === undefined ? openNativeChatAccounts : undefined
-                    }
+                    onOpenAccounts={chatAccounts.openAccounts}
+                    accountSignIn={chatAccounts.accountSignIn}
+                    onToast={controller.showToast}
                   />
                 </MobileSessionBotIdentity>
               </MobileBotCardHostProvider>
@@ -405,6 +366,7 @@ export function MobileSessionActiveContent({
           </MobileAgentMessageProvider>
         </MobileNativeChatDictationPreviewContext.Provider>
         {terminalLinks.terminalLinkSheet}
+        {chatAccounts.sheet}
         {toast}
       </View>
     )

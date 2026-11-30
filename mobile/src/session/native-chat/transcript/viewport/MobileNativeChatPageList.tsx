@@ -1,5 +1,10 @@
-/* eslint-disable max-lines -- Why: the page list keeps previous-message alignment beside upstream row scrolling. */
 import type { MobileNativeChatItemJump } from './use-mobile-native-chat-item-navigation'
+import {
+  domElementOf,
+  isScroller,
+  useMobileNativeChatScrollTouch,
+  type Scroller
+} from './use-mobile-native-chat-scroll-touch'
 import { useMobileNativeChatPageItemJump } from './use-mobile-native-chat-page-item-jump'
 import {
   Fragment,
@@ -27,7 +32,6 @@ import {
   DRAW_AHEAD_SCREENS,
   mobileNativeChatRowAbove,
   mobileNativeChatRowBoxProps,
-  mobileNativeChatRowOffset,
   type MobileNativeChatScrollNode
 } from './mobile-native-chat-reading-place'
 import type { MobileNativeChatListHandle } from './use-mobile-native-chat-tail-follow'
@@ -55,18 +59,6 @@ const FETCH_REACH_SCREENS = 10
 const REST_MS = 300
 
 type Row = { item: NativeChatMessage; index: number }
-type Listen = (type: string, listener: () => void, options: AddEventListenerOptions) => void
-type Scroller = MobileNativeChatScrollNode & {
-  addEventListener: Listen
-  removeEventListener: Listen
-}
-// RN 0.88 types these handles as native tags; on web they are the DOM nodes this list observes.
-function isScroller(node: unknown): node is Scroller {
-  return typeof node === 'object' && node !== null && 'addEventListener' in node
-}
-function domElementOf(node: unknown): Element | null {
-  return typeof Element !== 'undefined' && node instanceof Element ? node : null
-}
 type Held = {
   rows: readonly NativeChatMessage[]
   footer: ReactElement | null
@@ -305,26 +297,9 @@ export function MobileNativeChatPageList({
         }
       },
       hasPreviousMessage: align.hasPreviousMessage,
-      revealPreviousMessage: align.revealPreviousMessage,
-      scrollRowToTop: (key) => {
-        const s = scroller()
-        const by = s ? mobileNativeChatRowOffset(s, key) : undefined
-        if (s && by !== undefined) {
-          // The tap ended any scroll; growth right after must correct to this row, not re-read a displaced one.
-          readerScrolledAt.current = 0
-          write(s, s.scrollTop + by)
-          notePlace(s)
-        }
-      }
+      revealPreviousMessage: align.revealPreviousMessage
     }),
-    [
-      align.cancelAlign,
-      align.hasPreviousMessage,
-      align.revealPreviousMessage,
-      scroller,
-      write,
-      notePlace
-    ]
+    [align.cancelAlign, align.hasPreviousMessage, align.revealPreviousMessage, scroller, write]
   )
 
   useMobileNativeChatPageItemJump({
@@ -380,31 +355,7 @@ export function MobileNativeChatPageList({
     }
   }, [scroller, roots, keepPlace, drawAndFetch])
 
-  useEffect(() => {
-    const s = scroller()
-    if (!s) {
-      return
-    }
-    // A release that hands over to a fling comes right after a scroll, which still counts.
-    const down = () => {
-      align.cancelAlign()
-      touching.current = true
-      hold()
-    }
-    const up = () => {
-      touching.current = false
-    }
-    const options = { capture: true, passive: true }
-    // Listen to both touch and pointer events because either can arrive first or be missing.
-    const downs = ['touchstart', 'pointerdown']
-    const ups = ['touchend', 'touchcancel', 'pointerup', 'pointercancel']
-    downs.forEach((type) => s.addEventListener(type, down, options))
-    ups.forEach((type) => s.addEventListener(type, up, options))
-    return () => {
-      downs.forEach((type) => s.removeEventListener(type, down, options))
-      ups.forEach((type) => s.removeEventListener(type, up, options))
-    }
-  }, [align.cancelAlign, scroller, hold])
+  useMobileNativeChatScrollTouch(scroller, touching, align.cancelAlign, hold)
 
   const scrolled = useCallback(
     (event: NativeSyntheticEvent<NativeScrollEvent>) => {

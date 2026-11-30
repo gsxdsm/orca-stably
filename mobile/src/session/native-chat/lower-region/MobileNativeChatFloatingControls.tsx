@@ -3,15 +3,18 @@ import { Animated, Easing, Platform, Pressable, View, StyleSheet } from 'react-n
 import { ArrowDown, ArrowUp } from 'lucide-react-native'
 import { SHEET_CURVE } from '../../../components/motion/sheet-motion-values'
 import { useReducedMotionEnabled } from '../../../platform/accessibility/use-reduced-motion'
-import { colors, feedback, radii } from '../../../theme/mobile-theme'
-import { useMobileColorScheme } from '../../../theme/use-mobile-color-scheme'
+import { feedback, radii } from '../../../theme/mobile-theme'
+import { useMobileColors } from '../../../theme/use-mobile-color-scheme'
 import {
-  styles,
+  stylesSheet,
   NATIVE_CHAT_FAB_GAP,
   NATIVE_CHAT_FAB_SIZE
 } from '../mobile-native-chat-view-styles'
 import { useMobileTranslation } from '../../../i18n/use-mobile-translation'
 import type { DuoRailControlFrame, DuoRailJumpFrames } from '../../../layout/duo-status-row'
+
+import { MobileEdgeFade } from '../../../components/list/MobileEdgeFade'
+import { useThemedStyles } from '../../../theme/themed-styles'
 
 const FAB_LIFT = NATIVE_CHAT_FAB_SIZE + NATIVE_CHAT_FAB_GAP
 const RAIL_ICON_STROKE = 2.1
@@ -23,8 +26,7 @@ function jumpEasing() {
 const railButton = {
   borderRadius: radii.pill,
   alignItems: 'center' as const,
-  justifyContent: 'center' as const,
-  backgroundColor: colors.bgRaised
+  justifyContent: 'center' as const
 }
 
 function useShown(shown: boolean): Animated.Value {
@@ -69,6 +71,8 @@ function ChatJumpButton({
   icon: ReactNode
 }): React.JSX.Element {
   const reducedMotion = useReducedMotionEnabled() === true
+  const colors = useMobileColors()
+  const styles = useThemedStyles(stylesSheet)
   const scale = reducedMotion
     ? 1
     : shownValue.interpolate({ inputRange: [0, 1], outputRange: [0.9, 1] })
@@ -95,10 +99,11 @@ function ChatJumpButton({
           disabled={!shown}
           focusable={shown}
           style={({ pressed }) => [
-            frame ? railButton : styles.fab,
+            frame ? [railButton, { backgroundColor: colors.bgRaised }] : styles.fab,
             frame ? { width: frame.size, height: frame.size } : null,
             pressed && { opacity: feedback.pressedOpacity }
           ]}
+          hitSlop={frame ? undefined : 3}
           onPress={onPress}
         >
           {/* The glyph is not the control. A page click on the path never reaches onPress. */}
@@ -123,15 +128,18 @@ export function MobileNativeChatFloatingControls({
   onJumpToTail,
   showPreviousMessage = false,
   onJumpToPrevious,
-  rail
+  rail,
+  canvasFades = false
 }: {
   showJumpToTail: boolean
   onJumpToTail: () => void
   showPreviousMessage?: boolean
   onJumpToPrevious?: (animated: boolean) => void
   rail?: DuoRailJumpFrames | null
+  canvasFades?: boolean
 }): React.JSX.Element {
-  useMobileColorScheme()
+  const colors = useMobileColors()
+  const styles = useThemedStyles(stylesSheet)
   const t = useMobileTranslation()
   const reducedMotion = useReducedMotionEnabled() === true
   const tailShown = useShown(showJumpToTail)
@@ -167,27 +175,43 @@ export function MobileNativeChatFloatingControls({
           outputRange: [rail.latest.top, rail.previous.top]
         })
   return (
-    <View pointerEvents="box-none" style={rail ? StyleSheet.absoluteFill : styles.floatingControls}>
-      <ChatJumpButton
-        shown={showPreviousMessage}
-        shownValue={previousShown}
-        bottom={previousTop === null ? previousBottom : undefined}
-        frame={
-          previousTop === null || rail == null ? undefined : railFrame(previousTop, rail.previous)
-        }
-        label={t('session.nativeChatFloatingControls.previousMessage', 'Previous message')}
-        onPress={() => onJumpToPrevious?.(!reducedMotion)}
-        icon={<ArrowUp size={iconSize} color={colors.textPrimary} strokeWidth={iconStroke} />}
-      />
-      <ChatJumpButton
-        shown={showJumpToTail}
-        shownValue={tailShown}
-        bottom={rail ? undefined : 0}
-        frame={rail ? railFrame(rail.latest.top, rail.latest) : undefined}
-        label={t('session.nativeChatFloatingControls.scrollToLatest', 'Scroll to latest')}
-        onPress={onJumpToTail}
-        icon={<ArrowDown size={iconSize} color={colors.textPrimary} strokeWidth={iconStroke} />}
-      />
-    </View>
+    <>
+      {canvasFades ? <MobileNativeChatCanvasFades /> : null}
+      <View
+        pointerEvents="box-none"
+        style={rail ? StyleSheet.absoluteFill : styles.floatingControls}
+      >
+        <ChatJumpButton
+          shown={showPreviousMessage}
+          shownValue={previousShown}
+          bottom={previousTop === null ? previousBottom : undefined}
+          frame={
+            previousTop === null || rail == null ? undefined : railFrame(previousTop, rail.previous)
+          }
+          label={t('session.nativeChatFloatingControls.previousMessage', 'Previous message')}
+          onPress={() => onJumpToPrevious?.(!reducedMotion)}
+          icon={<ArrowUp size={iconSize} color={colors.textPrimary} strokeWidth={iconStroke} />}
+        />
+        <ChatJumpButton
+          shown={showJumpToTail}
+          shownValue={tailShown}
+          bottom={rail ? undefined : 0}
+          frame={rail ? railFrame(rail.latest.top, rail.latest) : undefined}
+          label={t('session.nativeChatFloatingControls.scrollToLatest', 'Scroll to latest')}
+          onPress={onJumpToTail}
+          icon={<ArrowDown size={iconSize} color={colors.textPrimary} strokeWidth={iconStroke} />}
+        />
+      </View>
+    </>
+  )
+}
+
+export function MobileNativeChatCanvasFades() {
+  const colors = useMobileColors()
+  return (
+    <>
+      <MobileEdgeFade edge="top" color={colors.chatCanvas} />
+      <MobileEdgeFade edge="bottom" color={colors.chatCanvas} />
+    </>
   )
 }

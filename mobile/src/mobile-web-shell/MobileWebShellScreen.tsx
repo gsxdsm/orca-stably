@@ -1,4 +1,3 @@
-/* eslint-disable max-lines -- Why: the fork's additions sit beside upstream's in this owner after the upstream merge. */
 import { useEffect, useState, useCallback } from 'react'
 import { Alert, Linking, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -6,15 +5,14 @@ import { useFocusEffect, useNavigation, useNavigationContainerRef, useRouter } f
 import { OrcaMobileWebShellView } from '../../modules/orca-mobile-web-shell/src/index'
 import { parseMobileWebShellLoadState } from '../../modules/orca-mobile-web-shell/src/load-state'
 import { HostRouteNoticeBanner } from '../components/host-connection/HostRouteNoticeBanner'
-import { colors } from '../theme/mobile-theme'
-import { themedStyleSheet } from '../theme/themed-styles'
+import { useThemedStyles } from '../theme/themed-styles'
 import { useMobileTranslation, useMobileUiLocale } from '../i18n/use-mobile-translation'
 import { botLinkUpdateNeededLine } from '../bots/bot-link-copy'
+import { getUiIntlLocale } from '../i18n/ui-intl-locale'
 import { reportPageRouteRefusal } from './routing/page-route-refusal'
 import { useMobileColorScheme } from '../theme/use-mobile-color-scheme'
 import type { BridgeInitRoute } from './bridge/protocol/bridge-init-route'
 import type { BridgeClearableRouteParam } from './bridge/page-lifecycle/bridge-route-update'
-import type { MobileWebShellUpdateNotice } from './session/mobile-web-shell-session-contract'
 import { useMobileWebShellDroppedFrames } from './diagnostics/mobile-web-shell-dev-facts'
 import { ShellDevFacts } from './presentation/ShellDevFacts'
 import { cancelledShellNavigationTarget } from './routing/cancelled-navigation-target'
@@ -26,10 +24,11 @@ import { useSideRailStrip } from '../layout/side-rail'
 import { useClaimSideRelease } from '../layout/released-side-inset'
 import { BRIDGE_TERMINAL_KEY_RAIL_GRANT } from './bridge/native-capabilities/bridge-terminal-key'
 import { useNativeDeviceVerbs } from '../platform/use-native-device-verbs'
-import { useNativePdfViewer } from '../platform/pdf-viewing/native-pdf-view'
+import { useNativeHostFileVerbs } from '../platform/host-file-handoff/use-native-host-file-verbs'
 import { useNativeImageActions } from '../platform/image-actions/native-image-actions'
 import { processDeviceStore } from '../device-store/device-store'
 import { serveDeviceStoreVerb } from './native-capabilities/device-store-verb-server'
+import { keepPairConfirmServerName } from '../pairing/pair-confirm-server-name'
 import { BRIDGE_STORE_VERB } from './bridge/native-capabilities/bridge-store-verb'
 import { useShellPageBack } from './routing/use-shell-page-back'
 import { useShellStackPop } from './routing/use-shell-stack-pop'
@@ -61,15 +60,9 @@ import {
 import { usePageFoldDivision, usePublishedFoldDivision } from './page-geometry/page-fold-division'
 import { usePublishedShellKeyRail, useShellKeyRail } from './terminal-controls/use-shell-key-rail'
 import { hostProfileUnreadableLine, pageFaultLine } from './diagnostics/shell-lifecycle-log'
+import { useShellRouteNotice } from './presentation/use-shell-route-notice'
+import { mobileWebShellScreenStylesSheet } from './presentation/mobile-web-shell-screen-styles'
 import { recordShellLifecycleLine } from './diagnostics/shell-lifecycle-line-recorder'
-
-// Do not promise a retry: the shell schedules no second update attempt.
-function updateNoticeMessage(notice: MobileWebShellUpdateNotice): string {
-  switch (notice) {
-    case 'update-failed':
-      return "Couldn't download the latest app from this host. Showing the last version that worked."
-  }
-}
 
 export type MobileWebShellScreenProps = {
   hostId: string
@@ -98,6 +91,7 @@ export function MobileWebShellScreen({
   runtime,
   notice
 }: MobileWebShellScreenProps) {
+  const styles = useThemedStyles(mobileWebShellScreenStylesSheet)
   const colorScheme = useMobileColorScheme()
   const t = useMobileTranslation()
   const uiLocale = useMobileUiLocale()
@@ -138,16 +132,9 @@ export function MobileWebShellScreen({
   })
   // Full screen from the download on, as on a phone; while checking, nobody knows the page owns it.
   useReportedHostAreaServing(ownsHostArea && state.kind !== 'checking')
-  // Key dismissal by session id so a new generation’s refusal still appears.
-  const [noticeDismissedFor, setNoticeDismissedFor] = useState<string | null>(null)
-  const banner =
-    updateNotice !== null
-      ? { message: updateNoticeMessage(updateNotice), tone: 'failure' as const }
-      : notice
-        ? { message: notice, tone: 'notice' as const }
-        : null
-  const noticeShown =
-    banner !== null && state.kind === 'ready' && noticeDismissedFor !== state.sessionId
+  const readySessionId = state.kind === 'ready' ? state.sessionId : null
+  const banner = useShellRouteNotice({ sessionId: readySessionId, updateNotice, notice })
+  const noticeShown = banner !== null
   // Edge-to-edge disables adjustResize and zeroes WebView IME insets, so visualViewport never shrinks; publish native keyboard height to the page.
   const keyboardInset = Math.max(0, useKeyboardOcclusion())
   const pageFold = usePageFoldDivision()
@@ -155,7 +142,6 @@ export function MobileWebShellScreen({
     insets: pageFold.safeAreaInsets,
     topCovered: noticeShown
   })
-  const readySessionId = state.kind === 'ready' ? state.sessionId : null
   const keyRail = useShellKeyRail({ sessionId: readySessionId, overlay, routeGrants })
   // The session page lays its chat across the status column, so this screen gives up its padding while focused.
   const [shellFocused, setShellFocused] = useState(false)
@@ -182,15 +168,15 @@ export function MobileWebShellScreen({
     readWorkspaceKey
   } = usePageHostSnapshot(hostId, route.pathname, ownsHostArea)
   // Create the media registry before the bridge; staged files belong to this page session.
-  const serveDeviceVerb = useNativeDeviceVerbs(readySessionId)
-  const servePdfView = useNativePdfViewer(hostId, readySessionId)
+  const serveDeviceVerb = useNativeDeviceVerbs(readySessionId, hostId)
+  const serveHostFile = useNativeHostFileVerbs(hostId, readySessionId)
   const serveImageAction = useNativeImageActions(readySessionId)
   // Read the shell's storage for this host.
   const serveNativeVerb = (verb: BridgeNativeVerb, params: unknown): Promise<unknown> =>
     verb === 'native.storage.read'
       ? readWorkspaceKey(storageReadParamsSchema.parse(params).key).then((value) => ({ value }))
-      : verb === 'native.pdf.view'
-        ? servePdfView(params)
+      : verb === 'native.pdf.view' || verb === 'native.file.share'
+        ? serveHostFile(verb, params)
         : verb === 'native.image.act'
           ? serveImageAction(params)
           : verb === BRIDGE_STORE_VERB
@@ -317,14 +303,16 @@ export function MobileWebShellScreen({
         updateNeeded: () =>
           Alert.alert(
             t('bots.link.openFailed', 'Couldn’t open this link'),
-            botLinkUpdateNeededLine(t, [
-              snapshot?.host.name ?? t('bots.link.computer', 'your computer')
-            ])
+            botLinkUpdateNeededLine(
+              t,
+              [snapshot?.host.name ?? t('bots.link.computer', 'your computer')],
+              getUiIntlLocale()
+            )
           ),
         documentFailed: () => reportShellFailure('document-load-failed')
       })
     },
-    onNavigate: openPageRoute,
+    onNavigate: (href, replace) => openPageRoute(keepPairConfirmServerName(href), replace),
     serveNativeVerb,
     onExternalLink: openUrlForPage,
     // Reuse the app’s platform haptics mapping; device failures are already swallowed there.
@@ -403,11 +391,11 @@ export function MobileWebShellScreen({
       testID="mobile-web-shell-ready"
     >
       {/* Keep the notice above the working page so dismissal leaves its document intact. */}
-      {banner !== null && noticeShown && (
+      {banner && (
         <HostRouteNoticeBanner
           message={banner.message}
           tone={banner.tone}
-          onDismiss={() => setNoticeDismissedFor(state.sessionId)}
+          onDismiss={banner.dismiss}
         />
       )}
       <OrcaMobileWebShellView
@@ -452,12 +440,3 @@ export function MobileWebShellScreen({
     </View>
   )
 }
-
-const styles = themedStyleSheet(() => ({
-  shellRoot: {
-    flex: 1,
-    backgroundColor: colors.bgBase
-  },
-  shellView: { flex: 1 },
-  unpaintedOverlay: { opacity: 0 }
-}))

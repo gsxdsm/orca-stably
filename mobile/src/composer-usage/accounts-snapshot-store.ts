@@ -2,6 +2,8 @@ import { useCallback, useSyncExternalStore } from 'react'
 import { decodeAccountsSnapshot, type AccountsSnapshot } from '../accounts/accounts-snapshot'
 import type { RpcClient } from '../transport/rpc/rpc-client-contract'
 
+type AccountsSnapshotClient = Pick<RpcClient, 'subscribe' | 'sendRequest'>
+
 type Entry = {
   snapshot: AccountsSnapshot | null
   listeners: Set<() => void>
@@ -13,9 +15,9 @@ type Entry = {
 const STOP_GRACE_MS = 2_000
 
 // One stream per client however many composers show usage; the last snapshot survives a pause.
-const entries = new WeakMap<RpcClient, Entry>()
+const entries = new WeakMap<AccountsSnapshotClient, Entry>()
 
-function entryFor(client: RpcClient): Entry {
+function entryFor(client: AccountsSnapshotClient): Entry {
   let entry = entries.get(client)
   if (!entry) {
     entry = { snapshot: null, listeners: new Set(), stop: null, stopTimer: null }
@@ -24,7 +26,7 @@ function entryFor(client: RpcClient): Entry {
   return entry
 }
 
-function startStream(client: RpcClient, entry: Entry): () => void {
+function startStream(client: AccountsSnapshotClient, entry: Entry): () => void {
   let stopped = false
   const accept = (value: unknown): void => {
     try {
@@ -62,7 +64,10 @@ function startStream(client: RpcClient, entry: Entry): () => void {
   }
 }
 
-export function subscribeAccountsSnapshot(client: RpcClient, listener: () => void): () => void {
+export function subscribeAccountsSnapshot(
+  client: AccountsSnapshotClient,
+  listener: () => void
+): () => void {
   const entry = entryFor(client)
   entry.listeners.add(listener)
   if (entry.stopTimer !== null) {
@@ -88,7 +93,9 @@ export function subscribeAccountsSnapshot(client: RpcClient, listener: () => voi
 const NO_SUBSCRIPTION = (): (() => void) => () => undefined
 
 /** The host's accounts snapshot, shared by every caller on the same client; null while unknown. */
-export function useAccountsSnapshot(client: RpcClient | null): AccountsSnapshot | null {
+export function useAccountsSnapshot(
+  client: AccountsSnapshotClient | null
+): AccountsSnapshot | null {
   const subscribe = useCallback(
     (listener: () => void) =>
       client ? subscribeAccountsSnapshot(client, listener) : NO_SUBSCRIPTION(),
