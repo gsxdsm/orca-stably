@@ -5,6 +5,12 @@ import {
   PHONE_PROVIDER_ACCOUNT_SWITCH_RUNTIME_CAPABILITY
 } from '../../../src/shared/remote-runtime/protocol/account-runtime-capabilities'
 import { TUI_AGENT_DISPLAY_NAMES } from '../../../src/shared/agent-launch/catalog/tui-agent-display-names'
+import {
+  collectProviderUsageMeters,
+  hasRenderableProviderUsage,
+  providerUsagePlaceholder,
+  type AccountsSnapshot
+} from './usage/usage-selectors'
 import { MobileAgentIcon } from '../components/icons/MobileAgentIcon'
 import { ListGroup, ListRow, SectionHeader } from '../components/list/ListGroup'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
@@ -18,6 +24,7 @@ import {
 } from './provider-account-operations'
 import { useThemedStyles } from '../theme/themed-styles'
 import { stylesSheet } from './mobile-accounts-screen-styles'
+import { UsageMeterList } from './provider-usage-section'
 
 export type ProviderAccountSwitch = {
   /** The host takes a phone's OpenCode, Devin and Antigravity switches. */
@@ -159,6 +166,45 @@ export function AntigravityAccountSection({
           )}
         </Text>
       ) : null}
+    </View>
+  )
+}
+
+/** Antigravity's quota meters, which the generic Other agents list leaves out. */
+export function AntigravityUsageSection({
+  snapshot,
+  now
+}: {
+  snapshot: AccountsSnapshot
+  now: number
+}) {
+  const styles = useThemedStyles(stylesSheet)
+  const t = useMobileTranslation()
+  if (!hasRenderableProviderUsage(snapshot, 'antigravity')) {
+    return null
+  }
+  const limits = snapshot.rateLimits.antigravity ?? null
+  const collected = collectProviderUsageMeters('antigravity', limits)
+  const meters =
+    collected.length > 0 ? collected : [providerUsagePlaceholder('antigravity', limits)]
+  return (
+    <View style={styles.section}>
+      <View style={styles.sectionHeader}>
+        <MobileAgentIcon agentId="antigravity" size={14} />
+        <Text style={styles.sectionHeading}>{t('accounts.screen.antigravity', 'Antigravity')}</Text>
+      </View>
+      <View style={styles.card}>
+        <View style={styles.row}>
+          <View style={styles.rowMain}>
+            <UsageMeterList meters={meters} now={now} />
+            {limits?.error ? (
+              <Text style={styles.errorText} numberOfLines={3}>
+                {limits.error}
+              </Text>
+            ) : null}
+          </View>
+        </View>
+      </View>
     </View>
   )
 }
