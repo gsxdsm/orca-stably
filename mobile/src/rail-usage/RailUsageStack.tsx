@@ -1,15 +1,14 @@
 import { useContext, useState } from 'react'
-import { ScrollView, View, useWindowDimensions } from 'react-native'
+import { Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native'
 import type { AccountsSnapshot } from '../accounts/accounts-snapshot'
 import { BottomDrawerModalHost } from '../components/bottom-drawer/bottom-drawer-modal-host'
-import { MobileEdgeFade } from '../components/list/MobileEdgeFade'
 import type { UsageProviderKey } from '../composer-usage/agent-usage-provider'
 import { useAccountsSnapshot } from '../composer-usage/accounts-snapshot-store'
 import { ComposerUsageSheet } from '../composer-usage/ComposerUsageSheet'
 import { useResetCountdownNow } from '../composer-usage/use-reset-countdown-now'
-import { spacing } from '../theme/mobile-theme'
+import { feedback, radii, spacing, typography } from '../theme/mobile-theme'
+import { useMobileTranslation } from '../i18n/use-mobile-translation'
 import { themedStyleSheet, useThemedStyles } from '../theme/themed-styles'
-import { useMobileColors } from '../theme/use-mobile-color-scheme'
 import { useHostClient } from '../transport/connection/host-client-hooks'
 import {
   DUO_RAIL_CONTROL_SIZE,
@@ -24,15 +23,17 @@ import { RailItemsButton } from './RailItemsButton'
 import type { RailBotsSource } from './rail-bot-targets'
 import { listRailUsage, railRingCenter } from './rail-usage-model'
 import { RailUsageRing } from './RailUsageRing'
-import { RailBandAtStripTopContext } from './RailUsageSpan'
+import {
+  DUO_ITEMS_VISUAL_SLACK,
+  DUO_RING_LABEL_OVERHANG,
+  DUO_USAGE_OVERFLOW_HEIGHT,
+  DuoRailUsageColumn
+} from './DuoRailUsageColumn'
+import { RailUsageBandContext } from './RailUsageSpan'
 import { railRingStackFit } from './rail-ring-stack-fit'
 
-/** The percent label below a ring hangs this far past its bottom edge (4.25pt, rounded up). */
-const RING_LABEL_OVERHANG = 5
-/** Extra gap below the solid circular Items button to match the blank descender under ring percent digits. */
-const LEADING_VISUAL_SLACK = 3
+const MIN_RING_DIAMETER = Math.ceil(DUO_STATUS_RING_DIAMETER * 0.75)
 const MIN_RING_GAP = 6
-const CUT_FADE = spacing.md
 /**
  * How far the reported status column runs below the Wi-Fi ring's page dots (iOS 27.1 simulator).
  * iOS reports no frame for what the column draws, so these are calibrated, not measured.
@@ -91,7 +92,7 @@ function useStatusColumnLift(atStripTop: boolean): number {
   return slack - FOCUS_ROW_MARGIN
 }
 
-/** A scrolling column of usage rings with an optional Items button above them; tapping a ring opens the usage sheet. */
+/** Usage rings with an optional Items button above them; tapping a ring opens the usage sheet. */
 export function RailUsageStack({
   itemsControl,
   snapshot,
@@ -104,7 +105,7 @@ export function RailUsageStack({
   bots?: RailBotsSource | null
   layout?: 'duo' | 'tablet' | 'compact'
 }): React.JSX.Element | null {
-  const colors = useMobileColors()
+  const t = useMobileTranslation()
   const styles = useThemedStyles(stylesSheet)
   const usages = listRailUsage(snapshot)
   // Ticks at each ring's next label change, like the composer bar, so the two flip together.
@@ -117,112 +118,107 @@ export function RailUsageStack({
   const [itemsOpen, setItemsOpen] = useState(false)
   const strip = useSideRailStrip()
   const center = useRailRingCenter(strip)
-  // The band the rail gives the stack; a chat's composer can leave less than the whole column.
-  const [room, setRoom] = useState<number | null>(null)
+  const band = useContext(RailUsageBandContext)
+  const { height } = useWindowDimensions()
   const standalone = layout !== 'duo'
   const compact = layout === 'compact'
-  // App-owned rails have no status column to rise into.
-  const atStripTop = useContext(RailBandAtStripTopContext) && !standalone
+  const atStripTop = !standalone && (band?.atStripTop ?? true)
   const lift = useStatusColumnLift(atStripTop)
-  const hasItems = bots !== null
+  if ((usages.length === 0 && !(compact && bots)) || (strip === null && !standalone)) {
+    return null
+  }
+  const room = (band?.height ?? (strip ? height - strip.top - strip.bottom : 0)) + lift
   const fit = railRingStackFit({
-    count: standalone ? 0 : usages.length,
+    count: usages.length,
     room,
     ring: DUO_STATUS_RING_DIAMETER,
-    minRing: DUO_STATUS_RING_DIAMETER * 0.75,
-    overhang: RING_LABEL_OVERHANG,
+    minRing: MIN_RING_DIAMETER,
+    overhang: DUO_RING_LABEL_OVERHANG,
     gap: COLUMN_GAP,
     minGap: MIN_RING_GAP,
     paddingTop: COLUMN_PADDING_TOP,
     paddingBottom: COLUMN_PADDING_BOTTOM,
-    peek: CUT_FADE,
-    leadingHeight: !standalone && hasItems ? DUO_STATUS_RING_DIAMETER + LEADING_VISUAL_SLACK : 0,
-    tightenTop: !standalone && !atStripTop
+    itemsSlack: DUO_ITEMS_VISUAL_SLACK,
+    hasItems: bots !== null,
+    overflowHeight: DUO_USAGE_OVERFLOW_HEIGHT,
+    tightenTop: !atStripTop
   })
-  const diameter = standalone
-    ? compact
-      ? COMPACT_RING_DIAMETER
-      : STANDALONE_RING_DIAMETER
-    : (fit.diameter ?? DUO_STATUS_RING_DIAMETER)
-  if ((usages.length === 0 && !(compact && hasItems)) || (strip === null && !standalone)) {
-    return null
-  }
+  const diameter = compact ? COMPACT_RING_DIAMETER : STANDALONE_RING_DIAMETER
   const sheetUsage = usages.find((usage) => usage.provider === shown) ?? usages[0]
   const open = (provider: UsageProviderKey): void => {
     setShown(provider)
     setSelected(provider)
   }
+  const items = bots ? (
+    <RailItemsButton
+      size={
+        compact ? COMPACT_ITEMS_SIZE : standalone ? DUO_RAIL_CONTROL_SIZE : DUO_STATUS_RING_DIAMETER
+      }
+      needsYou={bots.needsYou}
+      active={itemsControl?.visible ?? itemsOpen}
+      onPress={itemsControl?.show ?? (() => setItemsOpen(true))}
+    />
+  ) : null
+  const more = usages[fit.visibleCount]
+  const hiddenCount = usages.length - fit.visibleCount
+  const rings = (standalone ? usages : usages.slice(0, fit.visibleCount)).map((usage) => (
+    <RailUsageRing
+      key={usage.provider}
+      usage={usage}
+      now={now}
+      diameter={standalone ? diameter : undefined}
+      onPress={() => open(usage.provider)}
+    />
+  ))
   return (
     <>
-      <View
-        style={[styles.scroll, standalone && styles.standaloneRoot, { marginTop: -lift }]}
-        onLayout={(event) => setRoom(event.nativeEvent.layout.height)}
-      >
-        {bots ? (
-          <View
-            style={[
-              styles.leading,
-              standalone
-                ? styles.leadingStandalone
-                : {
-                    paddingLeft: center - DUO_STATUS_RING_DIAMETER / 2,
-                    paddingTop: fit.paddingTop,
-                    paddingBottom: fit.clearGap + LEADING_VISUAL_SLACK
-                  }
-            ]}
-          >
-            <RailItemsButton
-              size={
-                compact
-                  ? COMPACT_ITEMS_SIZE
-                  : standalone
-                    ? DUO_RAIL_CONTROL_SIZE
-                    : DUO_STATUS_RING_DIAMETER
-              }
-              needsYou={bots.needsYou}
-              active={itemsControl?.visible ?? itemsOpen}
-              onPress={itemsControl?.show ?? (() => setItemsOpen(true))}
-            />
-          </View>
-        ) : null}
-        <View style={styles.ringsWrap}>
+      {standalone ? (
+        <View style={styles.standaloneRoot}>
+          {items ? <View style={styles.leadingStandalone}>{items}</View> : null}
           <ScrollView
-            style={fit.height === null ? styles.scroll : { flexGrow: 0, height: fit.height }}
-            contentContainerStyle={[
-              styles.column,
-              hasItems && styles.columnAfterLeading,
-              standalone
-                ? styles.centered
-                : {
-                    paddingLeft: center - diameter / 2,
-                    paddingTop: hasItems ? 0 : fit.paddingTop,
-                    gap: fit.gap,
-                    paddingBottom: fit.paddingBottom
-                  }
-            ]}
+            style={styles.fill}
+            contentContainerStyle={[styles.centered, !items && styles.columnTop]}
             showsVerticalScrollIndicator={false}
-            // Shown in part, the stack rests on whole rings.
-            snapToInterval={fit.height === null ? undefined : fit.pitch}
-            decelerationRate={fit.height === null ? undefined : 'fast'}
             testID="rail-usage-stack"
           >
-            {usages.map((usage) => (
-              <RailUsageRing
-                key={usage.provider}
-                usage={usage}
-                now={now}
-                diameter={diameter}
-                onPress={() => open(usage.provider)}
-              />
-            ))}
+            {rings}
           </ScrollView>
-          {fit.height === null ? null : (
-            <View style={[styles.cut, { top: fit.height - CUT_FADE }]} pointerEvents="none">
-              <MobileEdgeFade edge="bottom" size={CUT_FADE} color={colors.bgBase} />
-            </View>
-          )}
         </View>
-      </View>
+      ) : (
+        <View
+          style={[styles.fill, { marginTop: -lift }]}
+          pointerEvents="box-none"
+          testID="rail-usage-stack"
+        >
+          <DuoRailUsageColumn
+            center={center}
+            room={room}
+            fit={fit}
+            items={items}
+            rings={rings}
+            overflow={
+              more ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={t(
+                    'composerUsage.sheet.moreProviders',
+                    'Show more usage providers'
+                  )}
+                  onPress={() => open(more.provider)}
+                  hitSlop={spacing.xs}
+                  style={({ pressed }) => [styles.overflow, pressed && styles.pressed]}
+                  testID="rail-usage-overflow"
+                >
+                  <Text
+                    style={styles.overflowText}
+                    allowFontScaling={false}
+                  >{`+${hiddenCount}`}</Text>
+                </Pressable>
+              ) : null
+            }
+          />
+        </View>
+      )}
       {sheetUsage ? (
         <BottomDrawerModalHost>
           <ComposerUsageSheet
@@ -248,41 +244,34 @@ const COLUMN_GAP = spacing.md
 const COLUMN_PADDING_TOP = spacing.md
 const COLUMN_PADDING_BOTTOM = spacing.lg
 
-const stylesSheet = themedStyleSheet(() => ({
-  scroll: {
-    flex: 1
-  },
+const stylesSheet = themedStyleSheet((colors) => ({
+  fill: { flex: 1 },
   standaloneRoot: {
+    flex: 1,
     alignSelf: 'stretch'
-  },
-  leading: {
-    alignItems: 'flex-start'
   },
   leadingStandalone: {
     alignItems: 'center',
     paddingTop: COLUMN_PADDING_TOP,
     paddingBottom: COLUMN_GAP
   },
-  ringsWrap: {
-    flex: 1
-  },
-  // Every ring starts at the same inset, so all share the status glyph's axis; the padding is set inline.
-  column: {
-    alignItems: 'flex-start',
-    paddingTop: COLUMN_PADDING_TOP
-  },
-  columnAfterLeading: {
-    paddingTop: 0
-  },
+  columnTop: { paddingTop: COLUMN_PADDING_TOP },
   centered: {
     alignItems: 'center',
     gap: spacing.lg,
     paddingBottom: COLUMN_PADDING_BOTTOM
   },
-  cut: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    height: CUT_FADE
-  }
+  overflow: {
+    height: DUO_USAGE_OVERFLOW_HEIGHT,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: radii.pill,
+    backgroundColor: colors.bgRaised
+  },
+  overflowText: {
+    color: colors.textPrimary,
+    fontSize: typography.metaSize,
+    fontWeight: '600'
+  },
+  pressed: { opacity: feedback.pressedOpacity }
 }))
