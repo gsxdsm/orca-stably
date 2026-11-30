@@ -25,7 +25,7 @@ import type { RailBotsSource } from './rail-bot-targets'
 import { useHostRailBotsSource } from './use-host-rail-bots'
 import { listRailUsage, railRingCenter } from './rail-usage-model'
 import { RailUsageRing } from './RailUsageRing'
-import { RailBandAtStripTopContext } from './RailUsageSpan'
+import { RailBandAtStripTopContext, RailUsageFadeColorContext } from './RailUsageSpan'
 import { railRingStackFit } from './rail-ring-stack-fit'
 
 /** The percent label below a ring hangs this far past its bottom edge (4.25pt, rounded up). */
@@ -94,6 +94,7 @@ export function RailUsageStack({
   standalone?: boolean
 }): React.JSX.Element | null {
   const colors = useMobileColors()
+  const fadeColor = useContext(RailUsageFadeColorContext) ?? colors.bgBase
   const styles = useThemedStyles(stylesSheet)
   const usages = listRailUsage(snapshot)
   // Ticks at each ring's next label change, like the composer bar, so the two flip together.
@@ -194,7 +195,7 @@ export function RailUsageStack({
           </ScrollView>
           {fit.height === null ? null : (
             <View style={[styles.cut, { top: fit.height - CUT_FADE }]} pointerEvents="none">
-              <MobileEdgeFade edge="bottom" size={CUT_FADE} color={colors.bgBase} />
+              <MobileEdgeFade edge="bottom" size={CUT_FADE} color={fadeColor} />
             </View>
           )}
         </View>
