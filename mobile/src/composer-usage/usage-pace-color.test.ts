@@ -68,10 +68,10 @@ describe('usagePaceColorBand & usagePaceColor boundary conditions', () => {
 
   it('falls back to consumption band color when expected pace or reset time is unavailable', () => {
     expect(usagePaceColorBand(30, null)).toBeNull()
-    expect(usagePaceColor(30, null, colors)).toBe(usageBandColor(30))
-    expect(usagePaceColor(70, null, colors)).toBe(usageBandColor(70))
-    expect(usagePaceColor(90, null, colors)).toBe(usageBandColor(90))
-    expect(usagePaceColor(null, 40, colors)).toBe(usageBandColor(null))
+    expect(usagePaceColor(30, null, colors)).toBe(usageBandColor(30, colors))
+    expect(usagePaceColor(70, null, colors)).toBe(usageBandColor(70, colors))
+    expect(usagePaceColor(90, null, colors)).toBe(usageBandColor(90, colors))
+    expect(usagePaceColor(null, 40, colors)).toBe(usageBandColor(null, colors))
 
     expect(usageWindowPaceColor(fiveHourWindow(30, null), NOW, colors)).toBe(colors.statusGreen)
     expect(usageWindowPaceColor(fiveHourWindow(70, null), NOW, colors)).toBe(colors.statusAmber)

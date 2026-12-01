@@ -3,7 +3,7 @@ import {
   getDisplayedUsagePercentage,
   type UsagePercentageDisplay
 } from '../../../../src/shared/agent-usage/display/usage-percentage-display'
-import { getMobilePalette, type MobilePalette } from '../../theme/mobile-theme'
+import type { MobilePalette } from '../../theme/mobile-theme'
 
 function resolveUsageBandColor(
   usedPercent: number | null,
@@ -37,10 +37,7 @@ export function usageBarFill(
 }
 
 // Fork meters (composer, server resources) color a percent without drawing a bar.
-export function usageBandColor(
-  usedPercent: number | null,
-  colors: MobilePalette = getMobilePalette()
-): string {
+export function usageBandColor(usedPercent: number | null, colors: MobilePalette): string {
   if (usedPercent == null || !Number.isFinite(usedPercent)) {
     return colors.textMuted
   }
