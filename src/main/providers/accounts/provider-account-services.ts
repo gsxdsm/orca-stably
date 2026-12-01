@@ -23,6 +23,7 @@ import { HOST_SYSTEM_DEFAULT_USAGE_IDS } from '../../../shared/agent-accounts/ho
 import type { ClaudeStatusLineRateLimits } from '../../../shared/agent-usage/rate-limits/claude-statusline-rate-limits'
 import { getStructuredAgentSessionHost } from '../../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import { AGY_HOST_SELECTION } from '../../antigravity/agy-account-selection'
+import { resolveProviderUsagePolicy } from './provider-usage-policy'
 
 export type ProviderAccountServices = {
   rateLimits: RateLimitService
@@ -121,6 +122,13 @@ export function createProviderAccountServices(
   )
   store.onSettingsChanged((updates, settings) => {
     void agentView.reconcile(settings)
+    if (
+      'disabledTuiAgents' in updates ||
+      'claudeManagedAccounts' in updates ||
+      'codexManagedAccounts' in updates
+    ) {
+      rateLimits.reconcileProviderUsage()
+    }
     if (updates.claudeOAuthUsageEnabled === false) {
       rateLimits.discardClaudeOAuthUsage()
     } else if (updates.claudeOAuthUsageEnabled === true) {
@@ -214,8 +222,32 @@ export function createProviderAccountServices(
     }
   })
   rateLimits.setClaudeOAuthUsageEnabledResolver(() => store.getSettings().claudeOAuthUsageEnabled)
-  // Hidden Muse meters must not spawn the Muse CLI.
-  rateLimits.setMuseUsageEnabledResolver(() => store.isStatusBarItemEnabled('muse'))
+  // Cache the two status-bar fields so policy lookups never rebuild full persisted UI maps.
+  const initialUI = store.getUI()
+  let lastStatusBarVisible = initialUI?.statusBarVisible !== false
+  let lastStatusBarItems = initialUI?.statusBarItems
+  rateLimits.setProviderUsagePolicyResolver((provider, context) =>
+    resolveProviderUsagePolicy(
+      provider,
+      store.getSettings(),
+      { statusBarVisible: lastStatusBarVisible, statusBarItems: lastStatusBarItems },
+      context
+    )
+  )
+  store.onUIChanged((ui) => {
+    const nextVisible = ui?.statusBarVisible !== false
+    const nextItems = ui?.statusBarItems
+    const itemsChanged =
+      nextItems !== lastStatusBarItems &&
+      (nextItems?.length !== lastStatusBarItems?.length ||
+        nextItems?.some((item, index) => item !== lastStatusBarItems?.[index]))
+    if (nextVisible === lastStatusBarVisible && !itemsChanged) {
+      return
+    }
+    lastStatusBarVisible = nextVisible
+    lastStatusBarItems = nextItems
+    rateLimits.reconcileProviderUsage()
+  })
   rateLimits.setNetworkProxySettingsResolver(() => store.getSettings())
   rateLimits.setInactiveClaudeAccountsResolver(() => {
     const settings = store.getSettings()

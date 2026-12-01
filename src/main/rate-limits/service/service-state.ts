@@ -4,7 +4,8 @@ import type {
   AntigravityAccountUsage,
   InactiveAccountUsage,
   ProviderRateLimits,
-  RateLimitState
+  RateLimitState,
+  UsageReadingAccount
 } from '../../../shared/agent-usage/rate-limits/rate-limit-types'
 import type { AntigravityAccountUsageRecorder } from '../providers/antigravity/antigravity-account-usage'
 import {
@@ -19,10 +20,10 @@ import {
   type AntigravityUsageEnabledResolver,
   type AntigravityUsageSourceResolver,
   type ClaudeOAuthUsageEnabledResolver,
-  type MuseUsageEnabledResolver,
   type ZcodePlanRateLimitConfig,
   DEFAULT_POLL_MS
 } from './service-types'
+import { ProviderUsageGate } from './provider-usage-gate'
 import type { NormalizedCodexAccountSelectionTarget } from '../../../shared/agent-accounts/codex/codex-selection-lane'
 import type { NormalizedClaudeAccountSelectionTarget } from '../../claude-accounts/selection/runtime-selection'
 import type { InactiveClaudeAccount } from '../providers/claude/claude-managed-account-usage'
@@ -86,7 +87,13 @@ export abstract class RateLimitServiceState {
   protected codexOnlyFetchQueued = false
   protected claudeOnlyFetchQueued = false
   protected grokOnlyFetchQueued = false
-  protected antigravityOnlyFetchQueued = false
+  protected cursorOnlyFetchQueued = false
+  protected openCodeGoOnlyFetchQueued = false
+  protected zcodeOnlyFetchQueued = false
+  protected isAntigravityFetching = false
+  protected antigravityFetchQueued: { force: boolean } | null = null
+  protected antigravityFetchStartedAt = 0
+  protected antigravityFetchIdleResolvers: (() => void)[] = []
   protected activeFetchAbortControllers = new Set<AbortController>()
   protected fetchIdleResolvers: (() => void)[] = []
   protected codexFetchGeneration = 0
@@ -106,6 +113,7 @@ export abstract class RateLimitServiceState {
     configDir: string | null
     home: string | undefined
     provenance: string
+    readingAccount?: UsageReadingAccount
   } | null = null
   /** Where the applied host-runtime Claude/Codex readings were taken. */
   protected usageReadingAccounts: Partial<
@@ -140,6 +148,7 @@ export abstract class RateLimitServiceState {
     | (() => ZcodePlanRateLimitConfig | Promise<ZcodePlanRateLimitConfig>)
     | null = null
   protected claudeOAuthUsageEnabledResolver: ClaudeOAuthUsageEnabledResolver | null = null
+  protected readonly providerUsageGate = new ProviderUsageGate()
   protected antigravityUsageEnabledResolver: AntigravityUsageEnabledResolver | null = null
   protected antigravityUsageVisibleResolver: (() => boolean) | null = null
   protected antigravityUsageSourceResolver: AntigravityUsageSourceResolver | null = null
@@ -147,7 +156,6 @@ export abstract class RateLimitServiceState {
   protected antigravityFetchTarget: LocalAccountRuntimeTarget = { runtime: 'host', wslDistro: null }
   protected antigravityAccountUsageRecorder: AntigravityAccountUsageRecorder | null = null
   protected antigravityAccounts: AntigravityAccountUsage[] = []
-  protected museUsageEnabledResolver: MuseUsageEnabledResolver | null = null
   protected inactiveClaudeAccountsResolver: (() => InactiveClaudeAccount[]) | null = null
   protected inactiveCodexAccountsResolver: (() => InactiveCodexAccountInfo[]) | null = null
   protected networkProxySettingsResolver: (() => NetworkProxySettings) | null = null

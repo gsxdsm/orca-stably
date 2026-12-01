@@ -1,4 +1,4 @@
-import { radii, spacing, typography } from '../theme/mobile-theme'
+import { radii, spacing, type, typography } from '../theme/mobile-theme'
 import { themedStyleSheet } from '../theme/themed-styles'
 import { LIST_ROW_PADDING } from '../components/list/ListGroup'
 
@@ -13,10 +13,10 @@ export const stylesSheet = themedStyleSheet((colors) => ({
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.sm
   },
+  // Settings' note under a group: 13/18 secondary at the rows' text edge.
   groupNote: {
-    fontSize: typography.metaSize,
-    color: colors.textMuted,
-    lineHeight: 18,
+    ...type.footnote,
+    color: colors.textSecondary,
     paddingHorizontal: LIST_ROW_PADDING,
     paddingTop: spacing.sm
   },

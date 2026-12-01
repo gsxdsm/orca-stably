@@ -6,10 +6,10 @@ import {
   hasRenderableProviderUsage,
   providerUsagePlaceholder,
   readUsageAuthProvenance,
-  type AccountsSnapshot,
   type MobileUsageProviderId,
   type UsageMeter
-} from './usage/usage-selectors'
+} from './usage/provider-usage-meters'
+import type { AccountsSnapshot } from './accounts-snapshot'
 import { UsageBar } from './usage/UsageBar'
 import { MiniMaxIcon, OpenCodeGoIcon } from '../components/icons/AgentIcons'
 import { MobileAgentIcon } from '../components/icons/MobileAgentIcon'

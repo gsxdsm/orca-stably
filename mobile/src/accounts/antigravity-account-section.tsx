@@ -18,7 +18,8 @@ import {
 } from './provider-account-operations'
 import { useThemedStyles } from '../theme/themed-styles'
 import { stylesSheet } from './mobile-accounts-screen-styles'
-import { hasRenderableProviderUsage, type AccountsSnapshot } from './usage/usage-selectors'
+import type { AccountsSnapshot } from './accounts-snapshot'
+import { hasRenderableProviderUsage } from './usage/provider-usage-meters'
 import { ProviderUsageWindows } from './ProviderUsageWindows'
 import { UsageStatusNote } from './usage/UsageStatusNote'
 import {
