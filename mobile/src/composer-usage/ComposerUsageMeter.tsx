@@ -1,13 +1,9 @@
 import { useContext, useEffect, useState } from 'react'
 import { Pressable, Text, View } from 'react-native'
-import {
-  composerInputStylesSheet,
-  MESSAGE_TEXT_INSET
-} from '../components/composer-input/composer-input-styles'
+import { composerInputStylesSheet } from '../components/composer-input/composer-input-styles'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
 import { useKeyboardPersistingTaps } from '../platform/keyboard/keyboard-persisting-taps'
-import { radii, spacing, typography } from '../theme/mobile-theme'
-import { themedStyleSheet, useThemedStyles } from '../theme/themed-styles'
+import { useThemedStyles } from '../theme/themed-styles'
 import { useMobileColors } from '../theme/use-mobile-color-scheme'
 import type { AccountsSnapshot } from '../accounts/accounts-snapshot'
 import { useAccountsSnapshot } from './accounts-snapshot-store'
@@ -29,6 +25,7 @@ import {
   composerUsageMeterReadout,
   type ComposerUsageMeterReadout
 } from './composer-usage-meter-readout'
+import { COMPOSER_USAGE_LABEL_GAP, composerUsageMeterStyles } from './composer-usage-meter-styles'
 import { useComposerUsagePosition } from './composer-usage-position-preference'
 import { useComposerUsageWindow } from './composer-usage-window-preference'
 import { useComposerUsageSheetOpener } from './ComposerUsageSheetHost'
@@ -50,6 +47,7 @@ import { usagePaceMarkerPercent } from './usage-window-pace'
 
 type Props = {
   agent: string | null | undefined
+  spanSideStrip?: boolean
 }
 
 type Reading = {
@@ -121,8 +119,11 @@ function useComposerUsageReading(agent: string | null | undefined): Reading | nu
 }
 
 /** The composer action row's usage meter: hugs its compact width on narrow panes and centers wide bars on full-width panes. */
-export function ComposerUsageSlot({ agent }: Props): React.JSX.Element | null {
-  const styles = useThemedStyles(stylesSheet)
+export function ComposerUsageSlot({
+  agent,
+  spanSideStrip = false
+}: Props): React.JSX.Element | null {
+  const styles = useThemedStyles(composerUsageMeterStyles)
   const composerInputStyles = useThemedStyles(composerInputStylesSheet)
   const position = useComposerUsagePosition()
   const paneWidth = useContext(ComposerUsagePaneWidthContext)
@@ -142,6 +143,7 @@ export function ComposerUsageSlot({ agent }: Props): React.JSX.Element | null {
     >
       <ComposerUsageMeterBody
         reading={reading}
+        spanSideStrip={spanSideStrip}
         room={canUseWide ? room : null}
         paneWidth={paneWidth}
         compactOnly={!canUseWide}
@@ -153,6 +155,7 @@ export function ComposerUsageSlot({ agent }: Props): React.JSX.Element | null {
 /** Time-to-reset label and percent over a full-width bar: narrow enough to leave the model pill its name. */
 export function ComposerUsageMeter({
   agent,
+  spanSideStrip = false,
   room = null,
   paneWidth,
   onFullWidth
@@ -171,6 +174,7 @@ export function ComposerUsageMeter({
   return (
     <ComposerUsageMeterBody
       reading={reading}
+      spanSideStrip={spanSideStrip}
       room={room}
       paneWidth={resolvedPaneWidth}
       compactOnly={false}
@@ -181,22 +185,24 @@ export function ComposerUsageMeter({
 
 function ComposerUsageMeterBody({
   reading,
+  spanSideStrip,
   room,
   paneWidth,
   compactOnly,
   onFullWidth
 }: {
   reading: Reading
+  spanSideStrip: boolean
   room: number | null
   paneWidth: number | null
   compactOnly: boolean
   onFullWidth?: (width: number | null) => void
 }): React.JSX.Element {
-  const styles = useThemedStyles(stylesSheet)
+  const styles = useThemedStyles(composerUsageMeterStyles)
   const composerInputStyles = useThemedStyles(composerInputStylesSheet)
   // Keep focus in the composer field so the idle-collapsible pill does not unmount the bar mid-tap.
   const keepsFocus = useKeyboardPersistingTaps('always')
-  const sheet = useComposerUsageSheetOpener(reading.usage, reading.snapshot)
+  const sheet = useComposerUsageSheetOpener(reading.usage, reading.snapshot, spanSideStrip)
   // The labels' own widths, measured off the row, so a dropped label still reports its need.
   const [resetWidth, setResetWidth] = useState<number | null>(null)
   const [compactWidth, setCompactWidth] = useState<number | null>(null)
@@ -206,7 +212,10 @@ function ComposerUsageMeterBody({
   const [widePercentWidth, setWidePercentWidth] = useState<number | null>(null)
   const fullWidth =
     resetWidth !== null && percentWidth !== null
-      ? composerUsageMeterWidth(resetWidth + LABEL_GAP + TRACK_MIN_WIDTH, percentWidth)
+      ? composerUsageMeterWidth(
+          resetWidth + COMPOSER_USAGE_LABEL_GAP + TRACK_MIN_WIDTH,
+          percentWidth
+        )
       : null
   useEffect(() => onFullWidth?.(fullWidth), [fullWidth, onFullWidth])
   const wide = compactOnly
@@ -298,13 +307,20 @@ function ComposerUsageMeterBody({
 }
 
 /** The meter as one full-width line over the composer text, when the owner moves it out of the controls row. */
-export function ComposerUsageStrip({ agent }: Props): React.JSX.Element | null {
-  const styles = useThemedStyles(stylesSheet)
+export function ComposerUsageStrip({
+  agent,
+  spanSideStrip = false
+}: Props): React.JSX.Element | null {
+  const styles = useThemedStyles(composerUsageMeterStyles)
   const composerInputStyles = useThemedStyles(composerInputStylesSheet)
   const keepsFocus = useKeyboardPersistingTaps('always')
   const position = useComposerUsagePosition()
   const reading = useComposerUsageReading(agent)
-  const sheet = useComposerUsageSheetOpener(reading?.usage ?? null, reading?.snapshot ?? null)
+  const sheet = useComposerUsageSheetOpener(
+    reading?.usage ?? null,
+    reading?.snapshot ?? null,
+    spanSideStrip
+  )
   if (position !== 'above' || !reading) {
     return null
   }
@@ -332,9 +348,6 @@ export function ComposerUsageStrip({ agent }: Props): React.JSX.Element | null {
   )
 }
 
-const LABEL_GAP = spacing.xs
-const COMPACT_LABEL_GAP = 3
-
 function composerUsageMeterWidth(barLineWidth: number, percentWidth: number): number {
   return Math.max(barLineWidth, percentWidth)
 }
@@ -350,74 +363,10 @@ function composerUsageMeterFit(
     return { meter: true, resetLabelSize: 'full' }
   }
   const needs = (labelWidth: number): number =>
-    composerUsageMeterWidth(labelWidth + LABEL_GAP + TRACK_MIN_WIDTH, percentWidth)
+    composerUsageMeterWidth(labelWidth + COMPOSER_USAGE_LABEL_GAP + TRACK_MIN_WIDTH, percentWidth)
   return {
     meter: room >= composerUsageMeterWidth(TRACK_MIN_WIDTH, percentWidth),
     resetLabelSize:
       room >= needs(resetWidth) ? 'full' : room >= needs(compactWidth) ? 'compact' : null
   }
 }
-
-const stylesSheet = themedStyleSheet((colors) => ({
-  // Hugs the compact meter on narrow panes so the leading model pill keeps all leftover width.
-  compactSlot: {
-    flexGrow: 0,
-    flexShrink: 0,
-    alignItems: 'center',
-    justifyContent: 'center'
-  },
-  // Centers the wide meter in the generous middle gap on full-screen Duo and iPad panes.
-  wideSlot: {
-    flexGrow: 1,
-    flexShrink: 1,
-    flexBasis: 0,
-    alignItems: 'center',
-    minWidth: 0
-  },
-  meter: {
-    justifyContent: 'center',
-    gap: 2,
-    minHeight: 28,
-    maxWidth: '100%',
-    borderRadius: radii.pill
-  },
-  percent: {
-    textAlign: 'center'
-  },
-  barLine: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: LABEL_GAP
-  },
-  compactBarLine: {
-    gap: COMPACT_LABEL_GAP
-  },
-  // Inset like the message text below it, so the two share a left edge.
-  strip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    minHeight: 20,
-    paddingHorizontal: MESSAGE_TEXT_INSET,
-    marginBottom: spacing.xs,
-    borderRadius: radii.pill
-  },
-  // Zero-height and clipped, but wide, so a two-word label measures on one line without showing.
-  measure: {
-    position: 'absolute',
-    width: 1000,
-    height: 0,
-    overflow: 'hidden',
-    flexDirection: 'row'
-  },
-  text: {
-    fontSize: typography.captionSize,
-    lineHeight: 13,
-    color: colors.textSecondary,
-    flexShrink: 0,
-    fontVariant: ['tabular-nums']
-  },
-  window: {
-    color: colors.textMuted
-  }
-}))

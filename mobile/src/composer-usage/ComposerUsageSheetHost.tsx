@@ -12,6 +12,7 @@ import { ComposerUsageSheet } from './ComposerUsageSheet'
 export type ComposerUsageSheetRequest = {
   usage: AgentUsage
   snapshot: AccountsSnapshot
+  spanSideStrip: boolean
 }
 
 const ComposerUsageSheetContext = createContext<
@@ -49,6 +50,7 @@ export function ComposerUsageSheetHost({ children }: { children: ReactNode }): R
             onClose={close}
             usage={active.usage}
             snapshot={liveSnapshot ?? active.snapshot}
+            spanSideStrip={active.spanSideStrip}
           />
         ) : null}
       </ComposerUsageSheetContext.Provider>
@@ -67,7 +69,8 @@ const styles = StyleSheet.create({
 /** Opens the hosted usage pop-up, falling back to an inline sheet when rendered outside a host. */
 export function useComposerUsageSheetOpener(
   usage: AgentUsage | null,
-  snapshot: AccountsSnapshot | null
+  snapshot: AccountsSnapshot | null,
+  spanSideStrip: boolean
 ): {
   open: () => void
   inlineSheet: React.JSX.Element | null
@@ -79,7 +82,7 @@ export function useComposerUsageSheetOpener(
       return
     }
     if (openInHost) {
-      openInHost({ usage, snapshot })
+      openInHost({ usage, snapshot, spanSideStrip })
     } else {
       setLocalOpen(true)
     }
@@ -92,6 +95,7 @@ export function useComposerUsageSheetOpener(
         onClose={() => setLocalOpen(false)}
         usage={usage}
         snapshot={snapshot}
+        spanSideStrip={spanSideStrip}
       />
     ) : null
   return { open, inlineSheet }

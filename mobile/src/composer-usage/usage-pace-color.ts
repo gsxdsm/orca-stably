@@ -1,4 +1,4 @@
-import { usageBandColor } from '../accounts/usage/usage-band-color'
+import { usageBandColorWithPalette } from '../accounts/usage/usage-band-color'
 import type { MobilePalette } from '../theme/mobile-theme'
 import { usageExpectedPercent, type UsagePaceWindow } from './usage-window-pace'
 
@@ -156,7 +156,7 @@ export function usagePaceColor(
     case 'red':
       return colors.statusRed
     case null:
-      return usageBandColor(usedPercent, colors)
+      return usageBandColorWithPalette(usedPercent, colors)
   }
 }
 
