@@ -39,6 +39,7 @@ export function MobileSessionTerminalPanes({
     notifyTerminalPaneFrame,
     handleTerminalInteraction,
     handleTerminalTap,
+    handleTerminalSwipeDown,
     setTerminalWebViewRef,
     releaseTerminalDocument,
     handleTerminalWebReady,
@@ -112,6 +113,8 @@ export function MobileSessionTerminalPanes({
             onTerminalQueryReply={handleTerminalQueryReply}
             onTerminalInteraction={handleTerminalInteraction}
             onTerminalTap={handleTerminalTap}
+            onTerminalSwipeDown={handleTerminalSwipeDown}
+            onTerminalSwipeBack={controller.requestLeaveSession}
             onFileTap={handleFileTap}
             onOpenUrl={onOpenUrl}
           />

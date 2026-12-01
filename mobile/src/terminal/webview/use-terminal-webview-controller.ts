@@ -44,12 +44,7 @@ export function useTerminalWebViewController(
     fontStyle = DEFAULT_TERMINAL_FONT_STYLE,
     onWebReady,
     onEngineError,
-    onTerminalInput,
     onTerminalQueryReply,
-    onTerminalInteraction,
-    onTerminalTap,
-    onFileTap,
-    onOpenUrl,
     onCellBoxChange
   } = props
   const { coalesce, pingsOnForegroundRecovery, post } = transport
@@ -182,11 +177,13 @@ export function useTerminalWebViewController(
         dispatchTerminalWebViewNotification(msg, {
           ...props,
           reportEngineError,
-          onTerminalInput: interactionActive ? onTerminalInput : undefined,
-          onTerminalInteraction: interactionActive ? onTerminalInteraction : undefined,
-          onTerminalTap: interactionActive ? onTerminalTap : undefined,
-          onFileTap: interactionActive ? onFileTap : undefined,
-          onOpenUrl: interactionActive ? onOpenUrl : undefined
+          onTerminalInput: interactionActive ? props.onTerminalInput : undefined,
+          onTerminalInteraction: interactionActive ? props.onTerminalInteraction : undefined,
+          onTerminalTap: interactionActive ? props.onTerminalTap : undefined,
+          onTerminalSwipeDown: interactionActive ? props.onTerminalSwipeDown : undefined,
+          onTerminalSwipeBack: interactionActive ? props.onTerminalSwipeBack : undefined,
+          onFileTap: interactionActive ? props.onFileTap : undefined,
+          onOpenUrl: interactionActive ? props.onOpenUrl : undefined
         })
       }
     },
@@ -196,12 +193,7 @@ export function useTerminalWebViewController(
       promises,
       reportEngineError,
       props,
-      onTerminalInput,
       onTerminalQueryReply,
-      onTerminalInteraction,
-      onTerminalTap,
-      onFileTap,
-      onOpenUrl,
       onCellBoxChange,
       writeCoalescer
     ]
