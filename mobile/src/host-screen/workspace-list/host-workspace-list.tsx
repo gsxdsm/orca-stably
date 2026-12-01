@@ -1,4 +1,3 @@
-/* eslint-disable max-lines -- Why: the list keeps selectable session rows beside upstream workspace rows. */
 import { useSharedNow } from '../../hooks/use-now'
 import { useCallback, useEffect, useMemo, useRef, type ReactElement } from 'react'
 import { AccessibilityInfo, Animated, Platform, RefreshControl, View } from 'react-native'
