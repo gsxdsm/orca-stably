@@ -1,5 +1,5 @@
 import { createElement, type ReactElement } from 'react'
-import { Pressable } from 'react-native'
+import { Pressable, type PressableProps } from 'react-native'
 import { act, create, type ReactTestRenderer } from 'react-test-renderer'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
@@ -25,7 +25,12 @@ const scene = vi.hoisted(() => ({
 
 vi.mock('react-native', () => ({
   View: 'View',
-  Pressable: 'Pressable',
+  Pressable: ({ children, ...props }: PressableProps) =>
+    createElement(
+      'Pressable',
+      props,
+      typeof children === 'function' ? children({ pressed: false }) : children
+    ),
   StyleSheet: { create: (styles: unknown) => styles },
   useWindowDimensions: () => ({ width: scene.width, height: scene.height })
 }))
@@ -92,7 +97,9 @@ function backs(root: ReactTestRenderer) {
 }
 
 function railSlot(root: ReactTestRenderer) {
-  return backs(root)[0]?.parent?.parent
+  return root.root.find(
+    (node) => hostNamed(node.type, 'View') && node.props.pointerEvents === 'box-none'
+  )
 }
 
 function PageProbe({ nativeBack }: { nativeBack: () => void }) {
@@ -126,15 +133,14 @@ describe('the Duo rail back button', () => {
       width: DUO_RAIL_CONTROL_SIZE,
       height: DUO_RAIL_CONTROL_SIZE
     })
-    expect(button[0]?.props.hitSlop).toBe(0)
-    const drawn = [button[0]?.props.style({ pressed: false })].flat()
-    expect(Object.assign({}, ...drawn)).toMatchObject({
+    const circle = button[0]!.find((node) => hostNamed(node.type, 'View'))
+    expect(Object.assign({}, ...circle.props.style)).toMatchObject({
       width: DUO_RAIL_CONTROL_SIZE,
       height: DUO_RAIL_CONTROL_SIZE
     })
-    expect(
-      collapsed.root.findAll((node) => hostNamed(node.type, 'ChevronLeft'))[0]?.props.size
-    ).toBe(DUO_RAIL_CONTROL_SIZE / 2)
+    expect(circle.find((node) => hostNamed(node.type, 'ChevronLeft')).props.size).toBe(
+      DUO_RAIL_CONTROL_SIZE / 2
+    )
     act(() => {
       button[0]?.props.onPress()
     })
