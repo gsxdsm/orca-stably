@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef } from 'react'
+import { useCallback, useEffect, useImperativeHandle, useRef, type Ref } from 'react'
+import type { MobileNativeChatListHandle } from './viewport/use-mobile-native-chat-tail-follow'
 import {
   mobileNativeChatRowViewportTops,
   type MobileNativeChatScrollNode
@@ -24,6 +25,7 @@ type LatestGeometry = {
 }
 
 type AlignArgs<S extends MobileNativeChatScrollNode> = {
+  ref: Ref<MobileNativeChatListHandle>
   scroller: () => S | null
   write: (s: S, to: number) => void
   notePlace: (s: S) => void
@@ -35,8 +37,6 @@ type AlignArgs<S extends MobileNativeChatScrollNode> = {
 export type MobileNativeChatPreviousAlign<S extends MobileNativeChatScrollNode> = {
   aligning: { current: boolean }
   cancelAlign: () => void
-  hasPreviousMessage: (keys: readonly string[]) => boolean
-  revealPreviousMessage: (keys: readonly string[], animated: boolean) => void
   finishPendingAlign: (s: S) => void
   /** Keeps the reader's place, except while a jump is easing and would be pulled back to the old line. */
   keepPlaceUnlessAligning: (s: S) => void
@@ -255,11 +255,32 @@ export function useMobileNativeChatPreviousAlign<S extends MobileNativeChatScrol
       argsRef.current.keepPlace(s)
     }
   }, [])
+  const { ref, scroller, write } = args
+  useImperativeHandle(
+    ref,
+    () => ({
+      scrollToEnd: () => {
+        cancelAlign()
+        const s = scroller()
+        if (s) {
+          write(s, 0)
+        }
+      },
+      scrollToOffset: ({ offset }) => {
+        cancelAlign()
+        const s = scroller()
+        if (s) {
+          write(s, offset - (s.scrollHeight - s.clientHeight))
+        }
+      },
+      hasPreviousMessage,
+      revealPreviousMessage
+    }),
+    [cancelAlign, hasPreviousMessage, revealPreviousMessage, scroller, write]
+  )
   return {
     aligning,
     cancelAlign,
-    hasPreviousMessage,
-    revealPreviousMessage,
     finishPendingAlign,
     keepPlaceUnlessAligning
   }

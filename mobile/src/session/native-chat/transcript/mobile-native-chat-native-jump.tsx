@@ -82,8 +82,8 @@ export function PreviousMessageCell({
       bag.heights.delete(key)
     }
   }, [bag, key])
-  // SAFETY: VirtualizedList hands the cell onFocusCapture so a focused row stays rendered. View's public props omit it.
-  const focusProps = { onFocusCapture } as ViewProps
+  // VirtualizedList passes onFocusCapture to keep the focused row rendered.
+  const focusProps = { onFocusCapture }
   return (
     <View
       style={style}

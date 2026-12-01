@@ -1,11 +1,9 @@
-/* eslint-disable max-lines -- Why: the page list keeps previous-message alignment beside upstream row scrolling. */
 import type { MobileNativeChatItemJump } from './use-mobile-native-chat-item-navigation'
 import { useMobileNativeChatPageItemJump } from './use-mobile-native-chat-page-item-jump'
 import {
   Fragment,
   useCallback,
   useEffect,
-  useImperativeHandle,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -275,6 +273,7 @@ export function MobileNativeChatPageList({
   )
 
   const align = useMobileNativeChatPreviousAlign({
+    ref,
     scroller,
     write,
     notePlace,
@@ -285,29 +284,6 @@ export function MobileNativeChatPageList({
       setDrawn({ scope: scoped.scope, firstKey: rows[index]!, count: n - index })
     }
   })
-
-  useImperativeHandle(
-    ref,
-    () => ({
-      scrollToEnd: () => {
-        align.cancelAlign()
-        const s = scroller()
-        if (s) {
-          write(s, 0)
-        }
-      },
-      scrollToOffset: ({ offset }) => {
-        align.cancelAlign()
-        const s = scroller()
-        if (s) {
-          write(s, offset - (s.scrollHeight - s.clientHeight))
-        }
-      },
-      hasPreviousMessage: align.hasPreviousMessage,
-      revealPreviousMessage: align.revealPreviousMessage
-    }),
-    [align.cancelAlign, align.hasPreviousMessage, align.revealPreviousMessage, scroller, write]
-  )
 
   useMobileNativeChatPageItemJump({
     itemJump,
