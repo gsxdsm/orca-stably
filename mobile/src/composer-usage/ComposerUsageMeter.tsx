@@ -97,7 +97,7 @@ function useComposerUsageReading(agent: string | null | undefined): Reading | nu
     usage,
     snapshot,
     readout,
-    color: usageWindowPaceColor(entry.window, now, thresholds, colors),
+    color: usageWindowPaceColor(entry.window, now, colors, thresholds),
     paceMarkerPercent: usagePaceMarkerPercent(entry.window, now, display),
     length,
     resetsIn: usageResetLabel(entry.window, now),

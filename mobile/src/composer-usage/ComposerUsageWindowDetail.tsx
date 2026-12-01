@@ -3,8 +3,8 @@ import type { UsageHistorySample } from '../../../src/shared/agent-usage/rate-li
 import { formatResetDuration } from '../../../src/shared/agent-usage/rate-limits/rate-limit-reset-format'
 import { UsageBar } from '../accounts/usage/UsageBar'
 import type { Translate } from '../i18n/mobile-i18n'
-import { getUiIntlLocale } from '../i18n/ui-intl-locale'
-import { useMobileTranslation } from '../i18n/use-mobile-translation'
+import { intlLocaleFor } from '../i18n/ui-intl-locale'
+import { useMobileTranslation, useMobileUiLocale } from '../i18n/use-mobile-translation'
 import { radii, spacing, typography } from '../theme/mobile-theme'
 import { themedStyleSheet, useThemedStyles } from '../theme/themed-styles'
 import { useMobileColors } from '../theme/use-mobile-color-scheme'
@@ -74,12 +74,17 @@ function paceCopy(
   }
 }
 
-function resetCopy(entry: UsageWindowEntry, now: number, t: Translate): string | null {
+function resetCopy(
+  entry: UsageWindowEntry,
+  now: number,
+  t: Translate,
+  locale: string
+): string | null {
   const { resetsAt, resetDescription } = entry.window
   if (resetsAt == null) {
     return resetDescription
   }
-  const when = new Date(resetsAt).toLocaleString(getUiIntlLocale(), {
+  const when = new Date(resetsAt).toLocaleString(locale, {
     weekday: 'short',
     hour: 'numeric',
     minute: '2-digit'
@@ -176,16 +181,17 @@ export function ComposerUsageWindowDetail({
   const colors = useMobileColors()
   const styles = useThemedStyles(stylesSheet)
   const t = useMobileTranslation()
+  const locale = intlLocaleFor(useMobileUiLocale())
   const display = useComposerUsageDisplay()
   const thresholds = useUsagePaceColorThresholds()
   const remaining = display === 'remaining'
   const used = Math.round(Math.max(0, Math.min(100, entry.window.usedPercent)))
   const pace = computeUsagePace(entry.window, now)
-  const fill = usageWindowPaceColor(entry.window, now, thresholds, colors)
+  const fill = usageWindowPaceColor(entry.window, now, colors, thresholds)
   const status = paceStatus(pace, fill, t)
   const runOut =
     pace.kind === 'ahead' && pace.runOutBeforeResetMs !== null ? paceCopy(pace, fill, t) : null
-  const reset = resetCopy(entry, now, t)
+  const reset = resetCopy(entry, now, t, locale)
   const stats = computeUsageWindowStats(entry.window, samples, now)
   const chart = buildUsageChartModel(entry.window, samples, now, display)
   const paceColor = status?.color ?? colors.textPrimary
@@ -285,7 +291,7 @@ export function ComposerUsageWindowDetail({
               '{{window}} usage from the last reset to the next, recorded since {{first}}, with a dashed line for an even pace',
               {
                 window: title,
-                first: new Date(chart.firstAt).toLocaleString(getUiIntlLocale(), {
+                first: new Date(chart.firstAt).toLocaleString(locale, {
                   weekday: 'short',
                   hour: 'numeric',
                   minute: '2-digit'
