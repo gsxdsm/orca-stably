@@ -1,4 +1,8 @@
 import {
+  getGrokUsageWindowKey,
+  hasRenderableProviderUsage
+} from '../../accounts/usage/provider-usage-meters'
+import {
   getAccountUsageReadings,
   getActiveProviderRateLimits,
   getInactiveProviderUsage,
@@ -25,7 +29,7 @@ export type HomeUsageCard = {
   metered: boolean
 }
 
-export type HomeUsageProviderKey = ProviderKey | 'antigravity'
+export type HomeUsageProviderKey = ProviderKey | 'antigravity' | 'grok'
 
 export type HomeUsageSection = {
   provider: HomeUsageProviderKey
@@ -112,7 +116,7 @@ export function selectHomeUsageCards(
   return cards.sort((left, right) => Number(right.active) - Number(left.active))
 }
 
-/** The providers with usage to show on one desktop, Claude before Codex, then Antigravity. */
+/** The providers with usage to show on one host. */
 export function selectHomeUsageSections(snapshot: AccountsSnapshot): HomeUsageSection[] {
   const sections: HomeUsageSection[] = PROVIDERS.filter((provider) =>
     hasRenderableUsage(snapshot, provider)
@@ -138,6 +142,25 @@ export function selectHomeUsageSections(snapshot: AccountsSnapshot): HomeUsageSe
           active: true,
           limits: antigravity,
           fetching: antigravity?.status === 'fetching',
+          metered: true
+        }
+      ]
+    })
+  }
+  if (hasRenderableProviderUsage(snapshot, 'grok')) {
+    const limits = snapshot.rateLimits.grok ?? null
+    const window = limits?.[getGrokUsageWindowKey(limits)]
+    sections.push({
+      provider: 'grok',
+      updatedAt: window && limits && limits.updatedAt > 0 ? limits.updatedAt : null,
+      cards: [
+        {
+          accountId: null,
+          email: null,
+          subtitle: null,
+          active: true,
+          limits,
+          fetching: limits == null || limits.status === 'idle' || limits.status === 'fetching',
           metered: true
         }
       ]

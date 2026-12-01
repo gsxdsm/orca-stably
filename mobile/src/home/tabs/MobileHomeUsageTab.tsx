@@ -1,15 +1,9 @@
 import { Gauge, RefreshCw } from 'lucide-react-native'
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { ActivityIndicator, Animated as ScrollAnimated, Pressable, Text, View } from 'react-native'
-import Animated, {
-  FadeIn,
-  useAnimatedStyle,
-  useSharedValue,
-  withTiming
-} from 'react-native-reanimated'
-import { formatUsageBarValue, usageBarFill } from '../../accounts/usage/UsageBar'
-import { useUsagePercentageDisplay } from '../../accounts/usage/usage-percentage-display-preference'
-import { getUsageBarState, getWindowResetLabel } from '../../accounts/usage/usage-selectors'
+import { Animated as ScrollAnimated, Pressable, Text, View } from 'react-native'
+import Animated, { FadeIn } from 'react-native-reanimated'
+import { getGrokUsageWindowKey } from '../../accounts/usage/provider-usage-meters'
+import { UsageStatusNote } from '../../accounts/usage/UsageStatusNote'
 import type { AccountsSnapshot } from '../../accounts/accounts-snapshot'
 import { pressFeedbackStyle } from '../../components/controls/press-feedback'
 import { LoadingSpinner } from '../../components/feedback/LoadingSpinner'
@@ -34,7 +28,6 @@ import { formatTimeAgo } from '../../worktree/agent-lineage/agent-row-display'
 import { homeListStylesSheet } from '../home-list-styles'
 import { MobileHomeSectionHeading } from '../MobileHomeSectionHeading'
 import { MobileHomeStats } from '../MobileHomeStats'
-import { HOME_EASE_OUT } from './home-tabs'
 import {
   selectHomeUsageSections,
   type HomeUsageCard,
@@ -46,13 +39,17 @@ import {
   MobileHomeTabTitle,
   useMobileHomeTabTitle
 } from './MobileHomeTabHeader'
+import { MobileHomeUsageMeter } from './MobileHomeUsageMeter'
 import { mobileHomeUsageStylesSheet } from './mobile-home-usage-styles'
 import { getManagedAccountPrimaryLabel } from '../../../../src/shared/agent-accounts/managed-account-display-names'
+import { MobileAgentIcon } from '../../components/icons/MobileAgentIcon'
+import { formatUsageWindowLength } from '../../composer-usage/agent-usage-provider'
 
 const PROVIDER_TITLES: Record<HomeUsageProviderKey, string> = {
   claude: 'Claude Code',
   codex: 'Codex',
-  antigravity: 'Antigravity'
+  antigravity: 'Antigravity',
+  grok: 'Grok'
 }
 
 /** Usage: agent account quota on one desktop, after the totals across all of them. */
@@ -281,10 +278,15 @@ function UsageCard(props: {
       : title === card.email
         ? card.subtitle
         : [card.email, card.subtitle].filter(Boolean).join(' · ')
-  const windows: { key: 'session' | 'weekly'; label: string }[] = [
-    { key: 'session', label: t('accounts.screen.sessionWindow', '5h') },
-    { key: 'weekly', label: t('accounts.screen.weeklyWindow', '7d') }
-  ]
+  const grokWindow = props.provider === 'grok' ? getGrokUsageWindowKey(card.limits) : null
+  const monthly = card.limits?.monthly
+  const weekly = { key: 'weekly', label: t('accounts.screen.weeklyWindow', '7d') } as const
+  const windows =
+    grokWindow === 'monthly' && monthly
+      ? [{ key: 'monthly', label: formatUsageWindowLength(monthly.windowMinutes) } as const]
+      : grokWindow
+        ? [weekly]
+        : [{ key: 'session', label: t('accounts.screen.sessionWindow', '5h') } as const, weekly]
   return (
     <Pressable
       accessibilityRole="button"
@@ -312,6 +314,8 @@ function UsageCard(props: {
               <ClaudeIcon size={16} />
             ) : props.provider === 'antigravity' ? (
               <AntigravityIcon size={16} />
+            ) : props.provider === 'grok' ? (
+              <MobileAgentIcon agentId="grok" size={16} />
             ) : (
               <OpenAIIcon size={16} color={colors.textPrimary} />
             )}
@@ -334,7 +338,7 @@ function UsageCard(props: {
         </View>
         {card.metered
           ? windows.map((window) => (
-              <UsageMeter
+              <MobileHomeUsageMeter
                 key={window.key}
                 label={window.label}
                 card={card}
@@ -344,60 +348,9 @@ function UsageCard(props: {
               />
             ))
           : null}
+        {grokWindow && card.limits?.error ? <UsageStatusNote limits={card.limits} /> : null}
       </Animated.View>
     </Pressable>
-  )
-}
-
-function UsageMeter(props: {
-  label: string
-  card: HomeUsageCard
-  windowKey: 'session' | 'weekly'
-  now: number
-  reducedMotion: boolean
-}) {
-  const styles = useThemedStyles(mobileHomeUsageStylesSheet)
-  const colors = useMobileColors()
-  const t = useMobileTranslation()
-  const usageWindow = props.card.limits?.[props.windowKey] ?? null
-  const bar = getUsageBarState(props.card.limits, usageWindow, props.card.fetching)
-  const display = useUsagePercentageDisplay()
-  const { shown, color } = usageBarFill(bar.usedPercent, bar.unavailable, display, colors)
-  const reset = getWindowResetLabel(usageWindow, props.now)
-  const width = useSharedValue(props.reducedMotion ? (shown ?? 0) : 0)
-
-  useEffect(() => {
-    width.value = props.reducedMotion
-      ? (shown ?? 0)
-      : withTiming(shown ?? 0, { duration: 450, easing: HOME_EASE_OUT })
-  }, [props.reducedMotion, shown, width])
-
-  const fillStyle = useAnimatedStyle(() => ({ width: `${width.value}%` }))
-  const value = formatUsageBarValue(bar.unavailable ? null : shown, display, t)
-
-  return (
-    <>
-      <View
-        style={styles.meter}
-        accessible
-        accessibilityLabel={[props.label, value, reset].filter(Boolean).join(', ')}
-      >
-        <Text style={styles.meterLabel}>{props.label}</Text>
-        <View style={styles.track}>
-          <Animated.View style={[styles.fill, { backgroundColor: color }, fillStyle]} />
-        </View>
-        {bar.loading ? (
-          <ActivityIndicator size="small" color={colors.textSecondary} style={styles.meterValue} />
-        ) : (
-          <Text style={styles.meterValue}>{value}</Text>
-        )}
-      </View>
-      {reset ? (
-        <Text style={styles.reset} numberOfLines={1}>
-          {reset}
-        </Text>
-      ) : null}
-    </>
   )
 }
 
