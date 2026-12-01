@@ -1,8 +1,11 @@
 // Keep shapes aligned with shared types/rate-limit-types without pulling Electron-coupled desktop graph into mobile.
-import { isCursorUsageBucket } from '../../../../src/shared/agent-usage/rate-limits/cursor-usage-buckets'
 import { formatResetCountdown } from '../../../../src/shared/agent-usage/rate-limits/rate-limit-reset-format'
 import { hasUsageData } from '../../../../src/shared/agent-usage/display/usage-provider-windows'
 import { hostSystemDefaultUsageId } from '../../../../src/shared/agent-accounts/host-system-default-usage'
+import {
+  getObservedAccountUsage,
+  indexAccountUsageObservations
+} from '../../../../src/shared/agent-usage/rate-limits/account-usage-observations'
 import type {
   AccountsSnapshot,
   InactiveAccountUsage,
@@ -39,24 +42,100 @@ export function getInactiveProviderUsage(
   return list.find((u) => u.accountId === accountId) ?? null
 }
 
-/** System default's reading: live while it is selected, else the one the host keeps under its usage key. */
+function unstampedUsage(limits: ProviderRateLimits | null | undefined): ProviderRateLimits | null {
+  const metadata = limits?.usageMetadata
+  if (
+    metadata &&
+    ('readingAccount' in metadata ||
+      'attemptedAccount' in metadata ||
+      'authFailureAccount' in metadata)
+  ) {
+    return null
+  }
+  return limits ?? null
+}
+
+type UsageAccount = {
+  id: string
+  managedAuthRuntime?: 'host' | 'wsl'
+  managedHomeRuntime?: 'host' | 'wsl'
+  wslDistro?: string | null
+}
+
+type AccountUsageReadings = (account: UsageAccount | null) => ProviderRateLimits | null
+
+/** Each account's usage from the readings that name it, never from which account is selected:
+ *  the selection can change while a fetch is in flight. `account` null is System default. */
+export function getAccountUsageReadings(
+  snapshot: AccountsSnapshot,
+  provider: ProviderKey
+): AccountUsageReadings {
+  const active = getActiveProviderRateLimits(snapshot, provider)
+  const observations = indexAccountUsageObservations(
+    active,
+    provider === 'claude'
+      ? snapshot.rateLimits.inactiveClaudeAccounts
+      : snapshot.rateLimits.inactiveCodexAccounts
+  )
+  const target =
+    provider === 'claude' ? snapshot.rateLimits.claudeTarget : snapshot.rateLimits.codexTarget
+  const activeSlot =
+    active?.usageMetadata?.readingAccount ?? active?.usageMetadata?.attemptedAccount
+  // An unnamed WSL target reads the default distro, which its own reading names.
+  const targetDistro =
+    target.runtime === 'wsl' ? (target.wslDistro ?? activeSlot?.wslDistro ?? null) : null
+  // A host that predates the stamp reads only System default while it has no saved accounts.
+  const unstampedSystemDefault =
+    snapshot[provider].accounts.length === 0 ? unstampedUsage(active) : null
+  return (account) =>
+    account
+      ? // Saved accounts are read in their own runtime's login, whichever target is shown.
+        getObservedAccountUsage(observations, {
+          accountId: account.id,
+          runtime: account.managedHomeRuntime ?? account.managedAuthRuntime ?? 'host',
+          wslDistro: account.wslDistro ?? null
+        })
+      : (unstampedSystemDefault ??
+        getObservedAccountUsage(observations, {
+          accountId: null,
+          runtime: target.runtime,
+          wslDistro: targetDistro
+        }))
+}
+
+/** System default usage, including legacy readings that identify the login without a stamp. */
 export function getSystemDefaultProviderUsage(
   snapshot: AccountsSnapshot,
   provider: ProviderKey,
-  activeAccountId: string | null
+  activeAccountId: string | null,
+  readingFor: AccountUsageReadings = getAccountUsageReadings(snapshot, provider)
 ): { limits: ProviderRateLimits | null; isFetching: boolean } {
+  const limits = readingFor(null)
+  const target =
+    provider === 'claude' ? snapshot.rateLimits.claudeTarget : snapshot.rateLimits.codexTarget
+  const active = getActiveProviderRateLimits(snapshot, provider)
+  // Older Claude hosts name the native login even when a saved account shares it.
+  const legacyActive =
+    provider === 'claude' &&
+    target.runtime === 'host' &&
+    active?.usageMetadata?.authProvenance === 'system'
+      ? unstampedUsage(active)
+      : null
   if (activeAccountId === null) {
-    const limits = getActiveProviderRateLimits(snapshot, provider)
-    return { limits, isFetching: limits?.status === 'fetching' }
+    return { limits: limits ?? legacyActive, isFetching: active?.status === 'fetching' }
   }
-  // A Codex target in WSL selects that distro's own login, which the host keeps no reading for.
-  const usageId = hostSystemDefaultUsageId(
-    provider,
-    provider === 'codex' ? snapshot.rateLimits.codexTarget : undefined
-  )
-  // A host re-reading an unselected login flags the entry, not the reading's status.
+  // The reserved entry identifies the native System default login even on older hosts.
+  const usageId = hostSystemDefaultUsageId(provider, target)
   const entry = usageId ? getInactiveProviderUsage(snapshot, provider, usageId) : null
-  return { limits: entry?.rateLimits ?? null, isFetching: entry?.isFetching === true }
+  const legacyCached = unstampedUsage(entry?.rateLimits)
+  const legacy =
+    legacyActive && (!legacyCached || legacyActive.updatedAt >= legacyCached.updatedAt)
+      ? legacyActive
+      : legacyCached
+  return {
+    limits: limits ?? legacy,
+    isFetching: entry?.isFetching === true
+  }
 }
 
 // System-default logins still fetch quota without managed accounts. Show successful provider or any window data; empty unavailable/error means no credentials.
@@ -108,225 +187,4 @@ export function hasRenderableUsage(snapshot: AccountsSnapshot, provider: Provide
   return hasActiveProviderUsage(getActiveProviderRateLimits(snapshot, provider))
 }
 
-// Weekly credits are the Grok CLI default. Monthly is only the unified-billing window.
-export function getGrokUsageWindowKey(limits: ProviderRateLimits | null): 'weekly' | 'monthly' {
-  return limits?.monthly && !limits.weekly ? 'monthly' : 'weekly'
-}
-
-export function readUsageAuthProvenance(limits: ProviderRateLimits | null): string | null {
-  const metadata = limits?.usageMetadata
-  if (typeof metadata !== 'object' || metadata === null || !('authProvenance' in metadata)) {
-    return null
-  }
-  const provenance = metadata.authProvenance
-  return typeof provenance === 'string' && provenance.trim() !== '' ? provenance : null
-}
-
-export const MOBILE_USAGE_PROVIDER_IDS = [
-  'gemini',
-  'opencodeGo',
-  'antigravity',
-  'minimax',
-  'grok',
-  'cursor',
-  'zcode'
-] as const
-
-export type MobileUsageProviderId = (typeof MOBILE_USAGE_PROVIDER_IDS)[number]
-
-export type UsageMeter = {
-  key: string
-  chip: string
-  title: string | null
-  usedPercent: number | null
-  unavailable: boolean
-  loading: boolean
-  resetsAt: number | null
-  resetDescription: string | null
-}
-
-const GEMINI_USAGE_BUCKETS = new Set(['Flash', 'Pro', '1.5 Pro'])
-
-export function hasRenderableGrokUsage(snapshot: AccountsSnapshot): boolean {
-  return hasRenderableProviderUsage(snapshot, 'grok')
-}
-
-export function hasRenderableProviderUsage(
-  snapshot: AccountsSnapshot,
-  provider: MobileUsageProviderId
-): boolean {
-  if (providerAuthConfigured(snapshot, provider)) {
-    return true
-  }
-  const limits = snapshot.rateLimits[provider] ?? null
-  if (!limits) {
-    return false
-  }
-  if (limits.status === 'fetching' || limits.status === 'error') {
-    return true
-  }
-  return collectProviderUsageMeters(provider, limits).length > 0
-}
-
-export function collectProviderUsageMeters(
-  provider: MobileUsageProviderId,
-  limits: ProviderRateLimits | null
-): UsageMeter[] {
-  if (!limits) {
-    return []
-  }
-  if (provider === 'grok') {
-    const windowKey = getGrokUsageWindowKey(limits)
-    const window = limits[windowKey]
-    return window ? [meterFromWindow(windowKey, window, null)] : []
-  }
-  if (provider === 'zcode') {
-    return zcodeMeters(limits)
-  }
-  if (limits.buckets && limits.buckets.length > 0) {
-    const buckets = usageBuckets(limits)
-    if (buckets.length > 0) {
-      const meters = buckets.map((bucket) => meterFromWindow(bucket.name, bucket, bucket.name))
-      if (provider === 'cursor' && limits.monthly) {
-        meters.push(meterFromWindow('plan', limits.monthly, 'Plan'))
-      }
-      return meters
-    }
-    const fallback = limits.session ?? limits.monthly ?? limits.weekly
-    return fallback ? [meterFromWindow('fallback', fallback, null)] : []
-  }
-  return standardWindows(limits)
-}
-
-// Auth is configured, or the payload has no drawable window yet. Keep one bar so the section is not blank.
-export function providerUsagePlaceholder(
-  provider: MobileUsageProviderId,
-  limits: ProviderRateLimits | null
-): UsageMeter {
-  const loading = limits == null || limits.status === 'fetching' || limits.status === 'idle'
-  return {
-    key: 'usage',
-    chip: provider === 'grok' ? (getGrokUsageWindowKey(limits) === 'monthly' ? 'mo' : 'wk') : '',
-    title: null,
-    usedPercent: null,
-    unavailable: !loading,
-    loading,
-    resetsAt: null,
-    resetDescription: null
-  }
-}
-
-export function getMeterResetLabel(meter: UsageMeter, now: number): string | null {
-  if (meter.resetsAt != null) {
-    return formatResetCountdown(meter.resetsAt - now)
-  }
-  const description = meter.resetDescription?.trim()
-  return description ? description : null
-}
-
-function providerAuthConfigured(
-  snapshot: AccountsSnapshot,
-  provider: MobileUsageProviderId
-): boolean {
-  const limits = snapshot.rateLimits
-  switch (provider) {
-    case 'opencodeGo':
-      return limits.opencodeGoApiKeyConfigured === true
-    case 'minimax':
-      return limits.minimaxCookieConfigured === true || limits.minimaxApiKeyConfigured === true
-    case 'grok':
-      return limits.grokAuthConfigured === true
-    case 'cursor':
-      return limits.cursorAuthConfigured === true
-    case 'zcode':
-      return limits.zcodePlanApiKeyConfigured === true
-    case 'gemini':
-    case 'antigravity':
-      return false
-  }
-}
-
-function usageBuckets(limits: ProviderRateLimits): Array<RateLimitWindow & { name: string }> {
-  return (limits.buckets ?? []).filter(
-    (bucket) =>
-      limits.provider === 'antigravity' ||
-      GEMINI_USAGE_BUCKETS.has(bucket.name) ||
-      isCursorUsageBucket(bucket.name)
-  )
-}
-
-function standardWindows(limits: ProviderRateLimits): UsageMeter[] {
-  const meters: UsageMeter[] = []
-  if (limits.session) {
-    meters.push(meterFromWindow('session', limits.session, null))
-  }
-  if (limits.weekly) {
-    meters.push(meterFromWindow('weekly', limits.weekly, null))
-  }
-  if (limits.fableWeekly) {
-    meters.push(meterFromWindow('fableWeekly', limits.fableWeekly, 'Fable'))
-  }
-  if (limits.monthly) {
-    meters.push(meterFromWindow('monthly', limits.monthly, null))
-  }
-  return meters
-}
-
-function zcodeMeters(limits: ProviderRateLimits): UsageMeter[] {
-  const meters: UsageMeter[] = []
-  if (limits.session) {
-    meters.push(meterFromWindow('session', limits.session, null))
-  }
-  if (limits.weekly) {
-    meters.push(meterFromWindow('weekly', limits.weekly, null))
-  }
-  if (limits.monthly) {
-    meters.push(meterFromWindow('monthly', limits.monthly, 'MCP monthly'))
-  }
-  return meters
-}
-
-function meterFromWindow(key: string, window: RateLimitWindow, title: string | null): UsageMeter {
-  const chip = windowChip(window.windowMinutes)
-  const stacked = title != null || chip.length > 3
-  return {
-    key,
-    chip: stacked ? '' : chip,
-    title: title ?? (stacked ? chip : null),
-    usedPercent: window.usedPercent,
-    unavailable: false,
-    loading: false,
-    resetsAt: window.resetsAt,
-    resetDescription: window.resetDescription
-  }
-}
-
-function windowChip(windowMinutes: number): string {
-  if (windowMinutes === 10080) {
-    return 'wk'
-  }
-  if (windowMinutes === 43200) {
-    return 'mo'
-  }
-  if (windowMinutes === 300) {
-    return '5h'
-  }
-  if (windowMinutes === 60) {
-    return '1h'
-  }
-  if (windowMinutes < 60) {
-    return `${windowMinutes}m`
-  }
-  if (windowMinutes % (60 * 24 * 7) === 0) {
-    const weeks = windowMinutes / (60 * 24 * 7)
-    return weeks === 1 ? 'wk' : `${weeks}wk`
-  }
-  if (windowMinutes % (60 * 24) === 0) {
-    return `${windowMinutes / (60 * 24)}d`
-  }
-  if (windowMinutes % 60 === 0) {
-    return `${windowMinutes / 60}h`
-  }
-  return `${windowMinutes}m`
-}
 export type { AccountsSnapshot } from '../accounts-snapshot'

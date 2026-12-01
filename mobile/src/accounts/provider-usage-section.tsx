@@ -6,18 +6,19 @@ import {
   hasRenderableProviderUsage,
   providerUsagePlaceholder,
   readUsageAuthProvenance,
-  type AccountsSnapshot,
   type MobileUsageProviderId,
   type UsageMeter
-} from './usage/usage-selectors'
+} from './usage/provider-usage-meters'
+import type { AccountsSnapshot } from './accounts-snapshot'
 import { UsageBar } from './usage/UsageBar'
 import { MiniMaxIcon, OpenCodeGoIcon } from '../components/icons/AgentIcons'
 import { MobileAgentIcon } from '../components/icons/MobileAgentIcon'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
-import { useMobileColorScheme } from '../theme/use-mobile-color-scheme'
-import { styles } from './mobile-accounts-screen-styles'
+import { themedStyleSheet, useThemedStyles } from '../theme/themed-styles'
+import { spacing, typography, radii } from '../theme/mobile-theme'
 
 const PROVIDER_COPY = {
+  antigravity: { headingKey: 'accounts.screen.antigravity', heading: 'Antigravity' },
   gemini: { headingKey: 'accounts.screen.gemini', heading: 'Gemini' },
   opencodeGo: { headingKey: 'accounts.screen.opencodeGo', heading: 'OpenCode Go' },
   minimax: { headingKey: 'accounts.screen.minimax', heading: 'MiniMax' },
@@ -31,11 +32,11 @@ export function ProviderUsageSection({
   snapshot,
   now
 }: {
-  provider: Exclude<MobileUsageProviderId, 'antigravity'>
+  provider: MobileUsageProviderId
   snapshot: AccountsSnapshot
   now: number
 }) {
-  useMobileColorScheme()
+  const styles = useThemedStyles(stylesSheet)
   const t = useMobileTranslation()
   if (!hasRenderableProviderUsage(snapshot, provider)) {
     return null
@@ -90,8 +91,8 @@ export function ProviderUsageSection({
   )
 }
 
-export function UsageMeterList({ meters, now }: { meters: UsageMeter[]; now: number }) {
-  useMobileColorScheme()
+function UsageMeterList({ meters, now }: { meters: UsageMeter[]; now: number }) {
+  const styles = useThemedStyles(stylesSheet)
   const t = useMobileTranslation()
   return (
     <View style={styles.usageStack}>
@@ -135,7 +136,7 @@ function meterTitle(
   return title
 }
 
-function ProviderIcon({ provider }: { provider: Exclude<MobileUsageProviderId, 'antigravity'> }) {
+function ProviderIcon({ provider }: { provider: MobileUsageProviderId }) {
   if (provider === 'opencodeGo') {
     return <OpenCodeGoIcon size={14} />
   }
@@ -144,3 +145,54 @@ function ProviderIcon({ provider }: { provider: Exclude<MobileUsageProviderId, '
   }
   return <MobileAgentIcon agentId={provider} size={14} />
 }
+
+const stylesSheet = themedStyleSheet((colors) => ({
+  section: {
+    marginBottom: spacing.xl
+  },
+  sectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    marginBottom: spacing.sm
+  },
+  sectionHeading: {
+    fontSize: typography.metaSize,
+    fontWeight: '600',
+    color: colors.textSecondary,
+    textTransform: 'uppercase',
+    letterSpacing: 0.5
+  },
+  card: {
+    backgroundColor: colors.bgPanel,
+    borderRadius: radii.surface,
+    overflow: 'hidden'
+  },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: spacing.md,
+    paddingHorizontal: spacing.md + 2
+  },
+  rowMain: {
+    flex: 1,
+    gap: 4
+  },
+  rowTitle: {
+    fontSize: typography.bodySize,
+    fontWeight: '500',
+    color: colors.textPrimary
+  },
+  rowSubtitle: {
+    fontSize: typography.metaSize,
+    color: colors.textSecondary
+  },
+  errorText: {
+    fontSize: typography.metaSize,
+    color: colors.statusRed
+  },
+  usageStack: {
+    gap: spacing.sm,
+    marginTop: 4
+  }
+}))

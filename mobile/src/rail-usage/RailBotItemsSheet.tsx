@@ -203,7 +203,7 @@ function RailBotItemsDrawer({
             }
             walk.open(item, section)
           }}
-          onLongPress={() => setSheet({ kind: 'row', item })}
+          onLongPress={(anchor) => setSheet({ kind: 'row', item, anchor })}
         />
       )
     }

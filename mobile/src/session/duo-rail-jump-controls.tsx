@@ -24,7 +24,10 @@ import {
 } from './duo-rail-free-band'
 import { useDuoRailBackShown } from './use-duo-rail-back-shown'
 import { spacing } from '../theme/mobile-theme'
-import { MobileNativeChatFloatingControls } from './native-chat/lower-region/MobileNativeChatFloatingControls'
+import {
+  MobileNativeChatCanvasFades,
+  MobileNativeChatFloatingControls
+} from './native-chat/lower-region/MobileNativeChatFloatingControls'
 
 type JumpActions = {
   showJumpToTail: boolean
@@ -198,7 +201,10 @@ export function DuoRailJumpOverlay() {
 }
 
 /** In-transcript controls, unless the session host is drawing them in the rail. */
-export function MobileNativeChatJumpControls(props: JumpActions) {
+export function MobileNativeChatJumpControls({
+  canvasFades,
+  ...props
+}: JumpActions & { canvasFades?: boolean }) {
   const ctx = useContext(DuoRailJumpContext)
   useEffect(() => {
     ctx?.register(props)
@@ -211,7 +217,7 @@ export function MobileNativeChatJumpControls(props: JumpActions) {
     props.onJumpToPrevious
   ])
   if (ctx?.frames != null) {
-    return null
+    return canvasFades ? <MobileNativeChatCanvasFades /> : null
   }
-  return <MobileNativeChatFloatingControls {...props} />
+  return <MobileNativeChatFloatingControls {...props} canvasFades={canvasFades} />
 }

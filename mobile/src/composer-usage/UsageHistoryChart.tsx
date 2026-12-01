@@ -1,8 +1,7 @@
 import { useState } from 'react'
 import { View } from 'react-native'
 import Svg, { Line, Path } from 'react-native-svg'
-import { colors } from '../theme/mobile-theme'
-import { useMobileColorScheme } from '../theme/use-mobile-color-scheme'
+import { useMobileColors } from '../theme/use-mobile-color-scheme'
 import type { UsageChartModel } from './usage-window-stats'
 
 const HEIGHT = 88
@@ -19,7 +18,7 @@ export function UsageHistoryChart({
   color: string
   accessibilityLabel: string
 }): React.JSX.Element {
-  useMobileColorScheme()
+  const colors = useMobileColors()
   const [width, setWidth] = useState(0)
   const span = model.endsAt - model.startsAt
   const x = (at: number): number =>

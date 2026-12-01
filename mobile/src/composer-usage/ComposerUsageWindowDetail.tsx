@@ -5,9 +5,9 @@ import { usageBandColor, UsageBar } from '../accounts/usage/UsageBar'
 import type { Translate } from '../i18n/mobile-i18n'
 import { getUiIntlLocale } from '../i18n/ui-intl-locale'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
-import { colors, radii, spacing, typography } from '../theme/mobile-theme'
-import { themedStyleSheet } from '../theme/themed-styles'
-import { useMobileColorScheme } from '../theme/use-mobile-color-scheme'
+import { radii, spacing, typography, type MobilePalette } from '../theme/mobile-theme'
+import { themedStyleSheet, useThemedStyles } from '../theme/themed-styles'
+import { useMobileColors } from '../theme/use-mobile-color-scheme'
 import { formatUsageWindowLength, type UsageWindowEntry } from './agent-usage-provider'
 import { useComposerUsageDisplay } from './composer-usage-display-preference'
 import { computeUsagePace, usagePaceMarkerPercent, type UsagePace } from './usage-window-pace'
@@ -30,7 +30,11 @@ export function windowTitle(entry: UsageWindowEntry, t: Translate): string {
   }
 }
 
-function paceCopy(pace: UsagePace, t: Translate): { text: string; color: string } | null {
+function paceCopy(
+  pace: UsagePace,
+  t: Translate,
+  colors: MobilePalette
+): { text: string; color: string } | null {
   switch (pace.kind) {
     case 'unknown':
       return null
@@ -84,7 +88,11 @@ function resetCopy(entry: UsageWindowEntry, now: number, t: Translate): string |
   })
 }
 
-function paceStatus(pace: UsagePace, t: Translate): { text: string; color: string } | null {
+function paceStatus(
+  pace: UsagePace,
+  t: Translate,
+  colors: MobilePalette
+): { text: string; color: string } | null {
   switch (pace.kind) {
     case 'unknown':
       return null
@@ -128,6 +136,7 @@ function StatTile({
   color?: string
   testID: string
 }) {
+  const styles = useThemedStyles(stylesSheet)
   return (
     <View style={styles.tile} testID={testID}>
       <Text style={styles.tileLabel} numberOfLines={1}>
@@ -153,15 +162,16 @@ export function ComposerUsageWindowDetail({
   samples: readonly UsageHistorySample[]
   now: number
 }) {
-  useMobileColorScheme()
+  const colors = useMobileColors()
+  const styles = useThemedStyles(stylesSheet)
   const t = useMobileTranslation()
   const display = useComposerUsageDisplay()
   const remaining = display === 'remaining'
   const used = Math.round(Math.max(0, Math.min(100, entry.window.usedPercent)))
   const pace = computeUsagePace(entry.window, now)
-  const status = paceStatus(pace, t)
+  const status = paceStatus(pace, t, colors)
   const runOut =
-    pace.kind === 'ahead' && pace.runOutBeforeResetMs !== null ? paceCopy(pace, t) : null
+    pace.kind === 'ahead' && pace.runOutBeforeResetMs !== null ? paceCopy(pace, t, colors) : null
   const reset = resetCopy(entry, now, t)
   const stats = computeUsageWindowStats(entry.window, samples, now)
   const chart = buildUsageChartModel(entry.window, samples, now, display)
@@ -250,7 +260,7 @@ export function ComposerUsageWindowDetail({
         <View style={styles.chart}>
           <UsageHistoryChart
             model={chart}
-            color={usageBandColor(entry.window.usedPercent)}
+            color={usageBandColor(entry.window.usedPercent, colors)}
             accessibilityLabel={t(
               'composerUsage.chart.label',
               '{{window}} usage over time, with a dashed line for an even pace',
@@ -277,7 +287,7 @@ export function ComposerUsageWindowDetail({
   )
 }
 
-const styles = themedStyleSheet(() => ({
+const stylesSheet = themedStyleSheet((colors) => ({
   detail: {
     gap: spacing.sm,
     paddingVertical: spacing.md

@@ -6,7 +6,9 @@ import { SideRailProvider } from '../layout/side-rail'
 import type { BridgeSideStripFree } from '../mobile-web-shell/bridge/page-geometry/bridge-side-strip-cover'
 import { useShellUsageRail } from './use-shell-usage-rail'
 
-const { rail } = vi.hoisted(() => ({ rail: { keyboard: 0 } }))
+const { rail } = vi.hoisted(() => ({
+  rail: { keyboard: 0, onKeyboardChange: null as ((height: number) => void) | null }
+}))
 vi.mock('../theme/use-mobile-color-scheme', () => ({ useMobileColors: () => ({}) }))
 vi.mock('../theme/themed-styles', () => ({
   themedStyleSheet: () => ({}),
@@ -22,7 +24,13 @@ vi.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 0, left: 0, right: 84, bottom: 0 })
 }))
 vi.mock('../platform/keyboard/keyboard-occlusion', () => ({
-  useKeyboardOcclusion: () => rail.keyboard
+  currentSoftKeyboardHeight: () => rail.keyboard,
+  subscribeSoftKeyboard: (onChange: (height: number) => void) => {
+    rail.onKeyboardChange = onChange
+    return () => {
+      rail.onKeyboardChange = null
+    }
+  }
 }))
 vi.mock('../layout/reserved-regions', () => ({
   useReservedRegions: () => ({
@@ -102,7 +110,7 @@ it('keeps the open item when its free-text keyboard covers the chat rail', () =>
   act(() => tree.root.findAllByType('button')[1]!.props.onClick())
   act(() => {
     rail.keyboard = 440
-    tree.update(view({ top: 200, bottom: 340 }))
+    rail.onKeyboardChange?.(rail.keyboard)
   })
   expect(tree.root.findAllByType('button')).toHaveLength(0)
   expect(tree.root.findByType('input').props['aria-label']).toBe(
