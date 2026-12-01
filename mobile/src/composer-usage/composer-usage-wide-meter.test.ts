@@ -62,7 +62,7 @@ describe('composerUsageWideMeterLayout', () => {
         paneWidth: 951,
         ...wideLabels
       })
-    ).toEqual({ width: 285, label: 'full' })
+    ).toEqual({ width: 285, resetLabelSize: 'full' })
   })
 
   it('uses the wide meter on full-screen iPad panes', () => {
@@ -75,7 +75,7 @@ describe('composerUsageWideMeterLayout', () => {
           paneWidth,
           ...wideLabels
         })
-      ).toEqual({ width: 255, label: 'full' })
+      ).toEqual({ width: 255, resetLabelSize: 'full' })
     }
   })
 
@@ -97,6 +97,6 @@ describe('composerUsageWideMeterLayout', () => {
         paneWidth: 951,
         ...wideLabels
       })
-    ).toEqual({ width: 140, label: 'compact' })
+    ).toEqual({ width: 140, resetLabelSize: 'compact' })
   })
 })

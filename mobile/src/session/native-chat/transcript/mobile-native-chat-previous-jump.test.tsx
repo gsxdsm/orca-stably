@@ -251,6 +251,7 @@ function Host(props: {
     emptyStateView: null,
     onScroll: () => {},
     hasHeader: false,
+    promptCardState: null,
     // SAFETY: this list mock never mounts the pinch detector. The gesture only satisfies the prop.
     pinchGesture: {} as never
   })

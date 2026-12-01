@@ -219,7 +219,7 @@ function ComposerUsageMeterBody({
         gap: COMPOSER_USAGE_WIDE_GAP
       })
   const fit = compactOnly
-    ? ({ meter: true, label: 'compact' } as const)
+    ? ({ meter: true, resetLabelSize: 'compact' } as const)
     : composerUsageMeterFit(room, resetWidth, compactWidth, percentWidth)
   return (
     <>
@@ -249,9 +249,9 @@ function ComposerUsageMeterBody({
             {reading.percentLabel}
           </Text>
           <View style={[styles.barLine, compactOnly && styles.compactBarLine]}>
-            {fit.label ? (
+            {fit.resetLabelSize ? (
               <Text style={[styles.text, styles.window]} numberOfLines={1}>
-                {fit.label === 'full' ? reading.resetsIn : reading.resetsInCompact}
+                {fit.resetLabelSize === 'full' ? reading.resetsIn : reading.resetsInCompact}
               </Text>
             ) : null}
             <ComposerUsageTrack readout={reading.readout} color={reading.color} />
@@ -345,15 +345,16 @@ function composerUsageMeterFit(
   resetWidth: number | null,
   compactWidth: number | null,
   percentWidth: number | null
-): { meter: boolean; label: 'full' | 'compact' | null } {
+): { meter: boolean; resetLabelSize: 'full' | 'compact' | null } {
   if (room === null || resetWidth === null || compactWidth === null || percentWidth === null) {
-    return { meter: true, label: 'full' }
+    return { meter: true, resetLabelSize: 'full' }
   }
   const needs = (labelWidth: number): number =>
     composerUsageMeterWidth(labelWidth + LABEL_GAP + TRACK_MIN_WIDTH, percentWidth)
   return {
     meter: room >= composerUsageMeterWidth(TRACK_MIN_WIDTH, percentWidth),
-    label: room >= needs(resetWidth) ? 'full' : room >= needs(compactWidth) ? 'compact' : null
+    resetLabelSize:
+      room >= needs(resetWidth) ? 'full' : room >= needs(compactWidth) ? 'compact' : null
   }
 }
 

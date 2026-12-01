@@ -1,8 +1,10 @@
 import type { AccountsSnapshot } from '../accounts/accounts-snapshot'
 import {
+  pickComposerUsageWindow,
   selectProviderUsage,
   USAGE_PROVIDER_NAMES,
   type AgentUsage,
+  type ComposerUsageWindowChoice,
   type UsageProviderKey,
   type UsageWindowEntry
 } from '../composer-usage/agent-usage-provider'
@@ -19,8 +21,14 @@ export function listRailUsage(snapshot: AccountsSnapshot | null): AgentUsage[] {
   })
 }
 
-/** Weekly when the plan has one, else the window closest to its limit. */
-export function pickRailUsageWindow(windows: readonly UsageWindowEntry[]): UsageWindowEntry | null {
+/** Use the shared composer preference when supplied, otherwise favor the weekly window. */
+export function pickRailUsageWindow(
+  windows: readonly UsageWindowEntry[],
+  choice?: ComposerUsageWindowChoice
+): UsageWindowEntry | null {
+  if (choice !== undefined) {
+    return pickComposerUsageWindow(windows, choice)
+  }
   const weekly = windows.find((entry) => entry.kind === 'weekly')
   if (weekly) {
     return weekly

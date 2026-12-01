@@ -20,7 +20,7 @@ export function ComposerUsageWideMeter({
   paceMarkerPercent,
   onPress
 }: {
-  layout: { width: number; label: 'full' | 'compact' }
+  layout: { width: number; resetLabelSize: 'full' | 'compact' }
   accessibilityLabel: string
   resetsIn: string
   resetsInCompact: string
@@ -46,7 +46,7 @@ export function ComposerUsageWideMeter({
       testID="composer-usage-meter"
     >
       <Text style={[styles.text, styles.label]} numberOfLines={1}>
-        {layout.label === 'full' ? resetsIn : resetsInCompact}
+        {layout.resetLabelSize === 'full' ? resetsIn : resetsInCompact}
       </Text>
       <ComposerUsageTrack
         readout={readout}
