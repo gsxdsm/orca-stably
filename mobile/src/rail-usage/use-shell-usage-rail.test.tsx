@@ -6,9 +6,13 @@ import { SideRailProvider } from '../layout/side-rail'
 import type { BridgeSideStripFree } from '../mobile-web-shell/bridge/page-geometry/bridge-side-strip-cover'
 import { useShellUsageRail } from './use-shell-usage-rail'
 
-const { rail } = vi.hoisted(() => ({
-  rail: { keyboard: 0, onKeyboardChange: null as ((height: number) => void) | null }
-}))
+const { rail } = vi.hoisted(() => {
+  const rail: { keyboard: number; onKeyboardChange: ((height: number) => void) | null } = {
+    keyboard: 0,
+    onKeyboardChange: null
+  }
+  return { rail }
+})
 vi.mock('../theme/use-mobile-color-scheme', () => ({ useMobileColors: () => ({}) }))
 vi.mock('../theme/themed-styles', () => ({
   themedStyleSheet: () => ({}),

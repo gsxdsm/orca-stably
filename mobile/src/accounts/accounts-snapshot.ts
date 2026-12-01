@@ -269,9 +269,10 @@ export const AccountsSnapshotSchema = z
     for (const [field, provider, label] of OPTIONAL_RATE_LIMIT_IDENTITIES) {
       const limits = snapshot.rateLimits[field]
       if (limits && limits.provider !== provider) {
+        const message = `${label} limits use the wrong provider identity`
         context.addIssue({
           code: 'custom',
-          message: `${label} limits use the wrong provider identity`,
+          message,
           path: ['rateLimits', field, 'provider']
         })
       }

@@ -1,4 +1,5 @@
 import { Text, View } from 'react-native'
+import { TUI_AGENT_DISPLAY_NAMES } from '../../../src/shared/agent-launch/catalog/tui-agent-display-names'
 import {
   collectProviderUsageMeters,
   getGrokUsageWindowKey,
@@ -18,7 +19,6 @@ import { themedStyleSheet, useThemedStyles } from '../theme/themed-styles'
 import { spacing, typography, radii } from '../theme/mobile-theme'
 
 const PROVIDER_COPY = {
-  antigravity: { headingKey: 'accounts.screen.antigravity', heading: 'Antigravity' },
   gemini: { headingKey: 'accounts.screen.gemini', heading: 'Gemini' },
   opencodeGo: { headingKey: 'accounts.screen.opencodeGo', heading: 'OpenCode Go' },
   minimax: { headingKey: 'accounts.screen.minimax', heading: 'MiniMax' },
@@ -44,7 +44,10 @@ export function ProviderUsageSection({
   const limits = snapshot.rateLimits[provider] ?? null
   const collected = collectProviderUsageMeters(provider, limits)
   const meters = collected.length > 0 ? collected : [providerUsagePlaceholder(provider, limits)]
-  const copy = PROVIDER_COPY[provider]
+  const heading =
+    provider === 'antigravity'
+      ? TUI_AGENT_DISPLAY_NAMES.antigravity
+      : t(PROVIDER_COPY[provider].headingKey, PROVIDER_COPY[provider].heading)
   const provenance = readUsageAuthProvenance(limits)
   const grokWindow = provider === 'grok' ? getGrokUsageWindowKey(limits) : null
   const grokHasWindow = grokWindow != null && limits?.[grokWindow] != null
@@ -71,7 +74,7 @@ export function ProviderUsageSection({
     <View style={styles.section}>
       <View style={styles.sectionHeader}>
         <ProviderIcon provider={provider} />
-        <Text style={styles.sectionHeading}>{t(copy.headingKey, copy.heading)}</Text>
+        <Text style={styles.sectionHeading}>{heading}</Text>
       </View>
       <View style={styles.card}>
         <View style={styles.row}>

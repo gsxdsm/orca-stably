@@ -159,21 +159,8 @@ export function getUsageBarState(
   }
 }
 
-// Second argument is a window key for fork callers and an absolute timestamp for one window.
-export function getWindowResetLabel(
-  limitsOrWindow: ProviderRateLimits | RateLimitWindow | null,
-  windowKeyOrNow: UsageWindowKey | number,
-  now?: number
-): string | null {
-  const resetsAt =
-    typeof windowKeyOrNow === 'number'
-      ? (limitsOrWindow as RateLimitWindow | null)?.resetsAt
-      : (limitsOrWindow as ProviderRateLimits | null)?.[windowKeyOrNow]?.resetsAt
-  const at = typeof windowKeyOrNow === 'number' ? windowKeyOrNow : now
-  if (resetsAt == null || at == null) {
-    return null
-  }
-  return formatResetCountdown(resetsAt - at)
+export function getWindowResetLabel(window: RateLimitWindow | null, now: number): string | null {
+  return window?.resetsAt == null ? null : formatResetCountdown(window.resetsAt - now)
 }
 
 export { getOtherUsageProviders } from '../../components/other-usage-providers'
