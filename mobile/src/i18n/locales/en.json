@@ -520,6 +520,13 @@
         "acpHelp": "Reads running Antigravity chats only. Does not configure or ingest the agy CLI status line.",
         "statuslineHelp": "Reads interactive agy terminal status-line updates only. Makes no local ACP RPC calls.",
         "updateFailed": "Could not update Antigravity usage source"
+      },
+      "usage": {
+        "turnOff": "Turn off Antigravity usage",
+        "turnOn": "Turn on Antigravity usage",
+        "confirmTitle": "Show Antigravity usage?",
+        "confirmMessage": "Checking Antigravity usage from outside apps isn't officially supported, so this is off by default. Turn it on only if you're comfortable with that. Antigravity still works normally in Orca with this off.",
+        "confirmEnable": "Turn on"
       }
     },
     "hostSignIn": {

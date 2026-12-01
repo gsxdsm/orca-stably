@@ -36,6 +36,7 @@ export type RuntimeClientSettings = Pick<
   | 'minimaxEndpoint'
   | 'zcodePlanSite'
   | 'antigravityUsageSource'
+  | 'antigravityUsageEnabled'
   | 'prBotAuthorOverrides'
   | 'artifactSharingEnabled'
   | 'worktreeVisibilityDefaults'
@@ -135,6 +136,7 @@ export type RuntimeClientSettingsUpdate = Pick<
   | 'minimaxEndpoint'
   | 'zcodePlanSite'
   | 'antigravityUsageSource'
+  | 'antigravityUsageEnabled'
   | 'prBotAuthorOverrides'
   | 'worktreeVisibilityDefaults'
   | 'machineName'
@@ -159,6 +161,7 @@ export function projectRuntimeUsageSettings(
       | 'minimaxEndpoint'
       | 'zcodePlanSite'
       | 'antigravityUsageSource'
+      | 'antigravityUsageEnabled'
     >
   >
 ) {
@@ -167,6 +170,7 @@ export function projectRuntimeUsageSettings(
     minimaxUsageModels: settings.minimaxUsageModels ?? 'general',
     minimaxEndpoint: settings.minimaxEndpoint ?? 'overseas',
     zcodePlanSite: settings.zcodePlanSite ?? 'zai',
-    antigravityUsageSource: settings.antigravityUsageSource ?? 'both'
+    antigravityUsageSource: settings.antigravityUsageSource ?? 'both',
+    antigravityUsageEnabled: settings.antigravityUsageEnabled === true
   }
 }

@@ -8,15 +8,22 @@ import {
   MobileSegmentedControl,
   type MobileSegment
 } from '../components/controls/MobileSegmentedControl'
+import { ListRow } from '../components/list/ListGroup'
+import { ConfirmModal } from '../components/sheets/ConfirmModal'
 import type { Translate } from '../i18n/mobile-i18n'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
 import { spacing, typography } from '../theme/mobile-theme'
 import { themedStyleSheet, useThemedStyles } from '../theme/themed-styles'
 import type { RpcClient } from '../transport/rpc/rpc-client-contract'
 import {
-  antigravityUsageSourceRead,
-  antigravityUsageSourceWrite
+  antigravityUsageSettingsRead,
+  antigravityUsageSettingsWrite
 } from './antigravity-usage-source-operations'
+
+type AntigravityUsageSettings = {
+  antigravityUsageEnabled?: boolean
+  antigravityUsageSource?: AntigravityUsageSource
+}
 
 function sourceSegments(t: Translate): readonly MobileSegment<AntigravityUsageSource>[] {
   return ANTIGRAVITY_USAGE_SOURCES.map((value) => ({
@@ -58,32 +65,28 @@ export function useHostAntigravityUsageSource({
   client: RpcClient | null
   connected: boolean
   reloadKey?: number
-}): {
-  source: AntigravityUsageSource | null
-  saving: boolean
-  select: (next: AntigravityUsageSource) => Promise<string | null>
-} {
-  const [source, setSource] = useState<AntigravityUsageSource | null>(null)
+}) {
+  const [settings, setSettings] = useState<AntigravityUsageSettings | null>(null)
   const [saving, setSaving] = useState(false)
 
   useEffect(() => {
     if (!client || !connected) {
-      setSource(null)
+      setSettings(null)
       return
     }
     let cancelled = false
-    void antigravityUsageSourceRead
+    void antigravityUsageSettingsRead
       .request(client, undefined)
       .then((response) => {
         if (cancelled) {
           return
         }
-        const parsed = antigravityUsageSourceRead.interpret(response)
-        setSource(parsed.accepted ? parsed.value : null)
+        const parsed = antigravityUsageSettingsRead.interpret(response)
+        setSettings(parsed.accepted ? parsed.value : null)
       })
       .catch(() => {
         if (!cancelled) {
-          setSource(null)
+          setSettings(null)
         }
       })
     return () => {
@@ -91,31 +94,36 @@ export function useHostAntigravityUsageSource({
     }
   }, [client, connected, reloadKey])
 
-  const select = async (next: AntigravityUsageSource): Promise<string | null> => {
-    if (!client || !connected || saving || next === source) {
+  const update = async (change: AntigravityUsageSettings): Promise<string | null> => {
+    if (!client || !connected || saving) {
       return null
     }
-    const previous = source
-    setSource(next)
     setSaving(true)
     try {
-      const response = await antigravityUsageSourceWrite.request(client, {
-        antigravityUsageSource: next
-      })
-      const confirmed = antigravityUsageSourceWrite.interpret(response)
-      if (confirmed) {
-        setSource(confirmed)
-      }
+      const response = await antigravityUsageSettingsWrite.request(client, change)
+      setSettings(antigravityUsageSettingsWrite.interpret(response))
       return null
     } catch (error) {
-      setSource(previous)
       return error instanceof Error ? error.message : String(error)
     } finally {
       setSaving(false)
     }
   }
 
-  return { source, saving, select }
+  const source = settings?.antigravityUsageSource ?? null
+  return {
+    source,
+    saving,
+    select: (next: AntigravityUsageSource) =>
+      next === source ? Promise.resolve(null) : update({ antigravityUsageSource: next }),
+    optIn:
+      settings?.antigravityUsageEnabled === undefined
+        ? undefined
+        : {
+            enabled: settings.antigravityUsageEnabled,
+            setEnabled: (enabled: boolean) => update({ antigravityUsageEnabled: enabled })
+          }
+  }
 }
 
 /** Segmented picker for a host's Antigravity usage source (Both / Live ACP / Status line). */
@@ -125,6 +133,7 @@ export function AntigravityUsageSourcePicker({
   disabled = false,
   inSettings = false,
   hostName,
+  optIn,
   onSelect
 }: {
   source: AntigravityUsageSource | null
@@ -132,10 +141,13 @@ export function AntigravityUsageSourcePicker({
   disabled?: boolean
   inSettings?: boolean
   hostName?: string | null
+  optIn?: { enabled: boolean; setEnabled: (enabled: boolean) => Promise<string | null> }
   onSelect: (next: AntigravityUsageSource) => void
 }): React.JSX.Element | null {
   const styles = useThemedStyles(stylesSheet)
   const t = useMobileTranslation()
+  const [confirmEnable, setConfirmEnable] = useState(false)
+  const [updateError, setUpdateError] = useState<string | null>(null)
   if (source === null) {
     return null
   }
@@ -144,24 +156,67 @@ export function AntigravityUsageSourcePicker({
         host: hostName
       })
     : t('accounts.antigravity.usageSource.title', 'Antigravity usage source')
+  const setEnabled = async (enabled: boolean): Promise<void> => {
+    if (optIn) {
+      setUpdateError(null)
+      setUpdateError(await optIn.setEnabled(enabled))
+    }
+  }
   return (
     <View
       style={[styles.container, inSettings && styles.inSettings]}
       testID="antigravity-usage-source-picker"
     >
-      <Text style={styles.label}>{title}</Text>
-      <MobileSegmentedControl<AntigravityUsageSource>
-        segments={sourceSegments(t)}
-        selected={source}
-        onSelect={(value) => {
-          if (!saving && !disabled) {
-            onSelect(value)
+      {optIn ? (
+        <ListRow
+          title={
+            optIn.enabled
+              ? t('accounts.antigravity.usage.turnOff', 'Turn off Antigravity usage')
+              : t('accounts.antigravity.usage.turnOn', 'Turn on Antigravity usage')
           }
+          subtitle={updateError ?? undefined}
+          disabled={disabled}
+          busy={saving}
+          onPress={() => {
+            if (optIn.enabled) {
+              void setEnabled(false)
+            } else {
+              setConfirmEnable(true)
+            }
+          }}
+        />
+      ) : null}
+      {optIn?.enabled !== false ? (
+        <>
+          <Text style={styles.label}>{title}</Text>
+          <MobileSegmentedControl<AntigravityUsageSource>
+            segments={sourceSegments(t)}
+            selected={source}
+            onSelect={(value) => {
+              if (!saving && !disabled) {
+                onSelect(value)
+              }
+            }}
+            fill
+            testIDPrefix="antigravity-usage-source-"
+          />
+          <Text style={styles.description}>{sourceDescription(source, t)}</Text>
+        </>
+      ) : null}
+      <ConfirmModal
+        visible={confirmEnable && !disabled && optIn?.enabled === false}
+        title={t('accounts.antigravity.usage.confirmTitle', 'Show Antigravity usage?')}
+        message={t(
+          'accounts.antigravity.usage.confirmMessage',
+          "Checking Antigravity usage from outside apps isn't officially supported, so this is off by default. Turn it on only if you're comfortable with that. Antigravity still works normally in Orca with this off."
+        )}
+        confirmLabel={t('accounts.antigravity.usage.confirmEnable', 'Turn on')}
+        onCancel={() => setConfirmEnable(false)}
+        onConfirm={() => {
+          setConfirmEnable(false)
+          void setEnabled(true)
         }}
-        fill
-        testIDPrefix="antigravity-usage-source-"
       />
-      <Text style={styles.description}>{sourceDescription(source, t)}</Text>
     </View>
   )
 }

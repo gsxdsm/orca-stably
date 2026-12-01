@@ -241,6 +241,7 @@ function ConnectedHostAntigravityUsageSourceRow({
     <AntigravityUsageSourcePicker
       source={usageSource.source}
       saving={usageSource.saving}
+      optIn={usageSource.optIn}
       inSettings
       hostName={hostName}
       onSelect={(next) => {

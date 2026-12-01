@@ -221,6 +221,7 @@ export function AntigravityUsageSection({
           <AntigravityUsageSourcePicker
             source={usageSource.source}
             saving={usageSource.saving}
+            optIn={usageSource.optIn}
             disabled={switchBlocked}
             onSelect={(next) => {
               void usageSource.select(next).then((errorMessage) => {
