@@ -1,4 +1,3 @@
-import { antigravityUsageReadsAcp } from '../../../shared/agent-usage/rate-limits/antigravity-usage-source'
 import { ZCODE_PLAN_SITE_BASE_URLS } from '../../../shared/agent-accounts/usage-credentials/zcode-plan-sites'
 import { createHash } from 'node:crypto'
 import { RateLimitServiceAntigravityAccounts } from './service-antigravity-accounts'
@@ -31,20 +30,6 @@ export abstract class RateLimitServiceFullCyclePreparation extends RateLimitServ
     const codexGeneration = this.codexFetchGeneration
     // Gate only Codex, never siblings, when its runtime is skipped (#STA-4422).
     const codexHome = await this.resolveCodexHome(codexTarget)
-    const antigravitySource = this.getAntigravityUsageSource()
-    const antigravityAcpEnabled = antigravityUsageReadsAcp(antigravitySource)
-    const antigravityFetchAllowed =
-      antigravityAcpEnabled &&
-      (this.usageViewers > 0 || (this.antigravityUsageEnabledResolver?.() ?? true)) &&
-      (options?.force || !this.shouldSkipAutomatedFetch('antigravity', this.state.antigravity))
-    // A login change seen here invalidates before the baseline below, so this read still counts.
-    const recorder = antigravityFetchAllowed ? this.antigravityAccountUsageRecorder : null
-    const antigravityRead = recorder ? await this.beginAntigravityAccountRead(recorder) : null
-    if (signal.aborted) {
-      return null
-    }
-    const antigravityGeneration = this.antigravityFetchGeneration
-    const antigravityTarget = this.antigravityFetchTarget
     const codexFetchGated = codexHome.skip
     const codexHomePath = codexHome.homePath
     const codexProvenance = codexFetchGated
@@ -70,7 +55,6 @@ export abstract class RateLimitServiceFullCyclePreparation extends RateLimitServ
     if (
       claudeGeneration !== this.claudeFetchGeneration ||
       codexGeneration !== this.codexFetchGeneration ||
-      antigravityGeneration !== this.antigravityFetchGeneration ||
       credentialGenerations.some(
         (generation, index) =>
           generation !==
@@ -136,9 +120,6 @@ export abstract class RateLimitServiceFullCyclePreparation extends RateLimitServ
         ? this.withFetchingStatus(null, 'opencode-go')
         : this.withFetchingStatus(previousState.opencodeGo, 'opencode-go'),
       kimi: this.withFetchingStatus(previousState.kimi, 'kimi'),
-      antigravity: antigravityFetchAllowed
-        ? this.withFetchingStatus(previousState.antigravity, 'antigravity')
-        : this.antigravityUsageWithoutFetch(previousState.antigravity, antigravityAcpEnabled),
       minimax: miniMaxConfigChanged
         ? this.withFetchingStatus(null, 'minimax')
         : this.withFetchingStatus(previousState.minimax, 'minimax'),
@@ -148,7 +129,6 @@ export abstract class RateLimitServiceFullCyclePreparation extends RateLimitServ
         ? this.withFetchingStatus(null, 'zcode')
         : this.withFetchingStatus(previousState.zcode, 'zcode')
     })
-    // Async Keychain/worker DB reads must not delay other providers.
     const cursorResultPromise = Promise.all([
       import('../providers/cursor/cursor-auth'),
       import('../providers/cursor/cursor-fetcher')
@@ -174,15 +154,6 @@ export abstract class RateLimitServiceFullCyclePreparation extends RateLimitServ
       (value) => ({ status: 'fulfilled', value }) as const,
       (reason) => ({ status: 'rejected', reason }) as const
     )
-    const antigravityResultPromise = this.fetchCycleAntigravityUsage({
-      signal,
-      acpEnabled: antigravityAcpEnabled,
-      fetchAllowed: antigravityFetchAllowed,
-      target: antigravityTarget,
-      previous: previousState.antigravity,
-      read: antigravityRead,
-      generation: antigravityGeneration
-    })
     const missingWslCodexHome =
       codexFetchGated || codexHomePath ? null : this.getMissingWslCodexHomeResult(codexTarget)
     const grokResultPromise = import('../providers/grok/grok-fetcher')
@@ -303,13 +274,11 @@ export abstract class RateLimitServiceFullCyclePreparation extends RateLimitServ
       miniMaxGeneration,
       zcodeConfigChanged,
       zcodeGeneration,
-      antigravityGeneration,
       claudeFetchGated,
       results: [claudeResult, codexResult, opencodeGoResult, kimiResult, miniMaxResult],
       grokResultPromise,
       cursorResultPromise,
-      zcodeResultPromise,
-      antigravityResultPromise
+      zcodeResultPromise
     }
   }
 }

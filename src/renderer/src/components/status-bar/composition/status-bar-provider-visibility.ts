@@ -6,8 +6,6 @@ export type UsageProviderSettings = Pick<
   GlobalSettings,
   'codexManagedAccounts' | 'claudeManagedAccounts' | 'opencodeSessionCookie'
 > & {
-  // Antigravity setup is a checked item plus PATH detection.
-  antigravityUsageConfigured: boolean
   // Why: MiniMax/Grok sign-in live on disk, not in settings; main sets these each poll.
   minimaxCookieConfigured: boolean
   minimaxApiKeyConfigured: boolean
@@ -17,6 +15,8 @@ export type UsageProviderSettings = Pick<
   opencodeGoApiKeyConfigured: boolean
   grokAuthConfigured: boolean
   cursorAuthConfigured: boolean
+  // Opt-in Antigravity usage enabled with agy detected locally.
+  antigravityUsageConfigured?: boolean
 }
 
 type UsageProviderSnapshots = {
@@ -24,9 +24,9 @@ type UsageProviderSnapshots = {
   codex: ProviderRateLimits | null | undefined
   opencodeGo: ProviderRateLimits | null | undefined
   kimi: ProviderRateLimits | null | undefined
-  antigravity: ProviderRateLimits | null | undefined
   minimax: ProviderRateLimits | null | undefined
   grok: ProviderRateLimits | null | undefined
+  antigravity?: ProviderRateLimits | null
   cursor: ProviderRateLimits | null | undefined
   zcode?: ProviderRateLimits | null
   muse?: ProviderRateLimits | null
@@ -60,12 +60,12 @@ export function hasUsageProviderSettings(
     (settings?.claudeManagedAccounts?.length ?? 0) > 0 ||
     Boolean(settings?.opencodeSessionCookie?.trim()) ||
     settings?.opencodeGoApiKeyConfigured === true ||
-    settings?.antigravityUsageConfigured === true ||
     settings?.minimaxCookieConfigured === true ||
     settings?.minimaxApiKeyConfigured === true ||
     settings?.grokAuthConfigured === true ||
     settings?.cursorAuthConfigured === true ||
-    settings?.zcodePlanApiKeyConfigured === true
+    settings?.zcodePlanApiKeyConfigured === true ||
+    settings?.antigravityUsageConfigured === true
   )
 }
 
@@ -88,10 +88,6 @@ export function hasUsageProviderSettingsForProvider(
       settings.opencodeGoApiKeyConfigured === true
     )
   }
-  if (providerId === 'antigravity') {
-    // The agy probe needs only the PATH-gated checked item.
-    return settings.antigravityUsageConfigured === true
-  }
   if (providerId === 'minimax') {
     return settings.minimaxCookieConfigured === true || settings.minimaxApiKeyConfigured === true
   }
@@ -103,6 +99,9 @@ export function hasUsageProviderSettingsForProvider(
   }
   if (providerId === 'zcode') {
     return settings.zcodePlanApiKeyConfigured === true
+  }
+  if (providerId === 'antigravity') {
+    return settings.antigravityUsageConfigured === true
   }
   return false
 }

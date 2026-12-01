@@ -3,6 +3,7 @@ import type {
   RateLimitRuntimeTarget
 } from '../../../shared/agent-usage/rate-limits/rate-limit-types'
 import {
+  antigravityUsageReadsAcp,
   antigravityUsageReadsStatusLine,
   normalizeAntigravityUsageSource,
   pickFresherAntigravityReading,
@@ -15,11 +16,72 @@ import type {
 import { fetchAntigravityRateLimits } from '../providers/antigravity/antigravity-usage-fetcher'
 import { antigravityUsageDisabledSnapshot } from '../providers/antigravity/antigravity-usage-snapshot'
 import { RateLimitServiceFetchPolicy } from './service-fetch-policy'
+import type { AntigravityUsageSourceResolver } from './service-types'
 import { hasUsageWindows, withoutResetWindows } from './service-result-policy'
+import {
+  settleSiblingProviderFetch,
+  settleSiblingProviderResult
+} from './service-sibling-provider-result'
 
 type AntigravityAccountRead = AntigravityUsageReadStart & { target: RateLimitRuntimeTarget }
 
 export abstract class RateLimitServiceAntigravityAccounts extends RateLimitServiceFetchPolicy {
+  setAntigravityUsageSourceResolver(resolver: AntigravityUsageSourceResolver): void {
+    this.antigravityUsageSourceResolver = resolver
+  }
+
+  applyAntigravityUsageSourceChange(source: AntigravityUsageSource): void {
+    if (!this.isAntigravityUsageEnabled()) {
+      return
+    }
+    this.antigravityFetchGeneration += 1
+    this.activeFailureStreakByProvider.antigravity = 0
+    if (source === 'statusline') {
+      this.updateState({ ...this.state, antigravity: this.antigravityUsageWithoutAcp() })
+      return
+    }
+    if (source === 'acp') {
+      this.liveAntigravityUsage = null
+      if (this.state.antigravity?.usageMetadata?.source === 'live-session') {
+        this.updateState({ ...this.state, antigravity: null })
+      }
+      return
+    }
+    const now = Date.now()
+    const live = this.liveAntigravityUsage
+      ? withoutResetWindows(this.liveAntigravityUsage, now)
+      : null
+    if (live && hasUsageWindows(live)) {
+      const current = this.state.antigravity
+        ? withoutResetWindows(this.state.antigravity, now)
+        : null
+      this.updateState({
+        ...this.state,
+        antigravity:
+          pickFresherAntigravityReading(
+            current && hasUsageWindows(current) ? current : null,
+            live,
+            now
+          ) ?? live
+      })
+    }
+  }
+
+  setAntigravityAccountUsageRecorder(recorder: AntigravityAccountUsageRecorder): void {
+    this.antigravityAccountUsageRecorder = recorder
+  }
+
+  discardAntigravityUsage(): void {
+    this.antigravityUsageAbortController.abort()
+    this.antigravityUsageAbortController = new AbortController()
+    this.antigravityFetchGeneration += 1
+    this.antigravityOnlyFetchQueued = false
+    this.activeFailureStreakByProvider.antigravity = 0
+    this.liveAntigravityUsage = null
+    this.antigravityAccounts = []
+    this.updateState({ ...this.state, antigravity: null })
+  }
+
   protected getAntigravityUsageSource(): AntigravityUsageSource {
     return normalizeAntigravityUsageSource(this.antigravityUsageSourceResolver?.())
   }
@@ -51,7 +113,7 @@ export abstract class RateLimitServiceAntigravityAccounts extends RateLimitServi
 
   ingestLiveAntigravityRateLimits(reading: ProviderRateLimits): void {
     const source = this.getAntigravityUsageSource()
-    if (!antigravityUsageReadsStatusLine(source)) {
+    if (!this.isAntigravityUsageEnabled() || !antigravityUsageReadsStatusLine(source)) {
       return
     }
     const now = Date.now()
@@ -114,50 +176,100 @@ export abstract class RateLimitServiceAntigravityAccounts extends RateLimitServi
       })
       .catch(() => {})
   }
-  protected antigravityUsageWithoutFetch(
-    previous: ProviderRateLimits | null,
-    acpEnabled: boolean
-  ): ProviderRateLimits {
-    return acpEnabled
-      ? (previous ?? antigravityUsageDisabledSnapshot())
-      : this.antigravityUsageWithoutAcp()
-  }
 
-  protected fetchCycleAntigravityUsage(options: {
-    signal: AbortSignal
-    acpEnabled: boolean
-    fetchAllowed: boolean
-    target: RateLimitRuntimeTarget
-    previous: ProviderRateLimits | null
-    read: AntigravityAccountRead | null
-    generation: number
-  }): Promise<PromiseSettledResult<ProviderRateLimits>> {
-    // Hidden meters and statusline-only mode skip the ACP port scan.
-    const reading = options.fetchAllowed
-      ? fetchAntigravityRateLimits({
-          signal: options.signal,
-          target: options.target,
-          previous: options.previous
-        }).then((limits) =>
-          // A kept reading already has its original attribution.
-          limits === options.previous
-            ? limits
-            : this.attributeAntigravityReading(options.read, options.generation, limits)
-        )
-      : Promise.resolve(this.antigravityUsageWithoutFetch(options.previous, options.acpEnabled))
-    return reading.then(
-      (value) => ({ status: 'fulfilled', value }) as const,
-      (reason) => ({ status: 'rejected', reason }) as const
+  protected async runFetchAntigravityOnlyCycle(
+    parentSignal: AbortSignal,
+    options?: { force?: boolean }
+  ): Promise<void> {
+    const signal = this.antigravityUsageFetchSignal(parentSignal)
+    if (signal.aborted || !this.isAntigravityUsageEnabled()) {
+      return
+    }
+    const source = this.getAntigravityUsageSource()
+    if (!antigravityUsageReadsAcp(source)) {
+      this.updateState({ ...this.state, antigravity: this.antigravityUsageWithoutAcp() })
+      return
+    }
+    if (this.usageViewers === 0 && this.antigravityUsageVisibleResolver?.() === false) {
+      if (!this.state.antigravity) {
+        this.updateState({ ...this.state, antigravity: antigravityUsageDisabledSnapshot() })
+      }
+      return
+    }
+    const previous = this.state.antigravity
+    if (!options?.force && this.shouldSkipAutomatedFetch('antigravity', previous)) {
+      return
+    }
+    const recorder = this.antigravityAccountUsageRecorder
+    const read = recorder ? await this.beginAntigravityAccountRead(recorder, signal) : null
+    if (
+      signal.aborted ||
+      !this.isAntigravityUsageEnabled() ||
+      source !== this.getAntigravityUsageSource()
+    ) {
+      return
+    }
+    const generation = this.antigravityFetchGeneration
+    const target = this.antigravityFetchTarget
+    // Account discovery may have invalidated the earlier reading.
+    const current = this.state.antigravity
+    this.updateState({
+      ...this.state,
+      antigravity: this.withFetchingStatus(current, 'antigravity')
+    })
+    const settled = await settleSiblingProviderFetch(
+      fetchAntigravityRateLimits({
+        signal,
+        target,
+        previous: current,
+        networkProxySettings: this.networkProxySettingsResolver?.()
+      })
     )
+    if (
+      signal.aborted ||
+      generation !== this.antigravityFetchGeneration ||
+      !this.isAntigravityUsageEnabled()
+    ) {
+      return
+    }
+    const fresh = settleSiblingProviderResult('antigravity', settled)
+    const reading =
+      fresh === current ? fresh : await this.attributeAntigravityReading(read, generation, fresh)
+    if (
+      signal.aborted ||
+      generation !== this.antigravityFetchGeneration ||
+      !this.isAntigravityUsageEnabled()
+    ) {
+      return
+    }
+    this.trackActiveFailureStreak('antigravity', reading)
+    const previousTarget = current?.usageMetadata?.authProvenance
+    const readingTarget = reading.usageMetadata?.authProvenance
+    const changedTarget =
+      previousTarget !== undefined &&
+      readingTarget !== undefined &&
+      previousTarget !== readingTarget
+    const applied = changedTarget ? reading : this.applyStalePolicy(reading, current)
+    const live = antigravityUsageReadsStatusLine(source) && this.liveAntigravityUsage
+    const now = Date.now()
+    const liveCurrent = live ? withoutResetWindows(live, now) : null
+    this.updateState({
+      ...this.state,
+      antigravity:
+        liveCurrent && hasUsageWindows(liveCurrent)
+          ? (pickFresherAntigravityReading(liveCurrent, applied, now) ?? applied)
+          : applied
+    })
   }
 
   protected async beginAntigravityAccountRead(
-    recorder: AntigravityAccountUsageRecorder
+    recorder: AntigravityAccountUsageRecorder,
+    signal: AbortSignal
   ): Promise<AntigravityAccountRead | null> {
     const target = this.antigravityFetchTarget
     try {
       const read = await recorder.begin(target)
-      if (target !== this.antigravityFetchTarget) {
+      if (signal.aborted || target !== this.antigravityFetchTarget) {
         // Retargeted mid-read: these accounts belong to the previous runtime.
         return null
       }

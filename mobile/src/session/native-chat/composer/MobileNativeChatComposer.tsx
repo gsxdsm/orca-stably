@@ -3,11 +3,11 @@ import { getNativeChatAgentProfile } from '../../../../../src/shared/native-chat
 import { recordMobileNativeChatSkillPick } from './drafts/mobile-native-chat-draft-store'
 import { useMobileNativeChatComposerDictation } from './dictation/use-mobile-native-chat-composer-dictation'
 import {
-  focusMobileNativeChatTextDestination,
-  pruneMobileNativeChatDraftSkills
+  pruneMobileNativeChatDraftSkills,
+  useMobileComposerFocus
 } from './drafts/mobile-native-chat-draft-inputs'
 import { MobileNativeChatComposerAllocation } from './field/MobileNativeChatComposerAllocation'
-import { useRef, useState } from 'react'
+import { useRef } from 'react'
 import { Keyboard, View, type HostInstance, type TextInputInstance } from 'react-native'
 import Animated from 'react-native-reanimated'
 import { useMobileColors } from '../../../theme/use-mobile-color-scheme'
@@ -112,7 +112,7 @@ export function MobileNativeChatComposer({
   const groupRef = useRef<HostInstance>(null)
   // This composer's ✕, which its own held mic may be released over.
   const cancelRef = useRef<HostInstance>(null)
-  const [focused, setFocused] = useState(false)
+  const { focused, fieldFocusProps } = useMobileComposerFocus(draftScopeKey)
   const pickerState = useMobileNativeChatPickerPresentation(
     sessionOptions?.controller.optionPickerRequest
   )
@@ -191,6 +191,7 @@ export function MobileNativeChatComposer({
   const sessionOptionDispatching = sessionOptions?.controller.pendingId != null
   const filesUploading = files.some((file) => file.path === null)
   const attachmentCount = attachments.length + files.length
+  const micLive = micActive || micStarting === true || micProcessing === true
   // An attachment alone is a valid send (desktop parity), so it rides even with no text.
   const canSend =
     (value.trim().length > 0 || attachmentCount > 0) &&
@@ -199,6 +200,7 @@ export function MobileNativeChatComposer({
     !sending &&
     !isAttaching &&
     !filesUploading &&
+    !micLive &&
     !sessionOptionDispatching
 
   const handleSend = async (
@@ -245,11 +247,11 @@ export function MobileNativeChatComposer({
     <MobileNativeChatComposerMic
       {...{ onMicPress, micActive, micStarting, micProcessing, dictationMode }}
       {...{ onMicPressIn, onMicPressOut, cancelRef }}
+      targetScope={draftScopeKey}
       disabled={disabled || offline}
       filled
     />
   ) : null
-  const micLive = micActive || micStarting === true || micProcessing === true
   const dictationFailed = useMobileNativeChatDictationFailed()
   // Idle and empty, the composer is one pill; focus, a draft, an attachment, an open picker or a context warning keeps it whole.
   const collapsed =
@@ -320,13 +322,7 @@ export function MobileNativeChatComposer({
                     headChord?.run(followUp?.action === 'queue' && followUp.offersChoice)
                   }
                 }}
-                onFocus={() => {
-                  setFocused(true)
-                  if (draftScopeKey) {
-                    focusMobileNativeChatTextDestination(draftScopeKey)
-                  }
-                }}
-                onBlur={() => setFocused(false)}
+                {...fieldFocusProps}
                 onWebPaste={onWebPaste}
                 // Controlled only transiently right after an autocomplete insert.
                 selection={menu.pendingSelection ?? undefined}
@@ -386,7 +382,7 @@ export function MobileNativeChatComposer({
                 {...{ mic, micLive, sendDisabled, steerHead: headChord }}
                 snapshot={sessionOptions?.controller.snapshot}
                 pickerOpen={menu.rows.length > 0}
-                attaching={isAttaching || filesUploading || micActive}
+                attaching={isAttaching || filesUploading || micLive}
                 onSend={(intent, keepFocus) => void handleSend(intent, keepFocus)}
                 onWidth={collapse.onSlotWidth}
               />

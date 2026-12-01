@@ -1,7 +1,4 @@
-import type {
-  AntigravityAccountState,
-  AntigravityAccountSummary
-} from '../../shared/agent-accounts/antigravity/antigravity-account-types'
+import type { AntigravityAccountSummary } from '../../shared/agent-accounts/antigravity/antigravity-account-types'
 import type {
   AntigravityAccountUsage,
   ProviderRateLimits,
@@ -112,14 +109,6 @@ export function antigravityAccountSummariesWithUsage(
     const { credentials: _credentials, usage: _usage, ...summary } = account
     return { ...summary, usage: storedAntigravityReading(account, target) }
   })
-}
-
-export function withAntigravityAccountUsage(
-  state: AntigravityAccountState,
-  vault: AntigravityAccountVault,
-  target: RateLimitRuntimeTarget
-): AntigravityAccountState {
-  return { ...state, accounts: antigravityAccountSummariesWithUsage(vault.accounts, target) }
 }
 
 export async function runAntigravityBeginUsageRead(

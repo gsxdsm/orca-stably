@@ -87,15 +87,14 @@ export function getWindowResetLabel(
   windowKeyOrNow: UsageWindowKey | number,
   now?: number
 ): string | null {
-  const resetsAt =
-    typeof windowKeyOrNow === 'number'
-      ? (limitsOrWindow as RateLimitWindow | null)?.resetsAt
-      : (limitsOrWindow as ProviderRateLimits | null)?.[windowKeyOrNow]?.resetsAt
+  const window =
+    typeof windowKeyOrNow === 'number' ? limitsOrWindow : limitsOrWindow?.[windowKeyOrNow]
   const at = typeof windowKeyOrNow === 'number' ? windowKeyOrNow : now
-  if (resetsAt == null || at == null) {
-    return null
-  }
-  return formatResetCountdown(resetsAt - at)
+  const resetsAt =
+    window && typeof window === 'object' && 'resetsAt' in window ? window.resetsAt : null
+  return typeof resetsAt === 'number' && at !== undefined
+    ? formatResetCountdown(resetsAt - at)
+    : null
 }
 
 /** Every other provider the host reports usage for, in the host's order; Claude and Codex have their own sections. */

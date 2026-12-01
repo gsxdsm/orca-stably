@@ -2,7 +2,9 @@
 title: Usage & rate-limit tracking
 ---
 
-Orca fetches usage for Claude Code, Codex, OpenCode Go, Kimi Code, MiniMax, Grok, Antigravity, Cursor, and GLM Coding Plan and surfaces it in the status bar, so you know how close you are to a rate limit before an agent stalls.
+Orca fetches usage for Claude Code, Codex, OpenCode Go, Kimi Code, MiniMax, Grok, Cursor, and GLM Coding Plan and surfaces it in the status bar, so you know how close you are to a rate limit before an agent stalls.
+
+Antigravity usage is off by default because checking usage from outside apps isn't officially supported. You can opt in at your own discretion from the usage menu or **Settings → Accounts → Antigravity**; Antigravity still works normally in Orca with it off.
 
 ## What's shown
 
@@ -16,7 +18,7 @@ Orca asks each provider for your usage over the network, using the login that ag
 
 ### Antigravity usage
 
-Orca never runs `agy` just to read quota. While an Antigravity chat or another `agy` session is running on this machine, Orca reads that process's own status on `127.0.0.1` and shows each model's rolling 5-hour quota, with the most-used model as the headline. When no `agy` is running, the last reading stays until its window resets.
+Orca reads quota from a running `agy` process on loopback or from an interactive terminal's status line. Choose the source in **Settings → Accounts → Antigravity**. The meter shows the rolling five-hour and weekly windows when available. When `agy` stops, the last reading stays until its window resets.
 
 ### Claude usage polling
 

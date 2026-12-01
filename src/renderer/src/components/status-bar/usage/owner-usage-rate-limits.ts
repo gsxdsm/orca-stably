@@ -151,8 +151,8 @@ const NOT_SET_UP_FAILURE_KINDS: ReadonlySet<UsageRateLimitFailureKind> = new Set
 const NOT_SET_UP_NEEDS_REASON: ReadonlySet<UsageProviderKey> = new Set([
   'minimax',
   'zcode',
-  'cursor',
   'antigravity',
+  'cursor',
   'muse'
 ])
 

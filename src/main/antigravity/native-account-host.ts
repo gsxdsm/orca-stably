@@ -13,9 +13,9 @@ import { createAntigravityWslCredentialBackend } from './native-wsl-credentials'
 import { resolveWslDefaultDistro } from '../wsl/discovery/wsl-default-distro'
 import {
   AntigravityAccountService,
-  type AntigravityCredentialBackend,
-  type AntigravityLaunchRestore
+  type AntigravityCredentialBackend
 } from './native-account-service'
+import type { AntigravityLaunchRestore } from './native-account-launch-restore'
 import { antigravitySignInHoldsNativeLogin } from './antigravity-chat-sign-in'
 import { isSameAntigravityLogin } from './native-account-usage-reading'
 import type { RateLimitRuntimeTarget } from '../../shared/agent-usage/rate-limits/rate-limit-types'

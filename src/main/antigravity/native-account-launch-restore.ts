@@ -4,12 +4,18 @@ import type {
   AntigravityAccountVault,
   StoredAntigravityAccount
 } from './native-account-store'
-import type {
-  AntigravityLoginEvidence,
-  AntigravityLoginReader,
-  AntigravityQuietRead
+import {
+  AntigravityLaunchRestoreError,
+  type AntigravityLoginEvidence,
+  type AntigravityLoginReader,
+  type AntigravityQuietRead
 } from './native-account-login-view'
 import { AntigravityKeychainAccessError, withBriefKeychainAccess } from './native-macos-credentials'
+
+export type AntigravityLaunchRestore = {
+  /** True while Orca's own agy sign-in may have put a login it hasn't saved yet in the slot. */
+  signInHoldsLogin: () => boolean
+}
 
 export type AntigravityLaunchRestoreContext = {
   readWithoutPrompt?: () => Promise<AntigravityQuietRead>
@@ -31,6 +37,21 @@ export type AntigravityLaunchRestoreContext = {
 }
 
 export async function prepareAntigravityLaunchLogin(
+  ctx: AntigravityLaunchRestoreContext,
+  options: { mayPrompt?: boolean; quiet?: boolean }
+): Promise<string | null> {
+  const seen: AntigravityLoginEvidence = {}
+  try {
+    return await restoreLaunchLogin(ctx, options, seen)
+  } catch (error) {
+    throw new AntigravityLaunchRestoreError(
+      error,
+      await ctx.logins.holderAfterFailure(seen).catch(() => null)
+    )
+  }
+}
+
+async function restoreLaunchLogin(
   ctx: AntigravityLaunchRestoreContext,
   { mayPrompt = true, quiet = false }: { mayPrompt?: boolean; quiet?: boolean },
   seen: AntigravityLoginEvidence

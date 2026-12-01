@@ -34,6 +34,15 @@ export abstract class RateLimitServiceFetchPolicy extends RateLimitServiceFetchT
     return this.claudeOAuthUsageEnabledResolver?.() ?? true
   }
 
+  // Off by default until the user explicitly opts in past the Antigravity risk disclaimer.
+  protected isAntigravityUsageEnabled(): boolean {
+    return this.antigravityUsageEnabledResolver?.() ?? false
+  }
+
+  protected antigravityUsageFetchSignal(signal: AbortSignal): AbortSignal {
+    return AbortSignal.any([signal, this.antigravityUsageAbortController.signal])
+  }
+
   protected claudeUsageFetchSignal(signal: AbortSignal): AbortSignal {
     return AbortSignal.any([signal, this.claudeUsageAbortController.signal])
   }

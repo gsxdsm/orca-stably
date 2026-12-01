@@ -1,15 +1,16 @@
-import { AlertCircle, Eye, RefreshCw, Save, Trash2, UserPlus } from 'lucide-react'
-import { useTranslate } from '@/i18n/use-translate'
+import { AlertCircle, Eye, RefreshCw, Save, Trash2 } from 'lucide-react'
+import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 import type { AntigravityAccountState } from '../../../../../../shared/agent-accounts/antigravity/antigravity-account-types'
 import type { ProviderRateLimits } from '../../../../../../shared/agent-usage/rate-limits/rate-limit-types'
 import { openAppHttpLinkFromAnchor } from '@/lib/browser/navigation/app-http-link-open'
-import { formatTimeAgo } from '../../../status-bar/usage/provider-usage-panel'
-import { Tooltip, TooltipContent, TooltipTrigger } from '../../../ui/tooltip'
 import { Button } from '../../../ui/button'
-import { Label } from '../../../ui/label'
-import { AntigravityChatSignInFlowPanel } from '../../../provider-accounts/AntigravityChatSignInFlowPanel'
+import { AntigravityAccountSignIn } from './AntigravityAccountSignIn'
 import type { AntigravityChatSignInControls } from '../../../provider-accounts/use-antigravity-chat-sign-in'
-import { AccountCard, AccountCardPlaceholder } from '../account-card'
+import { AccountCard, AccountCardPlaceholder, AccountCardTag } from '../account-card'
+import {
+  AntigravityAccountUsageButton,
+  describeSavedAntigravityUsage
+} from './AntigravityAccountUsage'
 import { AccountRowActionButton, SavedAccountList } from '../provider-account-list'
 
 export type AntigravityAccountAction =
@@ -20,16 +21,15 @@ export type AntigravityAccountAction =
   | 'Remove'
   | 'Usage'
 
-// agy reports one rolling 5-hour quota per model; the reading is its most-used model.
-export function formatUsageReading(usage: ProviderRateLimits): string {
-  return usage.session ? `5h ${Math.round(usage.session.usedPercent)}%` : '—'
-}
+/** A failed account action, shown on the card it acted on: a saved account, or agy's current login. */
+export type AntigravityAccountError = { message: string; accountId: string | null }
 
 /** agy's Google logins, which agy in the terminal and Google-account chats share: the current
  *  login, then saved accounts. With `signIn`, signing in and adding an account run in Orca. */
 export function AntigravityAgyAccountRows({
   state,
   usage,
+  usageEnabled = true,
   error,
   busy,
   windowsHost,
@@ -38,7 +38,8 @@ export function AntigravityAgyAccountRows({
 }: {
   state: AntigravityAccountState | null
   usage: ProviderRateLimits | null
-  error: string | null
+  usageEnabled?: boolean
+  error: AntigravityAccountError | null
   busy: boolean
   windowsHost: boolean
   run: (action: AntigravityAccountAction, accountId?: string) => void
@@ -46,10 +47,46 @@ export function AntigravityAgyAccountRows({
   signIn?: AntigravityChatSignInControls
 }): React.JSX.Element {
   const t = useTranslate()
+  const locale = useIntlLocale()
   const signingIn = signIn?.ownFlow === true
   const signInAlert = signIn?.alert ? <ActionError message={signIn.alert} /> : null
   // Until Orca reads agy's login it can't tell which account holds it, so nothing changed yet.
   const unread = state?.currentAccount?.unread === true
+  // agy's login, saved or not, that is expired for good: agy renews an expired access token on its
+  // next run, unless it signs in with gcloud, has no refresh token, or says it's signed out.
+  const current = state?.currentAccount
+  const currentExpiredAt =
+    current?.expiredAt !== undefined &&
+    (current.cannotRefresh || state?.agyAdcAuth || state?.chatAgySignedOut)
+      ? current.expiredAt
+      : undefined
+  // agy started with AGY_ADC_AUTH signs in with gcloud; the Google logins below wait unused.
+  const adc = state?.agyAdcAuth === true
+  const expiredTag = t('accounts.antigravity.expired', 'Expired')
+  const expiredOn = (at: number) =>
+    t('accounts.antigravity.expiredOn', 'Expired {{date}}', {
+      date: new Date(at).toLocaleDateString(locale)
+    })
+  const signInAgain = signIn ? (
+    <Button
+      size="xs"
+      variant="outline"
+      disabled={busy || signIn.signInDisabled}
+      onClick={signIn.addAccount}
+    >
+      {t('accounts.antigravity.signInAgain', 'Sign in again')}
+    </Button>
+  ) : null
+  const saveCurrent = (
+    <Button size="xs" variant="ghost-muted" disabled={busy} onClick={() => run('AddCurrent')}>
+      <Save />
+      {t('accounts.antigravity.saveShort', 'Save')}
+    </Button>
+  )
+  // An error about agy's current login sits on its card; one about a saved account, on that one.
+  const errorOn = (accountId: string | null) =>
+    error && state && error.accountId === accountId ? <ActionError message={error.message} /> : null
+  const currentError = errorOn(null)
   const changed = Boolean(
     !unread && state?.selectedAccountId && state.activeAccountId !== state.selectedAccountId
   )
@@ -71,54 +108,63 @@ export function AntigravityAgyAccountRows({
     state.accounts.some((account) => account.id === state.selectedAccountId)
       ? state.selectedAccountId
       : null
-  const usageButton = (savedUsage?: ProviderRateLimits | null) => {
-    const reading = usage ?? savedUsage
-    return (
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <Button
-            variant="ghost"
-            size="xs"
-            aria-label={
-              reading && !reading.error
-                ? t('accounts.antigravity.usageWithReading', 'Refresh usage ({{reading}})', {
-                    reading: formatUsageReading(reading)
-                  })
-                : t('accounts.antigravity.usage', 'Refresh usage')
-            }
-            disabled={busy}
-            onClick={() => run('Usage')}
-          >
-            <RefreshCw />
-            {reading && !reading.error
-              ? formatUsageReading(reading)
-              : t('accounts.antigravity.usage', 'Refresh usage')}
-          </Button>
-        </TooltipTrigger>
-        <TooltipContent side="top" sideOffset={4}>
-          {t('accounts.antigravity.usage', 'Refresh usage')}
-        </TooltipContent>
-      </Tooltip>
+  const usageError =
+    usageEnabled && usage?.error ? <span className="text-destructive">{usage.error}</span> : null
+
+  // Another account is added from the header once agy holds a login, as Claude and Codex add theirs;
+  // an expired login offers Sign in again on its card instead.
+  const addsAccount =
+    Boolean(state?.currentAccount) && !signingIn && (currentExpiredAt === undefined || !signIn)
+  // An error about the current login shows on its card when there is one, else above the cards.
+  const currentCard = Boolean(
+    state &&
+    !signingIn &&
+    (!state.currentAccount ||
+      unread ||
+      !state.activeAccountId ||
+      state.accounts.some((account) => account.id === state.activeAccountId))
+  )
+  const cards: React.ReactNode[] = []
+  if (adc) {
+    cards.push(
+      <AccountCard
+        key="adc"
+        title={t('accounts.antigravity.adcTitle', 'gcloud credentials')}
+        tags={
+          <AccountCardTag tone="runtime">
+            {t('accounts.antigravity.environment', 'Environment')}
+          </AccountCardTag>
+        }
+        detail={
+          <span className="min-w-0">
+            {/* Chats in Orca's own agy home (Gemini API key, Enterprise) launch without it. */}
+            {state?.chatUsesAgy || state?.chatAgySignedOut
+              ? t(
+                  'accounts.antigravity.adcAuth',
+                  'AGY_ADC_AUTH is set, so agy and chats use gcloud · unset it to use a Google account'
+                )
+              : t(
+                  'accounts.antigravity.adcAuthTerminal',
+                  'AGY_ADC_AUTH is set, so agy in the terminal uses gcloud · unset it to use a Google account'
+                )}
+          </span>
+        }
+      />
     )
   }
-  const usageError = usage?.error ? <span className="text-destructive">{usage.error}</span> : null
-
-  // Another account is added from the header once agy holds a login, as Claude and Codex add theirs.
-  const addsAccount = Boolean(state?.currentAccount) && !signingIn
-  const cards: React.ReactNode[] = []
-  if (error && state) {
+  if (error && state && error.accountId === null && !currentCard) {
     cards.push(
       <p key="error" className="text-xs">
-        <ActionError message={error} />
+        <ActionError message={error.message} />
       </p>
     )
-  } else if (error) {
+  } else if (error && !state) {
     cards.push(
       <AccountCard
         key="error"
         title={t('accounts.antigravity.loadFailed', "Couldn't load agy accounts")}
         attention
-        detail={<ActionError message={error} />}
+        detail={<ActionError message={error.message} />}
         actions={
           <Button size="xs" variant="ghost-muted" disabled={busy} onClick={() => run('List')}>
             <RefreshCw />
@@ -142,7 +188,8 @@ export function AntigravityAgyAccountRows({
         title={t('accounts.antigravity.notSignedIn', 'Not signed in')}
         detail={
           <DetailLines>
-            {signInAlert ??
+            {currentError ??
+              signInAlert ??
               (signIn ? null : (
                 <span>
                   {t('accounts.antigravity.runAgy', 'Run agy on this host to sign in')}
@@ -176,12 +223,14 @@ export function AntigravityAgyAccountRows({
         key="current"
         title={t('accounts.antigravity.signedInUnread', 'agy is signed in')}
         detail={
-          <span className="min-w-0">
-            {t(
-              'accounts.antigravity.unreadDetail',
-              'Show the account to see which one. macOS may ask you to allow keychain access.'
-            )}
-          </span>
+          currentError ?? (
+            <span className="min-w-0">
+              {t(
+                'accounts.antigravity.unreadDetail',
+                'Show the account to see which one. macOS may ask you to allow keychain access.'
+              )}
+            </span>
+          )
         }
         actions={
           <Button
@@ -197,16 +246,35 @@ export function AntigravityAgyAccountRows({
       />
     )
   } else if (!signingIn && state?.currentAccount && !state.activeAccountId) {
-    const { email } = state.currentAccount
+    const { email, identityKnown } = state.currentAccount
+    const expiredAt = currentExpiredAt
+    const expired = expiredAt !== undefined
     cards.push(
       <AccountCard
         key="current"
-        title={email ?? t('accounts.antigravity.currentLogin', 'Current agy login')}
-        active
-        activeLabel={t('accounts.antigravity.active', 'Active')}
+        title={
+          email ??
+          (expired
+            ? t('accounts.antigravity.googleLogin', 'Google login')
+            : t('accounts.antigravity.currentLogin', 'Current agy login'))
+        }
+        active={!adc && !expired}
+        attention={expired ? expiredTag : undefined}
         detail={
-          usageError ??
-          (changed ? (
+          currentError ??
+          (!expired ? usageError : null) ??
+          (expiredAt !== undefined ? (
+            <DetailLines>
+              {signInAlert}
+              <span className="truncate">
+                {adc
+                  ? t('accounts.antigravity.expiredUnused', 'Expired {{date}} · not saved', {
+                      date: new Date(expiredAt).toLocaleDateString(locale)
+                    })
+                  : expiredOn(expiredAt)}
+              </span>
+            </DetailLines>
+          ) : changed ? (
             changedNote
           ) : (
             <span className="truncate">
@@ -220,18 +288,23 @@ export function AntigravityAgyAccountRows({
           ))
         }
         actions={
-          <>
-            {usageButton()}
-            <Button
-              size="xs"
-              variant="ghost-muted"
-              disabled={busy}
-              onClick={() => run('AddCurrent')}
-            >
-              <Save />
-              {t('accounts.antigravity.saveShort', 'Save')}
-            </Button>
-          </>
+          expired ? (
+            <>
+              {identityKnown ? saveCurrent : null}
+              {signInAgain}
+            </>
+          ) : (
+            <>
+              {usageEnabled ? (
+                <AntigravityAccountUsageButton
+                  reading={usage}
+                  busy={busy}
+                  refresh={() => run('Usage')}
+                />
+              ) : null}
+              {saveCurrent}
+            </>
+          )
         }
       />
     )
@@ -250,47 +323,52 @@ export function AntigravityAgyAccountRows({
         }
         renderAccount={(account) => {
           const active = state?.activeAccountId === account.id
-          const reading =
-            account.usage === undefined
-              ? null
-              : account.usage
-                ? active
-                  ? t('accounts.antigravity.readAt', 'Read {{time}}', {
-                      time: formatTimeAgo(account.usage.updatedAt, t)
-                    })
-                  : t('accounts.antigravity.lastReading', '{{reading}} · Read {{time}}', {
-                      reading: formatUsageReading(account.usage),
-                      time: formatTimeAgo(account.usage.updatedAt, t)
-                    })
-                : t('accounts.antigravity.noReading', 'Usage unknown: not read yet')
+          const reading = usageEnabled
+            ? describeSavedAntigravityUsage(account.usage, active, t)
+            : null
+          const expiredAt = active ? currentExpiredAt : undefined
+          const expired = expiredAt !== undefined
+          const cardError = errorOn(account.id) ?? (active ? currentError : null)
           const note =
-            account.id === launchesUse
-              ? t('accounts.antigravity.launchesUse', 'New agy launches use this account')
-              : launchesUse && active
-                ? t('accounts.antigravity.loginNow', "agy's login right now")
-                : null
+            expiredAt !== undefined
+              ? expiredOn(expiredAt)
+              : account.id === launchesUse
+                ? t('accounts.antigravity.launchesUse', 'New agy launches use this account')
+                : launchesUse && active
+                  ? t('accounts.antigravity.loginNow', "agy's login right now")
+                  : null
           return (
             <AccountCard
               key={account.id}
               title={account.email ?? t('accounts.antigravity.saved', 'Saved Google account')}
-              active={active}
-              activeLabel={t('accounts.antigravity.active', 'Active')}
+              active={active && !adc && !expired}
+              attention={expired ? expiredTag : undefined}
               detail={
-                (active ? usageError : null) ??
-                (note && reading ? (
+                cardError ||
+                (expired && signInAlert) ||
+                (active && usageError) ||
+                note ||
+                reading ? (
                   <DetailLines>
-                    <span>{note}</span>
-                    <span>· {reading}</span>
+                    {cardError ?? (expired ? signInAlert : active ? usageError : null)}
+                    {note ? <span className="truncate">{note}</span> : null}
+                    {reading ? <span>{reading}</span> : null}
                   </DetailLines>
-                ) : (
-                  (note ?? reading)
-                ))
+                ) : undefined
               }
               onSelect={() => run('Select', account.id)}
               selectDisabled={busy}
               actions={
-                active ? (
-                  usageButton(account.usage)
+                expired ? (
+                  signInAgain
+                ) : active ? (
+                  usageEnabled ? (
+                    <AntigravityAccountUsageButton
+                      reading={usage ?? account.usage}
+                      busy={busy}
+                      refresh={() => run('Usage')}
+                    />
+                  ) : null
                 ) : (
                   <AccountRowActionButton
                     icon={<Trash2 className="size-3.5" />}
@@ -312,46 +390,12 @@ export function AntigravityAgyAccountRows({
   }
   return (
     <div data-settings-row="" className="space-y-3 py-3">
-      <div className="flex items-center justify-between gap-3">
-        <div className="min-w-0 space-y-0.5">
-          <Label>{t('auto.components.settings.AccountsPane.94d351af4a', 'Accounts')}</Label>
-          {addsAccount ? (
-            <p className="text-xs text-muted-foreground">
-              {signIn
-                ? (signInAlert ??
-                  t(
-                    'accounts.antigravity.addAccountInApp',
-                    'Sign in to another Google account. Both stay saved here to switch between.'
-                  ))
-                : t(
-                    'accounts.antigravity.addAccountHelp',
-                    'To add an account, run /logout in agy, sign in again, then Save it here.'
-                  )}
-            </p>
-          ) : null}
-        </div>
-        {addsAccount && signIn ? (
-          <Button
-            size="xs"
-            variant="outline"
-            disabled={busy || signIn.signInDisabled}
-            onClick={signIn.addAccount}
-          >
-            <UserPlus />
-            {t('accounts.antigravity.addAccount', 'Add account')}
-          </Button>
-        ) : null}
-      </div>
-      {signingIn ? (
-        <AntigravityChatSignInFlowPanel
-          signIn={signIn}
-          title={
-            <p className="text-sm font-medium">
-              {t('accounts.antigravity.signInGoogle', 'Sign in with Google')}
-            </p>
-          }
-        />
-      ) : null}
+      <AntigravityAccountSignIn
+        addsAccount={addsAccount}
+        busy={busy}
+        signIn={signIn}
+        signInAlert={signInAlert}
+      />
       {cards.length > 0 ? <div className="space-y-2">{cards}</div> : null}
     </div>
   )
