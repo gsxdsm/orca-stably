@@ -51,7 +51,6 @@ fi`
     'lifecycle/updater-remote-status.ts',
     'lifecycle/updater-scheduling.ts',
     'lifecycle/updater-setup.ts',
-    'nudges/updater-nudge.ts',
     'releases/updater-build-selection.ts'
   ]) {
     replace(
@@ -60,6 +59,11 @@ fi`
       'if (!app.isPackaged || this.isAutoUpdateDisabled()) {'
     )
   }
+  replace(
+    `${updater}/nudges/updater-nudge.ts`,
+    'if (!app.isPackaged || !this.areBackgroundUpdateChecksEnabled()) {',
+    'if (!app.isPackaged || this.isAutoUpdateDisabled() || !this.areBackgroundUpdateChecksEnabled()) {'
+  )
 
   for (const [path, content] of edits) {
     writeFileSync(path, content)
