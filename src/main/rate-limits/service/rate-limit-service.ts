@@ -4,14 +4,13 @@ import {
 } from '../../../shared/agent-accounts/local-account-runtime'
 import type { BrowserWindow } from 'electron'
 import {
-  USAGE_PROVIDER_KEYS,
+  mergeRestoredUsageLastGood,
   type UsageLastGoodStore
 } from '../usage-last-good/usage-last-good-store'
 import { hasMiniMaxSessionCookie } from '../../minimax/minimax-cookie-store'
 import { hasMiniMaxApiKey } from '../../minimax/minimax-api-key-store'
 import { hasZcodePlanApiKey } from '../../zcode/zcode-plan-api-key-store'
 import { RateLimitServiceTargetUsageRead } from './service-target-usage-read'
-import type { AntigravityAccountUsageRecorder } from '../providers/antigravity/antigravity-account-usage'
 import {
   type CodexAccountSelectionTarget,
   normalizeCodexAccountSelectionTarget
@@ -23,25 +22,20 @@ import {
   type ClaudeAuthPreparationResolver,
   type OpenCodeGoRateLimitConfig,
   type MiniMaxRateLimitConfig,
-  type AntigravityUsageEnabledResolver,
-  type AntigravityUsageSourceResolver,
   type ClaudeOAuthUsageEnabledResolver,
   type MuseUsageEnabledResolver,
+  type ProviderUsagePolicyResolver,
   type ZcodePlanRateLimitConfig,
   type InactiveCodexAccountInfo,
   type InternalRateLimitState
 } from './service-types'
+import { providerDisabledUsageSnapshot } from './disabled-usage-snapshot'
 import {
   type ClaudeAccountSelectionTarget,
   normalizeClaudeAccountSelectionTarget
 } from '../../claude-accounts/selection/runtime-selection'
 import type { InactiveClaudeAccount } from '../providers/claude/claude-managed-account-usage'
 import type { RateLimitState } from '../../../shared/agent-usage/rate-limits/rate-limit-types'
-import {
-  pickFresherAntigravityReading,
-  type AntigravityUsageSource
-} from '../../../shared/agent-usage/rate-limits/antigravity-usage-source'
-import { hasUsageWindows, withoutResetWindows } from './service-result-policy'
 import type { NetworkProxySettings } from '../../../shared/network/network-proxy'
 import type { UsageHistoryRecorder } from '../usage-history/usage-history-recorder'
 
@@ -49,22 +43,29 @@ export class RateLimitService extends RateLimitServiceTargetUsageRead {
   private lastOwnerReturnAt = Number.NEGATIVE_INFINITY
   private usageLastGood: UsageLastGoodStore | null = null
 
+  /** Set when startup picks a target other than the host default before last-good loads. */
+  private antigravityTargetMoved = false
+
   /** Shows each provider's persisted last windows until a poll replaces them. Loads well inside
    *  the deferred startup poll; a provider already read by then keeps its own reading. */
   setUsageLastGoodStore(store: UsageLastGoodStore): Promise<void> {
     this.usageLastGood = store
     return store.loaded.then((restored) => {
-      const seeded = { ...this.state }
-      for (const key of USAGE_PROVIDER_KEYS) {
-        seeded[key] ??= restored[key] ?? null
-      }
-      this.updateState(seeded)
+      this.updateState(
+        mergeRestoredUsageLastGood(
+          this.state,
+          this.isAntigravityUsageEnabled() ? restored : { ...restored, antigravity: undefined },
+          store.savedAntigravityTarget,
+          localAccountRuntimeTargetKey(this.antigravityFetchTarget),
+          this.antigravityTargetMoved
+        )
+      )
     })
   }
 
   protected override updateState(next: InternalRateLimitState): void {
     super.updateState(next)
-    this.usageLastGood?.record(next)
+    this.usageLastGood?.record(next, localAccountRuntimeTargetKey(this.antigravityFetchTarget))
   }
 
   refreshOnOwnerReturn(): Promise<void> {
@@ -133,52 +134,48 @@ export class RateLimitService extends RateLimitServiceTargetUsageRead {
     this.lastInactiveClaudeFetchAt = 0
     this.lastClaudeCheckCompletedAt = null
     this.activeFailureStreakByProvider.claude = 0
+    this.providerUsageGate.clearSuspendedReading('claude')
+    if (!this.isProviderUsageEnabled('claude')) {
+      this.updateState({ ...this.state, claude: providerDisabledUsageSnapshot('claude') })
+      return
+    }
     this.updateState({ ...this.state, claude: this.claudeUsageWithoutOAuth() })
     if (!this.lastClaudeAuthSnapshot) {
       void this.fetchClaudeOnly({ force: true })
     }
   }
 
-  setAntigravityUsageEnabledResolver(resolver: AntigravityUsageEnabledResolver): void {
-    this.antigravityUsageEnabledResolver = resolver
+  setMuseUsageEnabledResolver(resolver: MuseUsageEnabledResolver): void {
+    this.providerUsageGate.setMuseUsageEnabledResolver(resolver)
   }
 
-  setAntigravityUsageSourceResolver(resolver: AntigravityUsageSourceResolver): void {
-    this.antigravityUsageSourceResolver = resolver
+  setProviderUsagePolicyResolver(resolver: ProviderUsagePolicyResolver): void {
+    this.providerUsageGate.setProviderUsagePolicyResolver(resolver)
+    this.reconcileProviderUsage()
   }
 
-  applyAntigravityUsageSourceChange(source: AntigravityUsageSource): void {
-    this.antigravityFetchGeneration += 1
-    this.activeFailureStreakByProvider.antigravity = 0
-    if (source === 'statusline') {
-      this.updateState({ ...this.state, antigravity: this.antigravityUsageWithoutAcp() })
-      return
-    }
-    if (source === 'acp') {
-      this.liveAntigravityUsage = null
-      if (this.state.antigravity?.usageMetadata?.source === 'live-session') {
-        this.updateState({ ...this.state, antigravity: null })
+  reconcileProviderUsage(options: { triggerRefresh?: boolean } = {}): boolean {
+    const { nextState, stateChanged, reEnabled } = this.providerUsageGate.reconcileState(
+      this.state,
+      this.usageViewers > 0,
+      (provider) => {
+        this.activeFailureStreakByProvider[provider] = 0
       }
-      return
+    )
+
+    if (stateChanged) {
+      this.updateState(nextState)
     }
-    const now = Date.now()
-    const live = this.liveAntigravityUsage
-      ? withoutResetWindows(this.liveAntigravityUsage, now)
-      : null
-    if (live && hasUsageWindows(live)) {
-      const current = this.state.antigravity
-        ? withoutResetWindows(this.state.antigravity, now)
-        : null
-      this.updateState({
-        ...this.state,
-        antigravity:
-          pickFresherAntigravityReading(
-            current && hasUsageWindows(current) ? current : null,
-            live,
-            now
-          ) ?? live
-      })
+    if (options.triggerRefresh !== false && reEnabled && this.shouldBackgroundPoll()) {
+      if (this.isFetching) {
+        if (this.getActiveWindowRefreshPlan(Date.now()).kind !== 'none') {
+          this.fullFetchQueued ??= { force: false }
+        }
+      } else {
+        void this.refreshIfWatched()
+      }
     }
+    return reEnabled
   }
 
   setAntigravityFetchTarget(target: LocalAccountRuntimeTarget): void {
@@ -189,18 +186,8 @@ export class RateLimitService extends RateLimitServiceTargetUsageRead {
       return
     }
     this.antigravityFetchTarget = { ...target }
-    this.antigravityFetchGeneration += 1
-    this.antigravityAccounts = []
-    this.activeFailureStreakByProvider.antigravity = 0
-    this.updateState({ ...this.state, antigravity: null })
-  }
-
-  setAntigravityAccountUsageRecorder(recorder: AntigravityAccountUsageRecorder): void {
-    this.antigravityAccountUsageRecorder = recorder
-  }
-
-  setMuseUsageEnabledResolver(resolver: MuseUsageEnabledResolver): void {
-    this.museUsageEnabledResolver = resolver
+    this.antigravityTargetMoved = true
+    this.discardAntigravityUsage()
   }
 
   setNetworkProxySettingsResolver(resolver: () => NetworkProxySettings): void {
@@ -261,12 +248,27 @@ export class RateLimitService extends RateLimitServiceTargetUsageRead {
 
   /** Counts a paired client's usage stream so polls run without a focused window; returns its release. */
   addUsageViewer(): () => void {
+    const hadViewer = this.usageViewers > 0
     this.usageViewers += 1
+    if (!hadViewer) {
+      // Queue a follow-up cycle only if connecting this viewer actually re-enabled a provider.
+      const reEnabled = this.reconcileProviderUsage({ triggerRefresh: false })
+      if (
+        reEnabled &&
+        this.isFetching &&
+        this.getActiveWindowRefreshPlan(Date.now()).kind !== 'none'
+      ) {
+        this.fullFetchQueued ??= { force: false }
+      }
+    }
     let released = false
     return () => {
       if (!released) {
         released = true
         this.usageViewers -= 1
+        if (this.usageViewers === 0) {
+          this.reconcileProviderUsage()
+        }
       }
     }
   }
@@ -279,7 +281,7 @@ export class RateLimitService extends RateLimitServiceTargetUsageRead {
     } else {
       this.scheduleDeferredStartupRefresh()
       // Passive terminal usage needs account attribution even without a usage viewer.
-      if (!this.isClaudeOAuthUsageEnabled()) {
+      if (this.isProviderUsageEnabled('claude') && !this.isClaudeOAuthUsageEnabled()) {
         void this.fetchClaudeOnly({ force: true })
       }
     }
@@ -326,7 +328,10 @@ export class RateLimitService extends RateLimitServiceTargetUsageRead {
         this.inactiveCodexFetching
       ),
       antigravityAccounts: this.antigravityAccounts,
-      usageHistory: this.usageHistory?.snapshot()
+      usageHistory: this.usageHistory?.snapshot(
+        Date.now(),
+        this.isAntigravityUsageEnabled() ? undefined : 'antigravity'
+      )
     }
   }
 }

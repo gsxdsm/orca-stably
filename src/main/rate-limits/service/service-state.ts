@@ -4,7 +4,8 @@ import type {
   AntigravityAccountUsage,
   InactiveAccountUsage,
   ProviderRateLimits,
-  RateLimitState
+  RateLimitState,
+  UsageReadingAccount
 } from '../../../shared/agent-usage/rate-limits/rate-limit-types'
 import type { AntigravityAccountUsageRecorder } from '../providers/antigravity/antigravity-account-usage'
 import {
@@ -19,13 +20,14 @@ import {
   type AntigravityUsageEnabledResolver,
   type AntigravityUsageSourceResolver,
   type ClaudeOAuthUsageEnabledResolver,
-  type MuseUsageEnabledResolver,
   type ZcodePlanRateLimitConfig,
   DEFAULT_POLL_MS
 } from './service-types'
+import { ProviderUsageGate } from './provider-usage-gate'
 import type { NormalizedCodexAccountSelectionTarget } from '../../../shared/agent-accounts/codex/codex-selection-lane'
 import type { NormalizedClaudeAccountSelectionTarget } from '../../claude-accounts/selection/runtime-selection'
 import type { InactiveClaudeAccount } from '../providers/claude/claude-managed-account-usage'
+import type { ClaudeRejectedToken } from '../providers/claude/claude-usage-fetch-options'
 import type { NetworkProxySettings } from '../../../shared/network/network-proxy'
 import { readGrokAuthSession } from '../providers/grok/grok-auth'
 import type { UsageHistoryRecorder } from '../usage-history/usage-history-recorder'
@@ -85,9 +87,22 @@ export abstract class RateLimitServiceState {
   protected codexOnlyFetchQueued = false
   protected claudeOnlyFetchQueued = false
   protected grokOnlyFetchQueued = false
+  protected cursorOnlyFetchQueued = false
+  protected openCodeGoOnlyFetchQueued = false
+  protected zcodeOnlyFetchQueued = false
+  protected isAntigravityFetching = false
+  protected antigravityFetchQueued: { force: boolean } | null = null
+  protected antigravityFetchStartedAt = 0
+  protected antigravityFetchIdleResolvers: (() => void)[] = []
   protected activeFetchAbortControllers = new Set<AbortController>()
   protected fetchIdleResolvers: (() => void)[] = []
   protected codexFetchGeneration = 0
+  protected lastCodexFullGate: {
+    at: number
+    generation: number
+    target: NormalizedCodexAccountSelectionTarget
+    reading: ProviderRateLimits | null
+  } | null = null
   protected claudeFetchGeneration = 0
   protected claudeUsageAbortController = new AbortController()
   protected liveClaudeUsage: ProviderRateLimits | null = null
@@ -98,6 +113,7 @@ export abstract class RateLimitServiceState {
     configDir: string | null
     home: string | undefined
     provenance: string
+    readingAccount?: UsageReadingAccount
   } | null = null
   /** Where the applied host-runtime Claude/Codex readings were taken. */
   protected usageReadingAccounts: Partial<
@@ -107,6 +123,7 @@ export abstract class RateLimitServiceState {
   protected minimaxFetchGeneration = 0
   protected zcodeFetchGeneration = 0
   protected antigravityFetchGeneration = 0
+  protected antigravityUsageAbortController = new AbortController()
   protected lastOpencodeConfigHash = ''
   protected lastMiniMaxConfigHash = ''
   protected lastZcodeConfigHash = ''
@@ -131,13 +148,14 @@ export abstract class RateLimitServiceState {
     | (() => ZcodePlanRateLimitConfig | Promise<ZcodePlanRateLimitConfig>)
     | null = null
   protected claudeOAuthUsageEnabledResolver: ClaudeOAuthUsageEnabledResolver | null = null
+  protected readonly providerUsageGate = new ProviderUsageGate()
   protected antigravityUsageEnabledResolver: AntigravityUsageEnabledResolver | null = null
+  protected antigravityUsageVisibleResolver: (() => boolean) | null = null
   protected antigravityUsageSourceResolver: AntigravityUsageSourceResolver | null = null
   protected liveAntigravityUsage: ProviderRateLimits | null = null
   protected antigravityFetchTarget: LocalAccountRuntimeTarget = { runtime: 'host', wslDistro: null }
   protected antigravityAccountUsageRecorder: AntigravityAccountUsageRecorder | null = null
   protected antigravityAccounts: AntigravityAccountUsage[] = []
-  protected museUsageEnabledResolver: MuseUsageEnabledResolver | null = null
   protected inactiveClaudeAccountsResolver: (() => InactiveClaudeAccount[]) | null = null
   protected inactiveCodexAccountsResolver: (() => InactiveCodexAccountInfo[]) | null = null
   protected networkProxySettingsResolver: (() => NetworkProxySettings) | null = null
@@ -145,6 +163,7 @@ export abstract class RateLimitServiceState {
   protected inactiveClaudeCache = new Map<string, ProviderRateLimits>()
   protected inactiveCodexCache = new Map<string, ProviderRateLimits>()
   protected inactiveClaudeFetching = new Set<string>()
+  protected inactiveClaudeRejectedTokens = new Map<string, ClaudeRejectedToken>()
   protected inactiveCodexFetching = new Set<string>()
   protected inactiveCodexFetchInFlight = false
   protected lastInactiveClaudeFetchAt = 0

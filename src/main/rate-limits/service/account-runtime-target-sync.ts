@@ -58,8 +58,9 @@ export function createAccountRuntimeTargetSettingsSync(
     }
 
     await Promise.all(refreshes)
-    // Antigravity has no targeted refresh, so a usage target change needs a full one.
+    // Kimi and Antigravity follow the local usage runtime target.
     if (usageTargetChanged) {
+      rateLimits.setAntigravityFetchTarget(nextSettingsTargets.usage)
       await rateLimits.refresh()
     }
   }

@@ -1,7 +1,7 @@
 import { View, Text, ActivityIndicator, type StyleProp, type ViewStyle } from 'react-native'
-import { colors, spacing, typography } from '../../theme/mobile-theme'
-import { themedStyleSheet } from '../../theme/themed-styles'
-import { useMobileColorScheme } from '../../theme/use-mobile-color-scheme'
+import { spacing, type } from '../../theme/mobile-theme'
+import { themedStyleSheet, useThemedStyles } from '../../theme/themed-styles'
+import { useMobileColors } from '../../theme/use-mobile-color-scheme'
 
 import type { UsagePercentageDisplay } from '../../../../src/shared/agent-usage/display/usage-percentage-display'
 import { usageBandColor, usageBarFill } from './usage-band-color'
@@ -59,11 +59,12 @@ export function UsageBar({
   fillColor?: string
   style?: StyleProp<ViewStyle>
 }) {
-  useMobileColorScheme()
+  const colors = useMobileColors()
+  const styles = useThemedStyles(stylesSheet)
   const t = useMobileTranslation()
   const preferredDisplay = useUsagePercentageDisplay()
   const display = displayOverride ?? preferredDisplay
-  const { shown, color } = usageBarFill(usedPercent, unavailable, display)
+  const { shown, color } = usageBarFill(usedPercent, unavailable, display, colors)
   const showLabel = labelWidth === 0 ? false : label !== ''
   return (
     <View style={[wideLabel ? styles.usageBarStack : styles.usageBarRow, style]}>
@@ -116,7 +117,7 @@ export function UsageBar({
   )
 }
 
-const styles = themedStyleSheet(() => ({
+const stylesSheet = themedStyleSheet((colors) => ({
   usageBarRow: {
     flex: 1,
     flexDirection: 'row',
@@ -124,10 +125,10 @@ const styles = themedStyleSheet(() => ({
     gap: spacing.xs
   },
   usageBarStack: {
-    gap: 2
+    gap: spacing.xxs
   },
   usageBarBody: {
-    gap: 2
+    gap: spacing.xxs
   },
   usageBarBodyBeside: {
     flex: 1
@@ -138,7 +139,7 @@ const styles = themedStyleSheet(() => ({
     gap: spacing.xs
   },
   usageLabel: {
-    fontSize: typography.metaSize,
+    ...type.meta,
     color: colors.textMuted,
     minWidth: 22
   },
@@ -149,7 +150,8 @@ const styles = themedStyleSheet(() => ({
   usageTrack: {
     height: 6,
     borderRadius: 3,
-    backgroundColor: colors.bgRaised,
+    // Not bgRaised: in dark that is the grouped list's own fill, which would hide the track.
+    backgroundColor: colors.translucentFill,
     overflow: 'hidden'
   },
   usageFill: {
@@ -157,7 +159,7 @@ const styles = themedStyleSheet(() => ({
     borderRadius: 3
   },
   usageValue: {
-    fontSize: typography.metaSize,
+    ...type.meta,
     color: colors.textSecondary,
     minWidth: 36,
     textAlign: 'right'
@@ -166,7 +168,7 @@ const styles = themedStyleSheet(() => ({
     width: 36
   },
   usageResetText: {
-    fontSize: typography.metaSize,
+    ...type.meta,
     color: colors.textMuted
   }
 }))
