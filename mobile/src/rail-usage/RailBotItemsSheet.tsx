@@ -13,6 +13,7 @@ import {
 } from '../bots/items/MobileBotItemsAllClear'
 import { ItemGroup, ReadFailed } from '../bots/items/MobileBotItemsTab'
 import { MobileBotNeedsYouGroup } from '../bots/items/MobileBotNeedsYouGroup'
+import { useNeedsYouAnswersOwner } from '../bots/items/needs-you-held-answers'
 import { openPhoneAsk } from '../bots/items/phone-needs-you-asks'
 import { usePhoneBotItemWalk } from '../bots/items/use-phone-bot-item-walk'
 import { BottomDrawer, OptionPager, useOptionPager } from '../components/bottom-drawer/BottomDrawer'
@@ -61,16 +62,13 @@ function RailBotItemsDrawer({
   visible,
   onClose,
   bots
-}: {
-  visible: boolean
-  onClose: () => void
-  bots: RailBotsSource
-}): React.JSX.Element {
+}: Omit<RailBotItemsSheetProps, 'bots'> & { bots: RailBotsSource }): React.JSX.Element {
   const styles = useThemedStyles(stylesSheet)
   const t = useMobileTranslation()
   const pager = useOptionPager<SheetPage>()
   const { forget } = pager
-  const { message, showToast } = useTransientToast()
+  const { message, action, showToast } = useTransientToast()
+  useNeedsYouAnswersOwner(visible, showToast)
   const [sheet, setSheet] = useState<BotItemSheet | null>(null)
   const [boxHeight, setBoxHeight] = useState(0)
   const now = useNow(60_000, visible)
@@ -173,7 +171,7 @@ function RailBotItemsDrawer({
       <MobileStateView icon={Inbox} title={t('bots.items.empty.title', 'No items yet')} />
     )
   } else {
-    const row = (item: BotItem, id: BotItemGroupId) => {
+    const row = (item: BotItem, id: BotItemGroupId, answers?: (open: () => void) => ReactNode) => {
       const owner = ownerOf.get(item.uid)
       return (
         <MobileBotItemRow
@@ -204,6 +202,7 @@ function RailBotItemsDrawer({
             walk.open(item, section)
           }}
           onLongPress={(anchor) => setSheet({ kind: 'row', item, anchor })}
+          answers={answers}
         />
       )
     }
@@ -243,7 +242,7 @@ function RailBotItemsDrawer({
                 const target = askTargets.get(ask.key)
                 return target ? targetFailed(target) : failed
               }}
-              renderItem={(item) => row(item, id)}
+              renderItem={(item, answers) => row(item, id, answers)}
               onOpenAsk={(ask) => {
                 const target = askTargets.get(ask.key)
                 openPhoneAsk(ask, {
@@ -259,7 +258,8 @@ function RailBotItemsDrawer({
               }}
               client={shownTargets[0]?.client ?? null}
               clientOf={(ask) => askTargets.get(ask.key)?.client ?? null}
-              onSkipFailed={showToast}
+              hostName={shownTargets[0]?.hostName ?? bots.hostName}
+              showToast={showToast}
             />
           ) : (
             <ItemGroup
@@ -391,7 +391,11 @@ function RailBotItemsDrawer({
         >
           <View style={styles.root}>
             <OptionPager pager={pager} main={main} page={pageNode} fill />
-            <TransientToast message={message} bottomInset={itemUid ? boxHeight : -spacing.lg} />
+            <TransientToast
+              message={message}
+              action={action}
+              bottomInset={itemUid ? boxHeight : -spacing.lg}
+            />
           </View>
         </BottomDrawer>
         <TargetHostGatesProvider target={sheetTarget}>
