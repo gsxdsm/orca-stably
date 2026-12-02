@@ -32,17 +32,17 @@ export function WorktreeLineageToggle({
         onPress()
       }}
     >
-      {collapsed ? (
-        <ChevronRight size={12} color={colors.textSecondary} />
-      ) : (
-        <ChevronDown size={12} color={colors.textSecondary} />
-      )}
       <GitBranch size={12} color={colors.textSecondary} />
       <Text style={styles.lineageToggleText}>
         {count === 1
           ? t('components.worktreeListRow.children_one', '{{count}} child', { count })
           : t('components.worktreeListRow.children_other', '{{count}} children', { count })}
       </Text>
+      {collapsed ? (
+        <ChevronRight size={12} color={colors.textSecondary} />
+      ) : (
+        <ChevronDown size={12} color={colors.textSecondary} />
+      )}
     </Pressable>
   )
 }
