@@ -2,6 +2,7 @@ import {
   getAccountUsageReadings,
   getActiveProviderRateLimits,
   getInactiveProviderUsage,
+  getOtherUsageProviders,
   getSystemDefaultProviderUsage,
   hasActiveProviderUsage,
   hasRenderableUsage,
@@ -10,26 +11,35 @@ import {
 import type { AccountsSnapshot, ProviderRateLimits } from '../../accounts/accounts-snapshot'
 import { getActiveCodexAccountIdForRateLimitTarget } from '../../accounts/usage/codex-reset-credit'
 import { getCodexAccountDisplayDetail } from '../../../../src/shared/agent-accounts/codex-account-display-label'
+import { hasUsageData } from '../../../../src/shared/agent-usage/display/usage-provider-windows'
 
 export type HomeUsageCard = {
-  /** The managed account's id, or null for the agent's own login (System default). */
+  /** Usage provider id rendered by this card (e.g. 'claude', 'codex', 'grok', 'cursor'). */
+  provider: string
+  /** Unique key within its section. */
+  key: string
+  /** The managed account's id, or null for System default / single-login providers. */
   accountId: string | null
   email: string | null
   displayName?: string
   /** Claude's organization, or Codex's workspace plus an id prefix when accounts share an email. */
   subtitle: string | null
+  /** Multi-account managed providers show account titles, Active badges, and empty placeholder bars. */
+  managedProvider: boolean
   active: boolean
   limits: ProviderRateLimits | null
   fetching: boolean
-  /** System default shows meters only once its login has reported quota. */
+  /** Per-card updated timestamp used by non-managed providers whose polls run independently. */
+  updatedAt: number | null
+  /** System default shows meters only once its login has reported quota; error-only providers show only their note. */
   metered: boolean
 }
 
 export type HomeUsageProviderKey = ProviderKey | 'antigravity'
 
 export type HomeUsageSection = {
-  provider: HomeUsageProviderKey
-  /** When the active login's usage was last fetched; null before the first fetch. */
+  id: HomeUsageProviderKey | 'other'
+  /** When the active login's usage was last fetched (managed providers); null for 'other' where cards track their own. */
   updatedAt: number | null
   cards: HomeUsageCard[]
 }
@@ -85,12 +95,16 @@ export function selectHomeUsageCards(
   const systemDefault = getSystemDefaultProviderUsage(snapshot, provider, activeId, readingFor)
   if (activeId === null || hasActiveProviderUsage(systemDefault.limits)) {
     cards.push({
+      provider,
+      key: 'default',
       accountId: null,
       email: null,
       subtitle: null,
+      managedProvider: true,
       active: activeId === null,
       limits: systemDefault.limits,
       fetching: systemDefault.isFetching,
+      updatedAt: null,
       metered: hasActiveProviderUsage(systemDefault.limits)
     })
   }
@@ -99,49 +113,85 @@ export function selectHomeUsageCards(
     const inactive = active ? null : getInactiveProviderUsage(snapshot, provider, account.id)
     const limits = readingFor(account)
     cards.push({
+      provider,
+      key: account.id,
       accountId: account.id,
       email: account.email,
       displayName: account.displayName,
       subtitle: account.subtitle,
+      managedProvider: true,
       active,
       limits,
       fetching: active ? activeFetching : inactive?.isFetching === true,
+      updatedAt: null,
       metered: true
     })
   }
   return cards.sort((left, right) => Number(right.active) - Number(left.active))
 }
 
-/** The providers with usage to show on one desktop, Claude before Codex, then Antigravity. */
+/** Every provider with usage to show on one desktop: Claude, Codex, Antigravity, and every other reported provider. */
 export function selectHomeUsageSections(snapshot: AccountsSnapshot): HomeUsageSection[] {
   const sections: HomeUsageSection[] = PROVIDERS.filter((provider) =>
     hasRenderableUsage(snapshot, provider)
   ).map((provider) => {
     const updatedAt = getActiveProviderRateLimits(snapshot, provider)?.updatedAt ?? 0
     return {
-      provider,
+      id: provider,
       updatedAt: updatedAt > 0 ? updatedAt : null,
       cards: selectHomeUsageCards(snapshot, provider)
     }
   })
+
   const antigravity = snapshot.rateLimits.antigravity ?? null
   if (hasActiveProviderUsage(antigravity)) {
     const updatedAt = antigravity?.updatedAt ?? 0
     sections.push({
-      provider: 'antigravity',
+      id: 'antigravity',
       updatedAt: updatedAt > 0 ? updatedAt : null,
       cards: [
         {
+          provider: 'antigravity',
+          key: 'antigravity',
           accountId: null,
           email: readAntigravityEmail(antigravity),
           subtitle: null,
+          managedProvider: true,
           active: true,
           limits: antigravity,
           fetching: antigravity?.status === 'fetching',
+          updatedAt: null,
           metered: true
         }
       ]
     })
   }
+
+  const otherProviders = getOtherUsageProviders(snapshot).filter(
+    (limits) => limits.provider !== 'antigravity'
+  )
+  if (otherProviders.length > 0) {
+    sections.push({
+      id: 'other',
+      updatedAt: null,
+      cards: otherProviders.map((limits) => {
+        const metered = hasUsageData(limits)
+        return {
+          provider: limits.provider,
+          key: limits.provider,
+          accountId: null,
+          email: null,
+          subtitle: null,
+          managedProvider: false,
+          active: false,
+          limits,
+          fetching: limits.status === 'fetching',
+          updatedAt: metered && limits.updatedAt > 0 ? limits.updatedAt : null,
+          metered
+        }
+      })
+    })
+  }
+
   return sections
 }

@@ -133,7 +133,7 @@ describe('Antigravity mobile usage surfaces', () => {
 
     // Mobile Home Usage tab includes Antigravity with email and both windows.
     const homeSections = selectHomeUsageSections(snapshot)
-    expect(homeSections.map((section) => section.provider)).toEqual(['antigravity'])
+    expect(homeSections.map((section) => section.id)).toEqual(['antigravity'])
     expect(homeSections[0]!.cards[0]!.email).toBe('owner@example.com')
     expect(homeSections[0]!.cards[0]!.limits?.session?.usedPercent).toBe(35)
     expect(homeSections[0]!.cards[0]!.limits?.weekly?.usedPercent).toBe(48)
