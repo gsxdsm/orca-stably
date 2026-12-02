@@ -1,9 +1,8 @@
 // Grok's, Cursor's and Droid's terminal CLIs read MCP servers only from their own file, so once the
 // user allows it per agent, Orca keeps one `orca mcp connect` entry per server there (on for that
 // agent), and takes them back out when the server goes, is turned off for the agent, or the consent
-// is withdrawn. Entries another Orca or the user owns are never touched. With the switch off, nothing
-// is written; entries left from before answer as servers with no tools.
-import { mkdir, rm, writeFile } from 'node:fs/promises'
+// is withdrawn. Entries another Orca or the user owns are never touched.
+import { mkdir, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { getAppEnvironment } from '../../../shared/app-lifecycle/app-environment'
@@ -12,7 +11,10 @@ import { MCP_FILE_AGENTS, type McpFileAgent } from '../../../shared/mcp-servers/
 import { thisAppOrcaCliLauncher } from '../../cli/launchers/this-app-orca-cli-launcher'
 import {
   readAgentConfigText,
-  writeAgentConfigIfUnchanged
+  removeAgentConfigIfUnchanged,
+  restoreHeldAgentConfig,
+  writeAgentConfigIfUnchanged,
+  type AgentConfigRemoval
 } from '../agent-configs/agent-config-file-write'
 import {
   agentMcpConfigLocations,
@@ -21,10 +23,10 @@ import {
 import { readMcpHostList } from '../mcp-host-list'
 import { mcpHostListFolder } from '../mcp-host-list-folder'
 import { onMcpHostListChanged } from '../mcp-host-list-changes'
-import { isMcpServersFeatureEnabled } from '../mcp-servers-feature'
 import {
   mcpAgentFileEntry,
   mcpAgentFileEntryName,
+  mcpAgentFileHeldPath,
   mcpAgentFileMarkers,
   mcpHostServerNameOfEntry,
   type McpAgentFileEntry
@@ -32,6 +34,7 @@ import {
 import { McpAgentFileLedger } from './mcp-agent-file-ledger'
 import {
   hasMcpServersTable,
+  hasOwnJsonEntries,
   isEmptyMcpAgentFile,
   mcpAgentFileServerNames,
   mcpAgentFileValue,
@@ -56,9 +59,6 @@ export type McpAgentFileSyncDeps = {
 }
 
 export async function syncMcpAgentFiles(deps: McpAgentFileSyncDeps): Promise<void> {
-  if (!isMcpServersFeatureEnabled()) {
-    return
-  }
   const { servers, agentFiles } = await readMcpHostList(deps.folder)
   for (const agent of MCP_FILE_AGENTS) {
     if (agentFiles[agent] && deps.launcher === null) {
@@ -127,6 +127,17 @@ async function syncFile(
   deps.log(`[mcp-servers] ${path} kept changing; it syncs again on the next change`)
 }
 
+/** Unrecorded files already proven to have no orphaned entries for this Orca this run. */
+const checkedUnrecordedClean = new Set<string>()
+const MAX_CHECKED_CLEAN = 64
+
+function markUnrecordedClean(key: string): void {
+  if (checkedUnrecordedClean.size >= MAX_CHECKED_CLEAN) {
+    checkedUnrecordedClean.clear()
+  }
+  checkedUnrecordedClean.add(key)
+}
+
 /** False when the file changed while it was being written, so the caller reads it again. */
 async function syncFileOnce(
   path: string,
@@ -135,13 +146,29 @@ async function syncFileOnce(
   deps: McpAgentFileSyncDeps
 ): Promise<boolean> {
   const record = (await deps.ledger.read()).files[path] ?? null
-  // Without a record a JSON entry can't be told from the user's; a TOML block's markers still can.
+  const cleanKey = `${deps.userDataPath}\0${path}`
+  if (record || wanted.size > 0) {
+    checkedUnrecordedClean.delete(cleanKey)
+  }
+  const held = mcpAgentFileHeldPath(path, deps.userDataPath)
+  if (record) {
+    // A removal that stopped mid-way (a quit or crash) left the file held: it goes back first.
+    await restoreHeldAgentConfig(held, path)
+  }
   const nothingToDo = !record && wanted.size === 0
-  if (nothingToDo && edit.format === 'json') {
+  if (nothingToDo && checkedUnrecordedClean.has(cleanKey)) {
     return true
   }
   const current = await readAgentConfigText(path)
-  if (nothingToDo && !current?.includes(edit.markers.startMarker)) {
+  if (
+    nothingToDo &&
+    (current === null ||
+      (edit.format === 'toml'
+        ? !current.includes(edit.markers.startMarker)
+        : !current.includes('ORCA_USER_DATA_PATH') ||
+          !hasOwnJsonEntries(edit, current, deps.userDataPath)))
+  ) {
+    markUnrecordedClean(cleanKey)
     return true
   }
   if (current !== null && mcpAgentFileServerNames(edit, current) === null) {
@@ -163,7 +190,8 @@ async function syncFileOnce(
             current,
             record?.entries ?? {},
             recognized,
-            record?.addedTable ?? false
+            record?.addedTable ?? false,
+            record ? undefined : deps.userDataPath
           )
   const created = current === null || (record?.created ?? false)
   const taken = before === null ? new Set<string>() : mcpAgentFileServerNames(edit, before)
@@ -193,7 +221,10 @@ async function syncFileOnce(
     added !== null && adding.size === 0 && created && isEmptyMcpAgentFile(edit, added)
       ? null
       : added
-  if (next !== current && !(await publish(path, next, current))) {
+  if (
+    next !== current &&
+    !(await publish(path, next, current, { held, emptyText: edit.format === 'toml' ? '' : '{}\n' }))
+  ) {
     return false
   }
   await deps.ledger.set(
@@ -218,7 +249,8 @@ async function syncFileOnce(
 async function publish(
   path: string,
   next: string | null,
-  current: string | null
+  current: string | null,
+  removal: AgentConfigRemoval
 ): Promise<boolean> {
   if (current === null) {
     await mkdir(dirname(path), { recursive: true })
@@ -232,14 +264,9 @@ async function publish(
       throw error
     }
   }
-  if (next === null) {
-    if ((await readAgentConfigText(path)) !== current) {
-      return false
-    }
-    await rm(path, { force: true })
-    return true
-  }
-  return await writeAgentConfigIfUnchanged(path, next, current)
+  return next === null
+    ? await removeAgentConfigIfUnchanged(path, current, removal)
+    : await writeAgentConfigIfUnchanged(path, next, current)
 }
 
 /**
