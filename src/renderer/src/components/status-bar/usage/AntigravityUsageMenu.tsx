@@ -1,5 +1,4 @@
 import React from 'react'
-import { Power } from 'lucide-react'
 import { DropdownMenuItem, DropdownMenuSeparator } from '@/components/ui/dropdown-menu'
 import { useTranslate } from '@/i18n/use-translate'
 import type {
@@ -17,14 +16,12 @@ export function AntigravityUsageMenu({
   antigravity,
   accounts,
   triggerContent,
-  onManageAccounts,
-  onDisable
+  onManageAccounts
 }: {
   antigravity: ProviderRateLimits
   accounts?: readonly AntigravityAccountUsage[]
   triggerContent: React.ReactNode
   onManageAccounts: () => void
-  onDisable?: () => void
 }): React.JSX.Element {
   const t = useTranslate()
   const ariaLabel = t(
@@ -81,19 +78,7 @@ export function AntigravityUsageMenu({
           ))}
         </AccountSwitchList>
       ) : null}
-      <p className="px-2 py-1 text-[11.5px] leading-snug text-muted-foreground">
-        {t(
-          'antigravity.usage.submenuNote',
-          'Not officially supported. Enabled at your discretion.'
-        )}
-      </p>
       <DropdownMenuSeparator />
-      {onDisable ? (
-        <DropdownMenuItem onSelect={onDisable}>
-          <Power className="size-3.5 text-muted-foreground" />
-          {t('antigravity.usage.turnOff', 'Turn off usage')}
-        </DropdownMenuItem>
-      ) : null}
       <DropdownMenuItem onSelect={onManageAccounts}>
         {t('auto.components.status.bar.StatusBar.75ded02687', 'Manage Accounts…')}
       </DropdownMenuItem>

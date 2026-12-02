@@ -19,7 +19,6 @@ describe('RateLimitService Antigravity usage sources', () => {
   it('makes ZERO ACP fetcher calls in statusline-only mode and ingests passive status-line readings into state + history', async () => {
     const fetchSpy = vi.spyOn(fetcher, 'fetchAntigravityRateLimits')
     const service = new RateLimitService()
-    service.setAntigravityUsageEnabledResolver(() => true)
     const history = new UsageHistoryRecorder(null)
     await history.loaded
     service.setUsageHistoryRecorder(history)
@@ -53,12 +52,17 @@ describe('RateLimitService Antigravity usage sources', () => {
     fetchSpy.mockRestore()
   })
 
-  it('suppresses a hidden meter and discards an in-flight ACP result when consent is revoked', async () => {
-    const service = new RateLimitService()
-    let enabled = false
-    let visible = true
-    service.setAntigravityUsageEnabledResolver(() => enabled)
-    service.setAntigravityUsageVisibleResolver(() => visible)
+  it('suppresses a disabled meter and discards an in-flight ACP result when policy disables it', async () => {
+    class TestRateLimitService extends RateLimitService {
+      fetchAntigravity(options?: { force?: boolean }): Promise<void> {
+        return this.fetchAntigravityOnly(options)
+      }
+    }
+    const service = new TestRateLimitService()
+    let visible = false
+    service.setProviderUsagePolicyResolver((provider, { hasPairedViewer }) =>
+      provider === 'antigravity' && !visible && !hasPairedViewer ? 'disabled' : 'enabled'
+    )
 
     const reading = readAntigravityStatusLineUsage(
       { quota: { 'gemini-5h': { remaining_fraction: 0.75, reset_time: RESET_5H } } },
@@ -75,24 +79,20 @@ describe('RateLimitService Antigravity usage sources', () => {
 
     try {
       service.ingestLiveAntigravityRateLimits(reading)
-      await service.refreshAntigravity()
-      expect((await service.getState()).antigravity).toBeNull()
-      expect(fetchSpy).not.toHaveBeenCalled()
-
-      enabled = true
-      visible = false
-      await service.refreshAntigravity()
+      await service.fetchAntigravity({ force: true })
+      expect((await service.getState()).antigravity?.status).toBe('unavailable')
       expect(fetchSpy).not.toHaveBeenCalled()
 
       visible = true
-      const refresh = service.refreshAntigravity()
+      service.reconcileProviderUsage({ triggerRefresh: false })
+      const refresh = service.fetchAntigravity({ force: true })
       const signal = await started.promise
-      enabled = false
-      service.discardAntigravityUsage()
+      visible = false
+      service.reconcileProviderUsage({ triggerRefresh: false })
       expect(signal?.aborted).toBe(true)
       result.resolve(reading)
       await refresh
-      expect((await service.getState()).antigravity).toBeNull()
+      expect((await service.getState()).antigravity?.status).toBe('unavailable')
     } finally {
       fetchSpy.mockRestore()
     }
@@ -101,7 +101,6 @@ describe('RateLimitService Antigravity usage sources', () => {
   it('ignores status-line readings in acp-only mode and merges freshest readings in both mode', async () => {
     let mode: AntigravityUsageSource = 'acp'
     const service = new RateLimitService()
-    service.setAntigravityUsageEnabledResolver(() => true)
     service.setAntigravityUsageSourceResolver(() => mode)
 
     const liveReading = readAntigravityStatusLineUsage(

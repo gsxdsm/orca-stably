@@ -17,7 +17,6 @@ import {
   type ClaudeAuthPreparationResolver,
   type OpenCodeGoRateLimitConfig,
   type MiniMaxRateLimitConfig,
-  type AntigravityUsageEnabledResolver,
   type AntigravityUsageSourceResolver,
   type ClaudeOAuthUsageEnabledResolver,
   type ZcodePlanRateLimitConfig,
@@ -84,18 +83,18 @@ export abstract class RateLimitServiceState {
   protected detachWindowListeners: (() => void) | null = null
   protected isFetching = false
   protected fullFetchQueued: { force: boolean } | null = null
-  protected codexOnlyFetchQueued = false
-  protected claudeOnlyFetchQueued = false
+  protected codexOnlyFetchQueued: false | 'gated' | 'allow-disabled' = false
+  protected claudeOnlyFetchQueued: false | 'gated' | 'allow-disabled' = false
   protected grokOnlyFetchQueued = false
   protected cursorOnlyFetchQueued = false
   protected openCodeGoOnlyFetchQueued = false
   protected zcodeOnlyFetchQueued = false
   protected isAntigravityFetching = false
-  protected antigravityFetchQueued: { force: boolean } | null = null
+  protected antigravityFetchQueued: { force: boolean; allowDisabled?: boolean } | null = null
   protected antigravityFetchStartedAt = 0
   protected antigravityFetchIdleResolvers: (() => void)[] = []
   protected activeFetchAbortControllers = new Set<AbortController>()
-  protected fetchIdleResolvers: (() => void)[] = []
+  protected fetchIdleWaiters: { resolve: () => void; reject: (reason: unknown) => void }[] = []
   protected codexFetchGeneration = 0
   protected lastCodexFullGate: {
     at: number
@@ -149,8 +148,6 @@ export abstract class RateLimitServiceState {
     | null = null
   protected claudeOAuthUsageEnabledResolver: ClaudeOAuthUsageEnabledResolver | null = null
   protected readonly providerUsageGate = new ProviderUsageGate()
-  protected antigravityUsageEnabledResolver: AntigravityUsageEnabledResolver | null = null
-  protected antigravityUsageVisibleResolver: (() => boolean) | null = null
   protected antigravityUsageSourceResolver: AntigravityUsageSourceResolver | null = null
   protected liveAntigravityUsage: ProviderRateLimits | null = null
   protected antigravityFetchTarget: LocalAccountRuntimeTarget = { runtime: 'host', wslDistro: null }
@@ -163,6 +160,7 @@ export abstract class RateLimitServiceState {
   protected inactiveClaudeCache = new Map<string, ProviderRateLimits>()
   protected inactiveCodexCache = new Map<string, ProviderRateLimits>()
   protected inactiveClaudeFetching = new Set<string>()
+  protected inactiveClaudeFetchInFlight = false
   protected inactiveClaudeRejectedTokens = new Map<string, ClaudeRejectedToken>()
   protected inactiveCodexFetching = new Set<string>()
   protected inactiveCodexFetchInFlight = false

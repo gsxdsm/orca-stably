@@ -3,10 +3,6 @@ import {
   type LocalAccountRuntimeTarget
 } from '../../../shared/agent-accounts/local-account-runtime'
 import type { BrowserWindow } from 'electron'
-import {
-  mergeRestoredUsageLastGood,
-  type UsageLastGoodStore
-} from '../usage-last-good/usage-last-good-store'
 import { hasMiniMaxSessionCookie } from '../../minimax/minimax-cookie-store'
 import { hasMiniMaxApiKey } from '../../minimax/minimax-api-key-store'
 import { hasZcodePlanApiKey } from '../../zcode/zcode-plan-api-key-store'
@@ -26,8 +22,7 @@ import {
   type MuseUsageEnabledResolver,
   type ProviderUsagePolicyResolver,
   type ZcodePlanRateLimitConfig,
-  type InactiveCodexAccountInfo,
-  type InternalRateLimitState
+  type InactiveCodexAccountInfo
 } from './service-types'
 import { providerDisabledUsageSnapshot } from './disabled-usage-snapshot'
 import {
@@ -41,32 +36,6 @@ import type { UsageHistoryRecorder } from '../usage-history/usage-history-record
 
 export class RateLimitService extends RateLimitServiceTargetUsageRead {
   private lastOwnerReturnAt = Number.NEGATIVE_INFINITY
-  private usageLastGood: UsageLastGoodStore | null = null
-
-  /** Set when startup picks a target other than the host default before last-good loads. */
-  private antigravityTargetMoved = false
-
-  /** Shows each provider's persisted last windows until a poll replaces them. Loads well inside
-   *  the deferred startup poll; a provider already read by then keeps its own reading. */
-  setUsageLastGoodStore(store: UsageLastGoodStore): Promise<void> {
-    this.usageLastGood = store
-    return store.loaded.then((restored) => {
-      this.updateState(
-        mergeRestoredUsageLastGood(
-          this.state,
-          this.isAntigravityUsageEnabled() ? restored : { ...restored, antigravity: undefined },
-          store.savedAntigravityTarget,
-          localAccountRuntimeTargetKey(this.antigravityFetchTarget),
-          this.antigravityTargetMoved
-        )
-      )
-    })
-  }
-
-  protected override updateState(next: InternalRateLimitState): void {
-    super.updateState(next)
-    this.usageLastGood?.record(next, localAccountRuntimeTargetKey(this.antigravityFetchTarget))
-  }
 
   refreshOnOwnerReturn(): Promise<void> {
     const now = Date.now()
@@ -155,22 +124,28 @@ export class RateLimitService extends RateLimitServiceTargetUsageRead {
   }
 
   reconcileProviderUsage(options: { triggerRefresh?: boolean } = {}): boolean {
-    const { nextState, stateChanged, reEnabled } = this.providerUsageGate.reconcileState(
-      this.state,
-      this.usageViewers > 0,
-      (provider) => {
+    const { nextState, stateChanged, reEnabled, configuredOnlyChanged } =
+      this.providerUsageGate.reconcileState(this.state, this.usageViewers > 0, (provider) => {
         this.activeFailureStreakByProvider[provider] = 0
-      }
-    )
+        if (provider === 'antigravity') {
+          this.antigravityFetchQueued = null
+        }
+      })
 
     if (stateChanged) {
       this.updateState(nextState)
     }
-    if (options.triggerRefresh !== false && reEnabled && this.shouldBackgroundPoll()) {
+    if (
+      options.triggerRefresh !== false &&
+      (reEnabled || configuredOnlyChanged) &&
+      this.shouldBackgroundPoll()
+    ) {
       if (this.isFetching) {
-        if (this.getActiveWindowRefreshPlan(Date.now()).kind !== 'none') {
+        if (configuredOnlyChanged || this.getActiveWindowRefreshPlan(Date.now()).kind !== 'none') {
           this.fullFetchQueued ??= { force: false }
         }
+      } else if (configuredOnlyChanged) {
+        void this.fetchAll().catch(() => {})
       } else {
         void this.refreshIfWatched()
       }
@@ -179,10 +154,8 @@ export class RateLimitService extends RateLimitServiceTargetUsageRead {
   }
 
   setAntigravityFetchTarget(target: LocalAccountRuntimeTarget): void {
-    if (
-      localAccountRuntimeTargetKey(target) ===
-      localAccountRuntimeTargetKey(this.antigravityFetchTarget)
-    ) {
+    const key = localAccountRuntimeTargetKey
+    if (key(target) === key(this.antigravityFetchTarget)) {
       return
     }
     this.antigravityFetchTarget = { ...target }
@@ -308,6 +281,15 @@ export class RateLimitService extends RateLimitServiceTargetUsageRead {
       await Promise.all([hasMiniMaxSessionCookie(), hasMiniMaxApiKey(), hasZcodePlanApiKey()])
     this.pruneInactiveClaudeState()
     this.pruneInactiveCodexState()
+    const inactiveClaudeAccounts = this.buildInactiveArray(
+      this.inactiveClaudeCache,
+      this.inactiveClaudeFetching
+    )
+    const inactiveCodexAccounts = this.buildInactiveArray(
+      this.inactiveCodexCache,
+      this.inactiveCodexFetching
+    )
+    const omitHistory = this.isProviderUsageEnabled('antigravity') ? undefined : 'antigravity'
     return {
       ...this.state,
       // Filesystem-stored cookie presence keeps MiniMax visible across renderer reloads.
@@ -319,19 +301,10 @@ export class RateLimitService extends RateLimitServiceTargetUsageRead {
       cursorAuthConfigured: this.cursorAuthConfigured,
       claudeTarget: this.claudeFetchTarget,
       codexTarget: this.codexFetchTarget,
-      inactiveClaudeAccounts: this.buildInactiveArray(
-        this.inactiveClaudeCache,
-        this.inactiveClaudeFetching
-      ),
-      inactiveCodexAccounts: this.buildInactiveArray(
-        this.inactiveCodexCache,
-        this.inactiveCodexFetching
-      ),
+      inactiveClaudeAccounts,
+      inactiveCodexAccounts,
       antigravityAccounts: this.antigravityAccounts,
-      usageHistory: this.usageHistory?.snapshot(
-        Date.now(),
-        this.isAntigravityUsageEnabled() ? undefined : 'antigravity'
-      )
+      usageHistory: this.usageHistory?.snapshot(Date.now(), omitHistory)
     }
   }
 }

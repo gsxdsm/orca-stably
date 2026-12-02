@@ -95,13 +95,9 @@ export async function withAntigravityChatBackend(
   target: AntigravityAccountTarget,
   state: AntigravityAccountState
 ): Promise<AntigravityAccountState> {
-  const usageEnabled = runtime.requireStore().getSettings().antigravityUsageEnabled === true
-  const accountState = {
+  const accountState: AntigravityAccountState = {
     ...state,
-    usageEnabled,
-    accounts: usageEnabled
-      ? state.accounts
-      : state.accounts.map(({ usage: _usage, ...account }) => account)
+    usageEnabled: true
   }
   // Chats never run in WSL.
   if (target.runtime !== 'host') {

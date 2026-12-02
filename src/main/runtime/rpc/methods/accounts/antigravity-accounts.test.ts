@@ -37,7 +37,7 @@ const { ANTIGRAVITY_ACCOUNT_METHODS } = await import('./antigravity-accounts')
 
 const context: RpcContext = {
   runtime: {
-    requireStore: () => ({ getSettings: () => ({ antigravityUsageEnabled: false }) }),
+    requireStore: () => ({ getSettings: () => ({}) }),
     onAntigravityAccountSwitched: async () => ({})
     // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the switch reads the usage setting and notifies the runtime through these methods.
   } as unknown as RpcContext['runtime'],

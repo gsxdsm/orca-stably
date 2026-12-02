@@ -266,7 +266,6 @@ export function buildDefaultSettings(args: {
     zcodePlanSite: 'zai',
     claudeOAuthUsageEnabled: true,
     antigravityUsageSource: 'both',
-    antigravityUsageEnabled: false,
     agentCmdOverrides: {},
     // Arguments hold only the user's own text; the permission flag comes from the choice below.
     agentDefaultArgs: {},

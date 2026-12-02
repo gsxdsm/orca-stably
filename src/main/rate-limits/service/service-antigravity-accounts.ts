@@ -14,13 +14,10 @@ import type {
   AntigravityUsageReadStart
 } from '../providers/antigravity/antigravity-account-usage'
 import { localAccountRuntimeTargetKey } from '../../../shared/agent-accounts/local-account-runtime'
-import { antigravityUsageDisabledSnapshot } from '../providers/antigravity/antigravity-usage-snapshot'
+import { providerDisabledUsageSnapshot } from './disabled-usage-snapshot'
 import { fetchAntigravityReadingForTarget } from './antigravity-reading-fetch'
 import { RateLimitServiceFetchPolicy } from './service-fetch-policy'
-import type {
-  AntigravityUsageEnabledResolver,
-  AntigravityUsageSourceResolver
-} from './service-types'
+import type { AntigravityUsageSourceResolver } from './service-types'
 import {
   hasKnownProvenanceChange,
   hasUsageWindows,
@@ -30,20 +27,12 @@ import {
 type AntigravityAccountRead = AntigravityUsageReadStart & { target: RateLimitRuntimeTarget }
 
 export abstract class RateLimitServiceAntigravityAccounts extends RateLimitServiceFetchPolicy {
-  setAntigravityUsageEnabledResolver(resolver: AntigravityUsageEnabledResolver): void {
-    this.antigravityUsageEnabledResolver = resolver
-  }
-
-  setAntigravityUsageVisibleResolver(resolver: () => boolean): void {
-    this.antigravityUsageVisibleResolver = resolver
-  }
-
   setAntigravityUsageSourceResolver(resolver: AntigravityUsageSourceResolver): void {
     this.antigravityUsageSourceResolver = resolver
   }
 
   applyAntigravityUsageSourceChange(source: AntigravityUsageSource): void {
-    if (!this.isAntigravityUsageEnabled()) {
+    if (!this.isProviderUsageEnabled('antigravity')) {
       return
     }
     this.antigravityFetchGeneration += 1
@@ -87,9 +76,15 @@ export abstract class RateLimitServiceAntigravityAccounts extends RateLimitServi
     this.abortAntigravityUsageFetch()
     this.antigravityFetchGeneration += 1
     this.activeFailureStreakByProvider.antigravity = 0
+    this.providerUsageGate.clearSuspendedReading('antigravity')
     this.liveAntigravityUsage = null
     this.antigravityAccounts = []
-    this.updateState({ ...this.state, antigravity: null })
+    const nextAntigravity = this.isProviderUsageEnabled('antigravity')
+      ? null
+      : providerDisabledUsageSnapshot('antigravity')
+    if (this.state.antigravity !== nextAntigravity) {
+      this.updateState({ ...this.state, antigravity: nextAntigravity })
+    }
   }
 
   protected getAntigravityUsageSource(): AntigravityUsageSource {
@@ -123,7 +118,7 @@ export abstract class RateLimitServiceAntigravityAccounts extends RateLimitServi
 
   ingestLiveAntigravityRateLimits(reading: ProviderRateLimits): void {
     const source = this.getAntigravityUsageSource()
-    if (!this.isAntigravityUsageEnabled() || !antigravityUsageReadsStatusLine(source)) {
+    if (!this.isProviderUsageEnabled('antigravity') || !antigravityUsageReadsStatusLine(source)) {
       return
     }
     const now = Date.now()
@@ -189,20 +184,25 @@ export abstract class RateLimitServiceAntigravityAccounts extends RateLimitServi
 
   protected async runFetchAntigravityOnlyCycle(
     signal: AbortSignal,
-    options?: { force?: boolean }
+    options?: { force?: boolean; allowDisabled?: boolean }
   ): Promise<void> {
-    if (signal.aborted || !this.isAntigravityUsageEnabled()) {
+    if (signal.aborted) {
       return
     }
+    const allowDisabled = options?.allowDisabled === true
+    if (!allowDisabled && !this.isProviderUsageEnabled('antigravity')) {
+      const disabled = providerDisabledUsageSnapshot('antigravity')
+      if (this.state.antigravity !== disabled) {
+        this.updateState({ ...this.state, antigravity: disabled })
+      }
+      return
+    }
+    const antigravitySignal = allowDisabled
+      ? signal
+      : AbortSignal.any([signal, this.providerUsageAbortSignal('antigravity')])
     const source = this.getAntigravityUsageSource()
     if (!antigravityUsageReadsAcp(source)) {
       this.updateState({ ...this.state, antigravity: this.antigravityUsageWithoutAcp() })
-      return
-    }
-    if (this.usageViewers === 0 && this.antigravityUsageVisibleResolver?.() === false) {
-      if (!this.state.antigravity) {
-        this.updateState({ ...this.state, antigravity: antigravityUsageDisabledSnapshot() })
-      }
       return
     }
     const previous = this.state.antigravity
@@ -210,10 +210,12 @@ export abstract class RateLimitServiceAntigravityAccounts extends RateLimitServi
       return
     }
     const recorder = this.antigravityAccountUsageRecorder
-    const read = recorder ? await this.beginAntigravityAccountRead(recorder, signal) : null
+    const read = recorder
+      ? await this.beginAntigravityAccountRead(recorder, antigravitySignal)
+      : null
     if (
-      signal.aborted ||
-      !this.isAntigravityUsageEnabled() ||
+      antigravitySignal.aborted ||
+      (!allowDisabled && !this.isProviderUsageEnabled('antigravity')) ||
       source !== this.getAntigravityUsageSource()
     ) {
       return
@@ -221,10 +223,11 @@ export abstract class RateLimitServiceAntigravityAccounts extends RateLimitServi
     const generation = this.antigravityFetchGeneration
     const target = this.antigravityFetchTarget
     const targetKey = localAccountRuntimeTargetKey(target)
-    const isStillValid = () =>
-      !signal.aborted &&
+    const isStillValid = (): boolean =>
+      !antigravitySignal.aborted &&
+      (allowDisabled || this.isProviderUsageEnabled('antigravity')) &&
       generation === this.antigravityFetchGeneration &&
-      this.isAntigravityUsageEnabled()
+      localAccountRuntimeTargetKey(this.antigravityFetchTarget) === targetKey
     // Account discovery may have invalidated the earlier reading.
     const current = this.state.antigravity
     this.antigravityFetchStartedAt = Date.now()
@@ -233,7 +236,7 @@ export abstract class RateLimitServiceAntigravityAccounts extends RateLimitServi
       antigravity: this.withFetchingStatus(current, 'antigravity')
     })
     const fresh = await fetchAntigravityReadingForTarget({
-      signal,
+      signal: antigravitySignal,
       target,
       targetKey,
       previous: current,
@@ -252,16 +255,14 @@ export abstract class RateLimitServiceAntigravityAccounts extends RateLimitServi
     const applied = hasKnownProvenanceChange(current, reading)
       ? reading
       : this.applyStalePolicy(reading, current)
-    const live = antigravityUsageReadsStatusLine(source) && this.liveAntigravityUsage
+    const live = antigravityUsageReadsStatusLine(source) ? this.liveAntigravityUsage : null
     const now = Date.now()
     const liveCurrent = live ? withoutResetWindows(live, now) : null
-    this.updateState({
-      ...this.state,
-      antigravity:
-        liveCurrent && hasUsageWindows(liveCurrent)
-          ? (pickFresherAntigravityReading(liveCurrent, applied, now) ?? applied)
-          : applied
-    })
+    const next =
+      liveCurrent && hasUsageWindows(liveCurrent)
+        ? (pickFresherAntigravityReading(liveCurrent, applied, now) ?? applied)
+        : applied
+    this.updateState({ ...this.state, antigravity: next })
   }
 
   protected async beginAntigravityAccountRead(

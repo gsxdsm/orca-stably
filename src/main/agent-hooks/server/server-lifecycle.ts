@@ -11,13 +11,11 @@ import {
   readClaudeStatusLineForm,
   readClaudeStatusLineRateLimits
 } from '../../../shared/agent-usage/rate-limits/claude-statusline-rate-limits'
-import {
-  ANTIGRAVITY_STATUSLINE_PATHNAME,
-  readAntigravityStatusLineUsage
-} from '../../../shared/agent-usage/rate-limits/antigravity-statusline-usage'
-import { publishAntigravityStatusLineReading } from '../../antigravity/statusline/antigravity-statusline-feed'
+import { ANTIGRAVITY_STATUSLINE_PATHNAME } from '../../../shared/agent-usage/rate-limits/antigravity-statusline-usage'
+import { ingestAntigravityStatusLineForm } from '../../antigravity/statusline/antigravity-statusline-feed'
 import { readClaudeStatusLineModel } from '../../../shared/agent-hook-listener/providers/claude/lifecycle/claude-statusline-model'
 import { mergeAgentHookRequestHeaders } from '../../../shared/agent-hook-listener/hook-envelope'
+import { readWindowsHookAgentProcess } from './windows-hook-agent-process'
 import { readRequestBody } from '../../../shared/agent-hook-listener/request-body'
 import { resolveHookSource } from '../../../shared/agent-hook-listener/source-routing'
 import { HOOK_REQUEST_SLOWLORIS_MS } from '../../../shared/agent-hook-listener/listener-limits'
@@ -147,12 +145,7 @@ export abstract class AgentHookServerLifecycle extends AgentHookServerClaudeStat
           return
         }
         if (pathname === ANTIGRAVITY_STATUSLINE_PATHNAME) {
-          // The same form the Claude status line posts; only quota is read from it.
-          const form = readClaudeStatusLineForm(body)
-          const reading = form ? readAntigravityStatusLineUsage(form.payload, Date.now()) : null
-          if (reading) {
-            publishAntigravityStatusLineReading(reading)
-          }
+          ingestAntigravityStatusLineForm(body)
           res.writeHead(204)
           res.end()
           return
@@ -163,7 +156,9 @@ export abstract class AgentHookServerLifecycle extends AgentHookServerClaudeStat
           res.end()
           return
         }
-        const hookBody = mergeAgentHookRequestHeaders(body, req.headers)
+        const hookBody = readWindowsHookAgentProcess(
+          mergeAgentHookRequestHeaders(body, req.headers)
+        )
         trackEmptyPaneKeyHook(hookBody, this.attributionDiagnostics)
         const aliasedBody = this.normalizeHookBodyPaneKeyAlias(hookBody)
         if (await this.ingestTmuxHook(source, aliasedBody)) {
@@ -252,6 +247,7 @@ export abstract class AgentHookServerLifecycle extends AgentHookServerClaudeStat
 
   /** Quit retains status until chat teardown reads resumable child and background work. */
   stop(options?: { keepStatus?: boolean }): void {
+    this.claudeContinuations.requests.clear()
     this.startup.stop()
     this.claudeAgentViews.close()
     this.claudePermissionHooks.drain()

@@ -13,13 +13,22 @@ import type {
   ProviderRateLimits,
   RateLimitRuntimeTarget,
   RateLimitState,
+  RuntimeTargetUsageProvider,
   CodexRateLimitResetResult
 } from '../../../shared/agent-usage/rate-limits/rate-limit-types'
 
 export abstract class RateLimitServiceAccountRefresh extends RateLimitServiceInactiveAccounts {
-  async refresh(): Promise<RateLimitState> {
+  async refresh(
+    displayedAccounts: readonly RuntimeTargetUsageProvider[] = []
+  ): Promise<RateLimitState> {
     // User refresh must bypass recent poll/focus throttles.
-    await this.fetchAll({ force: true })
+    const needs = (p: 'claude' | 'codex') =>
+      displayedAccounts.includes(p) && !this.isProviderUsageEnabled(p)
+    await Promise.all([
+      this.fetchAll({ force: true }),
+      needs('claude') && this.fetchClaudeOnly({ force: true, allowDisabled: true }),
+      needs('codex') && this.fetchCodexOnly({ force: true, allowDisabled: true })
+    ])
     return this.getState()
   }
 
@@ -63,11 +72,7 @@ export abstract class RateLimitServiceAccountRefresh extends RateLimitServiceIna
     if (provider === 'claude' && !this.isClaudeOAuthUsageEnabled()) {
       return false
     }
-    const current = this.state[provider]
-    const limits =
-      current === providerDisabledUsageSnapshot(provider)
-        ? this.providerUsageGate.peekSuspendedReading(provider)
-        : current
+    const limits = this.usageReading(provider)
     const now = Date.now()
     if (this.isFetching || this.isRetryAfterActive(limits)) {
       return false
@@ -121,7 +126,7 @@ export abstract class RateLimitServiceAccountRefresh extends RateLimitServiceIna
   }
 
   async refreshAntigravity(): Promise<RateLimitState> {
-    await this.fetchAntigravityOnly({ force: true })
+    await this.fetchAntigravityOnly({ force: true, allowDisabled: true })
     return this.getState()
   }
 
@@ -208,7 +213,10 @@ export abstract class RateLimitServiceAccountRefresh extends RateLimitServiceIna
     return this.getState()
   }
 
-  async refreshCodexForTarget(target?: CodexAccountSelectionTarget): Promise<RateLimitState> {
+  async refreshCodexForTarget(
+    target?: CodexAccountSelectionTarget,
+    explicit = false
+  ): Promise<RateLimitState> {
     const nextTarget = normalizeCodexAccountSelectionTarget(target)
     const targetChanged = !this.isSameCodexTarget(this.codexFetchTarget, nextTarget)
     this.codexFetchTarget = nextTarget
@@ -218,7 +226,7 @@ export abstract class RateLimitServiceAccountRefresh extends RateLimitServiceIna
       this.usageReadingAccounts.codex = undefined
     }
     this.providerUsageGate.clearSuspendedReading('codex')
-    if (!this.isProviderUsageEnabled('codex')) {
+    if (!explicit && !this.isProviderUsageEnabled('codex')) {
       this.updateState({ ...this.state, codex: providerDisabledUsageSnapshot('codex') })
       return this.getState()
     }
@@ -226,7 +234,7 @@ export abstract class RateLimitServiceAccountRefresh extends RateLimitServiceIna
       ...this.state,
       codex: this.withFetchingStatus(targetChanged ? null : this.state.codex, 'codex')
     })
-    await this.fetchCodexOnly({ force: true })
+    await this.fetchCodexOnly({ force: true, allowDisabled: explicit })
     return this.getState()
   }
 
@@ -303,7 +311,10 @@ export abstract class RateLimitServiceAccountRefresh extends RateLimitServiceIna
     return this.getState()
   }
 
-  async refreshClaudeForTarget(target?: ClaudeAccountSelectionTarget): Promise<RateLimitState> {
+  async refreshClaudeForTarget(
+    target?: ClaudeAccountSelectionTarget,
+    explicit = false
+  ): Promise<RateLimitState> {
     const nextTarget = normalizeClaudeAccountSelectionTarget(target)
     const targetChanged = !this.isSameClaudeTarget(this.claudeFetchTarget, nextTarget)
     this.claudeFetchTarget = nextTarget
@@ -317,7 +328,7 @@ export abstract class RateLimitServiceAccountRefresh extends RateLimitServiceIna
       this.liveClaudeUsage = null
       this.usageReadingAccounts.claude = undefined
     }
-    if (!this.isProviderUsageEnabled('claude')) {
+    if (!explicit && !this.isProviderUsageEnabled('claude')) {
       this.updateState({ ...this.state, claude: providerDisabledUsageSnapshot('claude') })
       return this.getState()
     }
@@ -325,7 +336,7 @@ export abstract class RateLimitServiceAccountRefresh extends RateLimitServiceIna
       ...this.state,
       claude: this.withFetchingStatus(targetChanged ? null : this.state.claude, 'claude')
     })
-    await this.fetchClaudeOnly({ force: true })
+    await this.fetchClaudeOnly({ force: true, allowDisabled: explicit })
     return this.getState()
   }
 }

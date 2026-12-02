@@ -1,4 +1,6 @@
 import type { ProviderRateLimits } from '../../../shared/agent-usage/rate-limits/rate-limit-types'
+import { readClaudeStatusLineForm } from '../../../shared/agent-usage/rate-limits/claude-statusline-rate-limits'
+import { readAntigravityStatusLineUsage } from '../../../shared/agent-usage/rate-limits/antigravity-statusline-usage'
 
 type Listener = (reading: ProviderRateLimits) => void
 
@@ -11,4 +13,12 @@ export function setAntigravityStatusLineListener(next: Listener | null): void {
 
 export function publishAntigravityStatusLineReading(reading: ProviderRateLimits): void {
   listener?.(reading)
+}
+
+export function ingestAntigravityStatusLineForm(body: unknown): void {
+  const form = readClaudeStatusLineForm(body)
+  const reading = form ? readAntigravityStatusLineUsage(form.payload, Date.now()) : null
+  if (reading) {
+    publishAntigravityStatusLineReading(reading)
+  }
 }

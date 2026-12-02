@@ -96,7 +96,9 @@ async function persistThenRestart(
 
   // A new process: nothing in memory but the file.
   const service = new RateLimitService()
-  service.setAntigravityUsageEnabledResolver(() => readings.antigravity !== undefined)
+  service.setProviderUsagePolicyResolver((provider) =>
+    provider === 'antigravity' && readings.antigravity === undefined ? 'disabled' : 'enabled'
+  )
   await service.setUsageLastGoodStore(new UsageLastGoodStore(file))
   return service
 }
@@ -131,12 +133,10 @@ it('does not restore an Antigravity reading saved for a different runtime target
   await before.whenSaved()
 
   const same = new RateLimitService()
-  same.setAntigravityUsageEnabledResolver(() => true)
   await same.setUsageLastGoodStore(new UsageLastGoodStore(file))
   expect((await same.getState()).antigravity?.weekly?.usedPercent).toBe(40)
 
   const moved = new RateLimitService()
-  moved.setAntigravityUsageEnabledResolver(() => true)
   moved.setAntigravityFetchTarget({ runtime: 'wsl', wslDistro: 'Ubuntu' })
   await moved.setUsageLastGoodStore(new UsageLastGoodStore(file))
   expect((await moved.getState()).antigravity).toBeNull()

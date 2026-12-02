@@ -50,7 +50,6 @@ import { AntigravityUsageSourceSetting } from './AntigravityUsageSourceSetting'
 import type { UsageHostSettingsModel } from '../usage/use-usage-host-settings'
 import type { FeatureInteractionId } from '../../../../../../shared/feature-education/interactions/feature-interaction-catalog'
 import { AntigravityAgyCliRow } from './AntigravityAgyCliRow'
-import { AntigravityUsageSetting } from './AntigravityUsageSetting'
 
 function usageMatchesTarget(provenance: string, target: AntigravityAccountTarget): boolean {
   if (target.runtime === 'host' || target.wslDistro) {
@@ -90,7 +89,6 @@ export function AntigravityAccountsSection({
   const runningSessionsPolicy = useAppStore(
     (s) => s.settings?.antigravityAccountSwitchRunningSessions
   )
-  const localUsageEnabled = useAppStore((s) => s.settings?.antigravityUsageEnabled === true)
   const updateSettings = useAppStore((s) => s.updateSettings)
   const [state, setState] = useState<AntigravityAccountState | null>(null)
   const [usage, setUsage] = useState<ProviderRateLimits | null>(null)
@@ -102,7 +100,7 @@ export function AntigravityAccountsSection({
   const loadError = useRef<AntigravityAccountError | null>(null)
   const { busy, run } = useAntigravityAccountRun(perform, mounted)
   const ownerKind = owner.kind
-  const usageEnabled = ownerKind === 'local' ? localUsageEnabled : state?.usageEnabled !== false
+  const usageEnabled = ownerKind === 'local' ? true : state?.usageEnabled !== false
   const environmentId = owner.kind === 'environment' ? owner.environmentId : null
   const windowsHost = ownerPlatform === 'win32' && target.runtime === 'host'
   const runtime = target.runtime
@@ -387,16 +385,11 @@ export function AntigravityAccountsSection({
         ) : null}
         {/* A server's own setting applies there; this window passes its choice along. */}
         {owner.kind === 'local' && runtime === 'host' ? (
-          <>
-            <AntigravityUsageSetting />
-            <RunningSessionSwitchSetting
-              copy={antigravityAccountSwitchCopy(t)}
-              value={runningSessionsPolicy}
-              onChange={(value) =>
-                updateSettings({ antigravityAccountSwitchRunningSessions: value })
-              }
-            />
-          </>
+          <RunningSessionSwitchSetting
+            copy={antigravityAccountSwitchCopy(t)}
+            value={runningSessionsPolicy}
+            onChange={(value) => updateSettings({ antigravityAccountSwitchRunningSessions: value })}
+          />
         ) : null}
       </SettingsGroup>
       {chats && !chatsHere ? (

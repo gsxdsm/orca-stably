@@ -20,8 +20,7 @@ function syncStatusLine(settings: GlobalSettings): void {
   }
   try {
     syncAntigravityStatusLine(
-      settings.antigravityUsageEnabled === true &&
-        settings.agentStatusHooksEnabled !== false &&
+      settings.agentStatusHooksEnabled !== false &&
         antigravityUsageReadsStatusLine(
           normalizeAntigravityUsageSource(settings.antigravityUsageSource)
         )
@@ -32,11 +31,6 @@ function syncStatusLine(settings: GlobalSettings): void {
 }
 
 export function registerAntigravityUsage(store: Store, rateLimits: RateLimitService): void {
-  rateLimits.setAntigravityUsageEnabledResolver(
-    () => store.getSettings().antigravityUsageEnabled === true
-  )
-  // A hidden meter only scans ports while a paired client watches usage.
-  rateLimits.setAntigravityUsageVisibleResolver(() => store.isStatusBarItemEnabled('antigravity'))
   rateLimits.setAntigravityUsageSourceResolver(() =>
     normalizeAntigravityUsageSource(store.getSettings().antigravityUsageSource)
   )
@@ -52,27 +46,14 @@ export function registerAntigravityUsage(store: Store, rateLimits: RateLimitServ
   syncStatusLine(store.getSettings())
   store.onSettingsChanged((updates, settings) => {
     const sourceChanged = 'antigravityUsageSource' in updates
-    if (
-      sourceChanged ||
-      'agentStatusHooksEnabled' in updates ||
-      'antigravityUsageEnabled' in updates
-    ) {
+    if (sourceChanged || 'agentStatusHooksEnabled' in updates) {
       syncStatusLine(settings)
-    }
-    if (updates.antigravityUsageEnabled === false) {
-      rateLimits.discardAntigravityUsage()
-      return
     }
     const source = normalizeAntigravityUsageSource(settings.antigravityUsageSource)
     if (sourceChanged) {
       rateLimits.applyAntigravityUsageSourceChange(source)
     }
-    if (
-      updates.antigravityUsageEnabled === true ||
-      (sourceChanged &&
-        settings.antigravityUsageEnabled === true &&
-        antigravityUsageReadsAcp(source))
-    ) {
+    if (sourceChanged && antigravityUsageReadsAcp(source)) {
       void rateLimits.refreshAntigravity().catch((error: unknown) => {
         console.warn(
           '[rate-limits] Failed to refresh Antigravity usage after settings change:',
