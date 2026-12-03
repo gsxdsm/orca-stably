@@ -85,6 +85,16 @@ const InactiveAccountUsageSchema = z
   })
   .passthrough()
 
+const AntigravityAccountUsageSchema = z
+  .object({
+    accountId: AccountIdSchema,
+    email: z.string().nullable(),
+    active: z.boolean(),
+    selected: z.boolean().optional(),
+    rateLimits: ProviderRateLimitsSchema.nullable()
+  })
+  .passthrough()
+
 const RuntimeSelectionSchema = z
   .object({
     host: AccountIdSchema.nullable(),
@@ -195,7 +205,9 @@ const ManagedDataAccountsStateSchema = z
   })
   .passthrough()
 
-const OPTIONAL_RATE_LIMIT_IDENTITIES = [
+const RATE_LIMIT_IDENTITIES = [
+  ['claude', 'claude', 'Claude'],
+  ['codex', 'codex', 'Codex'],
   ['gemini', 'gemini', 'Gemini'],
   ['opencodeGo', 'opencode-go', 'OpenCode Go'],
   ['antigravity', 'antigravity', 'Antigravity'],
@@ -203,6 +215,11 @@ const OPTIONAL_RATE_LIMIT_IDENTITIES = [
   ['grok', 'grok', 'Grok'],
   ['cursor', 'cursor', 'Cursor'],
   ['zcode', 'zcode', 'Zcode']
+] as const
+
+const INACTIVE_ACCOUNT_IDENTITIES = [
+  ['inactiveClaudeAccounts', 'claude', 'Inactive Claude'],
+  ['inactiveCodexAccounts', 'codex', 'Inactive Codex']
 ] as const
 
 export const AccountsSnapshotSchema = z
@@ -231,6 +248,7 @@ export const AccountsSnapshotSchema = z
         // Older compatible hosts omit runtime target fields and retain host-only selection semantics.
         claudeTarget: RateLimitRuntimeTargetSchema.default(HostRateLimitRuntimeTarget),
         codexTarget: RateLimitRuntimeTargetSchema.default(HostRateLimitRuntimeTarget),
+        antigravityTarget: RateLimitRuntimeTargetSchema.default(HostRateLimitRuntimeTarget),
         inactiveClaudeAccounts: z.array(InactiveAccountUsageSchema),
         inactiveCodexAccounts: z.array(InactiveAccountUsageSchema),
         // Older hosts omit these providers. Each field matches the desktop rate-limit snapshot.
@@ -246,53 +264,32 @@ export const AccountsSnapshotSchema = z
         opencodeGoApiKeyConfigured: z.boolean().optional(),
         grokAuthConfigured: z.boolean().optional(),
         cursorAuthConfigured: z.boolean().optional(),
-        zcodePlanApiKeyConfigured: z.boolean().optional()
+        zcodePlanApiKeyConfigured: z.boolean().optional(),
+        antigravityAccounts: z.array(AntigravityAccountUsageSchema).optional().catch(undefined)
       })
       .passthrough()
   })
   .passthrough()
   .superRefine((snapshot, context) => {
-    if (snapshot.rateLimits.claude && snapshot.rateLimits.claude.provider !== 'claude') {
-      context.addIssue({
-        code: 'custom',
-        message: 'Claude limits use the wrong provider identity',
-        path: ['rateLimits', 'claude', 'provider']
-      })
-    }
-    if (snapshot.rateLimits.codex && snapshot.rateLimits.codex.provider !== 'codex') {
-      context.addIssue({
-        code: 'custom',
-        message: 'Codex limits use the wrong provider identity',
-        path: ['rateLimits', 'codex', 'provider']
-      })
-    }
-    for (const [field, provider, label] of OPTIONAL_RATE_LIMIT_IDENTITIES) {
+    for (const [field, provider, label] of RATE_LIMIT_IDENTITIES) {
       const limits = snapshot.rateLimits[field]
       if (limits && limits.provider !== provider) {
-        const message = `${label} limits use the wrong provider identity`
         context.addIssue({
           code: 'custom',
-          message,
+          message: `${label} limits use the wrong provider identity`,
           path: ['rateLimits', field, 'provider']
         })
       }
     }
-    for (const [index, entry] of snapshot.rateLimits.inactiveClaudeAccounts.entries()) {
-      if (entry.rateLimits && entry.rateLimits.provider !== 'claude') {
-        context.addIssue({
-          code: 'custom',
-          message: 'Inactive Claude limits use the wrong provider identity',
-          path: ['rateLimits', 'inactiveClaudeAccounts', index, 'rateLimits', 'provider']
-        })
-      }
-    }
-    for (const [index, entry] of snapshot.rateLimits.inactiveCodexAccounts.entries()) {
-      if (entry.rateLimits && entry.rateLimits.provider !== 'codex') {
-        context.addIssue({
-          code: 'custom',
-          message: 'Inactive Codex limits use the wrong provider identity',
-          path: ['rateLimits', 'inactiveCodexAccounts', index, 'rateLimits', 'provider']
-        })
+    for (const [field, provider, label] of INACTIVE_ACCOUNT_IDENTITIES) {
+      for (const [index, entry] of snapshot.rateLimits[field].entries()) {
+        if (entry.rateLimits && entry.rateLimits.provider !== provider) {
+          context.addIssue({
+            code: 'custom',
+            message: `${label} limits use the wrong provider identity`,
+            path: ['rateLimits', field, index, 'rateLimits', 'provider']
+          })
+        }
       }
     }
   })
@@ -301,6 +298,7 @@ export type RateLimitWindow = z.infer<typeof RateLimitWindowSchema>
 export type ProviderRateLimits = z.infer<typeof ProviderRateLimitsSchema>
 export type AccountProviderRateLimits = z.infer<typeof AccountProviderRateLimitsSchema>
 export type InactiveAccountUsage = z.infer<typeof InactiveAccountUsageSchema>
+export type AntigravityAccountUsage = z.infer<typeof AntigravityAccountUsageSchema>
 export type RateLimitRuntimeTarget = z.infer<typeof RateLimitRuntimeTargetSchema>
 export type ClaudeAccountSummary = z.infer<typeof ClaudeAccountSummarySchema>
 export type CodexAccountSummary = z.infer<typeof CodexAccountSummarySchema>

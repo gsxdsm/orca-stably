@@ -59,7 +59,12 @@ describe('homeRailBotsSource', () => {
             enabled: true,
             bots: [fakeBot('bot-1', 'Coordinator'), fakeBot('bot-2', 'Maintenance')],
             hideBotCreated: false,
-            view: { sortBy: 'smart', hidePausedBots: false, hideSleepingWorkers: false },
+            view: {
+              sortBy: 'smart',
+              hidePausedBots: false,
+              hideSleepingBots: false,
+              hideSleepingWorkers: false
+            },
             takesCreate: true,
             takesTemplates: true,
             waits: {},
@@ -77,7 +82,12 @@ describe('homeRailBotsSource', () => {
             enabled: true,
             bots: [fakeBot('bot-3', 'Wifi')],
             hideBotCreated: false,
-            view: { sortBy: 'smart', hidePausedBots: false, hideSleepingWorkers: false },
+            view: {
+              sortBy: 'smart',
+              hidePausedBots: false,
+              hideSleepingBots: false,
+              hideSleepingWorkers: false
+            },
             takesCreate: true,
             takesTemplates: true,
             waits: {},
@@ -95,7 +105,12 @@ describe('homeRailBotsSource', () => {
             enabled: false,
             bots: [fakeBot('bot-off', 'Disabled')],
             hideBotCreated: false,
-            view: { sortBy: 'smart', hidePausedBots: false, hideSleepingWorkers: false },
+            view: {
+              sortBy: 'smart',
+              hidePausedBots: false,
+              hideSleepingBots: false,
+              hideSleepingWorkers: false
+            },
             takesCreate: false,
             takesTemplates: false,
             waits: {},
