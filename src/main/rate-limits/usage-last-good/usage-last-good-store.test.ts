@@ -81,11 +81,14 @@ async function persistThenRestart(
     codex: null,
     opencodeGo: null,
     kimi: readings.kimi ?? null,
+    antigravity: null,
     minimax: null,
     grok: null,
     cursor: null,
+    copilot: null,
     zcode: null,
-    muse: null
+    muse: null,
+    deepseek: null
   })
   await before.whenSaved()
 
