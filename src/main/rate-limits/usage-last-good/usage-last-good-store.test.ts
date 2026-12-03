@@ -89,8 +89,10 @@ async function persistThenRestart(
     minimax: null,
     grok: null,
     cursor: null,
+    copilot: null,
     zcode: null,
-    muse: null
+    muse: null,
+    deepseek: null
   })
   await before.whenSaved()
 
@@ -124,8 +126,10 @@ it('does not restore an Antigravity reading saved for a different runtime target
     minimax: null,
     grok: null,
     cursor: null,
+    copilot: null,
     zcode: null,
-    muse: null
+    muse: null,
+    deepseek: null
   }
   const before = new UsageLastGoodStore(file)
   await before.loaded
