@@ -4,20 +4,18 @@ import { dirname } from 'node:path'
 import { getSecretStore } from '../../shared/secure-storage/secret-store'
 import { writeCredentialFileAtomic } from '../credentials/integration-credential-file'
 import type { AntigravityAccountSummary } from '../../shared/agent-accounts/antigravity/antigravity-account-types'
-import type {
-  ProviderRateLimits,
-  RateLimitRuntimeTarget
-} from '../../shared/agent-usage/rate-limits/rate-limit-types'
 import { parseAntigravityNativeCredential } from './native-credential-codec'
 import { readPrivateWindowsCredentialFile } from '../../shared/secure-storage/windows-credential-file-io'
+import {
+  sanitizeStoredAntigravityUsage,
+  type StoredAntigravityUsage
+} from './native-account-usage-reading'
 
-export type StoredAntigravityUsage = {
-  target: RateLimitRuntimeTarget
-  rateLimits: ProviderRateLimits
-}
+export type { StoredAntigravityUsage }
+
 export type StoredAntigravityAccount = Omit<AntigravityAccountSummary, 'usage'> & {
   credentials: string
-  /** Last verified reading per runtime this account was read on. */
+  /** Last-known successful quota readings cached per runtime target so inactive rows never swap agy's login. */
   usage?: StoredAntigravityUsage[]
 }
 /** agy's login as Orca last read it, keyed by the fingerprint its keychain item had then, so a
@@ -79,18 +77,6 @@ function isVerifiedLogin(value: unknown): value is VerifiedAntigravityLogin {
     (value.expiresAt === undefined || Number.isFinite(value.expiresAt)) &&
     (value.cannotRefresh === undefined || value.cannotRefresh === true) &&
     (value.expiryRead === undefined || value.expiryRead === true)
-  )
-}
-
-function isStoredUsage(value: unknown): value is StoredAntigravityUsage {
-  return (
-    isRecord(value) &&
-    isRecord(value.target) &&
-    (value.target.runtime === 'host' || value.target.runtime === 'wsl') &&
-    (value.target.wslDistro === null || typeof value.target.wslDistro === 'string') &&
-    isRecord(value.rateLimits) &&
-    value.rateLimits.provider === 'antigravity' &&
-    typeof value.rateLimits.updatedAt === 'number'
   )
 }
 
@@ -167,16 +153,13 @@ export function createEncryptedAntigravityAccountStore(
               throw new Error('inconsistent identity')
             }
           }
-          for (const account of value.accounts) {
-            // A malformed reading is only a lost cache entry, never a reason to reject the vault.
-            if (account.usage !== undefined) {
-              account.usage = Array.isArray(account.usage)
-                ? account.usage.filter(isStoredUsage)
-                : []
-            }
-          }
           return {
-            accounts: value.accounts,
+            accounts: value.accounts.map(
+              ({ usage, ...account }: StoredAntigravityAccount & { usage?: unknown }) => {
+                const validUsage = sanitizeStoredAntigravityUsage(usage)
+                return validUsage ? { ...account, usage: validUsage } : account
+              }
+            ),
             selectedAccountId: value.selectedAccountId,
             // A malformed cache only costs a read on request, so it never fails the vault.
             ...(isVerifiedLogin(value.verifiedLogin)

@@ -160,7 +160,20 @@ export class RateLimitService extends RateLimitServiceTargetUsageRead {
     }
     this.antigravityFetchTarget = { ...target }
     this.antigravityTargetMoved = true
-    this.discardAntigravityUsage()
+    this.abortAntigravityUsageFetch()
+    this.antigravityFetchGeneration += 1
+    this.antigravitySnapshotGeneration += 1
+    this.liveAntigravityUsage = null
+    this.antigravityAccounts = []
+    this.activeFailureStreakByProvider.antigravity = 0
+    this.providerUsageGate.clearSuspendedReading('antigravity')
+    const nextAntigravity = this.isProviderUsageEnabled('antigravity')
+      ? null
+      : providerDisabledUsageSnapshot('antigravity')
+    if (this.state.antigravity !== nextAntigravity) {
+      this.updateState({ ...this.state, antigravity: nextAntigravity })
+    }
+    void this.syncAntigravityAccountsSnapshot().catch(() => {})
   }
 
   setNetworkProxySettingsResolver(resolver: () => NetworkProxySettings): void {
@@ -301,6 +314,7 @@ export class RateLimitService extends RateLimitServiceTargetUsageRead {
       cursorAuthConfigured: this.cursorAuthConfigured,
       claudeTarget: this.claudeFetchTarget,
       codexTarget: this.codexFetchTarget,
+      antigravityTarget: this.antigravityFetchTarget,
       inactiveClaudeAccounts,
       inactiveCodexAccounts,
       antigravityAccounts: this.antigravityAccounts,

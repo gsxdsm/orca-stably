@@ -2,10 +2,7 @@ import { hasAppEnvironment } from '../../../shared/app-lifecycle/app-environment
 import type { GlobalSettings } from '../../../shared/settings/global-settings-types'
 import type { Store } from '../../persistence/loading-store/store'
 import type { RateLimitService } from '../../rate-limits/service/rate-limit-service'
-import {
-  getAntigravityAccountService,
-  setAntigravityNativeCredentialChangeListener
-} from '../../antigravity/native-account-host'
+import { setAntigravityNativeCredentialChangeListener } from '../../antigravity/native-account-host'
 import { setAntigravityStatusLineListener } from '../../antigravity/statusline/antigravity-statusline-feed'
 import { syncAntigravityStatusLine } from '../../antigravity/statusline/antigravity-statusline-install'
 import {
@@ -38,11 +35,6 @@ export function registerAntigravityUsage(store: Store, rateLimits: RateLimitServ
   setAntigravityNativeCredentialChangeListener(() =>
     rateLimits.invalidateAntigravityCredentialState()
   )
-  rateLimits.setAntigravityAccountUsageRecorder({
-    begin: async (target) => (await getAntigravityAccountService(target)).beginUsageRead(),
-    finish: async (target, login, limits) =>
-      (await getAntigravityAccountService(target)).finishUsageRead(login, limits)
-  })
   syncStatusLine(store.getSettings())
   store.onSettingsChanged((updates, settings) => {
     const sourceChanged = 'antigravityUsageSource' in updates

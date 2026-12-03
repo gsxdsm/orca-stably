@@ -169,13 +169,13 @@ export type InactiveAccountUsage = {
   isFetching: boolean
 }
 
-/** One saved Antigravity account's last verified reading on the runtime the meter reads. */
+/** One saved Antigravity account and its last-known cached quota reading on the active runtime target. */
 export type AntigravityAccountUsage = {
   accountId: string
   email: string | null
-  /** True when this account is the native agy login right now. */
   active: boolean
-  /** Null until a reading verified as this account succeeded; `updatedAt` is when it was read. */
+  /** True when Orca selected this account for launches (even if a running agy temporarily wrote another login). */
+  selected?: boolean
   rateLimits: ProviderRateLimits | null
 }
 
@@ -223,10 +223,11 @@ export type RateLimitState = {
   zcodePlanApiKeyConfigured?: boolean
   claudeTarget: RateLimitRuntimeTarget
   codexTarget: RateLimitRuntimeTarget
+  antigravityTarget?: RateLimitRuntimeTarget
   inactiveClaudeAccounts: InactiveAccountUsage[]
   inactiveCodexAccounts: InactiveAccountUsage[]
-  /** Saved Antigravity accounts; agy has one shared login, so only the active one is ever read. */
-  antigravityAccounts: AntigravityAccountUsage[]
+  /** Saved Antigravity accounts for `antigravityTarget` with last-known cached readings. */
+  antigravityAccounts?: AntigravityAccountUsage[]
   /** Used-percent samples of each active provider window since its last reset; absent on older hosts. */
   usageHistory?: UsageHistoryByWindow
 }

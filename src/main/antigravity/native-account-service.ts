@@ -2,12 +2,7 @@ import { randomUUID } from 'node:crypto'
 import type { AntigravityAccountState } from '../../shared/agent-accounts/antigravity/antigravity-account-types'
 import {
   ANTIGRAVITY_USAGE_HOST_TARGET,
-  runAntigravityBeginUsageRead,
-  runAntigravityFinishUsageRead,
-  type AntigravityUsageLogin,
-  type AntigravityUsageReadFinish,
-  type AntigravityUsageReadStart,
-  type ProviderRateLimits,
+  type AntigravityUsageReadDeps,
   type RateLimitRuntimeTarget
 } from './native-account-usage-reading'
 import {
@@ -29,9 +24,11 @@ import {
   type AntigravityQuietRead
 } from './native-account-login-view'
 import {
-  prepareAntigravityLaunchLogin,
+  prepareAntigravityLoginForLaunch,
   type AntigravityLaunchRestore
 } from './native-account-launch-restore'
+
+export type { AntigravityLaunchRestore }
 
 export type AntigravityCredentialBackend = {
   parse?(contents: string): AntigravityNativeCredential
@@ -103,6 +100,29 @@ export class AntigravityAccountService {
     return {
       selectedAccountId: vault.selectedAccountId,
       accountIds: vault.accounts.map((account) => account.id)
+    }
+  }
+
+  /** Runs a prompt-free usage read/cache operation inside this service's non-prompting queue. */
+  runPromptFreeUsageOp<T>(
+    operation: (deps: AntigravityUsageReadDeps, persistVerified: boolean) => Promise<T>,
+    duringPrompt: 'parallel' | 'skip' = 'skip'
+  ): Promise<T | undefined> {
+    if (this.prompting > 0) {
+      if (duringPrompt === 'skip') {
+        return Promise.resolve(undefined)
+      }
+      return operation(this.usageReadDeps(), false)
+    }
+    return this.serialize(() => operation(this.usageReadDeps(), true), false)
+  }
+
+  private usageReadDeps(): AntigravityUsageReadDeps {
+    return {
+      store: this.store,
+      backend: this.backend,
+      logins: this.logins,
+      matches: (account, current) => this.matches(account, current)
     }
   }
 
@@ -207,24 +227,22 @@ export class AntigravityAccountService {
   }
 
   /** `mayPrompt: false` (a chat start) never waits on a keychain dialog: it skips the restore while
-   *  other account work runs, reads agy's login only briefly, and not again once that failed. */
-  /** The selected account ('' when none) agy's login was found or put on; null when `quiet` left
-   *  it unread. */
+   *  other account work runs, reads agy's login only briefly, and not again once that failed.
+   *  Returns the selected account ('' when none) agy's login holds; null when `quiet` left it unread. */
   prepareForLaunch(options: { mayPrompt?: boolean; quiet?: boolean } = {}): Promise<string | null> {
-    return prepareAntigravityLaunchLogin(
+    return prepareAntigravityLoginForLaunch(
       {
+        store: this.store,
         readWithoutPrompt: this.backend.readWithoutPrompt
           ? () => this.backend.readWithoutPrompt!()
           : undefined,
         logins: this.logins,
-        store: this.store,
-        prompting: () => this.prompting,
-        reconcile: (id, q) => this.reconcile(id, q),
-        matches: (a, c) => this.matches(a, c),
-        hasLaunchRestore: Boolean(this.launchRestore),
-        signInHoldsLogin: () => this.launchRestore?.signInHoldsLogin() ?? false,
-        switchNative: (s, c) => this.switchNative(s, c),
-        serialize: (op, mayPrompt) => this.serialize(op, mayPrompt)
+        launchRestore: this.launchRestore,
+        isPrompting: () => this.prompting > 0,
+        matches: (account, current) => this.matches(account, current),
+        reconcile: (selectedId, quiet) => this.reconcile(selectedId, quiet),
+        switchNative: (selected, current) => this.switchNative(selected, current),
+        serialize: (operation, mayPrompt) => this.serialize(operation, mayPrompt)
       },
       options
     )
@@ -248,34 +266,6 @@ export class AntigravityAccountService {
       )
     }
     return { readback, switching }
-  }
-
-  beginUsageRead(): Promise<AntigravityUsageReadStart | null> {
-    return this.serialize(() =>
-      runAntigravityBeginUsageRead(
-        this.store,
-        this.target,
-        () => this.reconcile(),
-        (a, c) => this.matches(a, c)
-      )
-    )
-  }
-
-  /** Keeps a successful reading only when the login that started the read is still signed in. */
-  finishUsageRead(
-    login: AntigravityUsageLogin,
-    limits: ProviderRateLimits
-  ): Promise<AntigravityUsageReadFinish> {
-    return this.serialize(() =>
-      runAntigravityFinishUsageRead(
-        this.store,
-        this.target,
-        () => this.reconcile(),
-        (a, c) => this.matches(a, c),
-        login,
-        limits
-      )
-    )
   }
 
   private matches(
