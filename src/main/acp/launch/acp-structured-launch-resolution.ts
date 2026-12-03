@@ -90,6 +90,8 @@ export type AcpStructuredLaunch = StructuredAgentCommand & {
   preparedAccount?: AcpPreparedAccount
   /** The launched program's version, when its check or managed release names it. */
   version?: string
+  /** The home this launch runs on (moved home before first turn, else the record's home). */
+  accountHome?: AgentSessionAccountHome
   /** The home this launch moved the chat to, which the chat keeps from now on. */
   launchedAccountHome?: AgentSessionAccountHome
   resume: {
@@ -108,18 +110,20 @@ export type AcpStructuredLaunch = StructuredAgentCommand & {
 export type AcpStructuredLaunchPartDeps = {
   savedSession: SavedProviderTurnReads
   resolveCommand?: typeof resolveCliCommand
+  resolveLaunchArgs?: () => Promise<string[]> | string[]
   homePath?: string
   inheritedEnv?: NodeJS.ProcessEnv
   probeVersion?: AgentCliVersionReader
   dataDirectory: string
 } & Pick<AcpLaunchVisualsDeps, 'logger'>
 
-export type {
-  AcpLaunchInvocation,
-  AcpLaunchInvocationDeps,
-  AcpLaunchSettings
+import {
+  resolveAcpLaunchUserOverrides,
+  type AcpLaunchInvocation,
+  type AcpLaunchInvocationDeps,
+  type AcpLaunchSettings
 } from './acp-launch-invocation'
-import type { AcpLaunchInvocation, AcpLaunchInvocationDeps } from './acp-launch-invocation'
+export type { AcpLaunchInvocation, AcpLaunchInvocationDeps, AcpLaunchSettings }
 
 /** Resolve chats and probes consistently; optionally refresh once after a missing-program lookup. */
 export function resolveAcpLaunchInvocation(
@@ -220,6 +224,12 @@ export function acpStructuredLaunchPart(
     if (launchVersion.status === 'tooOld') {
       throw AgentCliInstallationError.tooOld(spec.agent, launchVersion)
     }
+    const { userArgs, kept, fullAccess } = await resolveAcpLaunchUserOverrides(
+      invocation,
+      basis,
+      deps.resolveLaunchArgs,
+      cwd
+    )
     const inherited = deps.inheritedEnv ?? process.env
     const skill = await loadAcpSkillRoots(spec, deps, {
       sessionId: identity.sessionId,
@@ -265,7 +275,6 @@ export function acpStructuredLaunchPart(
     )
     const instructions = delivered.launch
     const visualsLoaded = skillLoaded ?? (delivered.visuals ? visuals : null)
-    const fullAccess = basis.permissionMode === 'full-access'
     // The host list's never shares a name with the agent's own (above).
     // A loader that needs the agent's version reads nothing without it (a kept agent's launch).
     const ownRead = !spec.ownMcpServers || (launchedVersion ?? null) !== null
@@ -276,6 +285,7 @@ export function acpStructuredLaunchPart(
     const model = acpLaunchLineModel(spec, head ? undefined : record.options?.model)
     const args = [
       ...spec.args({ fullAccess, pluginDirs: skill?.pluginDirs ?? [], model }),
+      ...userArgs,
       ...(skill?.args ?? []),
       ...(instructions?.args ?? [])
     ]
@@ -304,8 +314,9 @@ export function acpStructuredLaunchPart(
         ...(tools.appBound ? { appBoundGrants: true as const } : {}),
         ...(model ? { launchModel: model } : {}),
         ...(launchedVersion ? { version: launchedVersion } : {}),
+        accountHome,
         ...(movedHome ? { launchedAccountHome: movedHome } : {}),
-        ...(invocation.kept ? { kept: invocation.kept } : {}),
+        ...(kept ? { kept } : {}),
         resume: await resolveAcpLaunchResume({
           agent: spec.agent,
           sessionId: identity.sessionId,
