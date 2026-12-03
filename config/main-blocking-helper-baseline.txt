@@ -208,8 +208,8 @@
 2 src/main/claude/structured/claude-structured-session-adapter.ts
 1 src/main/claude/structured/journal/claude-message-journaling.ts # fork-only (gsxdsm/orca), not for upstream
 1 src/main/claude/structured/journal/claude-structured-journal-translation.ts # fork-only (gsxdsm/orca), not for upstream
-2 src/main/claude/structured/launch/claude-structured-child-env.ts
-2 src/main/claude/structured/launch/claude-structured-launch-resolution.ts # claudeOwnServerNames: one config-file lookup per launch, only when the host list adds servers
+1 src/main/claude/structured/launch/claude-structured-child-env.ts
+1 src/main/claude/structured/launch/claude-structured-launch-resolution.ts # claudeOwnServerNames: one config-file lookup per launch, only when the host list adds servers
 1 src/main/claude/theme-sync/claude-code-theme-sync-schedule.ts
 10 src/main/claude/theme-sync/claude-code-theme-sync.ts
 1 src/main/claude/transcripts/claude-conversation-copy.ts
@@ -809,7 +809,7 @@
 2 src/main/native-chat/transcript-history/opencode/transcript-opencode.ts
 2 src/main/native-chat/transcript-live-tail.ts # fork-only (gsxdsm/orca), not for upstream
 2 src/main/native-chat/transcript-read-cache.ts # fork-only (gsxdsm/orca), not for upstream
-5 src/main/native-chat/transcript-reader.ts # fork-only (gsxdsm/orca), not for upstream
+2 src/main/native-chat/transcript-reader.ts # fork-only (gsxdsm/orca), not for upstream
 1 src/main/native-chat/transcript-tail-reader.ts # fork-only (gsxdsm/orca), not for upstream
 1 src/main/network/macos-tailscale-dns-diagnostic.ts
 3 src/main/node-runtime/managed-runtime-installation.ts
@@ -1092,6 +1092,8 @@
 3 src/main/pty/shell-startup/zsh-wrapper-dir-ownership.ts
 2 src/main/qoder/workspace-trust.ts
 3 src/main/qwen-code/workspace-trust.ts # Qwen fresh-launch trust (#43989): sync read-modify-write like qoder/workspace-trust.ts so concurrent launches and the sync Qwen hook install cannot lose entries
+1 src/main/rate-limits/providers/antigravity/antigravity-cli-usage-fallback.ts # fork-only (mod/antigravity-agy-usage-fallback): resolveHiddenProbeCwd
+2 src/main/rate-limits/providers/antigravity/antigravity-usage-fetcher.ts # +1 fetchAntigravityCliUsageFallback (mod/antigravity-agy-usage-fallback); +1 runWslProcess (upstream)
 1 src/main/rate-limits/providers/claude/claude-active-usage-fetch.ts
 5 src/main/rate-limits/providers/claude/claude-oauth-credentials.ts
 8 src/main/rate-limits/providers/codex/codex-fetcher.ts
@@ -1362,7 +1364,7 @@
 1 src/main/startup/main-process-ipc-bootstrap.ts
 2 src/main/startup/main-process-observers.ts
 1 src/main/startup/main-process-preflight-failure.ts
-24 src/main/startup/main-process-preflight.ts # +1 registerGpuLifecycleHandlers (mod/studio-dev-identity)
+25 src/main/startup/main-process-preflight.ts # +1: one-shot at process entry, consent builds only: must read Orca's folders before this process writes into them; +1 registerGpuLifecycleHandlers (mod/studio-dev-identity)
 14 src/main/startup/main-process-ready-foundation.ts # +1 updateGpuAccelerationAboutPanel (mod/studio-dev-identity)
 2 src/main/startup/main-process-ready-runtime.ts
 4 src/main/startup/main-process-ready.ts
