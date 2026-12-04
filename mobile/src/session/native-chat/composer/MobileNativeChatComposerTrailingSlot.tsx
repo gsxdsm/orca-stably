@@ -20,13 +20,12 @@ export function MobileNativeChatComposerTrailingSlot({
 }): React.JSX.Element {
   return (
     <>
-      {/* The pill's field lies over the row's middle, so the meter and toggle wait for the full form. */}
-      {collapsed ? null : (
-        <MobileNativeChatActionGap
-          agent={editSession ? null : sendSlotProps.agent}
-          toggle={widthToggle ?? null}
-        />
-      )}
+      {/* The pill's field lies over the row's middle, so the meter waits for the full form. */}
+      <MobileNativeChatActionGap
+        collapsed={collapsed}
+        agent={editSession ? null : sendSlotProps.agent}
+        toggle={widthToggle ?? null}
+      />
       {editSession ? (
         <>
           {mic}
