@@ -178,8 +178,7 @@ export function getWindowResetLabel(
 
 /** Every other provider the host reports usage for, in the host's order; Claude and Codex have their own sections. */
 export function getOtherUsageProviders(snapshot: AccountsSnapshot): ProviderRateLimits[] {
-  // Accounts and Home Usage show Antigravity in its own section.
-  return getHostOtherUsageProviders(snapshot).filter((limits) => limits.provider !== 'antigravity')
+  return getHostOtherUsageProviders(snapshot)
 }
 
 // Show provider with managed accounts or active system-default quota; management is not required for usage UI.
