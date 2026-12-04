@@ -7,6 +7,7 @@ import {
   parseExecutionHostId
 } from '../../../../../shared/execution-host/execution-host'
 import { mergeSnapshotAndSessions } from './workspace-attribution/merge-snapshot-and-sessions'
+import { teammateResourceRows } from './workspace-attribution/resource-teammate-rows'
 import { createResourceMergeCache } from './workspace-attribution/resource-chat-row-groups'
 import {
   resolveResourceFolderWorkspace,
@@ -27,7 +28,7 @@ import {
   getCommitPressureToneClass,
   getResourceMemoryMetricCopy
 } from './popover/resource-memory-metric-copy'
-import { formatMemory } from './popover/resource-usage-metrics'
+import { formatMemoryCompact } from './popover/resource-usage-metrics'
 import {
   readAgentPaneKeys,
   sharedAgentProcessUsage,
@@ -162,6 +163,12 @@ export function useResourceUsageDerivedModel({
     ]
   )
 
+  const teammates = resourceSnapshot?.teammates
+  const teammateRows = useMemo(
+    () => (open && teammates ? teammateResourceRows(teammates, t) : null),
+    [open, teammates, t]
+  )
+
   // Why: open-only and keyed to the 2 s snapshot and daemon inventory; agent status is read here
   // rather than subscribed because it churns many times a second.
   const ownerSplit = useMemo(
@@ -226,7 +233,7 @@ export function useResourceUsageDerivedModel({
   // Missing commit support on Unix/older hosts means unknown, not zero committed bytes.
   const commitBadgeLabel =
     resourceSnapshot?.processCommitMetric && totalPrivateMemory !== undefined
-      ? formatMemory(totalPrivateMemory)
+      ? formatMemoryCompact(totalPrivateMemory)
       : null
 
   // Why: memorySnapshotError null means "succeeded" OR "never fetched"; a sessions failure before any snapshot still counts as daemon-unreachable.
@@ -250,6 +257,7 @@ export function useResourceUsageDerivedModel({
 
   return {
     unifiedRepos,
+    teammateRows,
     ownerSplit,
     sharedAgentUsage,
     orphanCount,

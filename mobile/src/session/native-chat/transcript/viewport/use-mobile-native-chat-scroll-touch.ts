@@ -1,11 +1,11 @@
 import { useEffect, type RefObject } from 'react'
 import type { MobileNativeChatScrollNode } from './mobile-native-chat-reading-place'
+import {
+  connectMobileNativeChatScrollContact,
+  type MobileNativeChatScrollEventTarget
+} from './mobile-native-chat-scroll-gesture'
 
-type Listen = (type: string, listener: () => void, options: AddEventListenerOptions) => void
-export type Scroller = MobileNativeChatScrollNode & {
-  addEventListener: Listen
-  removeEventListener: Listen
-}
+export type Scroller = MobileNativeChatScrollNode & MobileNativeChatScrollEventTarget
 // RN 0.88 types these handles as native tags; on web they are the DOM nodes this list observes.
 export function isScroller(node: unknown): node is Scroller {
   return typeof node === 'object' && node !== null && 'addEventListener' in node
@@ -18,7 +18,8 @@ export function useMobileNativeChatScrollTouch(
   scroller: () => Scroller | null,
   touching: RefObject<boolean>,
   cancelAlign: () => void,
-  hold: () => void
+  hold: () => void,
+  onRelease?: () => void
 ) {
   useEffect(() => {
     const s = scroller()
@@ -33,16 +34,12 @@ export function useMobileNativeChatScrollTouch(
     }
     const up = () => {
       touching.current = false
+      onRelease?.()
     }
-    const options = { capture: true, passive: true }
-    // Listen to both touch and pointer events because either can arrive first or be missing.
-    const downs = ['touchstart', 'pointerdown']
-    const ups = ['touchend', 'touchcancel', 'pointerup', 'pointercancel']
-    downs.forEach((type) => s.addEventListener(type, down, options))
-    ups.forEach((type) => s.addEventListener(type, up, options))
+    const contact = connectMobileNativeChatScrollContact(s, down, up, { capture: true })
     return () => {
-      downs.forEach((type) => s.removeEventListener(type, down, options))
-      ups.forEach((type) => s.removeEventListener(type, up, options))
+      contact.dispose()
+      touching.current = false
     }
-  }, [cancelAlign, scroller, hold, touching])
+  }, [cancelAlign, scroller, hold, onRelease, touching])
 }

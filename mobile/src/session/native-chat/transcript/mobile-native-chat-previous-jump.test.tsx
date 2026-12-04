@@ -256,6 +256,7 @@ function Host(props: {
     emptyStateView: null,
     onScroll: () => {},
     hasHeader: false,
+    promptCardState: null,
     // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the test replaces GestureDetector with a host tag that never reads the gesture.
     pinchGesture: {} as never
   })

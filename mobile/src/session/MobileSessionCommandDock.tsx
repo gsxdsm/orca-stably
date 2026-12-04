@@ -36,6 +36,7 @@ import { useKeyboardPersistingTaps } from '../platform/keyboard/keyboard-persist
 import { MobileDictationLiveContext } from '../dictation/mobile-dictation-live-context'
 import { getResponsiveLayoutMetrics } from '../layout/responsive-layout-metrics'
 import { useTerminalInInstalledApp } from '../terminal/session/accessory-keys/terminal-in-installed-app'
+import { usePhoneDockExpansion } from '../terminal/session/accessory-keys/use-phone-dock-expansion'
 
 // Native iOS reports the lift as the keyboard starts its 250 ms move; Android and the page (even on an iPhone) report it once it has landed.
 const IOS_KEYBOARD_MOTION_MS = 250
@@ -43,7 +44,16 @@ const IOS_KEYBOARD_MOTION_MS = 250
 const ESC = '\x1b'
 
 // The key row above the input: Keys types straight into the terminal, Message writes a line and sends it.
-export function MobileSessionCommandDock({ controller }: { controller: MobileSessionController }) {
+export function MobileSessionCommandDock({
+  controller,
+  terminalHeight,
+  onOverlapChange
+}: {
+  controller: MobileSessionController
+  terminalHeight: number
+  /** How far the open keys reach up over the terminal, which lifts its output like the keyboard. */
+  onOverlapChange?: (overlap: number) => void
+}) {
   const inputStyles = useThemedStyles(composerInputStylesSheet)
   const dockStyles = useThemedStyles(terminalDockStylesSheet)
   const rail = useSessionTerminalKeyRail(controller)
@@ -69,8 +79,20 @@ export function MobileSessionCommandDock({ controller }: { controller: MobileSes
   const phoneBar =
     useTerminalInInstalledApp() &&
     !getResponsiveLayoutMetrics(windowSize.width, windowSize.height).isTabletLayout
+  const { insets } = controller
+  const phoneDock = phoneBar && !rail.keysInRail
+  const expansion = usePhoneDockExpansion({
+    controller,
+    enabled: phoneDock,
+    terminalHeight,
+    width: windowSize.width - insets.left - insets.right,
+    keyboardLift
+  })
+  const overlap = expansion.height ?? 0
+  useLayoutEffect(() => {
+    onOverlapChange?.(overlap)
+  }, [onOverlapChange, overlap])
   const {
-    insets,
     dictationMode,
     dictationEnabled,
     canSend,
@@ -81,6 +103,7 @@ export function MobileSessionCommandDock({ controller }: { controller: MobileSes
     handleDictationPressIn,
     handleDictationPressOut,
     isAttaching,
+    isAttachmentBusy,
     attachImage,
     terminalMessageMode,
     liveInputRef,
@@ -116,7 +139,7 @@ export function MobileSessionCommandDock({ controller }: { controller: MobileSes
   const leading = (
     <>
       <MobileTerminalLeadingButton
-        canSend={canSend}
+        canSend={canSend && !isAttachmentBusy}
         isAttaching={isAttaching}
         keyboardUp={keyboardLift > 0}
         dictating={
@@ -144,19 +167,33 @@ export function MobileSessionCommandDock({ controller }: { controller: MobileSes
     importantForAccessibility: visible ? ('auto' as const) : ('no-hide-descendants' as const)
   })
   return (
-    <Animated.View style={[dockStyles.dock, { paddingBottom: insets.bottom }, liftStyle]}>
-      <MobileTerminalMoreKeysSheet
-        controller={controller}
-        visible={rail.moreKeysVisible}
-        besideRail={rail.keysInRail}
-        phoneBar={phoneBar}
-        onClose={rail.closeMoreKeys}
-      />
+    <Animated.View
+      // The open keys sit in the dock but take no room from the terminal above it, so opening them
+      // never resizes the terminal; they cover its bottom rows, which lift into view like the keyboard.
+      style={[
+        dockStyles.dock,
+        { paddingBottom: insets.bottom, marginTop: -overlap },
+        phoneDock && { paddingLeft: insets.left, paddingRight: insets.right },
+        liftStyle
+      ]}
+    >
+      {(!phoneDock || expansion.sheetScope !== null) && (
+        <MobileTerminalMoreKeysSheet
+          key={phoneDock ? expansion.sheetScope : 'row-or-rail'}
+          controller={controller}
+          visible={phoneDock ? expansion.sheetVisible : rail.moreKeysVisible}
+          besideRail={rail.keysInRail}
+          phoneBar={phoneBar}
+          onClose={phoneDock ? expansion.collapse : rail.closeMoreKeys}
+        />
+      )}
       {rail.keysInRail ? null : (
         <MobileSessionAccessoryKeys
           controller={controller}
           variant={phoneBar ? 'phoneBar' : 'row'}
-          onMoreKeys={rail.openMoreKeys}
+          onMoreKeys={phoneBar ? expansion.toggle : rail.openMoreKeys}
+          dockHeight={expansion.height}
+          onCollapseDock={expansion.collapse}
         />
       )}
       <View ref={keepsKeyboard}>
@@ -166,6 +203,7 @@ export function MobileSessionCommandDock({ controller }: { controller: MobileSes
             <LiveInputField
               controller={controller}
               hidden={terminalMessageMode}
+              onFocus={expansion.cancelAwait}
               trailing={
                 terminalMessageMode ? null : (
                   <MobileTerminalLiveInputStatus
@@ -294,14 +332,15 @@ function TerminalMessageField({
 function LiveInputField({
   controller,
   hidden,
+  onFocus,
   trailing
 }: {
   controller: MobileSessionController
   hidden: boolean
+  onFocus: () => void
   trailing: ReactNode
 }) {
   const inputStyles = useThemedStyles(composerInputStylesSheet)
-  const dockStyles = useThemedStyles(terminalDockStylesSheet)
   const t = useMobileTranslation()
   const {
     liveInputCapture,
@@ -317,10 +356,12 @@ function LiveInputField({
   return (
     <TextField
       inputRef={bindLiveInputField}
-      monospace
-      style={[inputStyles.filledField, dockStyles.liveField]}
+      // The chat field's face for the placeholder and the line too: switching faces on the first
+      // character would land mid-composition for an IME.
+      style={inputStyles.pillField}
       trailing={trailing}
       value={text}
+      onFocus={onFocus}
       onChange={(event) => {
         // A held Shift, Ctrl or Alt on the key row or the Duo rail turns the next typed letter into a combo.
         if (!dockKeys.interceptTypedCharacter(text, event.nativeEvent.text, liveInputRef)) {

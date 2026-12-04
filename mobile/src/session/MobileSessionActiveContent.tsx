@@ -17,7 +17,7 @@ import {
 import { MobileBrowserTabBody } from '../browser/MobileBrowserTabBody'
 import { TerminalPaneView } from '../terminal/session/pane-layout/TerminalPaneView'
 import { MountedTerminalPanes } from '../terminal/session/pane-layout/mounted-terminal-lru'
-import { MobileNativeChatOverlay } from './native-chat/MobileNativeChatOverlay'
+import { MobileNativeChatOverlay } from './native-chat/MobileNativeChatOverlayVisibility'
 import { useMobileSessionNativeChatHostOutage } from './native-chat/status/mobile-native-chat-host-outage'
 import { MobileAgentMessageProvider } from './native-chat/transcript/agent-messages/MobileAgentMessageProvider'
 import { MobileNativeChatForkProvider } from './MobileNativeChatForkProvider'
@@ -27,7 +27,7 @@ import { resolveMobileNativeChatSessionId } from './native-chat/conversation/mob
 import { useThemedStyles } from '../theme/themed-styles'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
 import { stylesSheet } from './mobile-session-styles'
-import { renderAnimatedToast } from '../components/feedback/TransientToast'
+import { TransientToast } from '../components/feedback/TransientToast'
 import type { MobileSessionController } from './use-mobile-session-controller'
 import { useMobileSessionContentKeyboardLift } from '../terminal/session/input-controls/use-mobile-session-keyboard-lift'
 import { useOpenUrlInOrca } from '../browser/tab-navigation/use-open-url-in-orca'
@@ -44,11 +44,11 @@ import { MarkdownReader } from '../files/session-documents/MobileSessionMarkdown
 import { markdownTabDraftKey } from '../drafts/document-edit-draft-rows'
 import { loadMarkdownPreviewImage } from '../files/markdown/mobile-markdown-image-source'
 
-export function MobileSessionActiveContent({
-  controller
-}: {
+export function MobileSessionActiveContent(props: {
   controller: MobileSessionController
+  onTerminalHeightChange: (height: number) => void
 }) {
+  const { controller, onTerminalHeightChange } = props
   const styles = useThemedStyles(stylesSheet)
   const t = useMobileTranslation()
   const executionHost = useWorkspaceExecutionHost()
@@ -77,7 +77,7 @@ export function MobileSessionActiveContent({
     createError,
     dictationMode,
     dictationEnabled,
-    toastMessage,
+    toast: toastContent,
     handleTerminalInteraction,
     handleTerminalTap,
     browserScreencastSupported,
@@ -122,7 +122,7 @@ export function MobileSessionActiveContent({
     showLoadingState,
     showEmptyState
   } = controller
-  const { keyboardLift, activeTerminalKeyboardLift, toastAnimatedStyle } =
+  const { keyboardLift, activeTerminalKeyboardLift } =
     useMobileSessionContentKeyboardLift(controller)
   const openUrlInOrca = useOpenUrlInOrca(controller)
   const terminalLinks = useMobileTerminalLinkOpen(controller, openUrlInOrca)
@@ -168,7 +168,7 @@ export function MobileSessionActiveContent({
     activeBrowserTab ||
     activePendingTerminalTab
   )
-  const toast = renderAnimatedToast(toastMessage, toastAnimatedStyle)
+  const toast = <TransientToast message={toastContent} bottomInset={0} lift={keyboardLift} />
   const content =
     showLoadingState || showEmptyState || showOfflineState ? (
       <MobileSessionContentState
@@ -319,10 +319,10 @@ export function MobileSessionActiveContent({
         <MobileNativeChatDictationPreviewContext.Provider value={chatDictationPreview}>
           <MobileAgentMessageProvider
             key={JSON.stringify([hostId, executionHost, worktreeId])}
+            {...{ hostId, executionHost, worktreeId, open: openSender }}
             tabs={controller.sessionTabs}
             terminals={controller.terminals}
             scopeKey={nativeChatImageSource}
-            open={openSender}
           >
             <MobileNativeChatForkProvider controller={controller}>
               <MobileBotCardHostProvider {...{ client, hostId, executionHost, hostTitle }}>
@@ -331,6 +331,7 @@ export function MobileSessionActiveContent({
                     controller={nativeChatController}
                     imageSource={nativeChatImageSource}
                     worktreePath={controller.worktreePath}
+                    worktreeHostId={controller.worktreeHostId}
                     connState={controller.connState}
                     activeSessionTabId={controller.activeSessionTab?.id}
                     onOpenFile={handleNativeChatFileTap}
@@ -378,6 +379,7 @@ export function MobileSessionActiveContent({
         const { height } = e.nativeEvent.layout
         const width = e.nativeEvent.layout.width - (stripInset?.width ?? 0)
         notifyTerminalFrame({ width, height })
+        onTerminalHeightChange(Math.floor(height))
         setPaneFrame((previous) =>
           previous.width === width && previous.height === height ? previous : { width, height }
         )

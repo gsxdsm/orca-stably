@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Alert, Linking, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useFocusEffect, useNavigation, useNavigationContainerRef, useRouter } from 'expo-router'
@@ -8,11 +8,13 @@ import { HostRouteNoticeBanner } from '../components/host-connection/HostRouteNo
 import { useThemedStyles } from '../theme/themed-styles'
 import { useMobileTranslation, useMobileUiLocale } from '../i18n/use-mobile-translation'
 import { botLinkUpdateNeededLine } from '../bots/bot-link-copy'
+import { botLinkDisplayName } from '../bots/bot-link-notice'
 import { getUiIntlLocale } from '../i18n/ui-intl-locale'
 import { reportPageRouteRefusal } from './routing/page-route-refusal'
 import { useMobileColorScheme } from '../theme/use-mobile-color-scheme'
 import type { BridgeInitRoute } from './bridge/protocol/bridge-init-route'
 import type { BridgeClearableRouteParam } from './bridge/page-lifecycle/bridge-route-update'
+import type { MobileWebShellUpdateNotice } from './session/mobile-web-shell-session-contract'
 import { useMobileWebShellDroppedFrames } from './diagnostics/mobile-web-shell-dev-facts'
 import { ShellDevFacts } from './presentation/ShellDevFacts'
 import { cancelledShellNavigationTarget } from './routing/cancelled-navigation-target'
@@ -35,6 +37,7 @@ import { useShellStackPop } from './routing/use-shell-stack-pop'
 import { usePageLocationOnFold } from './page-geometry/page-location-on-fold'
 import { usePageOpenTarget } from './routing/page-open-target'
 import { useMobileWebShellSession } from './session/use-mobile-web-shell-session'
+import { useShellBanner } from './session/use-shell-update-check'
 import { useShellPageStorageRefresh } from './page-storage/use-shell-page-storage-refresh'
 import { useDuoChatWidthPublish } from './use-duo-chat-width-publish'
 import { usePageHostSnapshot } from './host-gates/use-page-host-snapshot'
@@ -44,6 +47,7 @@ import { isStandaloneSessionHref } from '../navigation/host-stack-navigation'
 import { nativeSessionReturn, nativeStackReturn } from './routing/native-stack-return'
 import { useResponsiveLayout } from '../layout/responsive-layout'
 import {
+  isBridgeHostFileVerb,
   storageReadParamsSchema,
   type BridgeNativeVerb
 } from './bridge/native-capabilities/bridge-native-verbs'
@@ -59,11 +63,20 @@ import {
 } from './page-geometry/page-safe-area-insets'
 import { usePageFoldDivision, usePublishedFoldDivision } from './page-geometry/page-fold-division'
 import { usePublishedShellKeyRail, useShellKeyRail } from './terminal-controls/use-shell-key-rail'
-import { hostProfileUnreadableLine, pageFaultLine } from './diagnostics/shell-lifecycle-log'
-import { useShellRouteNotice } from './presentation/use-shell-route-notice'
+import {
+  hostProfileUnreadableLine,
+  pageFaultLine,
+  pageFaultSummary
+} from './diagnostics/shell-lifecycle-log'
 import { mobileWebShellScreenStylesSheet } from './presentation/mobile-web-shell-screen-styles'
 import { recordShellLifecycleLine } from './diagnostics/shell-lifecycle-line-recorder'
+import { leaveHostRoute } from '../host-route-exit'
 
+// Do not promise a retry: the shell schedules no second update attempt.
+const UPDATE_NOTICE_MESSAGE: Record<MobileWebShellUpdateNotice, string> = {
+  'update-failed':
+    "Couldn't download the latest app from this host. Showing the last version that worked."
+}
 export type MobileWebShellScreenProps = {
   hostId: string
   // Overlay callers draw waiting/exits; stay transparent until the page paints its drawer.
@@ -109,7 +122,7 @@ export function MobileWebShellScreen({
     pageRoutes,
     pageRouteGrants,
     routeGrants,
-    updateNotice,
+    noticeSlot,
     retry,
     reportShellFailure,
     reportDocumentStarted,
@@ -133,7 +146,8 @@ export function MobileWebShellScreen({
   // Full screen from the download on, as on a phone; while checking, nobody knows the page owns it.
   useReportedHostAreaServing(ownsHostArea && state.kind !== 'checking')
   const readySessionId = state.kind === 'ready' ? state.sessionId : null
-  const banner = useShellRouteNotice({ sessionId: readySessionId, updateNotice, notice })
+  // One slot for the failed-update and route notices; the banner and the page's top inset read the same value.
+  const [banner, dismissBanner] = useShellBanner(noticeSlot, UPDATE_NOTICE_MESSAGE, notice)
   const noticeShown = banner !== null
   // Edge-to-edge disables adjustResize and zeroes WebView IME insets, so visualViewport never shrinks; publish native keyboard height to the page.
   const keyboardInset = Math.max(0, useKeyboardOcclusion())
@@ -175,7 +189,7 @@ export function MobileWebShellScreen({
   const serveNativeVerb = (verb: BridgeNativeVerb, params: unknown): Promise<unknown> =>
     verb === 'native.storage.read'
       ? readWorkspaceKey(storageReadParamsSchema.parse(params).key).then((value) => ({ value }))
-      : verb === 'native.pdf.view' || verb === 'native.file.share'
+      : isBridgeHostFileVerb(verb)
         ? serveHostFile(verb, params)
         : verb === 'native.image.act'
           ? serveImageAction(params)
@@ -274,7 +288,7 @@ export function MobileWebShellScreen({
     onPageFault: (error) => {
       console.warn('[web-shell] the page faulted', error)
       recordShellLifecycleLine(hostId, pageFaultLine(error))
-      reportShellFailure('page-fault')
+      reportShellFailure('page-fault', false, pageFaultSummary(error))
     },
     // init already sees app writes in the map; refresh from persisted storage afterward on every ready, including document reloads.
     onPageReady: () => {
@@ -300,16 +314,14 @@ export function MobileWebShellScreen({
       reportPageRouteRefusal(issue, {
         route: pageRoute,
         clear: openTarget.onRouteParamClear,
-        updateNeeded: () =>
+        updateNeeded: () => {
+          const hostName = botLinkDisplayName(snapshot?.host.name)
           Alert.alert(
             t('bots.link.openFailed', 'Couldn’t open this link'),
-            botLinkUpdateNeededLine(
-              t,
-              [snapshot?.host.name ?? t('bots.link.computer', 'your computer')],
-              getUiIntlLocale()
-            )
-          ),
-        documentFailed: () => reportShellFailure('document-load-failed')
+            botLinkUpdateNeededLine(t, hostName === undefined ? [] : [hostName], getUiIntlLocale())
+          )
+        },
+        documentFailed: (detail) => reportShellFailure('document-load-failed', false, detail)
       })
     },
     onNavigate: (href, replace) => openPageRoute(keepPairConfirmServerName(href), replace),
@@ -373,6 +385,8 @@ export function MobileWebShellScreen({
           }
           retry()
         }}
+        onDiagnostics={() => router.push({ pathname: '/connection-log', params: { hostId } })}
+        onBackToHosts={() => leaveHostRoute(router)}
         downloadProgress={downloadProgress}
         host={snapshot?.host ?? null}
       />
@@ -391,13 +405,7 @@ export function MobileWebShellScreen({
       testID="mobile-web-shell-ready"
     >
       {/* Keep the notice above the working page so dismissal leaves its document intact. */}
-      {banner && (
-        <HostRouteNoticeBanner
-          message={banner.message}
-          tone={banner.tone}
-          onDismiss={banner.dismiss}
-        />
-      )}
+      {banner && <HostRouteNoticeBanner {...banner} onDismiss={dismissBanner} />}
       <OrcaMobileWebShellView
         key={state.sessionId}
         ref={bridge.viewRef}
@@ -411,26 +419,21 @@ export function MobileWebShellScreen({
         backEdgeSwipe={backClaimed}
         onBackEdgeSwipe={bridge.sendBack}
         onExternalNavigation={(event) => {
+          // Drop schemes outside the three allowed ones; shell-document URLs are already refused before this callback.
           const target = cancelledShellNavigationTarget(event.nativeEvent.url)
-          if (target === null) {
-            // Drop schemes outside the three allowed ones; shell-document URLs are already refused before this callback.
-            return
+          if (target !== null) {
+            openUrlForPage(target)
           }
-          openUrlForPage(target)
         }}
         onLoadState={(event) => {
           const parsed = parseMobileWebShellLoadState(event.nativeEvent)
           if (parsed?.state === 'failed') {
             reportShellFailure(parsed.reason, parsed.reclaimed === true)
-            return
-          }
-          // Load completion proves only response commit; start waiting for the page’s own first paint here.
-          if (parsed?.state === 'ready') {
+          } else if (parsed?.state === 'ready') {
+            // Load completion proves only response commit; start waiting for the page’s own first paint here.
             reportDocumentLoaded()
-            return
-          }
-          // Cover on load start: the old document remains visible until the new one paints, before ready arrives.
-          if (parsed?.state === 'loading') {
+          } else if (parsed?.state === 'loading') {
+            // Cover on load start: the old document remains visible until the new one paints, before ready arrives.
             reportDocumentStarted()
           }
         }}

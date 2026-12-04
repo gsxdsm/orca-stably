@@ -35,7 +35,18 @@ const scene = vi.hoisted(
 
 vi.mock('react-native', () => ({
   View: 'View',
-  Pressable: 'Pressable',
+  Pressable: ({
+    children,
+    ...props
+  }: {
+    children?: ReactElement | ((state: { pressed: boolean }) => ReactElement)
+    [key: string]: unknown
+  }) =>
+    createElement(
+      'Pressable',
+      props,
+      typeof children === 'function' ? children({ pressed: false }) : children
+    ),
   StyleSheet: { create: (styles: unknown) => styles },
   useWindowDimensions: () => ({ width: scene.width, height: scene.height })
 }))
@@ -102,7 +113,7 @@ function backs(root: ReactTestRenderer) {
 }
 
 function railSlot(root: ReactTestRenderer) {
-  return backs(root)[0]?.parent?.parent
+  return backs(root)[0]?.parent?.parent?.parent
 }
 
 function PageProbe({ nativeBack }: { nativeBack: () => void }) {
@@ -137,7 +148,8 @@ describe('the Duo rail back button', () => {
       height: DUO_RAIL_CONTROL_SIZE
     })
     expect(button[0]?.props.hitSlop).toBe(0)
-    const drawn = [button[0]?.props.style({ pressed: false })].flat()
+    const circle = button[0]?.findAll((node) => hostNamed(node.type, 'View'))[0]
+    const drawn = [circle?.props.style].flat().filter(Boolean)
     expect(Object.assign({}, ...drawn)).toMatchObject({
       width: DUO_RAIL_CONTROL_SIZE,
       height: DUO_RAIL_CONTROL_SIZE

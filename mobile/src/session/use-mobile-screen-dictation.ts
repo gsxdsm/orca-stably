@@ -12,7 +12,8 @@ import {
 } from '../dictation/use-mobile-dictation-destination'
 import {
   dictationFailureMessage,
-  isDictationSetupRequiredError
+  isDictationSetupRequiredError,
+  isDictationHostUpdateRefusal
 } from '../dictation/mobile-dictation-setup'
 import { useMobileDictationLeaveHold } from '../dictation/mobile-dictation-leave-hold'
 import { useMobileDictationHost } from '../dictation/mobile-dictation-host'
@@ -31,7 +32,9 @@ export function useMobileScreenDictation(
   scope: MobileScreenDictationScope,
   nativeChatController: MobileDictationChat,
   sendLiveTerminalInput: (handle: string, bytes: string) => Promise<boolean>,
-  route: MobileDictationScreenRoute
+  route: MobileDictationScreenRoute,
+  /** A page of this screen's own is in front of it (a session's agent Items), whose fields it fills. */
+  ownPageInFront = false
 ) {
   const {
     hostId,
@@ -46,7 +49,7 @@ export function useMobileScreenDictation(
     canSend,
     showToast,
     router,
-    terminalMessageMode,
+    terminalMessageMode = false,
     setTerminalDraft
   } = scope
   const { showNativeChat, showNativeChatRef } = nativeChatController
@@ -65,7 +68,7 @@ export function useMobileScreenDictation(
   )
   const shown = mobileDictationShownOnScreen({
     ownedHere: host.owner?.sessionKey === sessionKey,
-    inFront
+    inFront: inFront || ownPageInFront
   })
   // Only the screen showing the dictation re-renders on its every word; the rest see one idle object and whether it is busy.
   const dictation = React.useSyncExternalStore(
@@ -77,7 +80,7 @@ export function useMobileScreenDictation(
   const navigation = useNavigation()
 
   // A refusal only a newer Orca fixes names this screen's computer, or the server it runs on.
-  const hostUpdateLine = useHostUpdateToast(hostId).message
+  const hostUpdate = useHostUpdateToast(hostId)
   // Share dictation error handling for start rejection and live errors so disabled host setup always opens the setup sheet.
   const reportDictationFailure = React.useCallback(
     (err: unknown) => {
@@ -87,9 +90,13 @@ export function useMobileScreenDictation(
         return
       }
       triggerError()
-      showToast(dictationFailureMessage(message, translate, hostUpdateLine))
+      showToast({
+        message: dictationFailureMessage(message, translate, hostUpdate.message),
+        // A refusal only a newer Orca fixes carries the shared notice's Update.
+        action: isDictationHostUpdateRefusal(message) ? hostUpdate.action : null
+      })
     },
-    [hostUpdateLine, setShowDictationSetup, showToast]
+    [hostUpdate, setShowDictationSetup, showToast]
   )
 
   const clipboard = useClipboardWriter()
@@ -121,7 +128,7 @@ export function useMobileScreenDictation(
     const messageHandle = destination.messageHandle()
     if (messageHandle) {
       dictationRouteContextRef.current = null
-      setTerminalDraft(messageHandle, (current) => insertDictationText(current, text, null).text)
+      setTerminalDraft?.(messageHandle, (current) => insertDictationText(current, text, null).text)
       return true
     }
     const routeContext = dictationRouteContextRef.current

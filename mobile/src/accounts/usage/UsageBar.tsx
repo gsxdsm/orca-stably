@@ -1,5 +1,5 @@
 import { View, Text, ActivityIndicator, type StyleProp, type ViewStyle } from 'react-native'
-import { spacing, typography, type MobilePalette } from '../../theme/mobile-theme'
+import { spacing, type, type MobilePalette } from '../../theme/mobile-theme'
 import { themedStyleSheet, useThemedStyles } from '../../theme/themed-styles'
 import { useMobileColors } from '../../theme/use-mobile-color-scheme'
 
@@ -150,10 +150,10 @@ const stylesSheet = themedStyleSheet((colors) => ({
     gap: spacing.xs
   },
   usageBarStack: {
-    gap: 2
+    gap: spacing.xxs
   },
   usageBarBody: {
-    gap: 2
+    gap: spacing.xxs
   },
   usageBarBodyBeside: {
     flex: 1
@@ -164,7 +164,7 @@ const stylesSheet = themedStyleSheet((colors) => ({
     gap: spacing.xs
   },
   usageLabel: {
-    fontSize: typography.metaSize,
+    ...type.meta,
     color: colors.textMuted,
     minWidth: 22
   },
@@ -194,7 +194,7 @@ const stylesSheet = themedStyleSheet((colors) => ({
     borderRadius: 3
   },
   usageValue: {
-    fontSize: typography.metaSize,
+    ...type.meta,
     color: colors.textSecondary,
     minWidth: 36,
     textAlign: 'right'
@@ -203,7 +203,7 @@ const stylesSheet = themedStyleSheet((colors) => ({
     width: 36
   },
   usageResetText: {
-    fontSize: typography.metaSize,
+    ...type.meta,
     color: colors.textMuted
   }
 }))

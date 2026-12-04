@@ -45,7 +45,8 @@ import {
 } from './use-mobile-native-chat-place-keeper'
 import {
   createMobileNativeChatGrowthHold,
-  MobileNativeChatGrowthHoldContext
+  MobileNativeChatGrowthHoldContext,
+  resolveMobileNativeChatHeldRows
 } from './mobile-native-chat-growth-hold'
 
 const FIRST_ROWS = 24
@@ -64,6 +65,7 @@ type Held = {
   footer: ReactElement | null
   // Freeze renderItem too: grouping/turn context changes a row even if its message is unchanged.
   renderItem: (row: Row) => ReactElement
+  layoutKey: string
 }
 
 type Props = {
@@ -117,35 +119,11 @@ export function MobileNativeChatPageList({
   // Hold below-reader growth during a fling: correcting scroll mid-fling stops iOS momentum. Keep the hold in a ref to avoid a render until release.
   const heldRef = useRef<Held | null>(null)
   const [, release] = useState(0)
-  const held = heldRef.current
-  const { rows, heldFrom, heldAt } = useMemo(() => {
-    const unheld = { rows: liveRows, heldFrom: Infinity, heldAt: 0 }
-    const head = held?.rows[0]
-    const at = head ? liveRows.findIndex((row) => rowKeys.keyOf(row) === rowKeys.keyOf(head)) : -1
-    if (!held || at === -1) {
-      return unheld
-    }
-    // A newly prepended run head owns its held members; draw those members live.
-    let last: NativeChatMessage | undefined
-    for (const [index, members] of runs ?? []) {
-      if (index >= at) {
-        break
-      }
-      last = members.at(-1)
-    }
-    const from = Math.max(at, last ? liveRows.indexOf(last, at) + 1 : 0)
-    const kept = liveRows.slice(at, from).every((row, i) => {
-      const was = held.rows[i]
-      return was !== undefined && rowKeys.keyOf(was) === rowKeys.keyOf(row)
-    })
-    return kept
-      ? {
-          rows: [...liveRows.slice(0, from), ...held.rows.slice(from - at)],
-          heldFrom: from,
-          heldAt: at
-        }
-      : unheld
-  }, [held, liveRows, rowKeys, runs])
+  const held = heldRef.current?.layoutKey === layoutKey ? heldRef.current : null
+  const { rows, heldFrom, heldAt } = useMemo(
+    () => resolveMobileNativeChatHeldRows(held?.rows, liveRows, rowKeys.keyOf, runs),
+    [held, liveRows, rowKeys.keyOf, runs]
+  )
   const keys = useMemo(() => rows.map(rowKeys.keyOf), [rows, rowKeys.keyOf])
   const indexOf = useMemo(() => new Map(keys.map((key, at) => [key, at])), [keys])
   const n = keys.length
@@ -173,14 +151,17 @@ export function MobileNativeChatPageList({
   const touching = useRef(false)
   const readerScrolledAt = useRef(0)
   const settleTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
-  const live = useRef<Held>({ rows: liveRows, footer: liveFooter, renderItem })
+  const live = useRef<Held>({ rows: liveRows, footer: liveFooter, renderItem, layoutKey })
   const ask = useRef(onNearTop)
   // Read latest committed geometry from event handlers between renders.
   const latest = useRef({ first, opening, n, keys, indexOf, layoutKey, rowKeys })
   useLayoutEffect(() => {
     latest.current = { first, opening, n, keys, indexOf, layoutKey, rowKeys }
     ask.current = onNearTop
-    live.current = { rows: liveRows, footer: liveFooter, renderItem }
+    live.current = { rows: liveRows, footer: liveFooter, renderItem, layoutKey }
+    if (heldRef.current && heldRef.current.layoutKey !== layoutKey) {
+      heldRef.current = live.current
+    }
   })
 
   const write = useCallback((s: MobileNativeChatScrollNode, to: number) => {
@@ -210,23 +191,27 @@ export function MobileNativeChatPageList({
   const settle = useRef(() => {})
   const [growth] = useState(createMobileNativeChatGrowthHold)
   const unhold = useCallback(() => {
-    if (heldRef.current) {
+    const was = heldRef.current
+    if (was) {
       heldRef.current = null
       growth.set(false)
-      release((n) => n + 1)
+      clearTimeout(settleTimer.current)
+      if (was !== live.current) {
+        release((n) => n + 1)
+      }
     }
-  }, [])
+  }, [growth])
   const hold = useCallback(() => {
-    if (!isFollowing()) {
+    if (touching.current || !isFollowing()) {
       heldRef.current ??= live.current
       growth.set(true)
       clearTimeout(settleTimer.current)
       settleTimer.current = setTimeout(() => settle.current(), REST_MS)
     }
-  }, [isFollowing])
+  }, [growth, isFollowing])
   useLayoutEffect(() => {
     settle.current = () => {
-      if (resting() || isFollowing()) {
+      if (resting() || (!touching.current && isFollowing())) {
         unhold()
       } else {
         settleTimer.current = setTimeout(() => settle.current(), REST_MS)
@@ -288,6 +273,9 @@ export function MobileNativeChatPageList({
         if (s) {
           write(s, 0)
         }
+        if (!touching.current && isFollowing()) {
+          unhold()
+        }
       },
       scrollToOffset: ({ offset }) => {
         align.cancelAlign()
@@ -299,7 +287,15 @@ export function MobileNativeChatPageList({
       hasPreviousMessage: align.hasPreviousMessage,
       revealPreviousMessage: align.revealPreviousMessage
     }),
-    [align.cancelAlign, align.hasPreviousMessage, align.revealPreviousMessage, scroller, write]
+    [
+      align.cancelAlign,
+      align.hasPreviousMessage,
+      align.revealPreviousMessage,
+      isFollowing,
+      scroller,
+      unhold,
+      write
+    ]
   )
 
   useMobileNativeChatPageItemJump({
@@ -355,7 +351,13 @@ export function MobileNativeChatPageList({
     }
   }, [scroller, roots, keepPlace, drawAndFetch])
 
-  useMobileNativeChatScrollTouch(scroller, touching, align.cancelAlign, hold)
+  const settleOnRelease = useCallback(() => {
+    if (heldRef.current) {
+      clearTimeout(settleTimer.current)
+      settle.current()
+    }
+  }, [])
+  useMobileNativeChatScrollTouch(scroller, touching, align.cancelAlign, hold, settleOnRelease)
 
   const scrolled = useCallback(
     (event: NativeSyntheticEvent<NativeScrollEvent>) => {
@@ -373,7 +375,7 @@ export function MobileNativeChatPageList({
         readerScrolledAt.current = Date.now()
       }
       onEndDistance(Math.max(0, -s.scrollTop), byReader)
-      if (isFollowing()) {
+      if (isFollowing() && !touching.current) {
         unhold()
       } else if (byReader) {
         hold()
