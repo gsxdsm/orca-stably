@@ -11,10 +11,10 @@ describe('chat pinch text size', () => {
   })
 
   it('keeps live and saved sizes inside the allowed range', () => {
-    expect(nativeChatPinchLiveSize(14, 9, true)).toBe(24)
+    expect(nativeChatPinchLiveSize(14, 9, true)).toBe(28)
     expect(nativeChatPinchLiveSize(14, 0.1, true)).toBe(7)
     expect(nativeChatPinchLiveSize(14, Number.NaN, true)).toBe(14)
-    expect(nativeChatPinchCommitSize(nativeChatPinchLiveSize(14, 9, true), 14)).toBe(24)
+    expect(nativeChatPinchCommitSize(nativeChatPinchLiveSize(14, 9, true), 14)).toBe(28)
     expect(nativeChatPinchLiveSize(14, 1.37, false)).toBe(19)
   })
 })
