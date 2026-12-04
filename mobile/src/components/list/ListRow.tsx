@@ -27,6 +27,8 @@ type ListRowProps = {
   title: string
   /** The title is a sentence (a fact, a message) and wraps rather than cutting off. */
   wrapTitle?: boolean
+  /** Lines the title may take before it cuts. Defaults to one. */
+  titleLines?: number
   /** A long title loses its middle; 'email' keeps the name before "@", which tells same-domain accounts apart. */
   titleEllipsis?: 'middle' | 'email'
   subtitle?: string
@@ -71,8 +73,6 @@ type ListRowProps = {
   /** A row that shows or hides content under it: its state for screen readers. */
   expanded?: boolean
   destructive?: boolean
-  /** Title clamp. Absent stays one line. */
-  titleLines?: number
   /** An action, not a setting (e.g. "Open sign-in page"): the title in the accent, like Home's "Pair a desktop". */
   accent?: boolean
   /** 'settings' (default) keeps the title at 400; 'content' (an item in a list of things) sets it at 500. */
@@ -98,6 +98,7 @@ type ListRowProps = {
 export function ListRow({
   title,
   wrapTitle = false,
+  titleLines,
   titleEllipsis,
   subtitle,
   subtitleMono = false,
@@ -121,7 +122,6 @@ export function ListRow({
   checked,
   expanded,
   destructive = false,
-  titleLines,
   accent = false,
   emphasis = 'settings',
   strong = false,
