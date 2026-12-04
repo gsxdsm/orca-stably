@@ -35,7 +35,7 @@ export function CpuRing({ percent }: { percent: number | null }) {
             cx={RING_SIZE / 2}
             cy={RING_SIZE / 2}
             r={radius}
-            stroke={usageBandColor(percent)}
+            stroke={usageBandColor(percent, colors)}
             strokeWidth={RING_STROKE}
             fill="none"
             strokeDasharray={[(percent / 100) * circumference, circumference]}
@@ -58,6 +58,7 @@ export function CpuRing({ percent }: { percent: number | null }) {
 }
 
 export function CpuSparkline({ samples }: { samples: readonly number[] }) {
+  const colors = useMobileColors()
   const styles = useThemedStyles(stylesSheet)
   const t = useMobileTranslation()
   if (samples.length === 0) {
@@ -80,7 +81,7 @@ export function CpuSparkline({ samples }: { samples: readonly number[] }) {
                 styles.sparkFill,
                 {
                   height: `${clampPercent(value)}%`,
-                  backgroundColor: usageBandColor(value)
+                  backgroundColor: usageBandColor(value, colors)
                 }
               ]}
             />
@@ -92,6 +93,7 @@ export function CpuSparkline({ samples }: { samples: readonly number[] }) {
 }
 
 export function CoreBars({ cores }: { cores: readonly { percent: number | null }[] }) {
+  const colors = useMobileColors()
   const styles = useThemedStyles(stylesSheet)
   const t = useMobileTranslation()
   if (cores.length === 0) {
@@ -112,7 +114,7 @@ export function CoreBars({ cores }: { cores: readonly { percent: number | null }
                 styles.coreFill,
                 {
                   width: `${core.percent === null ? 0 : clampPercent(core.percent)}%`,
-                  backgroundColor: usageBandColor(core.percent)
+                  backgroundColor: usageBandColor(core.percent, colors)
                 }
               ]}
             />
@@ -129,10 +131,11 @@ export function CoreBars({ cores }: { cores: readonly { percent: number | null }
 }
 
 function BandLegend({ percent, label }: { percent: number; label: string }) {
+  const colors = useMobileColors()
   const styles = useThemedStyles(stylesSheet)
   return (
     <View style={styles.legendItem}>
-      <View style={[styles.legendSwatch, { backgroundColor: usageBandColor(percent) }]} />
+      <View style={[styles.legendSwatch, { backgroundColor: usageBandColor(percent, colors) }]} />
       <Text style={styles.meta}>{label}</Text>
     </View>
   )
@@ -151,6 +154,7 @@ export function ResourceMeter({
   accessibilityLabel: string
   quiet?: boolean
 }) {
+  const colors = useMobileColors()
   const styles = useThemedStyles(stylesSheet)
   const rounded = Math.round(clampPercent(usedPercent))
   return (
@@ -169,7 +173,7 @@ export function ResourceMeter({
           <View
             style={[
               styles.fill,
-              { width: `${rounded}%`, backgroundColor: usageBandColor(rounded) }
+              { width: `${rounded}%`, backgroundColor: usageBandColor(rounded, colors) }
             ]}
           />
         </View>

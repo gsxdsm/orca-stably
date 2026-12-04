@@ -7,6 +7,7 @@ export const HOST_RESOURCES_METHODS = [
   defineMethod({
     name: HOST_RESOURCES_METHOD,
     permission: 'workspace',
+    share: 'not-shared',
     params: null,
     handler: async (_params, { runtime }) => {
       const volumePaths = [
