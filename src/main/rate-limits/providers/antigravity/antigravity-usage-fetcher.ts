@@ -40,6 +40,7 @@ export type AntigravityUsageDependencies = {
 }
 
 export type FetchAntigravityRateLimitsOptions = AntigravityUsageDependencies & {
+  accountSwitchingEnabled?: () => boolean
   signal?: AbortSignal
   /** Accepted for callers shared with network providers. Loopback reads are direct. */
   networkProxySettings?: NetworkProxySettings
@@ -171,7 +172,11 @@ export async function fetchAntigravityRateLimits(
   }
 }
 
-function buildOkResult(reading: AntigravityQuotaReading, now: number): ProviderRateLimits {
+function buildOkResult(
+  reading: AntigravityQuotaReading,
+  now: number,
+  includeEvidence = false
+): ProviderRateLimits {
   if (reading.noUsageYet) {
     return antigravityNoUsageYetReading(now, 'cli')
   }
@@ -189,7 +194,8 @@ function buildOkResult(reading: AntigravityQuotaReading, now: number): ProviderR
       attemptedSources: ['cli'],
       lastSuccessfulSource: 'cli',
       credentialSource: 'antigravity-cli',
-      ...(reading.email ? { account: { id: null, email: reading.email } } : {})
+      ...(reading.email ? { account: { id: null, email: reading.email } } : {}),
+      ...(includeEvidence && reading.quota ? { antigravityQuota: reading.quota } : {})
     }
   }
 }
@@ -251,7 +257,8 @@ async function readAntigravityUsage(
               ...(userStatus?.email ? { email: userStatus.email } : {}),
               ...(userStatus?.planType ? { planType: userStatus.planType } : {})
             },
-            now()
+            now(),
+            options.accountSwitchingEnabled?.() === true
           )
         }
       }

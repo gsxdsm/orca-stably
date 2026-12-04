@@ -1,16 +1,9 @@
-import {
-  AgentHookStartup,
-  listenForAgentHooks
-} from '../../../shared/agent-hook-listener/transport/agent-hook-startup'
+import * as hookStartup from '../../../shared/agent-hook-listener/transport/agent-hook-startup'
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
 
-import {
-  CLAUDE_STATUSLINE_PATHNAME,
-  readClaudeStatusLineForm,
-  readClaudeStatusLineRateLimits
-} from '../../../shared/agent-usage/rate-limits/claude-statusline-rate-limits'
+import * as claudeStatusLine from '../../../shared/agent-usage/rate-limits/claude-statusline-rate-limits'
 import { ANTIGRAVITY_STATUSLINE_PATHNAME } from '../../../shared/agent-usage/rate-limits/antigravity-statusline-usage'
 import { ingestAntigravityStatusLineForm } from '../../antigravity/statusline/antigravity-statusline-feed'
 import { readClaudeStatusLineModel } from '../../../shared/agent-hook-listener/providers/claude/lifecycle/claude-statusline-model'
@@ -19,6 +12,7 @@ import { readWindowsHookAgentProcess } from './windows-hook-agent-process'
 import { readRequestBody } from '../../../shared/agent-hook-listener/request-body'
 import { resolveHookSource } from '../../../shared/agent-hook-listener/source-routing'
 import { HOOK_REQUEST_SLOWLORIS_MS } from '../../../shared/agent-hook-listener/listener-limits'
+import { isMatchingAgentHookToken } from '../../../shared/agent-hook-listener/transport/agent-hook-token-check'
 import { isHookRequestTruncatedError } from '../../../shared/agent-hook-listener/transport/agent-hook-transport-interference'
 import { clearAllListenerCaches } from '../../../shared/agent-hook-listener/listener-state'
 import { trackEmptyPaneKeyHook } from './server-transport-rules'
@@ -29,7 +23,7 @@ import { CLAUDE_AGENT_VIEW_PATH } from '../../../shared/agent-hook-listener/prov
 import type { HookServerStartOptions, NormalizedLocalHook } from './server-types'
 
 export abstract class AgentHookServerLifecycle extends AgentHookServerClaudeStatusLineModel {
-  private readonly startup = new AgentHookStartup()
+  private readonly startup = new hookStartup.AgentHookStartup()
 
   start(options?: HookServerStartOptions): Promise<void> {
     return this.startup.start((isCurrent) => this.startListener(options, isCurrent))
@@ -57,6 +51,7 @@ export abstract class AgentHookServerLifecycle extends AgentHookServerClaudeStat
     this.token = randomUUID()
     this.endpointFileWritten = false
     this.closeStatusSnapshotWriter()
+    this.heldIngress = options?.holdIngress ? () => openIngress() : null
     if (this.statusHooksEnabled) {
       await this.initializeStatusHookOwner()
     }
@@ -72,7 +67,7 @@ export abstract class AgentHookServerLifecycle extends AgentHookServerClaudeStat
         res.end()
         return
       }
-      if (req.headers['x-orca-agent-hook-token'] !== this.token) {
+      if (!isMatchingAgentHookToken(req.headers['x-orca-agent-hook-token'], this.token)) {
         res.writeHead(403)
         res.end()
         return
@@ -127,24 +122,23 @@ export abstract class AgentHookServerLifecycle extends AgentHookServerClaudeStat
           res.end()
           return
         }
-        if (pathname === CLAUDE_STATUSLINE_PATHNAME) {
-          const form = readClaudeStatusLineForm(body)
-          if (form) {
-            const statusLineEvent = readClaudeStatusLineRateLimits(form)
+        if (
+          pathname === claudeStatusLine.CLAUDE_STATUSLINE_PATHNAME ||
+          pathname === ANTIGRAVITY_STATUSLINE_PATHNAME
+        ) {
+          if (pathname === ANTIGRAVITY_STATUSLINE_PATHNAME) {
+            ingestAntigravityStatusLineForm(body)
+          } else {
+            const form = claudeStatusLine.readClaudeStatusLineForm(body)
+            const statusLineEvent = form && claudeStatusLine.readClaudeStatusLineRateLimits(form)
             if (statusLineEvent) {
               this.onClaudeStatusLine?.(statusLineEvent)
             }
-            const modelReport = readClaudeStatusLineModel(form)
+            const modelReport = form && readClaudeStatusLineModel(form)
             if (modelReport) {
               this.applyClaudeStatusLineModel(modelReport)
             }
           }
-          res.writeHead(204)
-          res.end()
-          return
-        }
-        if (pathname === ANTIGRAVITY_STATUSLINE_PATHNAME) {
-          ingestAntigravityStatusLineForm(body)
           res.writeHead(204)
           res.end()
           return
@@ -206,37 +200,50 @@ export abstract class AgentHookServerLifecycle extends AgentHookServerClaudeStat
         res.end()
       }
     }
-    // Node ignores handler promises; handleRequest catches request errors internally.
-    this.server = createServer((req, res) => {
-      void handleRequest(req, res)
-    })
-    const server = this.server
-    try {
-      await listenForAgentHooks(
-        server,
-        0,
-        isCurrent,
-        () => {
-          const address = server.address()
-          if (address && typeof address === 'object') {
-            this.port = address.port
-          }
-          this.activateClaudeHelperObservations()
-          this.maybeWriteEndpointFile()
-          this.scheduleReplayTranscriptPolls()
-        },
-        (error) => console.error('[agent-hooks] server error', error)
-      )
-    } catch (error) {
-      this.rollbackTransportStart()
-      throw error
+    // Held, there is no server object yet, and the owner was loaded without draining the offline hook spool.
+    const openIngress = async (): Promise<void> => {
+      await (options?.holdIngress && this.statusHooksEnabled && this.initializeStatusHookOwner())
+      if (!isCurrent()) {
+        return
+      }
+      // Node ignores handler promises; handleRequest catches request errors internally.
+      const server = (this.server = createServer((req, res) => void handleRequest(req, res)))
+      try {
+        await hookStartup.listenForAgentHooks(
+          server,
+          0,
+          isCurrent,
+          () => {
+            const address = server.address()
+            if (address && typeof address === 'object') {
+              this.port = address.port
+            }
+            this.activateClaudeHelperObservations()
+            this.maybeWriteEndpointFile()
+            this.scheduleReplayTranscriptPolls()
+          },
+          (error) => console.error('[agent-hooks] server error', error)
+        )
+      } catch (error) {
+        this.rollbackTransportStart()
+        throw error
+      }
+      if (isCurrent() && this.statusHooksEnabled) {
+        this.startOpenCodeBinderLoop()
+      }
     }
-    if (isCurrent() && this.statusHooksEnabled) {
-      this.startOpenCodeBinderLoop()
-    }
+    await (this.heldIngress ? undefined : openIngress())
+  }
+
+  /** Opens the listener, endpoint file and replay polls a `holdIngress` start left closed. Only once that `start` has resolved. */
+  async openHeldIngress(): Promise<void> {
+    const open = this.heldIngress
+    this.heldIngress = null
+    await open?.()
   }
 
   private rollbackTransportStart(): void {
+    this.heldIngress = null
     this.replayTranscriptPolls.clear()
     this.server?.close()
     this.server = null
@@ -247,10 +254,8 @@ export abstract class AgentHookServerLifecycle extends AgentHookServerClaudeStat
 
   /** Quit retains status until chat teardown reads resumable child and background work. */
   stop(options?: { keepStatus?: boolean }): void {
-    this.claudeContinuations.requests.clear()
     this.startup.stop()
-    this.claudeAgentViews.close()
-    this.claudePermissionHooks.drain()
+    this.stopStatusHookLifecycle()
     // Terminal status may still have a pending write while hook ingress is disabled.
     if (this.statusHooksEnabled || this.statusPersistTimer) {
       this.flushStatusPersistSync()

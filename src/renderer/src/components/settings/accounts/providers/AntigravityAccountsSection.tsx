@@ -4,11 +4,14 @@ import { useTranslate } from '@/i18n/use-translate'
 import { AgentIcon } from '@/components/agent/icons/AgentIcon'
 import {
   callAntigravityAccounts,
+  reorderAntigravityAccounts,
   selectAntigravityAccount
 } from '@/runtime/provider-accounts/sign-in/runtime-antigravity-accounts-client'
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
 import { useDetectedAgents } from '@/lib/agent-session/launch/inventory/useDetectedAgents'
 import { useAppStore } from '@/store/index'
+import { useRuntimeEnvironmentCapability } from '@/runtime/rpc/compatibility/use-runtime-environment-capability'
+import { ANTIGRAVITY_ACCOUNT_ORDER_RUNTIME_CAPABILITY } from '../../../../../../shared/remote-runtime/protocol/account-runtime-capabilities'
 import {
   handleRunningAntigravityTerminalsAfterSelect,
   readAntigravityRunningSessionsPolicy
@@ -16,14 +19,8 @@ import {
 import { antigravityAccountSwitchCopy } from '@/lib/provider-accounts/account-switch-copy'
 import { RunningSessionSwitchSetting } from '../running-session-switch-setting'
 import type { RuntimeClientTarget } from '../../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
-import type {
-  AntigravityAccountState,
-  AntigravityAccountTarget
-} from '../../../../../../shared/agent-accounts/antigravity/antigravity-account-types'
-import type {
-  ProviderRateLimits,
-  RateLimitState
-} from '../../../../../../shared/agent-usage/rate-limits/rate-limit-types'
+import type * as AgyAccounts from '../../../../../../shared/agent-accounts/antigravity/antigravity-account-types'
+import type * as RateLimits from '../../../../../../shared/agent-usage/rate-limits/rate-limit-types'
 import { localAccountRuntimeTargetKey } from '../../../../../../shared/agent-accounts/local-account-runtime'
 import { Button } from '../../../ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '../../../ui/tooltip'
@@ -51,7 +48,10 @@ import type { UsageHostSettingsModel } from '../usage/use-usage-host-settings'
 import type { FeatureInteractionId } from '../../../../../../shared/feature-education/interactions/feature-interaction-catalog'
 import { AntigravityAgyCliRow } from './AntigravityAgyCliRow'
 
-function usageMatchesTarget(provenance: string, target: AntigravityAccountTarget): boolean {
+function usageMatchesTarget(
+  provenance: string,
+  target: AgyAccounts.AntigravityAccountTarget
+): boolean {
   if (target.runtime === 'host' || target.wslDistro) {
     return (
       provenance ===
@@ -72,6 +72,8 @@ function staleUsageRead(message: string): never {
 
 export function AntigravityAccountsSection({
   owner,
+  accountSwitchingEnabled,
+  reorderEnabled,
   target,
   label,
   ownerPlatform,
@@ -79,7 +81,9 @@ export function AntigravityAccountsSection({
   recordFeatureInteraction
 }: {
   owner: RuntimeClientTarget
-  target: AntigravityAccountTarget
+  accountSwitchingEnabled: boolean
+  reorderEnabled: boolean
+  target: AgyAccounts.AntigravityAccountTarget
   label: string
   ownerPlatform?: string | null
   usageSettings?: UsageHostSettingsModel
@@ -90,8 +94,8 @@ export function AntigravityAccountsSection({
     (s) => s.settings?.antigravityAccountSwitchRunningSessions
   )
   const updateSettings = useAppStore((s) => s.updateSettings)
-  const [state, setState] = useState<AntigravityAccountState | null>(null)
-  const [usage, setUsage] = useState<ProviderRateLimits | null>(null)
+  const [state, setState] = useState<AgyAccounts.AntigravityAccountState | null>(null)
+  const [usage, setUsage] = useState<RateLimits.ProviderRateLimits | null>(null)
   const [error, setError] = useState<AntigravityAccountError | null>(null)
   const mounted = useRef(true)
   // Reads can answer out of order (the mount read and a login-change re-read); the newest wins.
@@ -102,6 +106,10 @@ export function AntigravityAccountsSection({
   const ownerKind = owner.kind
   const usageEnabled = ownerKind === 'local' ? true : state?.usageEnabled !== false
   const environmentId = owner.kind === 'environment' ? owner.environmentId : null
+  const remoteCanReorder = useRuntimeEnvironmentCapability(
+    reorderEnabled && state && state.accounts.length > 1 ? environmentId : null,
+    ANTIGRAVITY_ACCOUNT_ORDER_RUNTIME_CAPABILITY
+  )
   const windowsHost = ownerPlatform === 'win32' && target.runtime === 'host'
   const runtime = target.runtime
   const wslDistro = target.wslDistro ?? null
@@ -163,19 +171,20 @@ export function AntigravityAccountsSection({
       cancelled = true
       mounted.current = false
     }
-  }, [ownerKind, environmentId, runtime, wslDistro])
+  }, [ownerKind, environmentId, runtime, wslDistro, accountSwitchingEnabled])
 
   /** `keepShown`: a background re-read, which leaves a Usage reading or error on screen. */
   async function perform(
-    action: AntigravityAccountAction,
-    accountId: string | undefined,
+    action: AntigravityAccountAction | 'Reorder',
+    argument: string | readonly string[] | undefined,
     keepShown: boolean
   ) {
+    const accountId = typeof argument === 'string' ? argument : undefined
     if (!keepShown) {
       setError(null)
       setUsage(null)
     }
-    const apply = (read: number, next: AntigravityAccountState | null) => {
+    const apply = (read: number, next: AgyAccounts.AntigravityAccountState | null) => {
       if (mounted.current && read > reads.current.applied) {
         reads.current.applied = read
         setState(next)
@@ -188,7 +197,7 @@ export function AntigravityAccountsSection({
           return
         }
         const before = await callAntigravityAccounts(owner, target, 'List')
-        const snapshot = await callRuntimeRpc<{ rateLimits: RateLimitState }>(
+        const snapshot = await callRuntimeRpc<{ rateLimits: RateLimits.RateLimitState }>(
           owner,
           'accounts.list',
           { refreshUsage: true }
@@ -242,7 +251,14 @@ export function AntigravityAccountsSection({
         }
         return
       }
-      const next = await callAntigravityAccounts(owner, target, action, accountId)
+      const next =
+        action === 'Reorder'
+          ? await reorderAntigravityAccounts(
+              owner,
+              target,
+              typeof argument === 'object' ? argument : []
+            )
+          : await callAntigravityAccounts(owner, target, action, accountId)
       apply(read, next)
       if (action === 'List' && next && loadError.current && mounted.current) {
         const answered = loadError.current
@@ -253,7 +269,12 @@ export function AntigravityAccountsSection({
       if (action === 'Select') {
         announceAntigravityAccountSwitchFailure(cause)
       }
-      if (action === 'Select' || action === 'Remove' || action === 'AddCurrent') {
+      if (
+        action === 'Select' ||
+        action === 'Remove' ||
+        action === 'AddCurrent' ||
+        action === 'Reorder'
+      ) {
         const reread = ++reads.current.issued
         try {
           apply(reread, await callAntigravityAccounts(owner, target, 'List'))
@@ -361,6 +382,11 @@ export function AntigravityAccountsSection({
           busy={busy}
           windowsHost={windowsHost}
           run={(action, accountId) => void run(action, accountId)}
+          reorder={
+            reorderEnabled && (ownerKind === 'local' || remoteCanReorder)
+              ? (ids) => void run('Reorder', ids)
+              : undefined
+          }
           {...(signInControls ? { signIn: signInControls } : {})}
         />
         {usageSettings ? (

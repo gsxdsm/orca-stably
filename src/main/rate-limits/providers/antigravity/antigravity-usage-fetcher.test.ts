@@ -281,6 +281,40 @@ describe('fetchAntigravityRateLimits', () => {
     expect(afterReset.weekly).toBeNull()
   })
 
+  it('emits antigravityQuota evidence from RetrieveUserQuotaSummary only when account switching is enabled', async () => {
+    const resetTime = '2026-04-21T00:00:00Z'
+    const baseOptions = {
+      now: () => NOW,
+      listListeners: async () => [
+        { host: '127.0.0.1', port: 4002, processName: 'agy', commandLine: 'agy acp' }
+      ],
+      postQuotaSummary: async () => ({
+        response: {
+          groups: [
+            {
+              displayName: 'Gemini Models',
+              buckets: [{ bucketId: 'gemini-weekly', remainingFraction: 0.25, resetTime }]
+            }
+          ]
+        }
+      }),
+      postUserStatus: async () => null
+    }
+
+    const withoutSwitching = await fetchAntigravityRateLimits(baseOptions)
+    expect(withoutSwitching.usageMetadata?.antigravityQuota).toBeUndefined()
+
+    const withSwitching = await fetchAntigravityRateLimits({
+      ...baseOptions,
+      accountSwitchingEnabled: () => true
+    })
+    expect(withSwitching.usageMetadata?.antigravityQuota).toEqual({
+      pool: 'gemini-weekly',
+      remainingFraction: 0.25,
+      resetsAt: Date.parse(resetTime)
+    })
+  })
+
   it('matches agy acp on every platform and skips interactive agy TUI ports', () => {
     expect(
       selectAgyStatusPorts([

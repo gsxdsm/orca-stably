@@ -24,9 +24,14 @@ import { ANTIGRAVITY_USAGE_HOST_TARGET } from '../rate-limits/providers/antigrav
 let service: AntigravityAccountService | null = null
 const wslServices = new Map<string, AntigravityAccountService>()
 let credentialChangeListener: () => void = () => {}
+let accountSwitchingEnabled = () => false
 
 export function setAntigravityNativeCredentialChangeListener(listener: () => void): void {
   credentialChangeListener = listener
+}
+
+export function setAntigravityAccountSwitchingEnabled(read: () => boolean): void {
+  accountSwitchingEnabled = read
 }
 
 // The first read is a baseline: what agy held before Orca looked is unknown.
@@ -79,6 +84,7 @@ function createService(
     undefined,
     undefined,
     launchRestore,
+    () => accountSwitchingEnabled(),
     target
   )
 }
@@ -141,10 +147,7 @@ export async function getAntigravityAccountService(
     createAntigravityHostCredentialBackend(getAppEnvironment().getPath('home')),
     getAntigravityAccountVaultPath(),
     ANTIGRAVITY_USAGE_HOST_TARGET,
-    // Windows launches aren't gated (native-account-launch.ts), so nothing restores there.
-    process.platform === 'win32'
-      ? {}
-      : { launchRestore: { signInHoldsLogin: antigravitySignInHoldsNativeLogin } }
+    { launchRestore: { signInHoldsLogin: antigravitySignInHoldsNativeLogin } }
   )
   return service
 }

@@ -1,15 +1,24 @@
 import type { SettingsSearchEntry } from '../search/settings-search'
 import { translate } from '@/i18n/i18n'
-import { translateSearchKeyword } from '../search/settings-search-keywords'
+import {
+  translateSearchKeyword,
+  translateSearchKeyword as kw
+} from '../search/settings-search-keywords'
 import { createLocalizedCatalog } from '@/i18n/localized-catalog'
 import { getAccountsClaudeSearchEntries } from './accounts-claude-search'
+import {
+  ACCOUNTS_COPILOT_SECTION_ID,
+  getAccountsCopilotSearchEntries
+} from './accounts-copilot-search'
 
 export const ACCOUNTS_SECTION_IDS = {
   codex: 'accounts-codex',
   minimax: 'accounts-minimax',
   grok: 'accounts-grok',
   antigravity: 'accounts-antigravity',
-  cursor: 'accounts-cursor'
+  cursor: 'accounts-cursor',
+  copilot: ACCOUNTS_COPILOT_SECTION_ID,
+  deepseek: 'accounts-deepseek'
 } as const
 
 export const getAccountsLocationSearchEntries = createLocalizedCatalog(() => [
@@ -253,18 +262,27 @@ export const getAccountsZcodePlanSearchEntries = createLocalizedCatalog(() => [
         'auto.components.settings.accounts.search.zcodePlan.kw.zhipu',
         'zhipu'
       ),
-      ...translateSearchKeyword(
-        'auto.components.settings.accounts.search.zcodePlan.kw.bigmodel',
-        'bigmodel'
-      ),
-      ...translateSearchKeyword(
-        'auto.components.settings.accounts.search.zcodePlan.kw.codingPlan',
-        'coding plan'
-      ),
-      ...translateSearchKeyword(
-        'auto.components.settings.accounts.search.zcodePlan.kw.rateLimit',
-        'rate limit'
-      )
+      ...kw('auto.components.settings.accounts.search.zcodePlan.kw.bigmodel', 'bigmodel'),
+      ...kw('auto.components.settings.accounts.search.zcodePlan.kw.codingPlan', 'coding plan'),
+      ...kw('auto.components.settings.accounts.search.zcodePlan.kw.rateLimit', 'rate limit')
+    ]
+  }
+])
+
+export const getAccountsDeepSeekSearchEntries = createLocalizedCatalog(() => [
+  {
+    targetSectionId: ACCOUNTS_SECTION_IDS.deepseek,
+    title: translate('auto.components.settings.accounts.search.deepseek.title', 'DeepSeek API'),
+    description: translate(
+      'auto.components.settings.accounts.search.deepseek.description',
+      'Track your DeepSeek API prepaid balance in the status bar and on mobile.'
+    ),
+    keywords: [
+      ...kw('auto.components.settings.accounts.search.deepseek.kw.deepseek', 'deepseek'),
+      ...kw('auto.components.settings.accounts.search.deepseek.kw.dsh', 'dsh'),
+      ...kw('auto.components.settings.accounts.search.deepseek.kw.balance', 'balance'),
+      ...kw('auto.components.settings.accounts.search.3a9b6d2c4e', 'api key'),
+      ...kw('auto.components.settings.accounts.search.86edc96bc9', 'status bar')
     ]
   }
 ])
@@ -278,5 +296,7 @@ export const getAccountsPaneSearchEntries = createLocalizedCatalog((): SettingsS
   ...getAccountsGrokSearchEntries(),
   ...getAccountsAntigravitySearchEntries(),
   ...getAccountsCursorSearchEntries(),
-  ...getAccountsZcodePlanSearchEntries()
+  ...getAccountsCopilotSearchEntries(),
+  ...getAccountsZcodePlanSearchEntries(),
+  ...getAccountsDeepSeekSearchEntries()
 ])

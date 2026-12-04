@@ -1,4 +1,5 @@
 import type {
+  AntigravityQuotaReading as AntigravityIncludedQuota,
   RateLimitBucket,
   RateLimitWindow
 } from '../../../../shared/agent-usage/rate-limits/rate-limit-types'
@@ -17,6 +18,7 @@ export type AntigravityQuotaReading = {
   noUsageYet?: boolean
   email?: string | null
   planType?: string | null
+  quota?: AntigravityIncludedQuota
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -68,6 +70,7 @@ export function parseAntigravityQuotaSummary(payload: unknown): AntigravityQuota
     return null
   }
   const entries: { id: string; order: number; bucket: RateLimitBucket }[] = []
+  let includedQuota: AntigravityIncludedQuota | undefined
   for (const group of container.groups) {
     if (!isRecord(group) || !Array.isArray(group.buckets)) {
       continue
@@ -96,6 +99,16 @@ export function parseAntigravityQuotaSummary(payload: unknown): AntigravityQuota
       if (typeof fraction !== 'number' || !Number.isFinite(fraction)) {
         continue
       }
+      const resetsAt = parseResetsAt(resetTime)
+      if (
+        !includedQuota &&
+        id === 'gemini-weekly' &&
+        fraction >= 0 &&
+        fraction <= 1 &&
+        resetsAt !== null
+      ) {
+        includedQuota = { pool: 'gemini-weekly', remainingFraction: fraction, resetsAt }
+      }
       const explicitWindow = typeof raw.window === 'string' ? raw.window : undefined
       const described = describeAntigravityBucketId(id, explicitWindow)
       const name =
@@ -111,7 +124,7 @@ export function parseAntigravityQuotaSummary(payload: unknown): AntigravityQuota
           name,
           windowMinutes: described.windowMinutes,
           usedPercent: Math.min(100, Math.max(0, Math.round((1 - fraction) * 100))),
-          resetsAt: parseResetsAt(resetTime),
+          resetsAt,
           resetDescription: null
         }
       })
@@ -121,7 +134,8 @@ export function parseAntigravityQuotaSummary(payload: unknown): AntigravityQuota
     return { session: null, weekly: null, buckets: [], noUsageYet: true }
   }
   entries.sort((a, b) => a.order - b.order || a.id.localeCompare(b.id))
-  return summarizeAntigravityBuckets(entries.map((entry) => entry.bucket))
+  const summarized = summarizeAntigravityBuckets(entries.map((entry) => entry.bucket))
+  return includedQuota ? { ...summarized, quota: includedQuota } : summarized
 }
 
 /** Fallback for older agy builds: reads GetUserStatus' per-model 5-hour quota. */
