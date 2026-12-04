@@ -1,10 +1,13 @@
+/* eslint-disable max-lines -- Why: the fork's additions sit beside upstream's in this owner after the upstream merge. */
 import type { BotTidyUpNote } from '../bots/bot-tidy-up'
+import type { LookAroundOffNote, TidyUpOffNote } from '../bots/bot-look-around-off-note'
 import type { TookOverNotice } from './took-over-notice'
 import type {
   NativeChatBotCardFields,
   NativeChatBotMessageCardFields
 } from './bot-cards/native-chat-bot-card-fields'
 import type { AgentSessionForkedFromMark } from '../agent-session/conversation-naming/agent-session-fork-name'
+import type { AgentSessionHarnessSwitchRow } from '../agent-session/lifecycle/provider-switch/agent-session-provider-switch'
 import type { AgentSessionProviderContextBoundary } from '../agent-session/conversation-context/agent-session-provider-context'
 // IPC-serializable conversation contract: plain JSON only, no classes/Maps/Dates. Sources prefer transcripts, then hooks,
 // then degraded scrollback; docs/plans/2026-06-17-001-feat-native-chat-view-plan.md (KTD2).
@@ -32,11 +35,12 @@ import type {
   AutomationRunNotStartedRow
 } from '../agent-journal-orca-card-items'
 import type { AutomationRunMessage } from '../automations/automation-run-message'
+import type { BotItemOwner } from '../bots/bot-item-owner'
 import type { WaitEnding } from '../automation-once'
 import type { BotAutomationFacts } from '../bots/bot-automation-rows'
 import type { AgentMessageSource } from '../agent-session/journal/agent-session-message-source'
 import type { ConnectorMessageAsker } from '../connector-message-asker'
-import type { OtherPersonTypist } from '../agent-session/journal/agent-journal-typed-by'
+import type { PersonTypist } from '../agent-session/journal/agent-journal-typed-by'
 import type { BotItemNoteItem, BotItemNoteView } from '../bots/bot-item-note'
 import type { BotContextNote } from '../bots/bot-context-note'
 import type { AutomationResultNote } from '../bots/bot-automation-result-note'
@@ -78,6 +82,8 @@ export type NativeChatTextBlock = {
   orcaStop?: AgentSessionOrcaStop & { turnItemId?: string }
   /** On the "Forked from" divider: the source chat it links to. */
   forkedFrom?: AgentSessionForkedFromMark
+  /** On a harness-switched divider: which harnesses the chat switched between. */
+  harnessSwitch?: AgentSessionHarnessSwitchRow
   /** On a usage-limit line: the turn the limit ended, which its Continue picks up. */
   usageLimitTurnItemId?: string
   /** On an automation's result note: the run and its result. */
@@ -88,6 +94,10 @@ export type NativeChatTextBlock = {
   botContext?: BotContextNote
   /** A tidy-up changed the bot's memory: the line offers its summary. */
   tidyUp?: BotTidyUpNote
+  /** Failed looks turned Look around off: the line says how many. */
+  lookAroundOff?: LookAroundOffNote
+  /** Failed tidy-ups turned Tidy-up off: the line says how many and the last error. */
+  tidyUpOff?: TidyUpOffNote
 } & NativeChatBotCardFields
 
 /** Tool arguments remain unknown because provider shapes differ; renderers preview the serialized payload. */
@@ -169,6 +179,9 @@ export type NativeChatSubagentEntry = {
   settledAt?: number
   /** One capped sheet line from the parent. Absent until a prompt or result exists. */
   activity?: string
+  /** Time its earlier runs worked (a follow-up wakes a finished child): its duration then covers
+   *  every run, as its tokens do. */
+  earlierRunsMs?: number
   /** The child's role (Claude's `subagent_type`), when it has one. */
   agentType?: string
   model?: string
@@ -245,6 +258,8 @@ export type NativeChatBlock =
 export type NativeChatMessage = AgentJournalProducerLinkage & {
   /** Client projection: this answer preceded a goal check grouped into its goal row. */
   goalCheckAnswer?: true
+  /** The journal revision a structured row was saved at: a save bumps it, live text keeps it. */
+  journalRevision?: number
   /** Stable dedup/list identity across re-reads and appends. */
   id: string
   role: NativeChatRole
@@ -282,8 +297,11 @@ export type NativeChatMessage = AgentJournalProducerLinkage & {
   from?: AgentMessageSource
   /** On a user-role message Orca delivered from a connector: who asked and where, for its tag. */
   asker?: ConnectorMessageAsker
-  /** On a person's message typed by someone other than the host's owner, on their paired computer. */
-  typedByOther?: OtherPersonTypist
+  /** On a person's message typed on a paired computer under a named account; drawn only when that is
+   *  not the viewer (`typistOtherThanViewer`). */
+  typist?: PersonTypist
+  /** Owning bot preserved when an item-mail card was edited before sending. */
+  itemOwner?: BotItemOwner
   /** What the chat draws in place of its text, which stays the readable form copy and titles use:
    *  a Slack message's markup as Slack shows it (see `slackMarkupShownText`). Display only. */
   drawnMarkdown?: string

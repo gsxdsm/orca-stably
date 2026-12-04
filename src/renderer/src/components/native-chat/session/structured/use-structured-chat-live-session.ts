@@ -18,6 +18,8 @@ type StructuredChatController = Pick<
   | 'trimHistory'
   | 'readCurrent'
   | 'taskList'
+  | 'contextClear'
+  | 'historyWindow'
 >
 
 /** Keep the shared transcript loading until structured history is known. */
@@ -59,7 +61,11 @@ export function useStructuredChatLiveSession(
             ? 'error'
             : 'ready',
       readCurrent: controller.readCurrent,
-      taskList: controller.taskList
+      taskList: controller.taskList,
+      conversationKey: controller.contextClear.conversationKey,
+      ...(controller.historyWindow.shown
+        ? { returnToLive: controller.historyWindow.returnToLive }
+        : {})
     }),
     [controller, historyPhase, agent, sessionId, hostReachable]
   )

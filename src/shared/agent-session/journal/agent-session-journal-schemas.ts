@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- Why: the fork's additions sit beside upstream's in this owner after the upstream merge. */
 // Validate replayed JSON deeply before unguarded reducers/renderers read it; malformed rows fail load without deletion.
 // Extend with keys, open-union tags or a new row v; never tighten existing types/bounds/closed sets.
 // Unknown keys and string vocabularies survive; unknown bodies/blocks/goals/subjects remain undrawn and writable.
@@ -13,6 +14,7 @@ import { AgentJournalThreadGoalStateSchema } from './agent-session-journal-threa
 import { AgentSessionFailureFactSchema } from '../failures/agent-session-failure-fact-schema'
 import { knownTags, openDiscriminatedUnion } from './agent-session-journal-open-union'
 import { SubagentEntry } from './agent-session-journal-subagent-schema'
+import { AgentJournalHarnessSwitchSchema } from './agent-session-harness-switch-schema'
 import { AgentJournalApprovalSubjectSchema } from './agent-session-journal-approval-subject-schema'
 import type {
   AgentJournalItemBody,
@@ -261,11 +263,13 @@ const KnownItemBody = z.discriminatedUnion('kind', [
         sourceForked: z.literal(true).optional(),
         sourceMissing: z.literal(true).optional()
       })
-      .optional()
+      .optional(),
+    harnessSwitch: AgentJournalHarnessSwitchSchema.optional()
   }),
   z.object({
     kind: z.literal('turn'),
     ...TurnLifecycleFields,
+    steered: z.literal(true).optional(),
     contextUsage: AgentSessionContextUsageSchema.optional(),
     providerTurnId: z.string().min(1).optional()
   }),

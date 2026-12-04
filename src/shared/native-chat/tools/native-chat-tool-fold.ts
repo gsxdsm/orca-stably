@@ -1,3 +1,4 @@
+import { isAgentSessionReplyBoundary } from '../../agent-session/journal/agent-session-reply-boundary'
 import {
   isBackgroundTaskBlock,
   isSubagentBlock,
@@ -64,10 +65,11 @@ function isBackgroundTaskMessage(message: NativeChatMessage): boolean {
   return message.blocks.some(isBackgroundTaskBlock)
 }
 
-/** Invisible stored events cannot split runs; plan updates do because desktop renders their task list in place. */
+/** Invisible stored events cannot split runs; plan updates do because desktop renders their task list in place, and a reply boundary does so a wakeup's calls stay out of the earlier reply. */
 export function isUndrawnProviderFrameMessage(message: NativeChatMessage): boolean {
   return (
     isWordlessProviderFrameMessage(message) &&
+    !isAgentSessionReplyBoundary(message) &&
     !message.blocks.some(
       (block) =>
         block.type === 'text' &&

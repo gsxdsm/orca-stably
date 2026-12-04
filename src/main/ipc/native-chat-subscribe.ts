@@ -196,6 +196,15 @@ export async function handleSubscribe(
       } satisfies NativeChatAppendedPayload)
       publishTasks()
     },
+    onUpdate: (messages) => {
+      if (!canPublish()) {
+        return
+      }
+      sender.send('nativeChat:appended', {
+        subscriptionId,
+        frame: { type: 'updated', messages }
+      } satisfies NativeChatAppendedPayload)
+    },
     onAppend: (messages, lifecycle) => {
       if (!canPublish()) {
         return
