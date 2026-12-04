@@ -86,7 +86,11 @@ export class DesktopPushService {
       promptCategory: prompt.gate,
       promptFor: prompt.promptFor,
       replyFor: (event) => notificationReplyTarget(this.runtime, event),
-      replyCategory: new PushReplyCategoryGate(() => client.readReplyCategory()),
+      replyCategory: new PushReplyCategoryGate(() =>
+        typeof client.readReplyCategory === 'function'
+          ? client.readReplyCategory()
+          : Promise.resolve(false)
+      ),
       coverage: options.coverage
     })
     this.badgeSync = new PushBadgeSync({ client, registry, runtime: options.runtime })
