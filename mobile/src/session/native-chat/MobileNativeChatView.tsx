@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- Why: the fork's additions sit beside upstream's in this owner after the upstream merge. */
 import { MobileBotFirstScreen, useMobileBotFirstScreen } from './MobileBotFirstScreen'
 import { MobileBotCardSendContext } from './transcript/bot-cards/mobile-bot-card-host'
 import { mobileNativeChatOtherBotCard } from './transcript/bot-cards/mobile-native-chat-bot-cards'
@@ -32,6 +33,7 @@ import { useMobileNativeChatTailFollow } from './transcript/viewport/use-mobile-
 import { useMobileNativeChatTurnDisclosure } from './transcript/turn-state/use-mobile-native-chat-turn-disclosure'
 import { mobileNativeChatComposerPlaceholder } from './composer/field/use-mobile-native-chat-input-lease'
 import { MobileNativeChatLiveLine } from './transcript/messages/MobileNativeChatLiveLine'
+import { tuiAgentDisplayName } from '../../../../src/shared/agent-launch/catalog/tui-agent-display-names'
 import { MobileNativeChatAwaitingInputRow } from './transcript/messages/MobileNativeChatAwaitingInputRow'
 import { MobileNativeChatDraftComposer } from './composer/MobileNativeChatDraftComposer'
 import { MobileNativeChatPromptCard } from './input/prompts/MobileNativeChatPromptCard'
@@ -212,9 +214,9 @@ export function MobileNativeChatView({
         cardId: '',
         timestamp: null,
         fallback: '',
-        fontScale: 1
+        fontScale
       }),
-    []
+    [fontScale]
   )
   const loadEarlier = useCallback(() => onLoadEarlier?.(), [onLoadEarlier])
   // After failure require a tap; automatic near-top retries could spin forever.
@@ -288,6 +290,7 @@ export function MobileNativeChatView({
     ) : turns.liveLine ? (
       <MobileNativeChatLiveLine
         line={turns.liveLine}
+        waitingOn={agent ? (tuiAgentDisplayName(agent) ?? agent) : null}
         onToggleReasoning={turns.onToggleReasoning}
         fontScale={fontScale}
       />
@@ -332,7 +335,10 @@ export function MobileNativeChatView({
         {...{ onAnswerInTerminal, notice }}
         collapsedPrompt={collapsed}
       />
-      <DuoRailComposerTop keyboardInset={keyboardInset} hidden={promptOwnsInput}>
+      <DuoRailComposerTop
+        keyboardInset={keyboardInset}
+        hidden={promptOwnsInput || offlineQueue.composerHidden}
+      >
         <MobileNativeChatDraftComposer
           {...composerFit}
           draftScopeKey={composerScopeKey}

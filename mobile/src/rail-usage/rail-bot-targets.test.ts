@@ -63,7 +63,8 @@ describe('homeRailBotsSource', () => {
               sortBy: 'smart',
               hidePausedBots: false,
               hideSleepingBots: false,
-              hideSleepingWorkers: false
+              hideSleepingWorkers: false,
+              hideSharedBots: false
             },
             takesCreate: true,
             takesTemplates: true,
@@ -86,7 +87,8 @@ describe('homeRailBotsSource', () => {
               sortBy: 'smart',
               hidePausedBots: false,
               hideSleepingBots: false,
-              hideSleepingWorkers: false
+              hideSleepingWorkers: false,
+              hideSharedBots: false
             },
             takesCreate: true,
             takesTemplates: true,
@@ -109,7 +111,8 @@ describe('homeRailBotsSource', () => {
               sortBy: 'smart',
               hidePausedBots: false,
               hideSleepingBots: false,
-              hideSleepingWorkers: false
+              hideSleepingWorkers: false,
+              hideSharedBots: false
             },
             takesCreate: false,
             takesTemplates: false,
