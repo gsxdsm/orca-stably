@@ -32,3 +32,5 @@ inline src/main/runtime/session-tabs/chat/structured-session-create-support.ts
 inline src/renderer/src/components/native-chat/composer/NativeChatComposerPane.tsx
 inline src/shared/agent-session/agent-session-wire.ts
 inline src/shared/agent-session/journal/agent-session-journal-types.ts
+inline src/shared/agent-session/view/live-read/structured-agent-session-reducer.ts
+inline src/shared/native-chat/native-chat-types.ts
