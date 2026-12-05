@@ -186,7 +186,7 @@ async function closeBotItem(
     options
   )
   const result = await writeResult(context, outcome, writer)
-  if (to === 'done' && result.item.status === 'done') {
+  if (to === 'done' && result?.item?.status === 'done') {
     scheduleLinkedBeadsAutoClose(context, item.uid, result.item.number, note)
   }
   return result

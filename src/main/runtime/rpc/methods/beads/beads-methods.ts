@@ -62,7 +62,7 @@ async function resolveBeadsRepoPath(
     }
     try {
       const repo = await context.runtime.showRepo(params.repoId)
-      return assertDirectoryExists(repo.path)
+      return await assertDirectoryExists(repo.path)
     } catch {
       throw new InvalidArgumentError(`Unknown repository: ${params.repoId}`)
     }

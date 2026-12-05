@@ -9,7 +9,7 @@ import {
   TextInput,
   View
 } from 'react-native'
-import { formatBeadPriorityCode } from '../../../src/shared/beads/beads-display'
+import { formatBeadPriorityCode, isBeadStatus } from '../../../src/shared/beads/beads-display'
 import {
   BEAD_PRIORITIES,
   BEAD_STATUSES,
@@ -78,9 +78,7 @@ function EditModalBody({
   const [title, setTitle] = useState(bead.title)
   const [description, setDescription] = useState(bead.description)
   const [notes, setNotes] = useState(bead.notes)
-  const [status, setStatus] = useState<BeadStatus>(
-    BEAD_STATUSES.includes(bead.status as BeadStatus) ? (bead.status as BeadStatus) : 'open'
-  )
+  const [status, setStatus] = useState<BeadStatus>(isBeadStatus(bead.status) ? bead.status : 'open')
   const [priority, setPriority] = useState<BeadPriority>(bead.priority)
   const [issueType, setIssueType] = useState<string>(bead.issueType || 'task')
   const [assignee, setAssignee] = useState(bead.assignee ?? '')

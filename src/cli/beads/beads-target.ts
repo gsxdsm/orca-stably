@@ -7,6 +7,11 @@ import {
   type BeadStatus,
   type BeadsRepoEntry
 } from '../../shared/beads/beads-types'
+import {
+  isBeadDependencyType,
+  isBeadStatus,
+  toBeadPriority
+} from '../../shared/beads/beads-display'
 import { getOptionalStringFlag } from '../arguments/flags'
 import type { RuntimeClient } from '../runtime/client'
 import { RuntimeClientError } from '../runtime/connection/types'
@@ -121,12 +126,11 @@ export function parseBeadPriorityFlag(
   if (raw === undefined) {
     return undefined
   }
-  const normalized = raw.toUpperCase().startsWith('P') ? raw.slice(1) : raw
-  const parsed = Number(normalized)
-  if (!Number.isInteger(parsed) || parsed < 0 || parsed > 4) {
+  const priority = toBeadPriority(raw)
+  if (priority === null) {
     throw new RuntimeClientError('invalid_argument', `--${name} must be an integer from 0 to 4.`)
   }
-  return parsed as BeadPriority
+  return priority
 }
 
 export function parseBeadStatusFlag(
@@ -148,8 +152,8 @@ export function parseBeadStatusFlag(
   if (allowAll && raw === 'all') {
     return 'all'
   }
-  if ((BEAD_STATUSES as readonly string[]).includes(raw)) {
-    return raw as BeadStatus
+  if (isBeadStatus(raw)) {
+    return raw
   }
   const allowed = allowAll ? [...BEAD_STATUSES, 'all'].join(', ') : BEAD_STATUSES.join(', ')
   throw new RuntimeClientError('invalid_argument', `--status must be one of: ${allowed}.`)
@@ -162,8 +166,8 @@ export function parseBeadDepTypeFlag(
   if (raw === undefined) {
     return undefined
   }
-  if ((BEAD_DEPENDENCY_TYPES as readonly string[]).includes(raw)) {
-    return raw as BeadDependencyType
+  if (isBeadDependencyType(raw)) {
+    return raw
   }
   throw new RuntimeClientError(
     'invalid_argument',

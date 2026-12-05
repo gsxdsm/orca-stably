@@ -11,7 +11,11 @@ import type {
 type RawRecord = Record<string, unknown>
 
 function asRecord(value: unknown): RawRecord | null {
-  return value && typeof value === 'object' && !Array.isArray(value) ? (value as RawRecord) : null
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    return null
+  }
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: guarded non-null, non-array object above
+  return value as RawRecord
 }
 
 function asString(value: unknown, fallback = ''): string {

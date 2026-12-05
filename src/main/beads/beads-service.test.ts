@@ -123,143 +123,145 @@ describe('beads-service integration', () => {
     }
   })
 
-  it('exercises full beads lifecycle in a real temp git repo', async () => {
-    if (!hasBd) {
-      return
-    }
+  it(
+    'exercises full beads lifecycle in a real temp git repo',
+    async () => {
+      if (!hasBd) {
+        return
+      }
 
-    // 1. Uninitialized status and repo listing
-    const uninitStatus = await getStatus(repoDir)
-    expect(uninitStatus.available).toBe(true)
-    expect(uninitStatus.initialized).toBe(false)
-    expect(uninitStatus.version).toBeTruthy()
+      // 1. Uninitialized status and repo listing
+      const uninitStatus = await getStatus(repoDir)
+      expect(uninitStatus.available).toBe(true)
+      expect(uninitStatus.initialized).toBe(false)
+      expect(uninitStatus.version).toBeTruthy()
 
-    const reposBefore = await listRepos([
-      { id: 'repo-1', displayName: 'Temp Repo', path: repoDir, kind: 'git' }
-    ])
-    expect(reposBefore).toEqual([
-      { repoId: 'repo-1', name: 'Temp Repo', path: repoDir, isFolder: false, hasBeads: false }
-    ])
+      const reposBefore = await listRepos([
+        { id: 'repo-1', displayName: 'Temp Repo', path: repoDir, kind: 'git' }
+      ])
+      expect(reposBefore).toEqual([
+        { repoId: 'repo-1', name: 'Temp Repo', path: repoDir, isFolder: false, hasBeads: false }
+      ])
 
-    // 2. Stealth init
-    const initStatus = await initStealth(repoDir, { stealth: true, prefix: 'testb' })
-    expect(initStatus.available).toBe(true)
-    expect(initStatus.initialized).toBe(true)
-    expect(initStatus.prefix).toBe('testb')
-    expect(initStatus.summary).not.toBeNull()
+      // 2. Stealth init
+      const initStatus = await initStealth(repoDir, { stealth: true, prefix: 'testb' })
+      expect(initStatus.available).toBe(true)
+      expect(initStatus.initialized).toBe(true)
+      expect(initStatus.prefix).toBe('testb')
+      expect(initStatus.summary).not.toBeNull()
 
-    const reposAfter = await listRepos([
-      { id: 'repo-1', displayName: 'Temp Repo', path: repoDir, kind: 'folder' }
-    ])
-    expect(reposAfter[0]).toMatchObject({ isFolder: true, hasBeads: true })
+      const reposAfter = await listRepos([
+        { id: 'repo-1', displayName: 'Temp Repo', path: repoDir, kind: 'folder' }
+      ])
+      expect(reposAfter[0]).toMatchObject({ isFolder: true, hasBeads: true })
 
-    // 3. Create epic, blocker task, and blocked child task
-    const epic = await createBead(repoDir, {
-      title: 'Auth overhaul',
-      type: 'epic',
-      priority: 1,
-      description: 'Top-level auth epic',
-      labels: ['security']
-    })
-    expect(epic.id).toContain('testb-')
-    expect(epic.issueType).toBe('epic')
-    expect(epic.priority).toBe(1)
+      // 3. Create epic, blocker task, and blocked child task
+      const epic = await createBead(repoDir, {
+        title: 'Auth overhaul',
+        type: 'epic',
+        priority: 1,
+        description: 'Top-level auth epic',
+        labels: ['security']
+      })
+      expect(epic.id).toContain('testb-')
+      expect(epic.issueType).toBe('epic')
+      expect(epic.priority).toBe(1)
 
-    const blocker = await createBead(repoDir, {
-      title: 'Add token verifier',
-      type: 'feature',
-      priority: 0,
-      assignee: 'alice',
-      labels: ['backend', 'auth'],
-      parent: epic.id
-    })
-    expect(blocker.priority).toBe(0)
-    expect(blocker.assignee).toBe('alice')
+      const blocker = await createBead(repoDir, {
+        title: 'Add token verifier',
+        type: 'feature',
+        priority: 0,
+        assignee: 'alice',
+        labels: ['backend', 'auth'],
+        parent: epic.id
+      })
+      expect(blocker.priority).toBe(0)
+      expect(blocker.assignee).toBe('alice')
 
-    const blocked = await createBead(repoDir, {
-      title: 'Wire login UI',
-      type: 'task',
-      priority: 2,
-      description: 'Depends on token verifier',
-      parent: epic.id,
-      blockedBy: [blocker.id]
-    })
-    expect(
-      blocked.dependencies.some((dep) => dep.id === blocker.id && dep.dependencyType === 'blocks')
-    ).toBe(true)
+      const blocked = await createBead(repoDir, {
+        title: 'Wire login UI',
+        type: 'task',
+        priority: 2,
+        description: 'Depends on token verifier',
+        parent: epic.id,
+        blockedBy: [blocker.id]
+      })
+      expect(
+        blocked.dependencies.some((dep) => dep.id === blocker.id && dep.dependencyType === 'blocks')
+      ).toBe(true)
 
-    // 4. Ready vs list + search
-    const readyResult = await listReady(repoDir)
-    const readyIds = readyResult.items.map((item) => item.id)
-    expect(readyIds).toContain(blocker.id)
-    expect(readyIds).not.toContain(blocked.id)
+      // 4. Ready vs list + search
+      const readyResult = await listReady(repoDir)
+      const readyIds = readyResult.items.map((item) => item.id)
+      expect(readyIds).toContain(blocker.id)
+      expect(readyIds).not.toContain(blocked.id)
 
-    const searchResult = await listBeads(repoDir, { status: 'all', search: 'token verifier' })
-    expect(searchResult.items.map((item) => item.id)).toEqual(
-      expect.arrayContaining([blocker.id, blocked.id])
-    )
+      const searchResult = await listBeads(repoDir, { status: 'all', search: 'token verifier' })
+      expect(searchResult.items.map((item) => item.id)).toEqual(
+        expect.arrayContaining([blocker.id, blocked.id])
+      )
 
-    // 5. Update bead fields & labels
-    const updated = await updateBead(repoDir, {
-      id: blocker.id,
-      title: 'Add JWT token verifier',
-      description: 'Updated description',
-      notes: 'Remember key rotation',
-      status: 'in_progress',
-      priority: 1,
-      assignee: 'bob',
-      addLabels: ['urgent'],
-      removeLabels: ['backend']
-    })
-    expect(updated.title).toBe('Add JWT token verifier')
-    expect(updated.description).toBe('Updated description')
-    expect(updated.notes).toBe('Remember key rotation')
-    expect(updated.status).toBe('in_progress')
-    expect(updated.priority).toBe(1)
-    expect(updated.assignee).toBe('bob')
-    expect(updated.labels).toContain('urgent')
-    expect(updated.labels).not.toContain('backend')
+      // 5. Update bead fields & labels
+      const updated = await updateBead(repoDir, {
+        id: blocker.id,
+        title: 'Add JWT token verifier',
+        description: 'Updated description',
+        notes: 'Remember key rotation',
+        status: 'in_progress',
+        priority: 1,
+        assignee: 'bob',
+        addLabels: ['urgent'],
+        removeLabels: ['backend']
+      })
+      expect(updated.title).toBe('Add JWT token verifier')
+      expect(updated.description).toBe('Updated description')
+      expect(updated.notes).toBe('Remember key rotation')
+      expect(updated.status).toBe('in_progress')
+      expect(updated.priority).toBe(1)
+      expect(updated.assignee).toBe('bob')
+      expect(updated.labels).toContain('urgent')
+      expect(updated.labels).not.toContain('backend')
 
-    // 6. Comments (including text starting with --)
-    const comment = await addComment(repoDir, blocker.id, '--not-a-flag comment body')
-    expect(comment.text).toBe('--not-a-flag comment body')
+      // 6. Comments (including text starting with --)
+      const comment = await addComment(repoDir, blocker.id, '--not-a-flag comment body')
+      expect(comment.text).toBe('--not-a-flag comment body')
 
-    // 7. Show with comments, dependents, and history
-    const detailed = await showBead(repoDir, blocker.id, true)
-    expect(detailed.comments.some((c) => c.text === '--not-a-flag comment body')).toBe(true)
-    expect(detailed.dependents.some((dep) => dep.id === blocked.id)).toBe(true)
-    expect(Array.isArray(detailed.history)).toBe(true)
-    expect((detailed.history ?? []).length).toBeGreaterThan(0)
+      // 7. Show with comments, dependents, and history
+      const detailed = await showBead(repoDir, blocker.id, true)
+      expect(detailed.comments.some((c) => c.text === '--not-a-flag comment body')).toBe(true)
+      expect(detailed.dependents.some((dep) => dep.id === blocked.id)).toBe(true)
+      expect(Array.isArray(detailed.history)).toBe(true)
+      expect((detailed.history ?? []).length).toBeGreaterThan(0)
 
-    // 8. Add & remove dependency explicitly
-    const extra = await createBead(repoDir, { title: 'Extra task', type: 'chore', priority: 3 })
-    const depAdded = await addDependency(repoDir, extra.id, blocker.id, 'related')
-    expect(depAdded.status).toBe('added')
-    const depRemoved = await removeDependency(repoDir, extra.id, blocker.id)
-    expect(depRemoved.status).toBe('removed')
+      // 8. Add & remove dependency explicitly
+      const extra = await createBead(repoDir, { title: 'Extra task', type: 'chore', priority: 3 })
+      const depAdded = await addDependency(repoDir, extra.id, blocker.id, 'related')
+      expect(depAdded.status).toBe('added')
+      const depRemoved = await removeDependency(repoDir, extra.id, blocker.id)
+      expect(depRemoved.status).toBe('removed')
 
-    // 9. Close and reopen
-    const closed = await closeBead(repoDir, extra.id, 'Done in test')
-    expect(closed.status).toBe('closed')
-    expect(closed.closeReason).toBe('Done in test')
+      // 9. Close and reopen
+      const closed = await closeBead(repoDir, extra.id, 'Done in test')
+      expect(closed.status).toBe('closed')
+      expect(closed.closeReason).toBe('Done in test')
 
-    const closedList = await listBeads(repoDir, { status: 'closed' })
-    expect(closedList.items.map((item) => item.id)).toContain(extra.id)
+      const closedList = await listBeads(repoDir, { status: 'closed' })
+      expect(closedList.items.map((item) => item.id)).toContain(extra.id)
 
-    const reopened = await reopenBead(repoDir, extra.id, 'Need follow-up')
-    expect(reopened.status).toBe('open')
+      const reopened = await reopenBead(repoDir, extra.id, 'Need follow-up')
+      expect(reopened.status).toBe('open')
 
-    // 10. Flag-injection guard: title starting with -- is stored literally; ID starting with - is rejected
-    const dashTitle = '--help --status=closed'
-    const dashBead = await createBead(repoDir, { title: dashTitle })
-    expect(dashBead.title).toBe(dashTitle)
-    expect(dashBead.status).toBe('open')
+      // 10. Flag-injection guard: title starting with -- is stored literally; ID starting with - is rejected
+      const dashTitle = '--help --status=closed'
+      const dashBead = await createBead(repoDir, { title: dashTitle })
+      expect(dashBead.title).toBe(dashTitle)
+      expect(dashBead.status).toBe('open')
 
-    await expect(showBead(repoDir, '--help')).rejects.toMatchObject({
-      name: 'BeadsError',
-      code: 'invalid_argument'
-    } satisfies Partial<BeadsError>)
-    // Runs ~15 sequential real `bd` CLI invocations (including embedded Dolt migrations on init).
-    // ast-grep-ignore: test-timeout-needs-reason -- real bd CLI + Dolt init migrations need >5s
-  }, 60_000)
+      await expect(showBead(repoDir, '--help')).rejects.toMatchObject({
+        name: 'BeadsError',
+        code: 'invalid_argument'
+      } satisfies Partial<BeadsError>)
+    },
+    /* real bd CLI + embedded Dolt init migrations need >5s */ 60_000
+  )
 })

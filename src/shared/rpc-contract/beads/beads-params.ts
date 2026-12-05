@@ -1,5 +1,6 @@
 import { z } from 'zod'
-import { BEAD_DEPENDENCY_TYPES, BEAD_STATUSES, type BeadPriority } from '../../beads/beads-types'
+import { BEAD_DEPENDENCY_TYPES, BEAD_STATUSES } from '../../beads/beads-types'
+import { normalizeBeadPriority } from '../../beads/beads-display'
 import { lazyZodSchema } from '../../schema/lazy-zod-schema'
 import {
   OptionalBoolean,
@@ -15,7 +16,7 @@ function beadPrioritySchema() {
     .int()
     .min(0)
     .max(4)
-    .transform((value) => value as BeadPriority)
+    .transform((value) => normalizeBeadPriority(value))
 }
 
 const optionalBeadPriority = () => beadPrioritySchema().optional()

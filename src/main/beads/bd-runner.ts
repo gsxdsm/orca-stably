@@ -54,11 +54,14 @@ function extractCleanErrorMessage(stdout: string, stderr: string, exitCode: numb
       return null
     }
     try {
-      const parsed = JSON.parse(trimmed) as { message?: unknown; error?: unknown }
-      if (typeof parsed.message === 'string' && parsed.message.trim()) {
+      const parsed: unknown = JSON.parse(trimmed)
+      if (!parsed || typeof parsed !== 'object') {
+        return null
+      }
+      if ('message' in parsed && typeof parsed.message === 'string' && parsed.message.trim()) {
         return parsed.message.trim()
       }
-      if (typeof parsed.error === 'string' && parsed.error.trim()) {
+      if ('error' in parsed && typeof parsed.error === 'string' && parsed.error.trim()) {
         return parsed.error.trim()
       }
     } catch {
@@ -115,8 +118,11 @@ export async function runBdCommand(
       maxOutputBytes: MAX_BD_OUTPUT_BYTES
     })
   } catch (error) {
-    const errno = error as NodeJS.ErrnoException
-    if (errno?.code === 'ENOENT') {
+    const code =
+      error && typeof error === 'object' && 'code' in error && typeof error.code === 'string'
+        ? error.code
+        : null
+    if (code === 'ENOENT') {
       clearBdBinaryCache()
       throw new BeadsError(
         'bd_not_found',
@@ -160,10 +166,12 @@ export async function runBdCommand(
 export function parseBdJsonOutput<T>(stdout: string): T {
   const trimmed = stdout.trim()
   if (!trimmed) {
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: callers normalize parsed unknown/null bd output
     return null as T
   }
 
   try {
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: callers validate and normalize parsed JSON payload
     return JSON.parse(trimmed) as T
   } catch {
     // Some bd subcommands can emit a leading status line before the JSON payload.
@@ -175,6 +183,7 @@ export function parseBdJsonOutput<T>(stdout: string): T {
         : Math.max(firstObject, firstArray)
     if (start > 0) {
       try {
+        // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: callers validate and normalize parsed JSON payload
         return JSON.parse(trimmed.slice(start)) as T
       } catch {
         // Fall through to structured error below.

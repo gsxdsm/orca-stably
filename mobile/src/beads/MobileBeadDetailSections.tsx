@@ -310,8 +310,8 @@ export function MobileBeadDetailSections({
             </Text>
           ) : (
             <View style={styles.historyList}>
-              {history.map((entry, idx) => (
-                <View key={`${entry.commitHash}-${idx}`} style={styles.historyCard}>
+              {history.map((entry) => (
+                <View key={`${entry.commitHash}-${entry.commitDate}`} style={styles.historyCard}>
                   <View style={styles.commentHeader}>
                     <Text style={styles.commentAuthor}>
                       {entry.committer || t('beads.detail.systemCommitter', 'System')}

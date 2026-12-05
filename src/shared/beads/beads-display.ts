@@ -1,4 +1,15 @@
-import type { BeadPriority, BeadStatus, BeadSummary, BeadTab, BeadType } from './beads-types'
+import {
+  BEAD_DEPENDENCY_TYPES,
+  BEAD_PRIORITIES,
+  BEAD_STATUSES,
+  BEAD_TYPES,
+  type BeadDependencyType,
+  type BeadPriority,
+  type BeadStatus,
+  type BeadSummary,
+  type BeadTab,
+  type BeadType
+} from './beads-types'
 
 export type BeadPriorityMeta = {
   value: BeadPriority
@@ -41,18 +52,34 @@ export const BEAD_TAB_LABELS: Record<BeadTab, string> = {
   all: 'All'
 }
 
-export function normalizeBeadPriority(value: unknown): BeadPriority {
-  if (typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 4) {
-    return value as BeadPriority
+export function isBeadStatus(value: string): value is BeadStatus {
+  return BEAD_STATUSES.some((status) => status === value)
+}
+
+export function isBeadType(value: string): value is BeadType {
+  return BEAD_TYPES.some((type) => type === value)
+}
+
+export function isBeadDependencyType(value: string): value is BeadDependencyType {
+  return BEAD_DEPENDENCY_TYPES.some((type) => type === value)
+}
+
+export function toBeadPriority(value: unknown): BeadPriority | null {
+  if (typeof value === 'number' && Number.isInteger(value)) {
+    return BEAD_PRIORITIES.find((priority) => priority === value) ?? null
   }
   if (typeof value === 'string') {
     const trimmed = value.trim().toUpperCase()
     const num = Number(trimmed.startsWith('P') ? trimmed.slice(1) : trimmed)
-    if (Number.isInteger(num) && num >= 0 && num <= 4) {
-      return num as BeadPriority
+    if (Number.isInteger(num)) {
+      return BEAD_PRIORITIES.find((priority) => priority === num) ?? null
     }
   }
-  return 2
+  return null
+}
+
+export function normalizeBeadPriority(value: unknown): BeadPriority {
+  return toBeadPriority(value) ?? 2
 }
 
 export function formatBeadPriorityCode(priority: BeadPriority): string {
@@ -64,15 +91,15 @@ export function formatBeadPriorityLabel(priority: BeadPriority): string {
 }
 
 export function formatBeadStatusLabel(status: string): string {
-  if (status in BEAD_STATUS_LABELS) {
-    return BEAD_STATUS_LABELS[status as BeadStatus]
+  if (isBeadStatus(status)) {
+    return BEAD_STATUS_LABELS[status]
   }
   return status.replace(/[_-]+/g, ' ').replace(/\b\w/g, (char) => char.toUpperCase())
 }
 
 export function formatBeadTypeLabel(issueType: string): string {
-  if (issueType in BEAD_TYPE_LABELS) {
-    return BEAD_TYPE_LABELS[issueType as BeadType]
+  if (isBeadType(issueType)) {
+    return BEAD_TYPE_LABELS[issueType]
   }
   return issueType.replace(/[_-]+/g, ' ').replace(/\b\w/g, (char) => char.toUpperCase())
 }

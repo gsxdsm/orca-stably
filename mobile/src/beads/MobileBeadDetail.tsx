@@ -20,7 +20,9 @@ import {
 } from 'lucide-react-native'
 import {
   formatBeadPriorityCode,
-  formatBeadRelativeTime
+  formatBeadRelativeTime,
+  isBeadStatus,
+  normalizeBeadPriority
 } from '../../../src/shared/beads/beads-display'
 import {
   BEAD_PRIORITIES,
@@ -380,9 +382,7 @@ export function MobileBeadDetail({
         visible={statusPickerOpen}
         title={t('beads.detail.changeStatusTitle', 'Change status')}
         options={statusOptions}
-        selected={
-          BEAD_STATUSES.includes(bead.status as BeadStatus) ? (bead.status as BeadStatus) : 'open'
-        }
+        selected={isBeadStatus(bead.status) ? bead.status : 'open'}
         onSelect={(value) => void onQuickStatus(value)}
         onClose={() => setStatusPickerOpen(false)}
       />
@@ -392,7 +392,7 @@ export function MobileBeadDetail({
         title={t('beads.detail.changePriorityTitle', 'Change priority')}
         options={priorityOptions}
         selected={String(bead.priority)}
-        onSelect={(value) => void onQuickPriority(Number(value) as BeadPriority)}
+        onSelect={(value) => void onQuickPriority(normalizeBeadPriority(value))}
         onClose={() => setPriorityPickerOpen(false)}
       />
     </KeyboardAvoidingView>
