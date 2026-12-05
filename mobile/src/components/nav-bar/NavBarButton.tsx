@@ -27,6 +27,7 @@ type NavBarButtonProps = {
   icon: ComponentType<IconProps>
   accessibilityLabel: string
   onPress: () => void
+  /** Drawn size. The header stays at 36; a Duo rail control passes the 44pt target. */
   size?: number
   /** Replaces the session-list long press. Tap still uses onPress. */
   onLongPress?: () => void

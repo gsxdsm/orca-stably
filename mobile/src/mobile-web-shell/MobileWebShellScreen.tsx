@@ -1,16 +1,17 @@
-import { useEffect, useState } from 'react'
+import { useEffect } from 'react'
 import { Alert, Linking, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useNavigation, useNavigationContainerRef, useRouter } from 'expo-router'
 import { OrcaMobileWebShellView } from '../../modules/orca-mobile-web-shell/src/index'
 import { parseMobileWebShellLoadState } from '../../modules/orca-mobile-web-shell/src/load-state'
 import { HostRouteNoticeBanner } from '../components/host-connection/HostRouteNoticeBanner'
+import { useThemedStyles } from '../theme/themed-styles'
 import { useMobileTranslation, useMobileUiLocale } from '../i18n/use-mobile-translation'
 import { botLinkUpdateNeededLine } from '../bots/bot-link-copy'
 import { botLinkDisplayName } from '../bots/bot-link-notice'
 import { getUiIntlLocale } from '../i18n/ui-intl-locale'
 import { reportPageRouteRefusal } from './routing/page-route-refusal'
-import { useMobileColors, useMobileColorScheme } from '../theme/use-mobile-color-scheme'
+import { useMobileColorScheme } from '../theme/use-mobile-color-scheme'
 import type { BridgeInitRoute } from './bridge/protocol/bridge-init-route'
 import type { BridgeClearableRouteParam } from './bridge/page-lifecycle/bridge-route-update'
 import type { MobileWebShellUpdateNotice } from './session/mobile-web-shell-session-contract'
@@ -66,6 +67,7 @@ import {
   pageFaultLine,
   pageFaultSummary
 } from './diagnostics/shell-lifecycle-log'
+import { mobileWebShellScreenStylesSheet } from './presentation/mobile-web-shell-screen-styles'
 import { recordShellLifecycleLine } from './diagnostics/shell-lifecycle-line-recorder'
 import { leaveHostRoute } from '../host-route-exit'
 
@@ -74,7 +76,6 @@ const UPDATE_NOTICE_MESSAGE: Record<MobileWebShellUpdateNotice, string> = {
   'update-failed':
     "Couldn't download the latest app from this host. Showing the last version that worked."
 }
-
 export type MobileWebShellScreenProps = {
   hostId: string
   // Overlay callers draw waiting/exits; stay transparent until the page paints its drawer.
@@ -102,7 +103,7 @@ export function MobileWebShellScreen({
   runtime,
   notice
 }: MobileWebShellScreenProps) {
-  const colors = useMobileColors()
+  const styles = useThemedStyles(mobileWebShellScreenStylesSheet)
   const colorScheme = useMobileColorScheme()
   const t = useMobileTranslation()
   const uiLocale = useMobileUiLocale()
@@ -143,6 +144,7 @@ export function MobileWebShellScreen({
   })
   // Full screen from the download on, as on a phone; while checking, nobody knows the page owns it.
   useReportedHostAreaServing(ownsHostArea && state.kind !== 'checking')
+  const readySessionId = state.kind === 'ready' ? state.sessionId : null
   // One slot for the failed-update and route notices; the banner and the page's top inset read the same value.
   const [banner, dismissBanner] = useShellBanner(noticeSlot, UPDATE_NOTICE_MESSAGE, notice)
   const noticeShown = banner !== null
@@ -153,7 +155,6 @@ export function MobileWebShellScreen({
     insets: pageFold.safeAreaInsets,
     topCovered: noticeShown
   })
-  const readySessionId = state.kind === 'ready' ? state.sessionId : null
   const keyRail = useShellKeyRail({ sessionId: readySessionId, overlay, routeGrants })
   useShellDuoSideRelease(!overlay && routeGrants.includes(BRIDGE_TERMINAL_KEY_RAIL_GRANT))
   const {
@@ -380,12 +381,12 @@ export function MobileWebShellScreen({
     <View
       ref={pageFold.rootRef}
       onLayout={pageFold.onRootLayout}
-      style={{
-        flex: 1,
+      style={[
+        styles.shellRoot,
         // The page pads system bars from init insets; a visible banner owns the status-bar strip.
-        paddingTop: noticeShown ? insets.top : 0,
-        backgroundColor: overlay ? 'transparent' : colors.bgBase
-      }}
+        { paddingTop: noticeShown ? insets.top : 0 },
+        overlay && { backgroundColor: 'transparent' }
+      ]}
       testID="mobile-web-shell-ready"
     >
       {/* Keep the notice above the working page so dismissal leaves its document intact. */}
@@ -394,7 +395,7 @@ export function MobileWebShellScreen({
         key={state.sessionId}
         ref={bridge.viewRef}
         // Overlays cannot cover the screen beneath; hide their opaque WebView until first paint.
-        style={{ flex: 1, opacity: overlay && pageFrame !== 'painted' ? 0 : undefined }}
+        style={[styles.shellView, overlay && pageFrame !== 'painted' && styles.unpaintedOverlay]}
         onLayout={pageFold.onShellLayout}
         generationDirectory={state.generationDirectory}
         sessionId={state.sessionId}
