@@ -1,5 +1,5 @@
 import { spacing } from '../../../../theme/mobile-theme'
-import { themedStyleSheet } from '../../../../theme/themed-styles'
+import { themedStyleSheet, useThemedStyles } from '../../../../theme/themed-styles'
 import {
   COMPOSER_CONTROL_SIZE,
   COMPOSER_LINE_HEIGHT,
@@ -19,44 +19,74 @@ export const COMPOSER_PILL_GAP = COMPOSER_PILL_INSET
 // The field's 2 pt text inset sits inside this, so its line centres on the 38 pt row.
 const PILL_FIELD_TOP = COMPOSER_PILL_GAP + (COMPOSER_CONTROL_SIZE - COMPOSER_LINE_HEIGHT) / 2 - 2
 
-export const mobileNativeChatComposerStylesSheet = themedStyleSheet((_colors, scheme) => ({
-  composerInset: {
-    paddingHorizontal: spacing.md,
-    paddingTop: COMPOSER_INSET_TOP,
-    paddingBottom: spacing.sm
-  },
+const composerInset = {
+  paddingHorizontal: spacing.md,
+  paddingTop: COMPOSER_INSET_TOP,
+  paddingBottom: spacing.sm
+}
+
+export const mobileNativeChatComposerStylesSheet = themedStyleSheet((_colors, scheme) => {
   // The box draws its look and holds its height; the content inside sets the padding.
-  bar: { ...composerInputStylesSheet.resolve(scheme).box, padding: 0, justifyContent: 'flex-end' },
-  // The controls sit on the pill's inset in both states, so expanding moves only the field.
-  barContent: {
-    flexShrink: 0,
-    paddingTop: spacing.md,
-    paddingHorizontal: COMPOSER_PILL_GAP,
-    paddingBottom: COMPOSER_PILL_GAP
-  },
-  // Idle and empty: one row of +, the field and the send slot.
-  barContentPill: { paddingTop: COMPOSER_PILL_GAP },
-  pillField: {
-    position: 'absolute',
-    left: COMPOSER_PILL_GAP + COMPOSER_CONTROL_SIZE + COMPOSER_PILL_GAP,
-    top: PILL_FIELD_TOP,
-    // Over the action row, whose leading side would otherwise take the field's taps.
-    zIndex: 1
-  },
-  pillActionRow: { marginTop: 0 },
-  leadingExtras: { flex: 1, minWidth: 0 },
-  leadingExtrasRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    gap: spacing.sm
-  },
-  trailingControls: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  leadingControls: {
-    flex: 1,
-    minWidth: 0,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm
+  const bar = {
+    ...composerInputStylesSheet.resolve(scheme).box,
+    padding: 0,
+    justifyContent: 'flex-end' as const
   }
-}))
+  return {
+    composerInset,
+    // Bottom margin matches the sides, so the box sits evenly in the screen's corners.
+    composerInsetCornerFit: { ...composerInset, paddingBottom: 10 },
+    bar,
+    // Wider bottom corners stay concentric with the rounded screen instead of poking into it.
+    barCornerFit: {
+      ...bar,
+      borderBottomLeftRadius: 34,
+      borderBottomRightRadius: 34
+    },
+    // The controls sit on the pill's inset in both states, so expanding moves only the field.
+    barContent: {
+      flexShrink: 0,
+      paddingTop: spacing.md,
+      paddingHorizontal: COMPOSER_PILL_GAP,
+      paddingBottom: COMPOSER_PILL_GAP
+    },
+    barContentCornerFit: { paddingBottom: 14 },
+    // Idle and empty: one row of +, the field and the send slot.
+    barContentPill: { paddingTop: COMPOSER_PILL_GAP },
+    pillField: {
+      position: 'absolute',
+      left: COMPOSER_PILL_GAP + COMPOSER_CONTROL_SIZE + COMPOSER_PILL_GAP,
+      top: PILL_FIELD_TOP,
+      // Over the action row, whose leading side would otherwise take the field's taps.
+      zIndex: 1
+    },
+    pillActionRow: { marginTop: 0 },
+    leadingExtras: { flex: 1, minWidth: 0 },
+    leadingExtrasRow: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      alignItems: 'center',
+      gap: spacing.sm
+    },
+    trailingControls: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+    leadingControls: {
+      flex: 1,
+      minWidth: 0,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.sm
+    }
+  }
+})
+
+export function useComposerStyles(fitScreenCorners: boolean) {
+  const styles = useThemedStyles(mobileNativeChatComposerStylesSheet)
+  const frame = fitScreenCorners
+    ? {
+        inset: styles.composerInsetCornerFit,
+        bar: styles.barCornerFit,
+        content: [styles.barContent, styles.barContentCornerFit]
+      }
+    : { inset: styles.composerInset, bar: styles.bar, content: styles.barContent }
+  return { styles, frame }
+}
