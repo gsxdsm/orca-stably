@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, type ComponentProps, type ReactElement } from 
 import { FlatList, Platform } from 'react-native'
 import type { LegacyComposedGesture } from 'react-native-gesture-handler'
 import { MobileNativeChatPinchZoom } from './viewport/mobile-native-chat-pinch-zoom'
+import type { MobileNativeChatPinchAnchor } from './viewport/mobile-native-chat-pinch-anchor'
 import type { MobileNativeChatRowKeys } from './projection/mobile-native-chat-row-keys'
 import { MobileNativeChatPageList } from './viewport/MobileNativeChatPageList'
 import type { NativeChatMessage } from '../../../../../src/shared/native-chat/native-chat-types'
@@ -50,6 +51,7 @@ type Props = Pick<
   /** The answer card's state, for the rows that would repeat its question. */
   promptCardState: 'shown' | 'folded' | null
   pinchTarget?: (node: unknown) => void
+  pinchAnchor?: MobileNativeChatPinchAnchor
 }
 
 export function MobileNativeChatRowList(props: Props): ReactElement {
@@ -71,6 +73,7 @@ function MobileNativeChatRows(props: Props): ReactElement {
           {...tail.pageListProps}
           {...{ rows, rowKeys, roots, renderItem, runs, contentContainerStyle, layoutKey }}
           {...{ header, footer, emptyStateView, onScroll, onNearTop, itemJump }}
+          pinchAnchor={props.pinchAnchor}
         />
       </MobileNativeChatPinchZoom>
     )

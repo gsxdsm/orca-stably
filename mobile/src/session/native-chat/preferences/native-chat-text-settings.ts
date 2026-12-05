@@ -6,6 +6,7 @@ import { useShellStorage } from '../../../platform/shell-storage/shell-storage'
 import { persistMirrored, subscribeMirroredKey } from '../../../storage/mirrored-storage-keys'
 import { type, typography } from '../../../theme/mobile-theme'
 import { serifFontFamily } from '../../../theme/mobile-serif-font'
+import { boundNativeChatTextSize } from './native-chat-text-size-range'
 
 export const NATIVE_CHAT_TEXT_KEY = 'orca:nativeChatText'
 // Builds from the serif-default change honor a saved `font: 'system'` only with this mark, so saves keep it.
@@ -25,8 +26,7 @@ export type NativeChatTextSettings = {
 }
 
 // Half the chat's base size, so a pinch can shrink it as far as the terminal's smallest scale.
-export const NATIVE_CHAT_TEXT_SIZE_MIN = 7
-export const NATIVE_CHAT_TEXT_SIZE_MAX = 28
+export { NATIVE_CHAT_TEXT_SIZE_MAX, NATIVE_CHAT_TEXT_SIZE_MIN } from './native-chat-text-size-range'
 const BASE_TEXT_SIZE = 14
 const DEFAULT_FONT: NativeChatFont = 'system'
 const TABLET_TEXT_SIZE = 16
@@ -50,7 +50,7 @@ export function defaultNativeChatTextSettings(): NativeChatTextSettings {
 
 export function clampNativeChatTextSize(size: number): number {
   return Number.isFinite(size)
-    ? Math.min(NATIVE_CHAT_TEXT_SIZE_MAX, Math.max(NATIVE_CHAT_TEXT_SIZE_MIN, Math.round(size)))
+    ? boundNativeChatTextSize(Math.round(size))
     : defaultNativeChatTextSettings().size
 }
 
