@@ -12,8 +12,10 @@ import {
   pushBurstSubject,
   type ExecutionHostPushCoverage
 } from './push-burst-slots'
+import { captureNotificationReplyTarget } from './notification-reply-target'
 import type { PushGatewayClient, PushSendNotification } from './push-gateway-client'
 import type { PushPromptCategoryGate } from './push-prompt-category-gate'
+import type { PushReplyCategoryGate } from './push-reply-category-gate'
 import {
   capturePushPrompt,
   notificationForSound,
@@ -29,6 +31,10 @@ import {
   redactedMobilePushNotificationId,
   type MobilePushDeliveryMode
 } from './mobile-push-delivery-policy'
+import {
+  notificationReplyFields,
+  type NotificationReplyTarget
+} from '../../../shared/notifications/notification-reply'
 
 import {
   dropDeadPushRegistrations,
@@ -56,6 +62,8 @@ type PushDispatcherOptions = {
   /** Absent, or a gate that has not seen support, keeps today's notification bytes. */
   promptCategory?: Pick<PushPromptCategoryGate, 'allows' | 'refresh'>
   promptFor?: (event: MobileNotificationEvent) => MobilePushPrompt | null
+  replyFor?: (event: MobileNotificationEvent) => NotificationReplyTarget | null
+  replyCategory?: Pick<PushReplyCategoryGate, 'allows' | 'refresh'>
   coverage?: ExecutionHostPushCoverage
   onRegistrationsDropped?: () => void
 }
@@ -73,18 +81,22 @@ export class PushDispatcher {
   private readonly registry: PushDispatcherRegistry
   private readonly deliveryMode: MobilePushDeliveryMode
   private readonly scheduleRetry: (run: () => void, delayMs: number) => void
+  private readonly coverage: ExecutionHostPushCoverage | undefined
   private readonly promptCategory: PushDispatcherOptions['promptCategory']
   private readonly promptFor: PushDispatcherOptions['promptFor']
-  private readonly coverage: ExecutionHostPushCoverage | undefined
   private readonly onRegistrationsDropped: (() => void) | undefined
+  private readonly replyFor: PushDispatcherOptions['replyFor']
+  private readonly replyCategory: PushDispatcherOptions['replyCategory']
 
   constructor(options: PushDispatcherOptions) {
-    this.coverage = options.coverage
     this.onRegistrationsDropped = options.onRegistrationsDropped
-    this.client = options.client
-    this.registry = options.registry
     this.promptCategory = options.promptCategory
     this.promptFor = options.promptFor
+    this.coverage = options.coverage
+    this.replyFor = options.replyFor
+    this.replyCategory = options.replyCategory
+    this.client = options.client
+    this.registry = options.registry
     this.deliveryMode = options.deliveryMode ?? 'full'
     this.scheduleRetry =
       options.scheduleRetry ??
@@ -110,6 +122,7 @@ export class PushDispatcher {
     }
     // Before the coverage wait, so a newer prompt in this pane cannot replace the one that raised the alert.
     capturePushPrompt(event, { gate: this.promptCategory, promptFor: this.promptFor })
+    const replyTarget = captureNotificationReplyTarget(event, this.replyFor)
     const executionHost = event.type === 'notification' ? event.executionHost : undefined
     const tokenDigests = executionHost
       ? livePushTargets(this.registry.listDevices(), Date.now()).flatMap(({ registration }) =>
@@ -119,7 +132,7 @@ export class PushDispatcher {
         )
       : []
     if (!this.coverage || event.type !== 'notification' || !executionHost || !tokenDigests.length) {
-      this.send(event, NO_COVERAGE)
+      this.send(event, NO_COVERAGE, replyTarget)
       return
     }
     // A mirrored session's own host may already have pushed the phones it has; this copy is for the rest.
@@ -135,7 +148,7 @@ export class PushDispatcher {
       })
       .then((covered) => {
         if (!this.stopped) {
-          this.send(event, covered)
+          this.send(event, covered, replyTarget)
         }
       })
   }
@@ -147,9 +160,13 @@ export class PushDispatcher {
       : []
   }
 
-  private send(event: MobileNotificationEvent, covered: ReadonlySet<string>): void {
+  private send(
+    event: MobileNotificationEvent,
+    covered: ReadonlySet<string>,
+    replyTarget: NotificationReplyTarget | null
+  ): void {
     try {
-      const plan = this.planSend(event, covered)
+      const plan = this.planSend(event, covered, replyTarget)
       if (!plan) {
         return
       }
@@ -179,7 +196,8 @@ export class PushDispatcher {
 
   private planSend(
     event: MobileNotificationEvent,
-    covered: ReadonlySet<string>
+    covered: ReadonlySet<string>,
+    capturedReplyTarget: NotificationReplyTarget | null
   ): { targets: PushTarget[]; notification: PushSendNotification } | null {
     if (event.type === 'dismiss') {
       const target = event.dismissedDelivery ?? event
@@ -228,15 +246,21 @@ export class PushDispatcher {
       return null
     }
     const notification = buildMobilePushNotificationPayload(this.deliveryMode, event, content)
+    // Redacted pushes carry no prompt or reply target, as both name the pane.
+    if (this.deliveryMode === 'redacted') {
+      return { targets, notification }
+    }
+    const withPrompt = notificationWithAgentPrompt(notification, event, {
+      gate: this.promptCategory,
+      promptFor: this.promptFor
+    })
+    this.replyCategory?.refresh()
+    const replyTarget = this.replyCategory?.allows()
+      ? captureNotificationReplyTarget(event, this.replyFor, capturedReplyTarget)
+      : null
     return {
       targets,
-      notification:
-        this.deliveryMode === 'redacted'
-          ? notification
-          : notificationWithAgentPrompt(notification, event, {
-              gate: this.promptCategory,
-              promptFor: this.promptFor
-            })
+      notification: { ...withPrompt, ...notificationReplyFields(withPrompt, replyTarget) }
     }
   }
 
