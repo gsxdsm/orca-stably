@@ -33,7 +33,11 @@ export const TERMINAL_SETTINGS_STORAGE_KEYS = [
   /** Used or remaining on usage bars, so an open Accounts page follows Settings. */
   'orca:usagePercentageDisplay',
   /** Dictation and chat sends from other pages, so an open terminal's History shows them. */
-  'orca:terminal-input-history'
+  'orca:terminal-input-history',
+  /** Composer & rail usage meter window, display and position, so open chats follow Settings and the rail sheet. */
+  'orca:composerUsageWindow',
+  'orca:composerUsageDisplay',
+  'orca:composerUsagePosition'
 ] as const
 
 // Native Settings writes Chat UI after the page primes; a later refresh must copy it.
@@ -62,21 +66,6 @@ export const LIVE_PAGE_STORAGE_KEYS = [
   'orca:duoChatExpanded',
   NATIVE_CHAT_TEXT_STORAGE_KEY
 ] as const
-
-// Native Settings writes Chat UI after the page primes; a later refresh must copy it.
-export const NATIVE_PAGE_STORAGE_REFRESH_KEYS = [
-  ...TERMINAL_SHORTCUT_STORAGE_KEYS,
-  'orca:defaultSessionView'
-] as const
-
-export function isNativePagePreferenceKey(key: string): boolean {
-  return NATIVE_PAGE_STORAGE_REFRESH_KEYS.some((item) => item === key)
-}
-
-// Off is the string 'terminal'. An omitted refresh is an older shell that did not copy this key, not a cleared setting.
-export function pageRefreshKeepsStoredValue(key: string): boolean {
-  return key === 'orca:defaultSessionView'
-}
 
 export const PAGE_STORAGE_EXACT_KEYS = [
   'orca:last-visited-worktree',
