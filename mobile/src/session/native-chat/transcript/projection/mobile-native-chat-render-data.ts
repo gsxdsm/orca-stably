@@ -79,8 +79,7 @@ export function mobileNativeChatEmptyState(
   ) {
     return {
       title: t('session.nativeChatRenderData.hermesStartingTitle', 'Connecting to Hermes…'),
-      subtitle: t(
-        'session.nativeChatRenderData.hermesStartingSubtitle',
+      subtitle: t(        'session.nativeChatRenderData.hermesStartingSubtitle',
         'The conversation will appear when Hermes is ready.'
       )
     }

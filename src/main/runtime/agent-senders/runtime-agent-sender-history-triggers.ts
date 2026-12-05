@@ -50,7 +50,7 @@ function markDirty(row: 'NEW' | 'OLD', trigger: (typeof HISTORY_TRIGGERS)[number
   ]
   return `INSERT OR IGNORE INTO agent_sender_dirty (kind, key)
   SELECT kind, key FROM (${keys.join(' UNION ALL ')}) AS changed WHERE key IS NOT NULL AND EXISTS (
-    SELECT 1 FROM temp.agent_sender_tracked AS tracked
+    SELECT 1 FROM agent_sender_tracked AS tracked
     WHERE tracked.kind = changed.kind AND tracked.key = changed.key);`
 }
 
