@@ -8,6 +8,7 @@ import { RuntimeChatWorkerEvents } from '../../orchestration/workers/turn-stops/
 
 import type { RuntimeWorktreePsResult } from '../../../../shared/worktree/catalog/runtime-worktree-contracts'
 import type { ResolvedWorktreeSnapshot } from '../catalog/runtime-resolved-worktree-cache'
+import { HEADLESS_RUNTIME_WINDOW_ID } from '../../../../shared/remote-runtime/session-graph/runtime-session-contracts'
 import type { Repo } from '../../../../shared/repository/repo-types'
 import { scheduleMissingRepoGitRemoteIdentityEnrichment } from '../../../workspaces/catalog/lazy-repo-git-enrichment'
 import { openAgentSessionRecordStoreOnce } from '../../agent-session/records/agent-session-record-store-slot'
@@ -69,6 +70,7 @@ export abstract class OrcaRuntimeWithGetWorktreePs extends RuntimeChatWorkerEven
       store: this.store,
       resolvedWorktrees,
       platformByRepoId,
+      windowless: this.authoritativeWindowId === HEADLESS_RUNTIME_WINDOW_ID,
       worktreeId
     })
     const ptysById = this.ptysVisibleTo(viewer)
