@@ -37,7 +37,9 @@ export const TERMINAL_SETTINGS_STORAGE_KEYS = [
   /** Composer & rail usage meter window, display and position, so open chats follow Settings and the rail sheet. */
   'orca:composerUsageWindow',
   'orca:composerUsageDisplay',
-  'orca:composerUsagePosition'
+  'orca:composerUsagePosition',
+  /** Pace-based color thresholds for composer meters and the usage sheet. */
+  'orca:usagePaceColorThresholds'
 ] as const
 
 // Native Settings writes Chat UI after the page primes; a later refresh must copy it.
@@ -104,7 +106,9 @@ export const PAGE_STORAGE_EXACT_KEYS = [
   /** Dictation and sent chat messages, for the terminal toolbar's History. */
   'orca:terminal-input-history',
   /** Where the terminal toolbar's D-pad floats, and whether it's locked there. */
-  'orca:terminal-direction-pad'
+  'orca:terminal-direction-pad',
+  /** Green and yellow over-pace color thresholds for usage meters and rings. */
+  'orca:usagePaceColorThresholds'
 ] as const
 
 /**
@@ -125,7 +129,8 @@ export const NEGOTIATED_PAGE_STORAGE_KEYS = [
   'orca:newAgentSurface',
   'orca:usagePercentageDisplay',
   'orca:terminal-input-history',
-  'orca:terminal-direction-pad'
+  'orca:terminal-direction-pad',
+  'orca:usagePaceColorThresholds'
 ] as const
 
 /** Whether a page that declared `storageKeys` (null: declared nothing) reads this key in `init`. */
