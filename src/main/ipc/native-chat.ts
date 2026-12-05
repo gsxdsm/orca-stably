@@ -12,7 +12,6 @@ import { nativeChatReadSessionBounds } from './native-chat-read-bounds'
 import { readNativeChatTranscriptTail } from '../native-chat/transcript-live-tail'
 import { getStructuredAgentSessionHost } from '../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import { openNativeChatTranscript } from '../native-chat/transcript-discovery/native-chat-open-wake'
-import type { IpcHandleRegistrar } from './lazy-ipc-handle-group'
 import {
   _getNativeChatPendingSubscriptionCountForTest,
   _getNativeChatSenderCleanupCountForTest,
@@ -20,6 +19,7 @@ import {
   handleSubscribe,
   teardownSubscription
 } from './native-chat-subscribe'
+import type { IpcHandleRegistrar } from './lazy-ipc-handle-group'
 
 export { clearNativeChatTranscriptCache }
 export {
