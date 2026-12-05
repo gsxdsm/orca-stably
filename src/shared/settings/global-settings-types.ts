@@ -236,6 +236,8 @@ export type GlobalSettings = GlobalSettingsBase & {
   showTitlebarAppName: boolean
   /** Hides the Tasks sidebar button (also removes it from keyboard navigation). */
   showTasksButton: boolean
+  /** Only toggles the sidebar/rail shortcut; defaults to shown when not false. */
+  showBeadsButton?: boolean
   /** Only toggles the sidebar shortcut; Automations stay reachable from Settings/View menu. */
   showAutomationsButton?: boolean
   /** Deprecated: Artifacts are always available. Use showArtifactsButton for sidebar visibility. */

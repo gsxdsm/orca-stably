@@ -103,6 +103,7 @@ export const TopLevelViewSchema = lazyZodSchema(() =>
       'terminal',
       'settings',
       'tasks',
+      'beads',
       'activity',
       'automations',
       'space',

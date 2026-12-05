@@ -1,5 +1,5 @@
 import React from 'react'
-import { BookOpen, CalendarClock, EyeOff, Files, Search, Smartphone } from 'lucide-react'
+import { BookOpen, CalendarClock, CircleDot, EyeOff, Files, Search, Smartphone } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useAppStore } from '@/store/index'
 import { cn } from '@/lib/class-names'
@@ -22,6 +22,12 @@ export function shouldShowMobileButton(
 ): boolean {
   // Default-off: existing profiles without a choice were migrated to an explicit true on load.
   return settings?.showMobileButton === true
+}
+
+export function shouldShowBeadsButton(
+  settings: Partial<Pick<GlobalSettings, 'showBeadsButton'>> | null | undefined
+): boolean {
+  return settings?.showBeadsButton !== false
 }
 
 export function shouldShowAutomationsButton(
@@ -66,6 +72,7 @@ const SidebarNav = React.memo(function SidebarNav() {
   useTranslation()
   const worktreePaletteShortcutCombos = useShortcutKeyComboDetails('worktree.palette')
   const openAutomationsPage = useAppStore((s) => s.openAutomationsPage)
+  const openBeadsPage = useAppStore((s) => s.openBeadsPage)
   const openMobilePage = useAppStore((s) => s.openMobilePage)
   const openArtifactsPage = useAppStore((s) => s.openArtifactsPage)
   const openSkillsPage = useAppStore((s) => s.openSkillsPage)
@@ -74,10 +81,12 @@ const SidebarNav = React.memo(function SidebarNav() {
   const activeView = useAppStore((s) => s.activeView)
   const showAgentDashboardButton = useAppStore((s) => shouldShowAgentDashboardButton(s.settings))
   const showAutomationsButton = useAppStore((s) => shouldShowAutomationsButton(s.settings))
+  const showBeadsButton = useAppStore((s) => shouldShowBeadsButton(s.settings))
   const showMobileButton = useAppStore((s) => shouldShowMobileButton(s.settings))
   const showArtifactsButton = useAppStore((s) => shouldShowArtifactsButton(s.settings))
   const showSkillsButton = useAppStore((s) => shouldShowSkillsButton(s.settings))
   const automationsActive = activeView === 'automations'
+  const beadsActive = activeView === 'beads'
   // With the experimental rail on, Tasks, Automations, Artifacts, Skills and Orca Mobile live on the rail instead.
   const appRailVisible = useAppStore(selectAppRailVisible)
   const mobileActive = activeView === 'mobile'
@@ -87,6 +96,9 @@ const SidebarNav = React.memo(function SidebarNav() {
   const mobileOnboardingBadge = useMobileSidebarOnboardingBadge(showMobileButton && !appRailVisible)
   const hideAutomationsButton = React.useCallback(() => {
     void updateSettings({ showAutomationsButton: false })
+  }, [updateSettings])
+  const hideBeadsButton = React.useCallback(() => {
+    void updateSettings({ showBeadsButton: false })
   }, [updateSettings])
   const hideMobileButton = React.useCallback(() => {
     void updateSettings({ showMobileButton: false })
@@ -142,6 +154,35 @@ const SidebarNav = React.memo(function SidebarNav() {
           <LazySidebarTaskNavButton />
         </React.Suspense>
       )}
+      {showBeadsButton && !appRailVisible ? (
+        <ContextMenu>
+          <ContextMenuTrigger asChild>
+            <button
+              type="button"
+              onClick={openBeadsPage}
+              aria-current={beadsActive ? 'page' : undefined}
+              className={cn(
+                'flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[13px] font-medium tracking-tight transition-colors',
+                beadsActive
+                  ? 'bg-worktree-sidebar-accent text-worktree-sidebar-accent-foreground'
+                  : 'text-worktree-sidebar-foreground/60 hover:bg-worktree-sidebar-foreground/8'
+              )}
+            >
+              <CircleDot
+                className={cn(
+                  'size-4 shrink-0',
+                  !beadsActive && SIDEBAR_NAV_DIMMED_ICON_CLASS_NAME
+                )}
+                strokeWidth={beadsActive ? 2.25 : 1.75}
+              />
+              <span className="flex-1">
+                {t('auto.components.sidebar.SidebarNav.beads', 'Beads')}
+              </span>
+            </button>
+          </ContextMenuTrigger>
+          <HideSidebarMenu onHide={hideBeadsButton} />
+        </ContextMenu>
+      ) : null}
       {showArtifactsButton && !appRailVisible ? (
         <ContextMenu>
           <ContextMenuTrigger asChild>

@@ -1,5 +1,14 @@
 import React, { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { Blocks, BookOpen, CalendarClock, Files, Layers, List, Smartphone } from 'lucide-react'
+import {
+  Blocks,
+  BookOpen,
+  CalendarClock,
+  CircleDot,
+  Files,
+  Layers,
+  List,
+  Smartphone
+} from 'lucide-react'
 import { useAppStore } from '@/store/index'
 import { useTranslate } from '@/i18n/use-translate'
 import { useHelpMenuController } from '@/components/sidebar/chrome/help-menu-controller'
@@ -197,6 +206,8 @@ export function AppRail({
     switch (id) {
       case 'tasks':
         return t('auto.components.sidebar.SidebarNav.fee535205b', 'Tasks')
+      case 'beads':
+        return t('auto.components.sidebar.SidebarNav.beads', 'Beads')
       case 'automations':
         return t('auto.components.sidebar.SidebarNav.f323383e9a', 'Automations')
       case 'artifacts':
@@ -219,6 +230,8 @@ export function AppRail({
     switch (id) {
       case 'tasks':
         return <List {...props} />
+      case 'beads':
+        return <CircleDot {...props} />
       case 'automations':
         return <CalendarClock {...props} />
       case 'artifacts':

@@ -132,6 +132,7 @@ export type TopLevelView =
   | 'terminal'
   | 'settings'
   | 'tasks'
+  | 'beads'
   | 'activity'
   | 'automations'
   | 'space'
