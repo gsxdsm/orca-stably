@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useContext, useMemo } from 'react'
 import { usePathname, useRouter } from 'expo-router'
 import {
   BRIDGE_MAX_ROUTE_HREF_CHARS,
@@ -12,8 +12,9 @@ import { matchesRoutePattern } from '../mobile-web-shell/routing/page-route-poli
 import type { BridgeRpcClient } from '../mobile-web-shell/bridge/client-state/bridge-rpc-client-contract'
 import { usePageBridgeClient } from '../transport/connection/client-context.web'
 import { stringifyRouteHref, type RouterHref } from './route-href'
-import { useBackClaim } from './use-back-claim.web'
 import type { RouteHandoff, ShellSessionHandoff } from './route-handoff'
+import { BackSwipeContext } from './back-swipe-context'
+import { useBackClaim } from './use-back-claim.web'
 
 function pathnameOf(href: string): string {
   const cut = href.search(/[?#]/)
@@ -145,6 +146,8 @@ export function useRouteHandoff(): RouteHandoff {
   const router = useRouter()
   // Subscribe for rerenders when committed navigation changes; canGoBack otherwise has no reactive reader here.
   usePathname()
+  // Drive the enclosing HostStack's interactive swipe so a facade claim on top cannot replace its gesture.
+  const beginBackSwipe = useContext(BackSwipeContext)
   // Recheck at the press because claim and Back cross separately; false returns a stale claim’s press to native.
   useBackClaim(
     router.canGoBack()
@@ -156,6 +159,7 @@ export function useRouteHandoff(): RouteHandoff {
           return true
         }
       : null,
+    beginBackSwipe,
     // Every caller holds one of these, so a late-mounted one must not pop past its screen's leave guard or open sheet.
     'default-pop'
   )

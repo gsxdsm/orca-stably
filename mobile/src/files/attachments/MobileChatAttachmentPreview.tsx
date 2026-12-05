@@ -91,6 +91,7 @@ export function MobileChatAttachmentPreview({ params }: { params: MobileFilePrev
     <SafeAreaView edges={['bottom']} style={styles.container}>
       {/* The file preview's bar: back, then the attachment's name with its size under it. */}
       <SafeAreaView edges={['top']} style={styles.header}>
+        {/* NavBarButton's ChevronLeft carries the session-list long press. */}
         <NavBar
           leading={
             <NavBarButton
