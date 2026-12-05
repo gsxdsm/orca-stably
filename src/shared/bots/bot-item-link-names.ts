@@ -1,7 +1,12 @@
 // A linked thing's short name, as an item's Links rows and chat lines show it: a GitHub PR or issue as
 // #n (its repo only when it isn't the item's), a Linear issue as its key, a URL as its host, a file as
 // its name, a worker as its task title.
-import { botItemPrRefOfUrl, parseBotItemPrRef, type BotItemLinkView } from './bot-items'
+import {
+  botItemPrRefOfUrl,
+  parseBotItemBeadRef,
+  parseBotItemPrRef,
+  type BotItemLinkView
+} from './bot-items'
 
 const GITHUB_PATH = /^\/([\w.-]+\/[\w.-]+)\/(pull|issues)\/(\d+)/
 const LINEAR_PATH = /^\/[^/]+\/issue\/([A-Za-z0-9]+-\d+)/
@@ -82,6 +87,7 @@ function prRefOf(link: BotItemLinkView): string | null {
       return botItemPrRefOfUrl(link.ref)
     case 'file':
     case 'automation':
+    case 'bead':
       return null
   }
 }
@@ -135,6 +141,8 @@ export function botItemLinkName(word: string, context: NameContext): string | nu
       return botItemFileName(ref)
     case 'automation':
       return context.automationName?.(ref) ?? 'automation'
+    case 'bead':
+      return parseBotItemBeadRef(ref)?.beadId ?? ref
     default:
       return word
   }

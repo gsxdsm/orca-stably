@@ -170,6 +170,8 @@ function linkLine(link: BotItemLinkView): string {
       return `${link.kind}:${link.ref}`
     case 'automation':
       return `automation:${link.ref} · ${link.name ?? 'automation'} · ${link.active ? 'on' : 'gone or off'}`
+    case 'bead':
+      return `bead:${link.ref}`
   }
 }
 

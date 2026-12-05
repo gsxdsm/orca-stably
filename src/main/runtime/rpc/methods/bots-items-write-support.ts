@@ -5,6 +5,7 @@ import type { Bot } from '../../../../shared/bot-types'
 import {
   botItemEventId,
   botItemPrRefOfUrl,
+  parseBotItemBeadRef,
   parseBotItemPrRef,
   type BotItem
 } from '../../../../shared/bots/bot-items'
@@ -127,6 +128,19 @@ export function parseItemLink(ref: string): BotItemLinkInput {
       throw new BotItemError('invalid_argument', `${value}: a PR link is pr:<owner/repo#number>.`)
     }
     return { kind: 'pr', ref: body.trim() }
+  }
+  if (scheme === 'bead') {
+    const parsed = parseBotItemBeadRef(body)
+    if (!parsed) {
+      throw new BotItemError(
+        'invalid_argument',
+        `${value}: a bead link is bead:<beadId> or bead:<repoPathOrId>::<beadId>.`
+      )
+    }
+    return {
+      kind: 'bead',
+      ref: parsed.repoRef ? `${parsed.repoRef}::${parsed.beadId}` : parsed.beadId
+    }
   }
   if (/^https?:\/\//i.test(value)) {
     const pr = botItemPrRefOfUrl(value)

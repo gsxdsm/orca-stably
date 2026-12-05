@@ -1,6 +1,7 @@
 import type { CommandHandler } from './dispatch'
 import { AGENT_HANDLER_GROUPS } from '../agents/agent-handler-groups'
 import { AUTH_HANDLER_GROUP } from '../accounts/auth-handler-group'
+import { BEADS_HANDLER_GROUP } from '../beads/beads-handler-group'
 import { BOT_HANDLER_GROUPS } from '../bots/bot-handler-groups'
 import { BROWSER_HANDLER_GROUPS } from '../browser/browser-handler-groups'
 import { JIRA_HANDLER_GROUP } from '../jira/jira-handler-group'
@@ -19,6 +20,7 @@ export type HandlerGroup = {
 }
 
 export const HANDLER_GROUPS: readonly HandlerGroup[] = [
+  BEADS_HANDLER_GROUP,
   JIRA_HANDLER_GROUP,
   LINEAR_HANDLER_GROUP,
   REFERENCE_HANDLER_GROUP,

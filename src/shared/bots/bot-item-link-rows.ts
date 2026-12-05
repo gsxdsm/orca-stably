@@ -271,6 +271,8 @@ export function botItemLinkRowsWithRecency(links: readonly BotItemLinkView[]): {
           )
         }
         break
+      case 'bead':
+        break
     }
   }
   for (const [key, pr] of prs) {

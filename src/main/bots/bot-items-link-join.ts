@@ -6,6 +6,7 @@ import type { AutomationLabelTrigger } from '../../shared/automations/automation
 import {
   botItemPrRefOfUrl,
   botItemPrUrl,
+  parseBotItemBeadRef,
   type BotItemIssue,
   type BotItemLinkView,
   type BotItemPullRequest,
@@ -258,6 +259,15 @@ export class BotItemLinkJoin {
           name: automation?.name ?? null,
           active: automation?.enabled === true,
           ...(automation?.on?.length ? { on: automation.on.map(labelTrigger) } : {})
+        }
+      }
+      case 'bead': {
+        const parsed = parseBotItemBeadRef(link.ref)
+        return {
+          kind: 'bead',
+          ref: link.ref,
+          beadId: parsed?.beadId ?? link.ref,
+          ...(parsed?.repoRef ? { repoPath: parsed.repoRef } : {})
         }
       }
     }

@@ -17,6 +17,7 @@ import { defineMethod, type RpcContext } from '../core'
 import { addItem } from './bots-items-add'
 import { admitBotItemFiles } from './bots-items-bot-files'
 import { BotItemError } from '../../../bots/bot-item-error'
+import { autoCloseLinkedBeads } from '../../../bots/bot-item-beads-autoclose'
 import { assertBotItemSetInput, assertBotItemVersion } from '../../../bots/bot-items-edits'
 import { assertBotItemAttach, assertBotItemOwnerWrite } from '../../../bots/bot-items-tables'
 import {
@@ -113,6 +114,9 @@ const SET = defineMethod({
     )
     const outcome = await store.set(item.uid, defined, writer.actor)
     const result = await writeResult(context, outcome, writer)
+    if (status === 'done' && result.item.status === 'done') {
+      scheduleLinkedBeadsAutoClose(context, item.uid, result.item.number, note)
+    }
     // A tip back to the bot when its ask may be hard to read; the ask is already posted as written.
     const advice =
       status === 'needs_you' && result.eventId !== null ? botItemAskAdvice({ comment, ask }) : null
@@ -181,7 +185,27 @@ async function closeBotItem(
     Date.now(),
     options
   )
-  return writeResult(context, outcome, writer)
+  const result = await writeResult(context, outcome, writer)
+  if (to === 'done' && result.item.status === 'done') {
+    scheduleLinkedBeadsAutoClose(context, item.uid, result.item.number, note)
+  }
+  return result
+}
+
+function scheduleLinkedBeadsAutoClose(
+  context: RpcContext,
+  itemUid: string,
+  itemNumber: number,
+  closeNote?: string
+): void {
+  const store = context.runtime.botItems.store()
+  const repos = context.runtime.listVisibleRepos()
+  void store
+    .links(itemUid)
+    .then((links) => autoCloseLinkedBeads({ links, itemNumber, closeNote, repos }))
+    .catch((error: unknown) => {
+      console.warn('[bots] items: auto-close linked beads failed', error)
+    })
 }
 
 const DONE = defineMethod({

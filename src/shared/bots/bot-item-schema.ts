@@ -116,6 +116,12 @@ const linkSchema: z.ZodType<BotItemLinkView, unknown> = lazyZodSchema(() =>
           z.looseObject({ source: z.string(), event: z.string(), subject: z.string().optional() })
         )
       )
+    }),
+    z.looseObject({
+      kind: z.literal('bead'),
+      ref: z.string(),
+      beadId: z.string(),
+      repoPath: salvagedOptional('repoPath', z.string())
     })
   ])
 )

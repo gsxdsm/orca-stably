@@ -76,8 +76,9 @@ export const BOT_ITEM_LIMITS = {
   eventsPage: 50
 } as const
 
-export const BOT_ITEM_LINK_KINDS = ['dispatch', 'pr', 'url', 'file', 'automation'] as const
+export const BOT_ITEM_LINK_KINDS = ['dispatch', 'pr', 'url', 'file', 'automation', 'bead'] as const
 export type BotItemLinkKind = (typeof BOT_ITEM_LINK_KINDS)[number]
+export { parseBotItemBeadRef } from './bot-item-bead-ref'
 
 export type BotItemChatKind = 'home' | 'chat' | 'thread' | 'automation'
 
@@ -159,6 +160,7 @@ export type BotItemLinkView =
       /** Its triggers while it exists, for its label; absent from older hosts. */
       on?: AutomationLabelTrigger[]
     }
+  | { kind: 'bead'; ref: string; beadId: string; repoPath?: string }
 
 /** One link per worker: a bot can link several steps of one follow-up chain, and each step reads as the
  *  chain's newest Dispatch, so all but the first are the same worker again. */
