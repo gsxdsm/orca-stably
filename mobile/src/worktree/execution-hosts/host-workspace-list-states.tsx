@@ -17,6 +17,8 @@ export function HostWorkspaceListStates(
   props: HostWorkspaceListStateInput & {
     search: string
     activeFilterCount: number
+    /** Offered only when nothing is filtered out, so it reads as "this host has no projects yet". */
+    onAddProject?: () => void
     bottomInset: number
     /** A search's paused bots the Bot options hide, when nothing else matched. */
     pausedBotMatches?: number
@@ -100,6 +102,7 @@ export function HostWorkspaceListStates(
     )
   }
   if (state === 'empty') {
+    const unfiltered = !props.search && props.activeFilterCount === 0 && props.onAddProject
     const paused = props.pausedBotMatches ?? 0
     return props.search ? (
       paused > 0 && props.onShowPausedBots ? (
@@ -135,7 +138,12 @@ export function HostWorkspaceListStates(
                 label: t('worktree.hostWorkspaceListStates.clearFilters', 'Clear filters'),
                 onPress: props.onClearFilters
               }
-            : null
+            : props.onAddProject && unfiltered
+              ? {
+                  label: t('worktree.hostWorkspaceListStates.addProject', 'Add a project'),
+                  onPress: props.onAddProject
+                }
+              : null
         }
         bottomInset={bottomInset}
       />

@@ -53,6 +53,8 @@ export type NewWorktreeModalProps = {
   hostId?: string
   /** The paired computer's capabilities: whether it takes new projects from the phone, and relays them. */
   hostCapabilities?: readonly string[]
+  /** A project to start on instead of the last visited one, such as one the phone just added. */
+  initialRepoId?: string | null
   /** The host list's badge labels, so a run target reads as its row does. */
   hostLabelById?: ReadonlyMap<ExecutionHostId, string>
   existingWorktreePaths?: readonly string[]
