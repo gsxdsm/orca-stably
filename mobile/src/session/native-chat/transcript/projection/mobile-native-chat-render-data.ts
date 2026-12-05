@@ -73,6 +73,18 @@ export function mobileNativeChatEmptyState(
     ...mobileNativeChatEmptyStateCopy('empty', agentLabel, t),
     agent: agent ?? undefined
   })
+  if (
+    agent === 'hermes' &&
+    (status === 'waiting-session' || (status === 'awaiting-transcript' && !sessionLive))
+  ) {
+    return {
+      title: t('session.nativeChatRenderData.hermesStartingTitle', 'Connecting to Hermes…'),
+      subtitle: t(
+        'session.nativeChatRenderData.hermesStartingSubtitle',
+        'The conversation will appear when Hermes is ready.'
+      )
+    }
+  }
   switch (status) {
     // Missing history may mean new or unreadable; promise neither in the waiting copy.
     case 'waiting-session':
