@@ -18,6 +18,7 @@ import { useMobileColors } from '../theme/use-mobile-color-scheme'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
 import { stylesSheet } from './mobile-accounts-screen-styles'
 import { useNow } from '../hooks/use-now'
+import type { AccountsSnapshot } from './accounts-snapshot'
 import { ClaudeIcon, OpenAIIcon } from '../components/icons/AgentIcons'
 import {
   type ProviderKey,
@@ -42,6 +43,7 @@ import { NavBar } from '../components/nav-bar/NavBar'
 import { NavBarButton, NavBarButtonOnSheetContext } from '../components/nav-bar/NavBarButton'
 import { ListGroup, SectionHeader, ListRow } from '../components/list/ListGroup'
 import { useRouteHandoff } from '../navigation/route-handoff'
+import { ProviderUsageSection } from './provider-usage-section'
 import { useMobileAccountsSnapshot } from './use-mobile-accounts-snapshot'
 import { ProviderAccountSections } from './provider-account-sections'
 import {
@@ -70,8 +72,6 @@ export function MobileAccountsScreen() {
   // Why: shared client per host. See docs/mobile-shared-client-per-host.md.
   const { client, state: connState } = useHostClient(hostId)
   const forceReconnect = useForceReconnect()
-  const connectionInputs = useHostConnectionInputs(hostId)
-  // Seed from the last host read so the subtitle is there on the first frame.
   const [hostName, setHostName] = useState(
     () => peekHosts()?.find((host) => host.id === hostId)?.name ?? ''
   )
@@ -81,6 +81,13 @@ export function MobileAccountsScreen() {
   const [notice, setNotice] = useState<AccountsNotice | null>(null)
   const { message: toastMessage, showToast } = useTransientToast()
 
+  useEffect(() => {
+    setHostError(null)
+    setBusyAccountId(null)
+    setNotice(null)
+  }, [hostId])
+
+  const connectionInputs = useHostConnectionInputs(hostId)
   const accounts = useMobileAccountsSnapshot({
     hostId,
     client,
@@ -205,7 +212,7 @@ export function MobileAccountsScreen() {
     [client, refresh, snapshot, t]
   )
 
-  const renderProviderSection = (provider: ProviderKey) => {
+  const renderProviderSection =(provider: ProviderKey) => {
     if (!snapshot) {
       return null
     }
@@ -379,10 +386,20 @@ export function MobileAccountsScreen() {
             ) : null}
             {renderProviderSection('claude')}
             {renderProviderSection('codex')}
+            {snapshot
+              ? DEDICATED_USAGE_PROVIDERS.map((provider) => (
+                  <ProviderUsageSection
+                    key={provider}
+                    provider={provider}
+                    snapshot={snapshot}
+                    now={now}
+                  />
+                ))
+              : null}
             <ProviderAccountSections
               client={client}
               live={live}
-              snapshot={snapshot}
+              snapshot={withoutDedicatedUsage(snapshot)}
               now={now}
               reloadKey={providerAccountsReload}
               busyAccountId={busyAccountId}
@@ -416,6 +433,27 @@ export function MobileAccountsScreen() {
       />
     </SafeAreaView>
   )
+}
+
+const DEDICATED_USAGE_PROVIDERS = [
+  'gemini',
+  'opencodeGo',
+  'minimax',
+  'grok',
+  'cursor',
+  'zcode'
+] as const
+
+// These providers have their own usage sections, so Other agents must not repeat them.
+function withoutDedicatedUsage(snapshot: AccountsSnapshot | null): AccountsSnapshot | null {
+  if (!snapshot) {
+    return null
+  }
+  const rateLimits = { ...snapshot.rateLimits }
+  for (const provider of DEDICATED_USAGE_PROVIDERS) {
+    rateLimits[provider] = null
+  }
+  return { ...snapshot, rateLimits }
 }
 
 function RefreshingIcon({ color }: { color?: string }) {
