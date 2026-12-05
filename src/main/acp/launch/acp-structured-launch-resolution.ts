@@ -33,6 +33,7 @@ import {
   withNativeChatVisualsEnv
 } from '../../native-chat/conversation-files/native-chat-visuals-delivery'
 import type { AcpKeptLaunch, AcpLaunchSpec, AcpPreparedAccount } from './acp-launch-contract'
+import { acpLaunchLineModel } from './acp-launch-line-model'
 import { acpLaunchSpecForAccount, resolveAcpLaunchCommand } from './acp-launch-command'
 import { keptRunningProviderRelayPid } from '../../provider-relay/app-provider-relays'
 import { homeBeforeFirstTurn } from './acp-launch-home-before-first-turn'
@@ -117,16 +118,13 @@ export type AcpStructuredLaunchPartDeps = {
   dataDirectory: string
 } & Pick<AcpLaunchVisualsDeps, 'logger'>
 
-export type {
-  AcpLaunchInvocation,
-  AcpLaunchInvocationDeps,
-  AcpLaunchSettings
-} from './acp-launch-invocation'
 import {
   resolveAcpLaunchUserOverrides,
   type AcpLaunchInvocation,
-  type AcpLaunchInvocationDeps
+  type AcpLaunchInvocationDeps,
+  type AcpLaunchSettings
 } from './acp-launch-invocation'
+export type { AcpLaunchInvocation, AcpLaunchInvocationDeps, AcpLaunchSettings }
 
 /** Resolve chats and probes consistently; optionally refresh once after a missing-program lookup. */
 export function resolveAcpLaunchInvocation(
@@ -288,7 +286,7 @@ export function acpStructuredLaunchPart(
     const head = agentSessionProviderHandleChainHead(record.providerHandleChain)
     // A load restores the conversation's own model, and a stale role there would stop the agent
     // before it opens; resumed chats apply their model through the session instead.
-    const model = spec.launchesWithModel && !head ? record.options?.model : undefined
+    const model = acpLaunchLineModel(spec, head ? undefined : record.options?.model)
     const args = [
       ...spec.args({ fullAccess, pluginDirs: skill?.pluginDirs ?? [], model }),
       ...userArgs,
