@@ -105,11 +105,7 @@ export function useMobileTerminalPaste({
       try {
         // A claimed image paste can still carry the filename as text. That text is not the command.
         const text =
-          typeof input === 'string'
-            ? input
-            : input?.preferImage
-              ? ''
-              : await clipboard.readText()
+          typeof input === 'string' ? input : input?.preferImage ? '' : await clipboard.readText()
         let payload: string | null = null
         let bracketed = false
         if (text.length > 0) {
