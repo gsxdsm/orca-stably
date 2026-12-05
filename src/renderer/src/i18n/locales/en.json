@@ -26598,8 +26598,8 @@
         "both": "Both (ACP + status line)",
         "acp": "Live ACP session only",
         "statusline": "Passive status-line only",
-        "bothHelp": "Reads running Antigravity chats (agy acp) and interactive agy terminal status-line updates. Freshest reading wins.",
-        "acpHelp": "Reads running Antigravity chats only. Does not configure or ingest the agy CLI status line.",
+        "bothHelp": "Reads running Antigravity chats (agy acp) and interactive agy terminal status-line updates; falls back to agy usage (1.5.22+) when neither is active. Freshest reading wins.",
+        "acpHelp": "Reads running Antigravity chats only. Does not configure or ingest the agy CLI status line or run agy usage.",
         "statuslineHelp": "Reads interactive agy terminal status-line updates only. Makes no local ACP RPC calls.",
         "unavailable": "Host setting unavailable"
       },
