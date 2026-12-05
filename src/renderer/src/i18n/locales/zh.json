@@ -5809,9 +5809,16 @@
             "mainWorktree": "主工作树",
             "detached": "分离状态"
           },
+          "antigravity": {
+            "unknownAccount": "Google 账户",
+            "accounts": "已保存的 Antigravity 账户",
+            "readAgo": "读取于 {{time}}",
+            "notRead": "用量未知：尚未读取"
+          },
           "AccountSwitchList": {
             "used": "已用",
             "left": "剩余",
+            "reset": "重置",
             "accounts": "账户"
           },
           "InlineUsageBars": {
@@ -25326,6 +25333,7 @@
       "retry": "重试",
       "changed": "本机帐户已更改，在启动 agy 之前再次选择已保存的帐户",
       "refresh": "刷新帐户",
+      "usage": "刷新使用情况",
       "saved": "已保存的 Google 帐户",
       "remove": "移除",
       "searchDescription": "在执行主机上保存并选择本机 agy Google 帐户",
@@ -25342,7 +25350,10 @@
       "settingsIncomplete": "请选择 Antigravity 账户类型并输入其 Google Cloud 项目和位置",
       "settingsLoadFailed": "Orca 无法加载 Antigravity 登录设置。请重试",
       "settingsSaveFailed": "Orca 无法保存 Antigravity 登录设置。请重试",
+      "lastReading": "{{reading}} · 读取于 {{time}}",
+      "noReading": "用量未知：尚未读取",
       "fd47b5a5dd": "Antigravity账户",
+      "usageWithReading": "刷新使用情况（{{reading}}）",
       "windowsChanged": "主机默认账户已更改，请选择已保存的账户以重新应用",
       "switched": "已切换到 {{account}}",
       "switchedDescription": "新聊天现在就会使用它，正在执行本轮的聊天会在下一条消息时切换",
@@ -25385,6 +25396,7 @@
       "expiredOn": "已于 {{date}} 过期",
       "signInAgain": "重新登录",
       "saveShort": "保存",
+      "readAt": "读取于 {{time}}",
       "chatTitle": "Antigravity 聊天",
       "terminalTitle": "终端中的 agy",
       "terminalDescription": "使用 agy 自己保存的账户。切换会应用于新的 agy 会话",

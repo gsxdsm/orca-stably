@@ -19,6 +19,8 @@ import {
 import { useThemedStyles } from '../theme/themed-styles'
 import { stylesSheet } from './mobile-accounts-screen-styles'
 import { hasUsageData } from '../../../src/shared/agent-usage/display/usage-provider-windows'
+import type { AccountsSnapshot } from './accounts-snapshot'
+import { hasRenderableProviderUsage } from './usage/provider-usage-meters'
 import type {
   AntigravityAccountRowUsage,
   AntigravityAccountSectionView,
@@ -26,6 +28,10 @@ import type {
 } from './antigravity-account-usage-view'
 import { ProviderUsageWindows } from './ProviderUsageWindows'
 import { UsageStatusNote } from './usage/UsageStatusNote'
+import {
+  AntigravityUsageSourcePicker,
+  useHostAntigravityUsageSource
+} from './AntigravityUsageSourcePicker'
 
 export type ProviderAccountSwitch = {
   /** The host takes a phone's OpenCode, Devin and Antigravity switches. */
@@ -204,6 +210,79 @@ export function AntigravityAccountSection({
           )}
         </Text>
       ) : null}
+    </View>
+  )
+}
+
+export function AntigravityUsageSection({
+  snapshot,
+  now,
+  client,
+  live,
+  reloadKey,
+  switchBlocked,
+  onNotice,
+  onSwitched
+}: {
+  snapshot: AccountsSnapshot
+  now: number
+  client: RpcClient | null
+  live: boolean
+  reloadKey: number
+  switchBlocked: boolean
+  onNotice: (notice: { title: string; message: string }) => void
+  onSwitched: () => Promise<void>
+}) {
+  const t = useMobileTranslation()
+  const usageSource = useHostAntigravityUsageSource({ client, connected: live, reloadKey })
+  const limits = snapshot.rateLimits.antigravity ?? null
+  const showUsage = hasRenderableProviderUsage(snapshot, 'antigravity') && limits !== null
+  const showSourcePicker = usageSource.source !== null
+  if (!showUsage && !showSourcePicker) {
+    return null
+  }
+  return (
+    <View>
+      <SectionHeader
+        title={TUI_AGENT_DISPLAY_NAMES.antigravity}
+        icon={<MobileAgentIcon agentId="antigravity" size={14} />}
+      />
+      <ListGroup>
+        {showUsage ? (
+          <ListRow
+            title={TUI_AGENT_DISPLAY_NAMES.antigravity}
+            leading={<MobileAgentIcon agentId="antigravity" size={16} />}
+            detail={
+              <>
+                <ProviderUsageWindows limits={limits} now={now} />
+                <UsageStatusNote limits={limits} />
+              </>
+            }
+          />
+        ) : null}
+        {showSourcePicker ? (
+          <AntigravityUsageSourcePicker
+            source={usageSource.source}
+            saving={usageSource.saving}
+            disabled={switchBlocked}
+            onSelect={(next) => {
+              void usageSource.select(next).then((errorMessage) => {
+                if (errorMessage) {
+                  onNotice({
+                    title: t(
+                      'accounts.antigravity.usageSource.updateFailed',
+                      'Could not update Antigravity usage source'
+                    ),
+                    message: errorMessage
+                  })
+                  return
+                }
+                void onSwitched()
+              })
+            }}
+          />
+        ) : null}
+      </ListGroup>
     </View>
   )
 }

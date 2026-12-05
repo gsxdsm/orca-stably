@@ -2,6 +2,11 @@ import { randomUUID } from 'node:crypto'
 import type { AntigravityAccountState } from '../../shared/agent-accounts/antigravity/antigravity-account-types'
 import { orderedAntigravityVault, reorderAntigravityVault } from './native-account-order'
 import {
+  ANTIGRAVITY_USAGE_HOST_TARGET,
+  type AntigravityUsageReadDeps,
+  type RateLimitRuntimeTarget
+} from './native-account-usage-reading'
+import {
   parseAntigravityNativeCredential,
   type AntigravityNativeCredential
 } from './native-credential-codec'
@@ -24,17 +29,16 @@ import {
   prepareAntigravityLoginForLaunch,
   type AntigravityLaunchRestore
 } from './native-account-launch-restore'
-import type { AntigravityUsageReadDeps } from './native-account-usage-reading'
 import {
   AntigravitySelectionSuperseded,
   type AntigravityAccountLogin,
   type AntigravityAccountSwitchedCallback,
   commitAntigravityAccountSelection,
-  type AntigravityCredentialBackend,
   reconcilePendingAntigravitySelection,
   requireVerifiedLogin,
   runBriefKeychainSelection,
   writeAndVerifyAntigravitySelection,
+  type AntigravityCredentialBackend,
   type AntigravitySelectionGuard
 } from './native-account-selection-commit'
 
@@ -58,7 +62,8 @@ export class AntigravityAccountService {
     private readonly lookupIdentity = fetchGoogleIdentity,
     // Only the host's service restores at launch; absent, launches still refuse a moved login.
     private readonly launchRestore?: AntigravityLaunchRestore,
-    private readonly accountSwitchingEnabled = () => false
+    private readonly accountSwitchingEnabled = () => false,
+    private readonly target: RateLimitRuntimeTarget = ANTIGRAVITY_USAGE_HOST_TARGET
   ) {
     this.logins = new AntigravityLoginReader(
       backend,
@@ -103,11 +108,8 @@ export class AntigravityAccountService {
 
   /** Reads only Orca's saved accounts, never agy's login, and waits on no other account work. */
   async readSelection(): Promise<{ selectedAccountId: string | null; accountIds: string[] }> {
-    const ordered = orderedAntigravityVault(await this.store.read(), this.accountSwitchingEnabled())
-    return {
-      selectedAccountId: ordered.selectedAccountId,
-      accountIds: ordered.accounts.map(({ id }) => id)
-    }
+    const v = orderedAntigravityVault(await this.store.read(), this.accountSwitchingEnabled())
+    return { selectedAccountId: v.selectedAccountId, accountIds: v.accounts.map(({ id }) => id) }
   }
 
   reorderAccounts(accountIds: readonly string[]): Promise<void> {
@@ -126,13 +128,8 @@ export class AntigravityAccountService {
     if (signal?.aborted || (this.prompting > 0 && duringPrompt === 'skip')) {
       return Promise.resolve(undefined)
     }
-    if (this.prompting > 0) {
-      return operation(this.usageReadDeps(), false)
-    }
-    return this.serialize(
-      async () => (signal?.aborted ? undefined : operation(this.usageReadDeps(), true)),
-      false
-    )
+    const run = async () => (signal?.aborted ? undefined : operation(this.usageReadDeps(), true))
+    return this.prompting > 0 ? operation(this.usageReadDeps(), false) : this.serialize(run, false)
   }
 
   private usageReadDeps(): AntigravityUsageReadDeps {
@@ -289,8 +286,10 @@ export class AntigravityAccountService {
       vault.accounts.some((account) => account.subject) &&
       !vault.accounts.some((account) => this.matches(account, current!))
     ) {
-      current = await this.rewrittenLogins.identify(current, vault.accounts, (account, login) =>
-        this.matches(account, login)
+      current = await this.rewrittenLogins.identify(
+        current,
+        vault.accounts,
+        this.matches.bind(this)
       )
       // Re-read after network identity lookup so a delayed read never restores an older vault.
       vault = await this.store.read()
@@ -321,7 +320,8 @@ export class AntigravityAccountService {
 
   private summary(vault: AntigravityAccountVault, login: AntigravityLoginView | 'unread' | null) {
     const ordered = orderedAntigravityVault(vault, this.accountSwitchingEnabled())
-    return antigravityAccountState(ordered, login, Boolean(this.launchRestore), this.now())
+    const restores = Boolean(this.launchRestore)
+    return antigravityAccountState(ordered, login, restores, this.now(), this.target)
   }
 
   private serialize<T>(operation: () => Promise<T>, mayPrompt = true): Promise<T> {

@@ -6,16 +6,34 @@ import {
   hasRenderableProviderUsage,
   providerUsagePlaceholder,
   readUsageAuthProvenance,
-  type AccountsSnapshot,
   type MobileUsageProviderId,
   type UsageMeter
-} from './usage/usage-selectors'
+} from './usage/provider-usage-meters'
+import type { AccountsSnapshot } from './accounts-snapshot'
 import { UsageBar } from './usage/UsageBar'
 import { MiniMaxIcon, OpenCodeGoIcon } from '../components/icons/AgentIcons'
 import { MobileAgentIcon } from '../components/icons/MobileAgentIcon'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
 import { useThemedStyles } from '../theme/themed-styles'
 import { stylesSheet } from './mobile-accounts-screen-styles'
+
+export const DEDICATED_USAGE_PROVIDERS = [
+  'gemini',
+  'opencodeGo',
+  'minimax',
+  'grok',
+  'cursor',
+  'zcode'
+] as const satisfies readonly Exclude<MobileUsageProviderId, 'antigravity'>[]
+
+/** Strip providers rendered by dedicated sections so ProviderAccountSections doesn't duplicate them under Other agents. */
+export function withoutDedicatedUsage(snapshot: AccountsSnapshot): AccountsSnapshot {
+  const rateLimits = { ...snapshot.rateLimits }
+  for (const provider of DEDICATED_USAGE_PROVIDERS) {
+    delete rateLimits[provider]
+  }
+  return { ...snapshot, rateLimits }
+}
 
 const PROVIDER_COPY = {
   gemini: { headingKey: 'accounts.screen.gemini', heading: 'Gemini' },
@@ -25,6 +43,22 @@ const PROVIDER_COPY = {
   cursor: { headingKey: 'accounts.screen.cursor', heading: 'Cursor' },
   zcode: { headingKey: 'accounts.screen.zcodePlan', heading: 'GLM Coding Plan' }
 } as const
+
+export function DedicatedProviderUsageSections({
+  snapshot,
+  now
+}: {
+  snapshot: AccountsSnapshot
+  now: number
+}) {
+  return (
+    <>
+      {DEDICATED_USAGE_PROVIDERS.map((provider) => (
+        <ProviderUsageSection key={provider} provider={provider} snapshot={snapshot} now={now} />
+      ))}
+    </>
+  )
+}
 
 export function ProviderUsageSection({
   provider,

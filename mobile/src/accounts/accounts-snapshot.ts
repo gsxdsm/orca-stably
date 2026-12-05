@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- Why: the fork's additions sit beside upstream's in this owner after the upstream merge. */
 import * as z from 'zod'
 import { translate } from '../i18n/mobile-i18n'
 
@@ -7,7 +8,7 @@ export const AccountIdSchema = z.string().min(1)
 const RateLimitWindowSchema = z
   .object({
     usedPercent: z.number().finite().min(0).max(100),
-    // A window of unknown length arrives as 0; rejecting it would fail the whole snapshot.
+    // agy reports windows of unknown length as 0.
     windowMinutes: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER),
     resetsAt: TimestampSchema.nullable(),
     resetDescription: z.string().nullable()
@@ -127,32 +128,31 @@ const RuntimeSelectionSchema = z
   })
   .passthrough()
 
+function checkWslDistro(
+  runtime: 'host' | 'wsl',
+  wslDistro: string | null | undefined,
+  label: string,
+  context: z.RefinementCtx
+): void {
+  const issue = (message: string) =>
+    context.addIssue({ code: 'custom', message, path: ['wslDistro'] })
+  if (runtime === 'host' && wslDistro != null) {
+    issue(`Host ${label} cannot name a WSL distro`)
+  }
+  if (runtime === 'wsl' && wslDistro != null && wslDistro.trim() !== wslDistro) {
+    issue(`WSL ${label} require an exact distro`)
+  }
+}
+
 export const RateLimitRuntimeTargetSchema = z
   .object({
     runtime: z.enum(['host', 'wsl']),
     wslDistro: z.string().min(1).nullable()
   })
   .passthrough()
-  .superRefine((target, context) => {
-    if (target.runtime === 'host' && target.wslDistro !== null) {
-      context.addIssue({
-        code: 'custom',
-        message: 'Host rate-limit targets cannot name a WSL distro',
-        path: ['wslDistro']
-      })
-    }
-    if (
-      target.runtime === 'wsl' &&
-      target.wslDistro !== null &&
-      target.wslDistro.trim() !== target.wslDistro
-    ) {
-      context.addIssue({
-        code: 'custom',
-        message: 'WSL rate-limit targets require an exact distro',
-        path: ['wslDistro']
-      })
-    }
-  })
+  .superRefine((target, context) =>
+    checkWslDistro(target.runtime, target.wslDistro, 'rate-limit targets', context)
+  )
 
 const HostRateLimitRuntimeTarget = {
   runtime: 'host' as const,
@@ -192,27 +192,14 @@ const CodexAccountSummarySchema = z
     lastAuthenticatedAt: TimestampSchema.optional()
   })
   .passthrough()
-  .superRefine((account, context) => {
-    const runtime = account.managedHomeRuntime ?? 'host'
-    if (runtime === 'host' && account.wslDistro != null) {
-      context.addIssue({
-        code: 'custom',
-        message: 'Host Codex accounts cannot name a WSL distro',
-        path: ['wslDistro']
-      })
-    }
-    if (
-      runtime === 'wsl' &&
-      account.wslDistro != null &&
-      account.wslDistro.trim() !== account.wslDistro
-    ) {
-      context.addIssue({
-        code: 'custom',
-        message: 'WSL Codex accounts require an exact distro',
-        path: ['wslDistro']
-      })
-    }
-  })
+  .superRefine((account, context) =>
+    checkWslDistro(
+      account.managedHomeRuntime ?? 'host',
+      account.wslDistro,
+      'Codex accounts',
+      context
+    )
+  )
 
 const ManagedDataAccountSummarySchema = z
   .object({
@@ -239,6 +226,9 @@ const OPTIONAL_RATE_LIMIT_IDENTITIES = [
   ['cursor', 'cursor', 'Cursor'],
   ['zcode', 'zcode', 'Zcode']
 ] as const
+function addIssue(context: z.RefinementCtx, message: string, path: (string | number)[]): void {
+  context.addIssue({ code: 'custom', message, path })
+}
 
 export const AccountsSnapshotSchema = z
   .object({
@@ -289,46 +279,34 @@ export const AccountsSnapshotSchema = z
   })
   .passthrough()
   .superRefine((snapshot, context) => {
-    if (snapshot.rateLimits.claude && snapshot.rateLimits.claude.provider !== 'claude') {
-      context.addIssue({
-        code: 'custom',
-        message: 'Claude limits use the wrong provider identity',
-        path: ['rateLimits', 'claude', 'provider']
-      })
-    }
-    if (snapshot.rateLimits.codex && snapshot.rateLimits.codex.provider !== 'codex') {
-      context.addIssue({
-        code: 'custom',
-        message: 'Codex limits use the wrong provider identity',
-        path: ['rateLimits', 'codex', 'provider']
-      })
-    }
-    for (const [field, provider, label] of OPTIONAL_RATE_LIMIT_IDENTITIES) {
+    for (const [field, provider, label] of [
+      ['claude', 'claude', 'Claude'],
+      ['codex', 'codex', 'Codex'],
+      ...OPTIONAL_RATE_LIMIT_IDENTITIES
+    ] as const) {
       const limits = snapshot.rateLimits[field]
       if (limits && limits.provider !== provider) {
-        context.addIssue({
-          code: 'custom',
-          message: `${label} limits use the wrong provider identity`,
-          path: ['rateLimits', field, 'provider']
-        })
+        addIssue(context, `${label} limits use the wrong provider identity`, [
+          'rateLimits',
+          field,
+          'provider'
+        ])
       }
     }
-    for (const [index, entry] of snapshot.rateLimits.inactiveClaudeAccounts.entries()) {
-      if (entry.rateLimits && entry.rateLimits.provider !== 'claude') {
-        context.addIssue({
-          code: 'custom',
-          message: 'Inactive Claude limits use the wrong provider identity',
-          path: ['rateLimits', 'inactiveClaudeAccounts', index, 'rateLimits', 'provider']
-        })
-      }
-    }
-    for (const [index, entry] of snapshot.rateLimits.inactiveCodexAccounts.entries()) {
-      if (entry.rateLimits && entry.rateLimits.provider !== 'codex') {
-        context.addIssue({
-          code: 'custom',
-          message: 'Inactive Codex limits use the wrong provider identity',
-          path: ['rateLimits', 'inactiveCodexAccounts', index, 'rateLimits', 'provider']
-        })
+    for (const [field, provider, label] of [
+      ['inactiveClaudeAccounts', 'claude', 'Inactive Claude'],
+      ['inactiveCodexAccounts', 'codex', 'Inactive Codex']
+    ] as const) {
+      for (const [index, entry] of snapshot.rateLimits[field].entries()) {
+        if (entry.rateLimits && entry.rateLimits.provider !== provider) {
+          addIssue(context, `${label} limits use the wrong provider identity`, [
+            'rateLimits',
+            field,
+            index,
+            'rateLimits',
+            'provider'
+          ])
+        }
       }
     }
   })

@@ -5,6 +5,11 @@ import type {
   RateLimitState
 } from '../../../shared/agent-usage/rate-limits/rate-limit-types'
 import {
+  antigravityUsageReadsAcp,
+  antigravityUsageReadsStatusLine,
+  pickFresherAntigravityReading
+} from '../../../shared/agent-usage/rate-limits/antigravity-usage-source'
+import {
   antigravityTargetMatchesFetchTarget,
   type AntigravityUsageLoginToken
 } from '../../antigravity/native-account-usage-reading'
@@ -15,15 +20,19 @@ import {
   stampAttributedAntigravityReading
 } from './antigravity-reading-fetch'
 import { providerDisabledUsageSnapshot } from './disabled-usage-snapshot'
-import { RateLimitServiceFetchPolicy } from './service-fetch-policy'
-import { hasKnownProvenanceChange } from './service-result-policy'
+import { RateLimitServiceAntigravitySource } from './service-antigravity-source'
+import {
+  hasKnownProvenanceChange,
+  hasUsageWindows,
+  withoutResetWindows
+} from './service-result-policy'
 
 type AntigravityAccountRead = {
   target: RateLimitRuntimeTarget
   login: AntigravityUsageLoginToken | null
 }
 
-export abstract class RateLimitServiceAntigravityAccounts extends RateLimitServiceFetchPolicy {
+export abstract class RateLimitServiceAntigravityAccounts extends RateLimitServiceAntigravitySource {
   protected abstract fetchAntigravityOnly(options?: {
     force?: boolean
     allowDisabled?: boolean
@@ -38,10 +47,7 @@ export abstract class RateLimitServiceAntigravityAccounts extends RateLimitServi
 
   /** Refreshes `antigravityAccounts` from the vault without prompting or forcing a CLI poll. */
   async syncAntigravityAccountsSnapshot(
-    changedTarget?: {
-      runtime: 'host' | 'wsl'
-      wslDistro?: string | null
-    },
+    changedTarget?: { runtime: 'host' | 'wsl'; wslDistro?: string | null },
     options?: { refreshIfActiveChanged?: boolean }
   ): Promise<void> {
     const recorder = this.antigravityAccountUsageRecorder
@@ -111,6 +117,7 @@ export abstract class RateLimitServiceAntigravityAccounts extends RateLimitServi
     const snapshotGeneration = this.antigravitySnapshotGeneration
     this.activeFailureStreakByProvider.antigravity = 0
     this.providerUsageGate.clearSuspendedReading('antigravity')
+    this.liveAntigravityUsage = null
     const enabledAtStart = this.isProviderUsageEnabled('antigravity')
     this.updateState({
       ...this.state,
@@ -148,10 +155,7 @@ export abstract class RateLimitServiceAntigravityAccounts extends RateLimitServi
       }
     }
     if (!this.isProviderUsageEnabled('antigravity')) {
-      this.updateState({
-        ...this.state,
-        antigravity: providerDisabledUsageSnapshot('antigravity')
-      })
+      this.updateState({ ...this.state, antigravity: providerDisabledUsageSnapshot('antigravity') })
       return this.getState()
     }
     const fetchPromise = this.fetchAntigravityOnly({ force: true })
@@ -181,6 +185,11 @@ export abstract class RateLimitServiceAntigravityAccounts extends RateLimitServi
     const antigravitySignal = allowDisabled
       ? signal
       : AbortSignal.any([signal, this.providerUsageAbortSignal('antigravity')])
+    const source = this.getAntigravityUsageSource()
+    if (!antigravityUsageReadsAcp(source)) {
+      this.updateState({ ...this.state, antigravity: this.antigravityUsageWithoutAcp() })
+      return
+    }
     if (!options?.force && this.shouldSkipAutomatedFetch('antigravity', this.state.antigravity)) {
       return
     }
@@ -192,6 +201,7 @@ export abstract class RateLimitServiceAntigravityAccounts extends RateLimitServi
       !antigravitySignal.aborted &&
       (allowDisabled || this.isProviderUsageEnabled('antigravity')) &&
       generation === this.antigravityFetchGeneration &&
+      source === this.getAntigravityUsageSource() &&
       localAccountRuntimeTargetKey(this.antigravityFetchTarget) === targetKey
     this.antigravityFetchStartedAt = Date.now()
     const accountRead = await this.beginAntigravityAccountRead(target, generation)
@@ -206,27 +216,34 @@ export abstract class RateLimitServiceAntigravityAccounts extends RateLimitServi
       signal: antigravitySignal,
       target,
       targetKey,
+      previous: previousAntigravity,
       networkProxySettings: this.networkProxySettingsResolver?.(),
       isStillValid
     })
     if (!rawAntigravity || !isStillValid()) {
       return
     }
-    const antigravity = await this.attributeAntigravityReading(
-      accountRead,
-      generation,
-      rawAntigravity
-    )
+    const antigravity =
+      rawAntigravity === previousAntigravity
+        ? rawAntigravity
+        : await this.attributeAntigravityReading(accountRead, generation, rawAntigravity)
     if (!antigravity || !isStillValid()) {
       return
     }
     this.trackActiveFailureStreak('antigravity', antigravity)
-    this.updateState({
-      ...this.state,
-      antigravity: hasKnownProvenanceChange(previousAntigravity, antigravity)
-        ? antigravity
-        : this.applyStalePolicy(antigravity, previousAntigravity)
-    })
+    const applied = hasKnownProvenanceChange(previousAntigravity, antigravity)
+      ? antigravity
+      : this.applyStalePolicy(antigravity, previousAntigravity)
+    const now = Date.now()
+    const live =
+      antigravityUsageReadsStatusLine(source) && this.liveAntigravityUsage
+        ? withoutResetWindows(this.liveAntigravityUsage, now)
+        : null
+    const next =
+      live && hasUsageWindows(live)
+        ? (pickFresherAntigravityReading(live, applied, now) ?? applied)
+        : applied
+    this.updateState({ ...this.state, antigravity: next })
   }
 
   protected async beginAntigravityAccountRead(

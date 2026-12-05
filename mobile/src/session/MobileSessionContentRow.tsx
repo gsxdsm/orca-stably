@@ -55,11 +55,6 @@ export const MobileSessionContentRow = memo(function MobileSessionContentRow({
     connState
   } = controller
   const dictationLive = useMobileDictationLive(dictation, cancelDictation, hostId)
-  const tabAgent =
-    (controller.activeSessionTab &&
-      getMobileTerminalTabHostAgentIdentity(controller.activeSessionTab, controller.terminals)) ??
-    null
-  const strip = useSessionSideStripInset(canDockPanel && activePanel !== null)
   // The phone dock's open keys cover the terminal's bottom; its output lifts by that much.
   const [dockOverlap, setDockOverlap] = useState(0)
   const [terminalHeight, setTerminalHeight] = useState(0)
@@ -71,6 +66,11 @@ export const MobileSessionContentRow = memo(function MobileSessionContentRow({
       controller.activeMarkdownTab != null ||
       controller.activeSessionTab?.type === 'terminal'
   )
+  const tabAgent =
+    (controller.activeSessionTab &&
+      getMobileTerminalTabHostAgentIdentity(controller.activeSessionTab, controller.terminals)) ??
+    null
+  const strip = useSessionSideStripInset(canDockPanel && activePanel !== null)
   return (
     <SideStripReservedByRowProvider value={strip.row !== null}>
       <View

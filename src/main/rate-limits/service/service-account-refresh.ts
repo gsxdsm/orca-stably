@@ -31,14 +31,12 @@ export abstract class RateLimitServiceAccountRefresh extends RateLimitServiceIna
     displayedAccounts: readonly RuntimeTargetUsageProvider[] = []
   ): Promise<RateLimitState> {
     // User refresh must bypass recent poll/focus throttles.
-    const refreshClaude =
-      displayedAccounts.includes('claude') && !this.isProviderUsageEnabled('claude')
-    const refreshCodex =
-      displayedAccounts.includes('codex') && !this.isProviderUsageEnabled('codex')
+    const needs = (p: 'claude' | 'codex') =>
+      displayedAccounts.includes(p) && !this.isProviderUsageEnabled(p)
     await Promise.all([
       this.fetchAll({ force: true }),
-      refreshClaude && this.fetchClaudeOnly({ force: true, allowDisabled: true }),
-      refreshCodex && this.fetchCodexOnly({ force: true, allowDisabled: true })
+      needs('claude') && this.fetchClaudeOnly({ force: true, allowDisabled: true }),
+      needs('codex') && this.fetchCodexOnly({ force: true, allowDisabled: true })
     ])
     return this.getState()
   }

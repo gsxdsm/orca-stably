@@ -6820,9 +6820,16 @@
             "mainWorktree": "основное рабочее дерево",
             "detached": "отсоединено"
           },
+          "antigravity": {
+            "unknownAccount": "Аккаунт Google",
+            "accounts": "Сохранённые аккаунты Antigravity",
+            "readAgo": "Считано {{time}}",
+            "notRead": "Использование неизвестно: данные ещё не считаны"
+          },
           "AccountSwitchList": {
             "used": "Использовано",
             "left": "Осталось",
+            "reset": "Сброс",
             "accounts": "Аккаунты"
           },
           "InlineUsageBars": {
@@ -26557,6 +26564,8 @@
       "retry": "Повторить",
       "changed": "Учётная запись agy изменилась. Снова выберите сохранённую учётную запись перед запуском agy.",
       "refresh": "Обновить учётные записи",
+      "usage": "Обновить расход",
+      "usageWithReading": "Обновить данные об использовании ({{reading}})",
       "saved": "Сохранённая учётная запись Google",
       "remove": "Удалить",
       "searchDescription": "Сохраняйте и выбирайте учётные записи Google для agy на сервере выполнения.",
@@ -26580,6 +26589,8 @@
       "settingsIncomplete": "Выберите тип аккаунта Antigravity и укажите проект и регион Google Cloud.",
       "settingsLoadFailed": "Orca не удалось загрузить настройки входа в Antigravity. Попробуйте ещё раз.",
       "settingsSaveFailed": "Orca не удалось сохранить настройки входа в Antigravity. Попробуйте ещё раз.",
+      "lastReading": "{{reading}} · Считано {{time}}",
+      "noReading": "Использование неизвестно: данные ещё не считаны",
       "fd47b5a5dd": "Учётные записи Antigravity",
       "personalOption": "Ваш личный тариф Google AI",
       "enterpriseOption": "Лицензия вашей организации",
@@ -26619,6 +26630,7 @@
       "expiredOn": "Истёк {{date}}",
       "signInAgain": "Войти снова",
       "saveShort": "Сохранить",
+      "readAt": "Данные получены {{time}}",
       "chatTitle": "Чат Antigravity",
       "terminalTitle": "agy в терминале",
       "terminalDescription": "Использует собственные сохранённые учётные записи agy. Переключение применяется к новым сессиям agy.",

@@ -16,6 +16,10 @@ Antigravity usage is read via `agy -p /usage` (requires `agy` 1.1.11 or newer) a
 
 Orca asks each provider for your usage over the network, using the login that agent already has or a key or session cookie you add in Orca Settings.
 
+### Antigravity usage
+
+Orca reads quota from a running `agy` process on loopback or from an interactive terminal's status line. Choose the source in **Settings → Accounts → Antigravity**. The meter shows the rolling five-hour and weekly windows when available. When `agy` stops, the last reading stays until its window resets.
+
 ### Claude usage polling
 
 **Settings → Accounts → Claude → Claude usage polling** is on by default. Turn it off to stop Orca's requests to `https://api.anthropic.com/api/oauth/usage`, including manual refreshes, account switching, inactive-account previews, and refreshes from mobile or web clients. Turning it off cancels pending usage requests and removes their cached figures while retaining live terminal readings. A request already sent cannot be recalled.

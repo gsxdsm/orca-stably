@@ -1,16 +1,11 @@
-import {
-  AgentHookStartup,
-  listenForAgentHooks
-} from '../../../shared/agent-hook-listener/transport/agent-hook-startup'
+import * as hookStartup from '../../../shared/agent-hook-listener/transport/agent-hook-startup'
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
 
-import {
-  CLAUDE_STATUSLINE_PATHNAME,
-  readClaudeStatusLineForm,
-  readClaudeStatusLineRateLimits
-} from '../../../shared/agent-usage/rate-limits/claude-statusline-rate-limits'
+import * as claudeStatusLine from '../../../shared/agent-usage/rate-limits/claude-statusline-rate-limits'
+import { ANTIGRAVITY_STATUSLINE_PATHNAME } from '../../../shared/agent-usage/rate-limits/antigravity-statusline-usage'
+import { ingestAntigravityStatusLineForm } from '../../antigravity/statusline/antigravity-statusline-feed'
 import { readClaudeStatusLineModel } from '../../../shared/agent-hook-listener/providers/claude/lifecycle/claude-statusline-model'
 import { mergeAgentHookRequestHeaders } from '../../../shared/agent-hook-listener/hook-envelope'
 import { readWindowsHookAgentProcess } from './windows-hook-agent-process'
@@ -28,7 +23,7 @@ import { CLAUDE_AGENT_VIEW_PATH } from '../../../shared/agent-hook-listener/prov
 import type { HookServerStartOptions, NormalizedLocalHook } from './server-types'
 
 export abstract class AgentHookServerLifecycle extends AgentHookServerClaudeStatusLineModel {
-  private readonly startup = new AgentHookStartup()
+  private readonly startup = new hookStartup.AgentHookStartup()
 
   start(options?: HookServerStartOptions): Promise<void> {
     return this.startup.start((isCurrent) => this.startListener(options, isCurrent))
@@ -127,14 +122,19 @@ export abstract class AgentHookServerLifecycle extends AgentHookServerClaudeStat
           res.end()
           return
         }
-        if (pathname === CLAUDE_STATUSLINE_PATHNAME) {
-          const form = readClaudeStatusLineForm(body)
-          if (form) {
-            const statusLineEvent = readClaudeStatusLineRateLimits(form)
+        if (
+          pathname === claudeStatusLine.CLAUDE_STATUSLINE_PATHNAME ||
+          pathname === ANTIGRAVITY_STATUSLINE_PATHNAME
+        ) {
+          if (pathname === ANTIGRAVITY_STATUSLINE_PATHNAME) {
+            ingestAntigravityStatusLineForm(body)
+          } else {
+            const form = claudeStatusLine.readClaudeStatusLineForm(body)
+            const statusLineEvent = form && claudeStatusLine.readClaudeStatusLineRateLimits(form)
             if (statusLineEvent) {
               this.onClaudeStatusLine?.(statusLineEvent)
             }
-            const modelReport = readClaudeStatusLineModel(form)
+            const modelReport = form && readClaudeStatusLineModel(form)
             if (modelReport) {
               this.applyClaudeStatusLineModel(modelReport)
             }
@@ -209,7 +209,7 @@ export abstract class AgentHookServerLifecycle extends AgentHookServerClaudeStat
       // Node ignores handler promises; handleRequest catches request errors internally.
       const server = (this.server = createServer((req, res) => void handleRequest(req, res)))
       try {
-        await listenForAgentHooks(
+        await hookStartup.listenForAgentHooks(
           server,
           0,
           isCurrent,
