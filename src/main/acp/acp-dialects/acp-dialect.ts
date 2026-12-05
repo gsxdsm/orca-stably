@@ -24,6 +24,7 @@ import type {
   CompactionUpdate,
   InitializeResponse,
   ModelInfo,
+  PromptResponse,
   SessionNotification,
   SessionUpdate,
   ToolCallUpdate
@@ -173,6 +174,7 @@ export type AcpTurnEnding = {
   cancel?: AcpPromptCancel
   /** The concurrent steer opening synchronously after this turn yields, keeping live tasks in the dock. */
   nextTurn?: string
+  usage?: PromptResponse['usage']
 }
 
 /** Why Orca cancelled a prompt: a Stop, to take a newer message, or a session close. */
