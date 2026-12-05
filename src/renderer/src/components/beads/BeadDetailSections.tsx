@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react'
+import React, { useState } from 'react'
 import { ChevronDown, ChevronRight, Loader2, Plus, Send, X } from 'lucide-react'
 import { toast } from 'sonner'
 import type { BeadDetail, BeadsUpdateInput } from '../../../../shared/beads/beads-types'
@@ -27,35 +27,19 @@ type BeadDetailSectionsProps = {
   onRemoveBlocker: (issueId: string, dependsOnId: string) => Promise<void>
 }
 
-export function BeadDetailSections({
+function BeadBodyEditor({
   bead,
-  editingBody,
   onFinishEditBody,
-  onSelectBead,
-  onUpdate,
-  onAddComment,
-  onAddBlocker,
-  onRemoveBlocker
-}: BeadDetailSectionsProps): React.JSX.Element {
+  onUpdate
+}: {
+  bead: BeadDetail
+  onFinishEditBody: () => void
+  onUpdate: (input: BeadsUpdateInput) => Promise<BeadDetail>
+}): React.JSX.Element {
   const t = useTranslate()
   const [descriptionDraft, setDescriptionDraft] = useState(bead.description)
   const [notesDraft, setNotesDraft] = useState(bead.notes)
-  const [newLabel, setNewLabel] = useState('')
   const [savingBody, setSavingBody] = useState(false)
-
-  const [commentText, setCommentText] = useState('')
-  const [submittingComment, setSubmittingComment] = useState(false)
-  const [historyOpen, setHistoryOpen] = useState(false)
-
-  useEffect(() => {
-    setDescriptionDraft(bead.description)
-    setNotesDraft(bead.notes)
-    setNewLabel('')
-    setCommentText('')
-    setHistoryOpen(false)
-  }, [bead.id, bead.description, bead.notes])
-
-  const history = bead.history ?? []
 
   const handleSaveBody = async (): Promise<void> => {
     setSavingBody(true)
@@ -75,6 +59,77 @@ export function BeadDetailSections({
       () => setSavingBody(false)
     )
   }
+
+  return (
+    <div className="space-y-3">
+      <div className="space-y-1">
+        <label htmlFor="bead-description-edit" className="text-xs font-medium text-foreground">
+          {t('beads.sections.description', 'Description')}
+        </label>
+        <Textarea
+          id="bead-description-edit"
+          value={descriptionDraft}
+          onChange={(event) => setDescriptionDraft(event.target.value)}
+          rows={4}
+          placeholder={t(
+            'beads.sections.descriptionPlaceholder',
+            'Describe the issue or work item…'
+          )}
+        />
+      </div>
+      <div className="space-y-1">
+        <label htmlFor="bead-notes-edit" className="text-xs font-medium text-foreground">
+          {t('beads.sections.notes', 'Notes')}
+        </label>
+        <Textarea
+          id="bead-notes-edit"
+          value={notesDraft}
+          onChange={(event) => setNotesDraft(event.target.value)}
+          rows={3}
+          placeholder={t('beads.sections.notesPlaceholder', 'Additional implementation notes…')}
+        />
+      </div>
+      <div className="flex items-center justify-end gap-2">
+        <Button
+          type="button"
+          variant="ghost"
+          size="xs"
+          disabled={savingBody}
+          onClick={onFinishEditBody}
+        >
+          {t('beads.common.cancel', 'Cancel')}
+        </Button>
+        <Button type="button" size="xs" disabled={savingBody} onClick={() => void handleSaveBody()}>
+          {savingBody ? <Loader2 className="size-3 animate-spin" /> : null}
+          {t('beads.sections.save', 'Save')}
+        </Button>
+      </div>
+    </div>
+  )
+}
+
+export function BeadDetailSections(props: BeadDetailSectionsProps): React.JSX.Element {
+  return <BeadDetailSectionsInner key={props.bead.id} {...props} />
+}
+
+function BeadDetailSectionsInner({
+  bead,
+  editingBody,
+  onFinishEditBody,
+  onSelectBead,
+  onUpdate,
+  onAddComment,
+  onAddBlocker,
+  onRemoveBlocker
+}: BeadDetailSectionsProps): React.JSX.Element {
+  const t = useTranslate()
+  const [newLabel, setNewLabel] = useState('')
+
+  const [commentText, setCommentText] = useState('')
+  const [submittingComment, setSubmittingComment] = useState(false)
+  const [historyOpen, setHistoryOpen] = useState(false)
+
+  const history = bead.history ?? []
 
   const handleAddLabel = async (): Promise<void> => {
     const trimmed = newLabel.trim()
@@ -141,7 +196,7 @@ export function BeadDetailSections({
             </span>
           ) : null}
           {bead.labels.map((label) => (
-            <Badge key={label} variant="secondary" className="gap-1 px-2 py-0.5 text-2xs">
+            <Badge key={label} variant="secondary">
               <span>{label}</span>
               <button
                 type="button"
@@ -167,7 +222,8 @@ export function BeadDetailSections({
               onChange={(event) => setNewLabel(event.target.value)}
               placeholder={t('beads.sections.addLabelPlaceholder', 'Add label…')}
               aria-label={t('beads.sections.addLabelAria', 'Add label')}
-              className="h-6 w-28 px-2 text-2xs"
+              density="compact"
+              className="h-6 w-28"
             />
             {newLabel.trim() ? (
               <Button
@@ -188,67 +244,12 @@ export function BeadDetailSections({
           {t('beads.sections.descriptionAndNotes', 'Description & Notes')}
         </h3>
         {editingBody ? (
-          <div className="space-y-3">
-            <div className="space-y-1">
-              <label
-                htmlFor="bead-description-edit"
-                className="text-xs font-medium text-foreground"
-              >
-                {t('beads.sections.description', 'Description')}
-              </label>
-              <Textarea
-                id="bead-description-edit"
-                value={descriptionDraft}
-                onChange={(event) => setDescriptionDraft(event.target.value)}
-                rows={4}
-                placeholder={t(
-                  'beads.sections.descriptionPlaceholder',
-                  'Describe the issue or work item…'
-                )}
-                className="text-xs"
-              />
-            </div>
-            <div className="space-y-1">
-              <label htmlFor="bead-notes-edit" className="text-xs font-medium text-foreground">
-                {t('beads.sections.notes', 'Notes')}
-              </label>
-              <Textarea
-                id="bead-notes-edit"
-                value={notesDraft}
-                onChange={(event) => setNotesDraft(event.target.value)}
-                rows={3}
-                placeholder={t(
-                  'beads.sections.notesPlaceholder',
-                  'Additional implementation notes…'
-                )}
-                className="text-xs"
-              />
-            </div>
-            <div className="flex items-center justify-end gap-2">
-              <Button
-                type="button"
-                variant="ghost"
-                size="xs"
-                disabled={savingBody}
-                onClick={() => {
-                  setDescriptionDraft(bead.description)
-                  setNotesDraft(bead.notes)
-                  onFinishEditBody()
-                }}
-              >
-                {t('beads.common.cancel', 'Cancel')}
-              </Button>
-              <Button
-                type="button"
-                size="xs"
-                disabled={savingBody}
-                onClick={() => void handleSaveBody()}
-              >
-                {savingBody ? <Loader2 className="size-3 animate-spin" /> : null}
-                {t('beads.sections.save', 'Save')}
-              </Button>
-            </div>
-          </div>
+          <BeadBodyEditor
+            key={`${bead.id}:${bead.description}:${bead.notes}`}
+            bead={bead}
+            onFinishEditBody={onFinishEditBody}
+            onUpdate={onUpdate}
+          />
         ) : (
           <div className="space-y-3 text-[13px] leading-relaxed">
             {bead.description ? (
@@ -271,6 +272,7 @@ export function BeadDetailSections({
       </section>
 
       <BeadDependenciesSection
+        key={bead.id}
         bead={bead}
         onSelectBead={onSelectBead}
         onAddBlocker={onAddBlocker}
@@ -320,7 +322,6 @@ export function BeadDetailSections({
             rows={2}
             placeholder={t('beads.sections.writeCommentPlaceholder', 'Write a comment…')}
             aria-label={t('beads.sections.writeCommentAria', 'Write a comment')}
-            className="text-xs"
           />
           <div className="flex items-center justify-between">
             <span className="text-2xs text-muted-foreground">{submitHint}</span>
@@ -379,11 +380,9 @@ export function BeadDetailSections({
                     </div>
                   </div>
                   <div className="mt-1 flex flex-wrap items-center gap-1.5 text-2xs">
-                    <Badge variant="outline" className="h-4 px-1.5 text-3xs">
-                      {formatBeadStatusLabel(entry.status)}
-                    </Badge>
-                    <Badge variant="outline" className="h-4 px-1.5 font-mono text-3xs">
-                      {formatBeadPriorityCode(entry.priority)}
+                    <Badge variant="referenceLabel">{formatBeadStatusLabel(entry.status)}</Badge>
+                    <Badge variant="referenceLabel">
+                      <span className="font-mono">{formatBeadPriorityCode(entry.priority)}</span>
                     </Badge>
                     {entry.assignee ? (
                       <span className="text-muted-foreground">@{entry.assignee}</span>

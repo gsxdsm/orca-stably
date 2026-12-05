@@ -92,13 +92,13 @@ export function BeadsPageHeader({
               options={hostComboboxOptions}
               placeholder={t('beads.header.hostPlaceholder', 'Host')}
               ariaLabel={t('beads.header.selectHostAria', 'Select host')}
-              size="sm"
-              className="h-7 w-auto max-w-44 gap-1.5 text-xs"
+              size="xs"
+              className="h-7 w-auto max-w-44"
             />
           ) : null}
           {repos.length > 0 ? (
             <Select value={selectedRepoId ?? ''} onValueChange={onRepoChange}>
-              <SelectTrigger size="sm" className="h-7 w-auto max-w-60 gap-1.5 text-xs">
+              <SelectTrigger size="xs" className="w-auto max-w-60">
                 <FolderGit2 className="size-3.5 shrink-0 text-muted-foreground" />
                 <SelectValue
                   placeholder={t('beads.header.selectRepository', 'Select repository')}

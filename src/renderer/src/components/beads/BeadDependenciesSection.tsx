@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react'
+import React, { useState } from 'react'
 import { X } from 'lucide-react'
 import { toast } from 'sonner'
 import type { BeadDependencyRef, BeadDetail } from '../../../../shared/beads/beads-types'
@@ -44,24 +44,26 @@ function DependencyChip({
   )
 }
 
-export function BeadDependenciesSection({
-  bead,
-  onSelectBead,
-  onAddBlocker,
-  onRemoveBlocker
-}: {
+type BeadDependenciesSectionProps = {
   bead: BeadDetail
   onSelectBead: (id: string) => void
   onAddBlocker: (issueId: string, dependsOnId: string) => Promise<void>
   onRemoveBlocker: (issueId: string, dependsOnId: string) => Promise<void>
-}): React.JSX.Element {
+}
+
+export function BeadDependenciesSection(props: BeadDependenciesSectionProps): React.JSX.Element {
+  return <BeadDependenciesSectionInner key={props.bead.id} {...props} />
+}
+
+function BeadDependenciesSectionInner({
+  bead,
+  onSelectBead,
+  onAddBlocker,
+  onRemoveBlocker
+}: BeadDependenciesSectionProps): React.JSX.Element {
   const t = useTranslate()
   const [blockerInput, setBlockerInput] = useState('')
   const [addingBlocker, setAddingBlocker] = useState(false)
-
-  useEffect(() => {
-    setBlockerInput('')
-  }, [bead.id])
 
   const blockedBy = bead.dependencies.filter((dep) => dep.dependencyType === 'blocks')
   const blocks = bead.dependents.filter((dep) => dep.dependencyType === 'blocks')
@@ -145,7 +147,9 @@ export function BeadDependenciesSection({
               onChange={(event) => setBlockerInput(event.target.value)}
               placeholder={t('beads.dependencies.addBlockerPlaceholder', 'Add blocker ID…')}
               aria-label={t('beads.dependencies.addBlockerAria', 'Add blocker ID')}
-              className="h-6 w-32 px-2 font-mono text-2xs"
+              variant="code"
+              density="compact"
+              className="h-6 w-32"
             />
             {blockerInput.trim() ? (
               <Button type="submit" variant="outline" size="xs" disabled={addingBlocker}>

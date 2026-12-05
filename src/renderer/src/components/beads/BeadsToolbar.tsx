@@ -86,77 +86,79 @@ export function BeadsToolbar({
             <PopoverTrigger asChild>
               <RailPageFilterButton activeCount={activeFilterCount} disabled={disabled} />
             </PopoverTrigger>
-            <PopoverContent align="end" className="w-64 p-3">
-              <div className="flex items-center justify-between">
-                <span className="text-2xs font-semibold uppercase tracking-wider text-muted-foreground">
-                  {t('beads.toolbar.filterHeading', 'Filter beads')}
-                </span>
-                {activeFilterCount > 0 ? (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="xs"
-                    onClick={() => {
-                      onPriorityFilterChange('all')
-                      onTypeFilterChange('all')
-                    }}
-                  >
-                    {t('beads.toolbar.clear', 'Clear')}
-                  </Button>
-                ) : null}
-              </div>
-              <div className="mt-2.5 space-y-3">
-                <div>
-                  <div className="mb-1.5 text-2xs font-medium text-muted-foreground">
-                    {t('beads.toolbar.priority', 'Priority')}
-                  </div>
-                  <div className="flex flex-wrap gap-1">
+            <PopoverContent align="end" className="w-64">
+              <div className="p-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-2xs font-semibold uppercase tracking-wider text-muted-foreground">
+                    {t('beads.toolbar.filterHeading', 'Filter beads')}
+                  </span>
+                  {activeFilterCount > 0 ? (
                     <Button
                       type="button"
+                      variant="ghost"
                       size="xs"
-                      variant={priorityFilter === 'all' ? 'secondary' : 'ghost'}
-                      onClick={() => onPriorityFilterChange('all')}
+                      onClick={() => {
+                        onPriorityFilterChange('all')
+                        onTypeFilterChange('all')
+                      }}
                     >
-                      {t('beads.toolbar.any', 'Any')}
+                      {t('beads.toolbar.clear', 'Clear')}
                     </Button>
-                    {BEAD_PRIORITIES.map((priority) => (
-                      <Button
-                        key={priority}
-                        type="button"
-                        size="xs"
-                        variant={priorityFilter === priority ? 'secondary' : 'ghost'}
-                        onClick={() => onPriorityFilterChange(priority)}
-                      >
-                        {BEAD_PRIORITY_META[priority].code}
-                      </Button>
-                    ))}
-                  </div>
+                  ) : null}
                 </div>
-                <Separator />
-                <div>
-                  <div className="mb-1.5 text-2xs font-medium text-muted-foreground">
-                    {t('beads.toolbar.type', 'Type')}
-                  </div>
-                  <div className="flex flex-wrap gap-1">
-                    <Button
-                      type="button"
-                      size="xs"
-                      variant={typeFilter === 'all' ? 'secondary' : 'ghost'}
-                      onClick={() => onTypeFilterChange('all')}
-                    >
-                      {t('beads.toolbar.any', 'Any')}
-                    </Button>
-                    {BEAD_TYPES.map((type) => (
+                <div className="mt-2.5 space-y-3">
+                  <div>
+                    <div className="mb-1.5 text-2xs font-medium text-muted-foreground">
+                      {t('beads.toolbar.priority', 'Priority')}
+                    </div>
+                    <div className="flex flex-wrap gap-1">
                       <Button
-                        key={type}
                         type="button"
                         size="xs"
-                        variant={typeFilter === type ? 'secondary' : 'ghost'}
-                        onClick={() => onTypeFilterChange(type)}
+                        variant={priorityFilter === 'all' ? 'secondary' : 'ghost'}
+                        onClick={() => onPriorityFilterChange('all')}
                       >
-                        {BEAD_TYPE_LABELS[type]}
+                        {t('beads.toolbar.any', 'Any')}
                       </Button>
-                    ))}
+                      {BEAD_PRIORITIES.map((priority) => (
+                        <Button
+                          key={priority}
+                          type="button"
+                          size="xs"
+                          variant={priorityFilter === priority ? 'secondary' : 'ghost'}
+                          onClick={() => onPriorityFilterChange(priority)}
+                        >
+                          {BEAD_PRIORITY_META[priority].code}
+                        </Button>
+                      ))}
+                    </div>
+                  </div>
+                  <Separator />
+                  <div>
+                    <div className="mb-1.5 text-2xs font-medium text-muted-foreground">
+                      {t('beads.toolbar.type', 'Type')}
+                    </div>
+                    <div className="flex flex-wrap gap-1">
+                      <Button
+                        type="button"
+                        size="xs"
+                        variant={typeFilter === 'all' ? 'secondary' : 'ghost'}
+                        onClick={() => onTypeFilterChange('all')}
+                      >
+                        {t('beads.toolbar.any', 'Any')}
+                      </Button>
+                      {BEAD_TYPES.map((type) => (
+                        <Button
+                          key={type}
+                          type="button"
+                          size="xs"
+                          variant={typeFilter === type ? 'secondary' : 'ghost'}
+                          onClick={() => onTypeFilterChange(type)}
+                        >
+                          {BEAD_TYPE_LABELS[type]}
+                        </Button>
+                      ))}
+                    </div>
                   </div>
                 </div>
               </div>
@@ -176,7 +178,9 @@ export function BeadsToolbar({
               onChange={(event) => onSearchChange(event.target.value)}
               placeholder={t('beads.toolbar.searchPlaceholder', 'Search beads…')}
               aria-label={t('beads.toolbar.searchAria', 'Search beads')}
-              className="h-7 w-44 pr-7 text-xs"
+              density="compact"
+              adornment={searchQuery.length > 0 ? 'trailing' : 'shortcut'}
+              className="w-44"
             />
             {searchQuery.length > 0 ? (
               <Button

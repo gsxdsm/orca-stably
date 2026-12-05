@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react'
+import React, { useState } from 'react'
 import { CircleDot, Loader2 } from 'lucide-react'
 import { toast } from 'sonner'
 import type { BeadDetail, BeadsUpdateInput } from '../../../../shared/beads/beads-types'
@@ -47,16 +47,6 @@ export function BeadDetailPane({
   onRemoveBlocker
 }: BeadDetailPaneProps): React.JSX.Element {
   const t = useTranslate()
-  const [editingBody, setEditingBody] = useState(false)
-  const [closeDialogOpen, setCloseDialogOpen] = useState(false)
-  const [closeReason, setCloseReason] = useState('')
-  const [actionBusy, setActionBusy] = useState(false)
-
-  useEffect(() => {
-    setEditingBody(false)
-    setCloseDialogOpen(false)
-    setCloseReason('')
-  }, [bead?.id])
 
   if (error && !bead) {
     return (
@@ -85,6 +75,43 @@ export function BeadDetailPane({
       </div>
     )
   }
+
+  return (
+    <BeadDetailContent
+      key={bead.id}
+      bead={bead}
+      error={error}
+      onRetry={onRetry}
+      onSelectBead={onSelectBead}
+      onUpdate={onUpdate}
+      onCloseBead={onCloseBead}
+      onReopenBead={onReopenBead}
+      onAddComment={onAddComment}
+      onAddBlocker={onAddBlocker}
+      onRemoveBlocker={onRemoveBlocker}
+    />
+  )
+}
+
+function BeadDetailContent({
+  bead,
+  error,
+  onRetry,
+  onSelectBead,
+  onUpdate,
+  onCloseBead,
+  onReopenBead,
+  onAddComment,
+  onAddBlocker,
+  onRemoveBlocker
+}: Omit<BeadDetailPaneProps, 'bead' | 'loading'> & {
+  bead: BeadDetail
+}): React.JSX.Element {
+  const t = useTranslate()
+  const [editingBody, setEditingBody] = useState(false)
+  const [closeDialogOpen, setCloseDialogOpen] = useState(false)
+  const [closeReason, setCloseReason] = useState('')
+  const [actionBusy, setActionBusy] = useState(false)
 
   const handleConfirmClose = async (event: React.FormEvent): Promise<void> => {
     event.preventDefault()
@@ -152,7 +179,14 @@ export function BeadDetailPane({
 
       <Dialog
         open={closeDialogOpen}
-        onOpenChange={(open) => !actionBusy && setCloseDialogOpen(open)}
+        onOpenChange={(open) => {
+          if (!actionBusy) {
+            setCloseDialogOpen(open)
+            if (!open) {
+              setCloseReason('')
+            }
+          }
+        }}
       >
         <DialogContent className="sm:max-w-md">
           <form onSubmit={(e) => void handleConfirmClose(e)}>

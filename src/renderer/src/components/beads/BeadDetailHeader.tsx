@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react'
+import React, { useState } from 'react'
 import {
   Check,
   CheckCircle2,
@@ -16,15 +16,15 @@ import {
   BEAD_STATUSES,
   BEAD_TYPES,
   type BeadDetail,
-  type BeadPriority,
-  type BeadStatus,
   type BeadsUpdateInput
 } from '../../../../shared/beads/beads-types'
 import {
   BEAD_PRIORITY_META,
   BEAD_STATUS_LABELS,
   BEAD_TYPE_LABELS,
-  formatBeadRelativeTime
+  formatBeadRelativeTime,
+  isBeadStatus,
+  normalizeBeadPriority
 } from '../../../../shared/beads/beads-display'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -49,7 +49,16 @@ type BeadDetailHeaderProps = {
   onReopen: () => Promise<void>
 }
 
-export function BeadDetailHeader({
+export function BeadDetailHeader(props: BeadDetailHeaderProps): React.JSX.Element {
+  return (
+    <BeadDetailHeaderInner
+      key={`${props.bead.id}:${props.bead.title}:${props.bead.assignee ?? ''}`}
+      {...props}
+    />
+  )
+}
+
+function BeadDetailHeaderInner({
   bead,
   editingBody,
   busy,
@@ -63,12 +72,6 @@ export function BeadDetailHeader({
   const [titleDraft, setTitleDraft] = useState(bead.title)
   const [assigneeDraft, setAssigneeDraft] = useState(bead.assignee ?? '')
   const [copiedId, setCopiedId] = useState(false)
-
-  useEffect(() => {
-    setTitleDraft(bead.title)
-    setEditingTitle(false)
-    setAssigneeDraft(bead.assignee ?? '')
-  }, [bead.assignee, bead.id, bead.title])
 
   const commitTitle = async (): Promise<void> => {
     const trimmed = titleDraft.trim()
@@ -109,8 +112,11 @@ export function BeadDetailHeader({
       onOpenCloseDialog()
       return
     }
+    if (!isBeadStatus(next)) {
+      return
+    }
     try {
-      await onUpdate({ id: bead.id, status: next as BeadStatus })
+      await onUpdate({ id: bead.id, status: next })
     } catch (error) {
       toast.error(
         readIpcErrorDetail(error) ??
@@ -121,7 +127,7 @@ export function BeadDetailHeader({
 
   const handlePrioritySelect = async (next: string): Promise<void> => {
     try {
-      await onUpdate({ id: bead.id, priority: Number(next) as BeadPriority })
+      await onUpdate({ id: bead.id, priority: normalizeBeadPriority(next) })
     } catch (error) {
       toast.error(
         readIpcErrorDetail(error) ??
@@ -285,7 +291,8 @@ export function BeadDetailHeader({
                 setEditingTitle(false)
               }
             }}
-            className="h-8 text-sm font-semibold"
+            variant="name"
+            className="h-8"
           />
         ) : (
           <button
@@ -304,7 +311,7 @@ export function BeadDetailHeader({
           disabled={busy}
           onValueChange={(v) => void handleStatusSelect(v)}
         >
-          <SelectTrigger size="sm" className="h-7 w-auto min-w-28 text-xs">
+          <SelectTrigger size="xs" className="w-auto min-w-28">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -321,7 +328,7 @@ export function BeadDetailHeader({
           disabled={busy}
           onValueChange={(v) => void handlePrioritySelect(v)}
         >
-          <SelectTrigger size="sm" className="h-7 w-auto min-w-28 text-xs">
+          <SelectTrigger size="xs" className="w-auto min-w-28">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -338,7 +345,7 @@ export function BeadDetailHeader({
           disabled={busy}
           onValueChange={(v) => void handleTypeSelect(v)}
         >
-          <SelectTrigger size="sm" className="h-7 w-auto min-w-24 text-xs">
+          <SelectTrigger size="xs" className="w-auto min-w-24">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -351,7 +358,7 @@ export function BeadDetailHeader({
         </Select>
 
         <div className="relative flex items-center">
-          <User className="pointer-events-none absolute left-2 size-3 text-muted-foreground" />
+          <User className="pointer-events-none absolute left-2.5 size-3 text-muted-foreground" />
           <Input
             value={assigneeDraft}
             disabled={busy}
@@ -367,7 +374,9 @@ export function BeadDetailHeader({
             }}
             placeholder={t('beads.detail.unassigned', 'Unassigned')}
             aria-label={t('beads.detail.assigneeAria', 'Assignee')}
-            className="h-7 w-36 pl-6 text-xs"
+            density="compact"
+            inset="leadingIcon"
+            className="w-36"
           />
         </div>
       </div>

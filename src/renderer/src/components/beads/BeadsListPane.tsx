@@ -146,25 +146,18 @@ export function BeadsListPane({
             </div>
 
             <div className="flex flex-wrap items-center gap-1.5 pl-4">
-              <Badge
-                variant="outline"
+              <span
                 className={cn(
-                  'h-4 px-1.5 py-0 font-mono text-3xs font-semibold',
+                  'inline-flex h-4 shrink-0 items-center rounded-full border px-1.5 font-mono text-3xs font-semibold',
                   getBeadPriorityBadgeClass(item.priority)
                 )}
               >
                 {formatBeadPriorityCode(item.priority)}
-              </Badge>
-              <Badge variant="referenceLabel" className="h-4 px-1.5">
-                {formatBeadTypeLabel(item.issueType)}
-              </Badge>
+              </span>
+              <Badge variant="referenceLabel">{formatBeadTypeLabel(item.issueType)}</Badge>
               {item.labels.slice(0, 3).map((label) => (
-                <Badge
-                  key={label}
-                  variant="referenceLabel"
-                  className="h-4 max-w-28 truncate px-1.5"
-                >
-                  {label}
+                <Badge key={label} variant="referenceLabel" className="max-w-28">
+                  <span className="min-w-0 truncate">{label}</span>
                 </Badge>
               ))}
               {item.labels.length > 3 ? (
