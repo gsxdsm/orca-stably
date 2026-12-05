@@ -20,10 +20,7 @@ import {
 } from 'lucide-react-native'
 import {
   formatBeadPriorityCode,
-  formatBeadPriorityLabel,
-  formatBeadRelativeTime,
-  formatBeadStatusLabel,
-  formatBeadTypeLabel
+  formatBeadRelativeTime
 } from '../../../src/shared/beads/beads-display'
 import {
   BEAD_PRIORITIES,
@@ -34,10 +31,12 @@ import {
 } from '../../../src/shared/beads/beads-types'
 import { MobileStateView } from '../components/feedback/MobileStateView'
 import { PickerModal, type PickerOption } from '../components/sheets/PickerModal'
+import { useMobileTranslation } from '../i18n/use-mobile-translation'
 import { pressedStyle, spacing } from '../theme/mobile-theme'
 import { useThemedStyles } from '../theme/themed-styles'
 import { useMobileColors } from '../theme/use-mobile-color-scheme'
 import { beadDetailStylesSheet } from './bead-detail-styles'
+import { beadPriorityLabel, beadStatusLabel, beadTypeLabel } from './beads-labels'
 import { beadsCommonStylesSheet, priorityColors, statusColors } from './beads-styles'
 import { MobileBeadDetailSections } from './MobileBeadDetailSections'
 
@@ -76,6 +75,7 @@ export function MobileBeadDetail({
   onAddBlocker,
   onRemoveBlocker
 }: MobileBeadDetailProps) {
+  const t = useMobileTranslation()
   const colors = useMobileColors()
   const styles = useThemedStyles(beadDetailStylesSheet)
   const common = useThemedStyles(beadsCommonStylesSheet)
@@ -94,9 +94,9 @@ export function MobileBeadDetail({
   if (error && !bead) {
     return (
       <MobileStateView
-        title="Could not load bead"
+        title={t('beads.detail.loadErrorTitle', 'Could not load bead')}
         message={error}
-        action={{ label: 'Retry', onPress: onRetry }}
+        action={{ label: t('beads.actions.retry', 'Retry'), onPress: onRetry }}
       />
     )
   }
@@ -104,8 +104,11 @@ export function MobileBeadDetail({
   if (!bead) {
     return (
       <MobileStateView
-        title="Select a bead"
-        message="Choose an issue from the list to inspect details, dependencies, and comments."
+        title={t('beads.detail.emptyTitle', 'Select a bead')}
+        message={t(
+          'beads.detail.emptyMessage',
+          'Choose an issue from the list to inspect details, dependencies, and comments.'
+        )}
       />
     )
   }
@@ -115,12 +118,12 @@ export function MobileBeadDetail({
 
   const statusOptions: PickerOption<BeadStatus>[] = BEAD_STATUSES.map((value) => ({
     value,
-    label: formatBeadStatusLabel(value)
+    label: beadStatusLabel(t, value)
   }))
 
   const priorityOptions: PickerOption<string>[] = BEAD_PRIORITIES.map((value) => ({
     value: String(value),
-    label: formatBeadPriorityLabel(value)
+    label: beadPriorityLabel(t, value)
   }))
 
   return (
@@ -141,7 +144,7 @@ export function MobileBeadDetail({
               onPress={onRetry}
               style={({ pressed }) => [common.retryButton, pressed && pressedStyle]}
             >
-              <Text style={common.retryButtonText}>Retry</Text>
+              <Text style={common.retryButtonText}>{t('beads.actions.retry', 'Retry')}</Text>
             </Pressable>
           </View>
         ) : null}
@@ -151,7 +154,7 @@ export function MobileBeadDetail({
           <View style={[common.pill, { backgroundColor: sColor.bg }]}>
             <View style={[styles.dot, { backgroundColor: sColor.dot }]} />
             <Text style={[common.pillText, { color: sColor.text }]}>
-              {formatBeadStatusLabel(bead.status)}
+              {beadStatusLabel(t, bead.status)}
             </Text>
           </View>
           <View style={[common.pill, { backgroundColor: pColor.bg }]}>
@@ -161,14 +164,14 @@ export function MobileBeadDetail({
           </View>
           <View style={[common.pill, styles.neutralPill]}>
             <Text style={[common.pillText, styles.neutralPillText]}>
-              {formatBeadTypeLabel(bead.issueType)}
+              {beadTypeLabel(t, bead.issueType)}
             </Text>
           </View>
           <Pressable
             onPress={onEdit}
             disabled={mutating}
             accessibilityRole="button"
-            accessibilityLabel="Edit bead"
+            accessibilityLabel={t('beads.detail.editAccessibilityLabel', 'Edit bead')}
             style={({ pressed }) => [
               styles.editBtn,
               pressed && pressedStyle,
@@ -176,7 +179,7 @@ export function MobileBeadDetail({
             ]}
           >
             <Edit3 size={14} color={colors.textPrimary} />
-            <Text style={styles.editBtnText}>Edit</Text>
+            <Text style={styles.editBtnText}>{t('beads.actions.edit', 'Edit')}</Text>
           </Pressable>
         </View>
 
@@ -194,7 +197,7 @@ export function MobileBeadDetail({
               ]}
             >
               <RotateCcw size={15} color={colors.bgBase} />
-              <Text style={styles.actionPrimaryText}>Reopen</Text>
+              <Text style={styles.actionPrimaryText}>{t('beads.actions.reopen', 'Reopen')}</Text>
             </Pressable>
           ) : bead.status === 'in_progress' ? (
             <>
@@ -208,7 +211,7 @@ export function MobileBeadDetail({
                 ]}
               >
                 <CheckCircle2 size={15} color={colors.bgBase} />
-                <Text style={styles.actionPrimaryText}>Close</Text>
+                <Text style={styles.actionPrimaryText}>{t('beads.actions.close', 'Close')}</Text>
               </Pressable>
               <Pressable
                 onPress={() => void onQuickStatus('open')}
@@ -219,7 +222,9 @@ export function MobileBeadDetail({
                   mutating && styles.disabled
                 ]}
               >
-                <Text style={styles.actionSecondaryText}>Move to Open</Text>
+                <Text style={styles.actionSecondaryText}>
+                  {t('beads.detail.moveToOpen', 'Move to Open')}
+                </Text>
               </Pressable>
             </>
           ) : (
@@ -234,7 +239,7 @@ export function MobileBeadDetail({
                 ]}
               >
                 <Play size={14} color={colors.bgBase} />
-                <Text style={styles.actionPrimaryText}>Start</Text>
+                <Text style={styles.actionPrimaryText}>{t('beads.actions.start', 'Start')}</Text>
               </Pressable>
               <Pressable
                 onPress={onOpenCloseModal}
@@ -246,7 +251,7 @@ export function MobileBeadDetail({
                 ]}
               >
                 <CheckCircle2 size={15} color={colors.textPrimary} />
-                <Text style={styles.actionSecondaryText}>Close</Text>
+                <Text style={styles.actionSecondaryText}>{t('beads.actions.close', 'Close')}</Text>
               </Pressable>
             </>
           )}
@@ -260,7 +265,7 @@ export function MobileBeadDetail({
               mutating && styles.disabled
             ]}
           >
-            <Text style={styles.quickChipText}>Status</Text>
+            <Text style={styles.quickChipText}>{t('beads.fields.status', 'Status')}</Text>
             <ChevronDown size={13} color={colors.textSecondary} />
           </Pressable>
 
@@ -280,14 +285,14 @@ export function MobileBeadDetail({
 
         {bead.description.trim().length > 0 ? (
           <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Description</Text>
+            <Text style={styles.sectionTitle}>{t('beads.fields.description', 'Description')}</Text>
             <Text style={styles.bodyText}>{bead.description}</Text>
           </View>
         ) : null}
 
         {bead.notes.trim().length > 0 ? (
           <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Notes</Text>
+            <Text style={styles.sectionTitle}>{t('beads.fields.notes', 'Notes')}</Text>
             <Text style={styles.bodyText}>{bead.notes}</Text>
           </View>
         ) : null}
@@ -296,16 +301,18 @@ export function MobileBeadDetail({
           <View style={styles.metaRow}>
             <View style={styles.metaKey}>
               <User size={14} color={colors.textMuted} />
-              <Text style={styles.metaKeyText}>Assignee</Text>
+              <Text style={styles.metaKeyText}>{t('beads.fields.assignee', 'Assignee')}</Text>
             </View>
-            <Text style={styles.metaValue}>{bead.assignee ?? 'Unassigned'}</Text>
+            <Text style={styles.metaValue}>
+              {bead.assignee ?? t('beads.fields.unassigned', 'Unassigned')}
+            </Text>
           </View>
 
           {bead.labels.length > 0 ? (
             <View style={styles.metaRow}>
               <View style={styles.metaKey}>
                 <Tag size={14} color={colors.textMuted} />
-                <Text style={styles.metaKeyText}>Labels</Text>
+                <Text style={styles.metaKeyText}>{t('beads.fields.labels', 'Labels')}</Text>
               </View>
               <View style={styles.labelsWrap}>
                 {bead.labels.map((label) => (
@@ -320,7 +327,7 @@ export function MobileBeadDetail({
           <View style={styles.metaRow}>
             <View style={styles.metaKey}>
               <Clock size={14} color={colors.textMuted} />
-              <Text style={styles.metaKeyText}>Created</Text>
+              <Text style={styles.metaKeyText}>{t('beads.detail.created', 'Created')}</Text>
             </View>
             <Text style={styles.metaValue}>
               {formatBeadRelativeTime(bead.createdAt) || bead.createdAt}
@@ -330,7 +337,7 @@ export function MobileBeadDetail({
           <View style={styles.metaRow}>
             <View style={styles.metaKey}>
               <Clock size={14} color={colors.textMuted} />
-              <Text style={styles.metaKeyText}>Updated</Text>
+              <Text style={styles.metaKeyText}>{t('beads.detail.updated', 'Updated')}</Text>
             </View>
             <Text style={styles.metaValue}>
               {formatBeadRelativeTime(bead.updatedAt) || bead.updatedAt}
@@ -341,7 +348,7 @@ export function MobileBeadDetail({
             <View style={styles.metaRow}>
               <View style={styles.metaKey}>
                 <CheckCircle2 size={14} color={colors.statusGreen} />
-                <Text style={styles.metaKeyText}>Closed</Text>
+                <Text style={styles.metaKeyText}>{t('beads.detail.closed', 'Closed')}</Text>
               </View>
               <Text style={styles.metaValue}>
                 {formatBeadRelativeTime(bead.closedAt) || bead.closedAt}
@@ -351,7 +358,9 @@ export function MobileBeadDetail({
 
           {bead.closeReason ? (
             <View style={styles.closeReasonBox}>
-              <Text style={styles.metaKeyText}>Close reason</Text>
+              <Text style={styles.metaKeyText}>
+                {t('beads.detail.closeReason', 'Close reason')}
+              </Text>
               <Text style={styles.bodyText}>{bead.closeReason}</Text>
             </View>
           ) : null}
@@ -369,7 +378,7 @@ export function MobileBeadDetail({
 
       <PickerModal
         visible={statusPickerOpen}
-        title="Change status"
+        title={t('beads.detail.changeStatusTitle', 'Change status')}
         options={statusOptions}
         selected={
           BEAD_STATUSES.includes(bead.status as BeadStatus) ? (bead.status as BeadStatus) : 'open'
@@ -380,7 +389,7 @@ export function MobileBeadDetail({
 
       <PickerModal
         visible={priorityPickerOpen}
-        title="Change priority"
+        title={t('beads.detail.changePriorityTitle', 'Change priority')}
         options={priorityOptions}
         selected={String(bead.priority)}
         onSelect={(value) => void onQuickPriority(Number(value) as BeadPriority)}

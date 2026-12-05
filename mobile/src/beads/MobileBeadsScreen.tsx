@@ -9,9 +9,9 @@ import { MobileOfflineState, MobileStateView } from '../components/feedback/Mobi
 import { TransientToast, useTransientToast } from '../components/feedback/TransientToast'
 import { NavBar, NavBarTitleButton } from '../components/nav-bar/NavBar'
 import { NavBarButton } from '../components/nav-bar/NavBarButton'
-import { ConfirmModal } from '../components/sheets/ConfirmModal'
-import { PickerModal, type PickerOption } from '../components/sheets/PickerModal'
+import type { PickerOption } from '../components/sheets/PickerModal'
 import { loadHosts, peekHosts } from '../host-catalog/host-store'
+import { useMobileTranslation } from '../i18n/use-mobile-translation'
 import { useFoldSplit } from '../layout/use-fold-split'
 import { firstParam } from '../navigation/route-param-reader'
 import { useBackClaim } from '../navigation/use-back-claim'
@@ -20,16 +20,15 @@ import { useThemedStyles } from '../theme/themed-styles'
 import { useMobileColors } from '../theme/use-mobile-color-scheme'
 import { useForceReconnect, useHostClient } from '../transport/connection/host-client-hooks'
 import { beadsCommonStylesSheet } from './beads-styles'
-import { MobileBeadCloseModal } from './MobileBeadCloseModal'
-import { MobileBeadCreateModal } from './MobileBeadCreateModal'
 import { MobileBeadDetail } from './MobileBeadDetail'
-import { MobileBeadEditModal } from './MobileBeadEditModal'
 import { MobileBeadList } from './MobileBeadList'
+import { MobileBeadsSheets } from './MobileBeadsSheets'
 import { useMobileBeads } from './use-mobile-beads'
 
 const SPLIT_MIN_WIDTH = 680
 
 export function MobileBeadsScreen() {
+  const t = useMobileTranslation()
   const colors = useMobileColors()
   const common = useThemedStyles(beadsCommonStylesSheet)
   const router = useRouteHandoff()
@@ -92,7 +91,9 @@ export function MobileBeadsScreen() {
       beads.repos.map((repo) => ({
         value: repo.repoId,
         label: repo.name,
-        subtitle: repo.hasBeads ? 'Beads initialized' : repo.path,
+        subtitle: repo.hasBeads
+          ? t('beads.screen.repoInitialized', 'Beads initialized')
+          : repo.path,
         renderIcon: () =>
           repo.hasBeads ? (
             <CircleDot size={16} color={colors.statusGreen} />
@@ -100,7 +101,7 @@ export function MobileBeadsScreen() {
             <FolderGit2 size={16} color={colors.textMuted} />
           )
       })),
-    [beads.repos, colors.statusGreen, colors.textMuted]
+    [beads.repos, colors.statusGreen, colors.textMuted, t]
   )
 
   const handleBack = useCallback(() => {
@@ -118,12 +119,12 @@ export function MobileBeadsScreen() {
       }
       try {
         await beads.updateBead({ id: beads.selectedBeadId, status })
-        showToast('Status updated')
+        showToast(t('beads.toast.statusUpdated', 'Status updated'))
       } catch (err) {
         showToast(err instanceof Error ? err.message : String(err))
       }
     },
-    [beads, showToast]
+    [beads, showToast, t]
   )
 
   const handleQuickPriority = useCallback(
@@ -133,12 +134,12 @@ export function MobileBeadsScreen() {
       }
       try {
         await beads.updateBead({ id: beads.selectedBeadId, priority })
-        showToast('Priority updated')
+        showToast(t('beads.toast.priorityUpdated', 'Priority updated'))
       } catch (err) {
         showToast(err instanceof Error ? err.message : String(err))
       }
     },
-    [beads, showToast]
+    [beads, showToast, t]
   )
 
   const handleReopen = useCallback(async () => {
@@ -147,11 +148,11 @@ export function MobileBeadsScreen() {
     }
     try {
       await beads.reopenBead(beads.selectedBeadId)
-      showToast('Bead reopened')
+      showToast(t('beads.toast.beadReopened', 'Bead reopened'))
     } catch (err) {
       showToast(err instanceof Error ? err.message : String(err))
     }
-  }, [beads, showToast])
+  }, [beads, showToast, t])
 
   const handleAddComment = useCallback(
     async (text: string) => {
@@ -160,12 +161,12 @@ export function MobileBeadsScreen() {
       }
       try {
         await beads.addComment(beads.selectedBeadId, text)
-        showToast('Comment added')
+        showToast(t('beads.toast.commentAdded', 'Comment added'))
       } catch (err) {
         showToast(err instanceof Error ? err.message : String(err))
       }
     },
-    [beads, showToast]
+    [beads, showToast, t]
   )
 
   const handleAddBlocker = useCallback(
@@ -175,12 +176,12 @@ export function MobileBeadsScreen() {
       }
       try {
         await beads.addDependency(beads.selectedBeadId, dependsOnId, 'blocks')
-        showToast(`Blocked by ${dependsOnId}`)
+        showToast(t('beads.toast.blockedBy', 'Blocked by {{id}}', { id: dependsOnId }))
       } catch (err) {
         showToast(err instanceof Error ? err.message : String(err))
       }
     },
-    [beads, showToast]
+    [beads, showToast, t]
   )
 
   const handleRemoveBlocker = useCallback(
@@ -190,22 +191,22 @@ export function MobileBeadsScreen() {
       }
       try {
         await beads.removeDependency(beads.selectedBeadId, dependsOnId)
-        showToast(`Removed blocker ${dependsOnId}`)
+        showToast(t('beads.toast.removedBlocker', 'Removed blocker {{id}}', { id: dependsOnId }))
       } catch (err) {
         showToast(err instanceof Error ? err.message : String(err))
       }
     },
-    [beads, showToast]
+    [beads, showToast, t]
   )
 
   const handleConfirmInitStealth = useCallback(async () => {
     try {
       await beads.initStealth()
-      showToast('Beads initialized (stealth)')
+      showToast(t('beads.toast.initializedStealth', 'Beads initialized (stealth)'))
     } catch (err) {
       showToast(err instanceof Error ? err.message : String(err))
     }
-  }, [beads, showToast])
+  }, [beads, showToast, t])
 
   const reconnect = useMemo(
     () =>
@@ -264,10 +265,13 @@ export function MobileBeadsScreen() {
 
   const navCenter = showingCompactDetail ? undefined : beads.repos.length > 0 ? (
     <NavBarTitleButton
-      title="Beads"
-      subtitle={beads.selectedRepo?.name ?? (hostName || 'Select repository')}
+      title={t('beads.screen.title', 'Beads')}
+      subtitle={
+        beads.selectedRepo?.name ??
+        (hostName || t('beads.screen.selectRepository', 'Select repository'))
+      }
       onPress={() => setRepoPickerOpen(true)}
-      accessibilityLabel="Switch repository"
+      accessibilityLabel={t('beads.screen.switchRepositoryAccessibilityLabel', 'Switch repository')}
     />
   ) : undefined
 
@@ -276,14 +280,14 @@ export function MobileBeadsScreen() {
       {initialized ? (
         <NavBarButton
           icon={Plus}
-          accessibilityLabel="New bead"
+          accessibilityLabel={t('beads.actions.newBead', 'New bead')}
           onPress={() => setCreateOpen(true)}
           disabled={!beads.connected}
         />
       ) : null}
       <NavBarButton
         icon={beads.refreshing ? RefreshingIcon : RefreshCw}
-        accessibilityLabel="Refresh beads"
+        accessibilityLabel={t('beads.screen.refreshAccessibilityLabel', 'Refresh beads')}
         onPress={() => void beads.refreshAll()}
         disabled={!beads.connected || beads.refreshing}
       />
@@ -297,11 +301,19 @@ export function MobileBeadsScreen() {
           leading={
             <NavBarButton
               icon={ChevronLeft}
-              accessibilityLabel={showingCompactDetail ? 'Back to list' : 'Back'}
+              accessibilityLabel={
+                showingCompactDetail
+                  ? t('beads.screen.backToListAccessibilityLabel', 'Back to list')
+                  : t('beads.screen.backAccessibilityLabel', 'Back')
+              }
               onPress={handleBack}
             />
           }
-          title={showingCompactDetail ? (beads.selectedBeadId ?? 'Bead') : 'Beads'}
+          title={
+            showingCompactDetail
+              ? (beads.selectedBeadId ?? t('beads.screen.detailFallbackTitle', 'Bead'))
+              : t('beads.screen.title', 'Beads')
+          }
           subtitle={
             showingCompactDetail
               ? (beads.selectedRepo?.name ?? undefined)
@@ -318,7 +330,11 @@ export function MobileBeadsScreen() {
           connecting ? (
             <MobileStateView
               loading
-              title={hostName ? `Connecting to ${hostName}…` : 'Connecting…'}
+              title={
+                hostName
+                  ? t('beads.screen.connectingTo', 'Connecting to {{host}}…', { host: hostName })
+                  : t('beads.screen.connecting', 'Connecting…')
+              }
             />
           ) : (
             <MobileOfflineState hostName={hostName} onReconnect={reconnect} />
@@ -355,55 +371,39 @@ export function MobileBeadsScreen() {
         <TransientToast message={toastMessage} bottomInset={insets.bottom} />
       </SafeAreaView>
 
-      <PickerModal
-        visible={repoPickerOpen}
-        title="Repository"
-        subtitle={hostName || undefined}
-        options={repoOptions}
-        selected={beads.selectedRepoId ?? ''}
-        searchable={beads.repos.length > 6}
-        onSelect={beads.selectRepo}
-        onClose={() => setRepoPickerOpen(false)}
-      />
-
-      <ConfirmModal
-        visible={initConfirmOpen}
-        title="Initialize beads (stealth)"
-        message="This runs `bd init --stealth` in the selected repository and adds `.beads` to local `.git/info/exclude` without modifying tracked git files."
-        confirmLabel="Initialize"
-        onConfirm={() => void handleConfirmInitStealth()}
-        onCancel={() => setInitConfirmOpen(false)}
-      />
-
-      <MobileBeadCreateModal
-        visible={createOpen}
-        onClose={() => setCreateOpen(false)}
-        onCreate={async (input) => {
+      <MobileBeadsSheets
+        hostName={hostName}
+        repoCount={beads.repos.length}
+        repoOptions={repoOptions}
+        selectedRepoId={beads.selectedRepoId}
+        selectedBeadId={beads.selectedBeadId}
+        selectedBeadDetail={beads.selectedBeadDetail}
+        repoPickerOpen={repoPickerOpen}
+        initConfirmOpen={initConfirmOpen}
+        createOpen={createOpen}
+        editOpen={editOpen}
+        closeOpen={closeOpen}
+        onCloseRepoPicker={() => setRepoPickerOpen(false)}
+        onSelectRepo={beads.selectRepo}
+        onConfirmInitStealth={() => void handleConfirmInitStealth()}
+        onCancelInitConfirm={() => setInitConfirmOpen(false)}
+        onCloseCreate={() => setCreateOpen(false)}
+        onCreateBead={async (input) => {
           await beads.createBead(input)
-          showToast('Bead created')
+          showToast(t('beads.toast.beadCreated', 'Bead created'))
         }}
-      />
-
-      <MobileBeadEditModal
-        visible={editOpen}
-        bead={beads.selectedBeadDetail}
-        onClose={() => setEditOpen(false)}
-        onSave={async (input) => {
+        onCloseEdit={() => setEditOpen(false)}
+        onSaveBead={async (input) => {
           await beads.updateBead(input)
-          showToast('Bead updated')
+          showToast(t('beads.toast.beadUpdated', 'Bead updated'))
         }}
-      />
-
-      <MobileBeadCloseModal
-        visible={closeOpen}
-        beadId={beads.selectedBeadId}
-        onClose={() => setCloseOpen(false)}
-        onConfirmClose={async (reason) => {
+        onCloseCloseModal={() => setCloseOpen(false)}
+        onConfirmCloseBead={async (reason) => {
           if (!beads.selectedBeadId) {
             return
           }
           await beads.closeBead(beads.selectedBeadId, reason)
-          showToast('Bead closed')
+          showToast(t('beads.toast.beadClosed', 'Bead closed'))
         }}
       />
     </BottomDrawerModalHost>

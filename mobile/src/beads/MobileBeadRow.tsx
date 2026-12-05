@@ -3,14 +3,14 @@ import { Pressable, StyleSheet, Text, View } from 'react-native'
 import { GitBranch, MessageSquare, User } from 'lucide-react-native'
 import {
   formatBeadPriorityCode,
-  formatBeadRelativeTime,
-  formatBeadStatusLabel,
-  formatBeadTypeLabel
+  formatBeadRelativeTime
 } from '../../../src/shared/beads/beads-display'
 import type { BeadSummary } from '../../../src/shared/beads/beads-types'
+import { useMobileTranslation } from '../i18n/use-mobile-translation'
 import { pressedStyle, radii, spacing, type } from '../theme/mobile-theme'
 import { themedStyleSheet, useThemedStyles } from '../theme/themed-styles'
 import { useMobileColors } from '../theme/use-mobile-color-scheme'
+import { beadStatusLabel, beadTypeLabel } from './beads-labels'
 import { beadsCommonStylesSheet, priorityColors, statusColors } from './beads-styles'
 
 type MobileBeadRowProps = {
@@ -24,6 +24,7 @@ export const MobileBeadRow = memo(function MobileBeadRow({
   selected,
   onPress
 }: MobileBeadRowProps) {
+  const t = useMobileTranslation()
   const colors = useMobileColors()
   const styles = useThemedStyles(stylesSheet)
   const common = useThemedStyles(beadsCommonStylesSheet)
@@ -51,13 +52,13 @@ export const MobileBeadRow = memo(function MobileBeadRow({
         </View>
         <View style={[common.pill, styles.typePill]}>
           <Text style={[common.pillText, styles.typePillText]}>
-            {formatBeadTypeLabel(bead.issueType)}
+            {beadTypeLabel(t, bead.issueType)}
           </Text>
         </View>
         <View style={styles.statusInline}>
           <View style={[styles.statusDot, { backgroundColor: sColor.dot }]} />
           <Text style={[styles.statusText, { color: sColor.text }]} numberOfLines={1}>
-            {formatBeadStatusLabel(bead.status)}
+            {beadStatusLabel(t, bead.status)}
           </Text>
         </View>
       </View>

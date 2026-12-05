@@ -8,7 +8,6 @@ import {
   Text,
   View
 } from 'react-native'
-import { BEAD_TAB_LABELS } from '../../../src/shared/beads/beads-display'
 import {
   BEAD_TABS,
   type BeadStatusSummary,
@@ -17,9 +16,11 @@ import {
   type BeadsRepoStatus
 } from '../../../src/shared/beads/beads-types'
 import { MobileSearchField } from '../components/controls/MobileSearchField'
+import { useMobileTranslation } from '../i18n/use-mobile-translation'
 import { pressedStyle, radii, spacing, type } from '../theme/mobile-theme'
 import { themedStyleSheet, useThemedStyles } from '../theme/themed-styles'
 import { useMobileColors } from '../theme/use-mobile-color-scheme'
+import { beadTabLabel } from './beads-labels'
 import { beadsCommonStylesSheet } from './beads-styles'
 import { MobileBeadRow } from './MobileBeadRow'
 import { MobileBeadsEmptyState } from './MobileBeadsEmptyState'
@@ -87,6 +88,7 @@ export function MobileBeadList({
   onRequestInitStealth,
   onCreateBead
 }: MobileBeadListProps) {
+  const t = useMobileTranslation()
   const colors = useMobileColors()
   const styles = useThemedStyles(stylesSheet)
   const common = useThemedStyles(beadsCommonStylesSheet)
@@ -117,7 +119,7 @@ export function MobileBeadList({
                   ]}
                 >
                   <Text style={[styles.tabLabel, active && styles.tabLabelActive]}>
-                    {BEAD_TAB_LABELS[tab]}
+                    {beadTabLabel(t, tab)}
                   </Text>
                   {count !== null ? (
                     <Text style={[styles.tabCount, active && styles.tabCountActive]}>{count}</Text>
@@ -130,7 +132,7 @@ export function MobileBeadList({
             <MobileSearchField
               value={searchQuery}
               onChangeText={onChangeSearch}
-              placeholder="Search title, ID, label…"
+              placeholder={t('beads.list.searchPlaceholder', 'Search title, ID, label…')}
             />
           </View>
         </View>
@@ -145,7 +147,7 @@ export function MobileBeadList({
             onPress={onRefresh}
             style={({ pressed }) => [common.retryButton, pressed && pressedStyle]}
           >
-            <Text style={common.retryButtonText}>Retry</Text>
+            <Text style={common.retryButtonText}>{t('beads.actions.retry', 'Retry')}</Text>
           </Pressable>
         </View>
       ) : null}

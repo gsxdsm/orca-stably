@@ -104,3 +104,98 @@ export const beadDetailStylesSheet = themedStyleSheet((colors) => ({
   },
   disabled: { opacity: feedback.disabledOpacity }
 }))
+
+export const beadDetailSectionsStylesSheet = themedStyleSheet((colors) => ({
+  section: { gap: spacing.sm },
+  sectionHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between'
+  },
+  sectionHeadingLeft: { flexDirection: 'row', alignItems: 'center', gap: spacing.xsm },
+  sectionTitle: { ...type.sectionHeader, color: colors.textSecondary },
+  bodyText: { ...type.body, color: colors.textPrimary },
+  mutedLine: { ...type.footnote, color: colors.textMuted },
+  inlineAction: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  inlineActionText: { ...type.buttonCompact, color: colors.accentBlue },
+  blockerForm: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  blockerInput: { flex: 1 },
+  addBtn: {
+    paddingHorizontal: spacing.md,
+    minHeight: 44,
+    borderRadius: radii.control,
+    backgroundColor: colors.textPrimary,
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+  addBtnText: { ...type.buttonCompact, color: colors.bgBase },
+  depGroup: { gap: spacing.xs },
+  depGroupLabel: { ...type.meta, color: colors.textMuted },
+  depRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    borderRadius: radii.control,
+    backgroundColor: colors.bgPanel,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.borderSubtle,
+    gap: spacing.sm
+  },
+  depMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minWidth: 0 },
+  depTitle: { ...type.footnote, color: colors.textPrimary, flex: 1 },
+  removeBtn: {
+    width: 28,
+    height: 28,
+    borderRadius: radii.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.bgRaised
+  },
+  commentList: { gap: spacing.sm },
+  commentCard: {
+    padding: spacing.md,
+    borderRadius: radii.control,
+    backgroundColor: colors.bgPanel,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.borderSubtle,
+    gap: spacing.xs
+  },
+  commentHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm
+  },
+  commentAuthor: { ...type.chatAuthor, color: colors.textPrimary },
+  commentTime: { ...type.meta, color: colors.textMuted },
+  commentComposer: { flexDirection: 'row', alignItems: 'flex-end', gap: spacing.sm },
+  commentInput: { flex: 1, minHeight: 44, maxHeight: 120 },
+  sendBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: radii.control,
+    backgroundColor: colors.textPrimary,
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+  historyHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: spacing.xs
+  },
+  historyList: { gap: spacing.sm },
+  historyCard: {
+    padding: spacing.md,
+    borderRadius: radii.control,
+    backgroundColor: colors.bgPanel,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.borderSubtle,
+    gap: 3
+  },
+  historyTitle: { ...type.footnote, fontWeight: '600', color: colors.textPrimary },
+  historyMeta: { ...type.meta, color: colors.textMuted },
+  disabled: { opacity: feedback.disabledOpacity }
+}))

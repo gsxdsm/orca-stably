@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native'
+import { Pressable, Text, TextInput, View } from 'react-native'
 import {
   ChevronDown,
   ChevronRight,
@@ -12,13 +12,15 @@ import {
 } from 'lucide-react-native'
 import {
   formatBeadPriorityCode,
-  formatBeadRelativeTime,
-  formatBeadStatusLabel
+  formatBeadRelativeTime
 } from '../../../src/shared/beads/beads-display'
 import type { BeadDetail } from '../../../src/shared/beads/beads-types'
-import { feedback, pressedStyle, radii, spacing, type } from '../theme/mobile-theme'
-import { themedStyleSheet, useThemedStyles } from '../theme/themed-styles'
+import { useMobileTranslation } from '../i18n/use-mobile-translation'
+import { pressedStyle } from '../theme/mobile-theme'
+import { useThemedStyles } from '../theme/themed-styles'
 import { useMobileColors } from '../theme/use-mobile-color-scheme'
+import { beadDetailSectionsStylesSheet } from './bead-detail-styles'
+import { beadStatusLabel } from './beads-labels'
 import { beadsCommonStylesSheet } from './beads-styles'
 
 type DetailSectionsProps = {
@@ -38,8 +40,9 @@ export function MobileBeadDetailSections({
   onAddBlocker,
   onRemoveBlocker
 }: DetailSectionsProps) {
+  const t = useMobileTranslation()
   const colors = useMobileColors()
-  const styles = useThemedStyles(stylesSheet)
+  const styles = useThemedStyles(beadDetailSectionsStylesSheet)
   const common = useThemedStyles(beadsCommonStylesSheet)
 
   const [addingBlocker, setAddingBlocker] = useState(false)
@@ -77,7 +80,9 @@ export function MobileBeadDetailSections({
         <View style={styles.sectionHeaderRow}>
           <View style={styles.sectionHeadingLeft}>
             <GitBranch size={15} color={colors.textSecondary} />
-            <Text style={styles.sectionTitle}>Dependencies</Text>
+            <Text style={styles.sectionTitle}>
+              {t('beads.detail.dependenciesTitle', 'Dependencies')}
+            </Text>
           </View>
           <Pressable
             onPress={() => setAddingBlocker((prev) => !prev)}
@@ -85,7 +90,9 @@ export function MobileBeadDetailSections({
             style={({ pressed }) => [styles.inlineAction, pressed && pressedStyle]}
           >
             <Plus size={14} color={colors.accentBlue} />
-            <Text style={styles.inlineActionText}>Add blocker</Text>
+            <Text style={styles.inlineActionText}>
+              {t('beads.detail.addBlocker', 'Add blocker')}
+            </Text>
           </Pressable>
         </View>
 
@@ -94,7 +101,7 @@ export function MobileBeadDetailSections({
             <TextInput
               value={blockerInput}
               onChangeText={setBlockerInput}
-              placeholder="Blocker bead ID (e.g. orca-123)"
+              placeholder={t('beads.detail.blockerPlaceholder', 'Blocker bead ID (e.g. orca-123)')}
               placeholderTextColor={colors.textMuted}
               autoCapitalize="none"
               autoCorrect={false}
@@ -110,14 +117,16 @@ export function MobileBeadDetailSections({
                 (mutating || blockerInput.trim().length === 0) && styles.disabled
               ]}
             >
-              <Text style={styles.addBtnText}>Add</Text>
+              <Text style={styles.addBtnText}>{t('beads.actions.add', 'Add')}</Text>
             </Pressable>
           </View>
         ) : null}
 
         {bead.parent ? (
           <View style={styles.depGroup}>
-            <Text style={styles.depGroupLabel}>Parent / Epic</Text>
+            <Text style={styles.depGroupLabel}>
+              {t('beads.detail.parentEpic', 'Parent / Epic')}
+            </Text>
             <Pressable
               onPress={() => onSelectBead(bead.parent!)}
               style={({ pressed }) => [styles.depRow, pressed && pressedStyle]}
@@ -130,7 +139,11 @@ export function MobileBeadDetailSections({
 
         {blockedBy.length > 0 ? (
           <View style={styles.depGroup}>
-            <Text style={styles.depGroupLabel}>Blocked by ({blockedBy.length})</Text>
+            <Text style={styles.depGroupLabel}>
+              {t('beads.detail.blockedByCount', 'Blocked by ({{count}})', {
+                count: blockedBy.length
+              })}
+            </Text>
             {blockedBy.map((dep) => (
               <View key={dep.id} style={styles.depRow}>
                 <Pressable
@@ -147,7 +160,11 @@ export function MobileBeadDetailSections({
                   disabled={mutating}
                   hitSlop={8}
                   accessibilityRole="button"
-                  accessibilityLabel={`Remove blocker ${dep.id}`}
+                  accessibilityLabel={t(
+                    'beads.detail.removeBlockerAccessibilityLabel',
+                    'Remove blocker {{id}}',
+                    { id: dep.id }
+                  )}
                   style={({ pressed }) => [styles.removeBtn, pressed && pressedStyle]}
                 >
                   <X size={14} color={colors.textMuted} />
@@ -159,7 +176,9 @@ export function MobileBeadDetailSections({
 
         {blocks.length > 0 ? (
           <View style={styles.depGroup}>
-            <Text style={styles.depGroupLabel}>Blocks ({blocks.length})</Text>
+            <Text style={styles.depGroupLabel}>
+              {t('beads.detail.blocksCount', 'Blocks ({{count}})', { count: blocks.length })}
+            </Text>
             {blocks.map((dep) => (
               <Pressable
                 key={dep.id}
@@ -180,7 +199,11 @@ export function MobileBeadDetailSections({
 
         {children.length > 0 ? (
           <View style={styles.depGroup}>
-            <Text style={styles.depGroupLabel}>Children ({children.length})</Text>
+            <Text style={styles.depGroupLabel}>
+              {t('beads.detail.childrenCount', 'Children ({{count}})', {
+                count: children.length
+              })}
+            </Text>
             {children.map((dep) => (
               <Pressable
                 key={dep.id}
@@ -200,24 +223,32 @@ export function MobileBeadDetailSections({
         ) : null}
 
         {!bead.parent && blockedBy.length === 0 && blocks.length === 0 && children.length === 0 ? (
-          <Text style={styles.mutedLine}>No dependencies linked.</Text>
+          <Text style={styles.mutedLine}>
+            {t('beads.detail.noDependencies', 'No dependencies linked.')}
+          </Text>
         ) : null}
       </View>
 
       <View style={styles.section}>
         <View style={styles.sectionHeadingLeft}>
           <MessageSquare size={15} color={colors.textSecondary} />
-          <Text style={styles.sectionTitle}>Comments ({bead.comments.length})</Text>
+          <Text style={styles.sectionTitle}>
+            {t('beads.detail.commentsCount', 'Comments ({{count}})', {
+              count: bead.comments.length
+            })}
+          </Text>
         </View>
 
         {bead.comments.length === 0 ? (
-          <Text style={styles.mutedLine}>No comments yet.</Text>
+          <Text style={styles.mutedLine}>{t('beads.detail.noComments', 'No comments yet.')}</Text>
         ) : (
           <View style={styles.commentList}>
             {bead.comments.map((comment) => (
               <View key={comment.id} style={styles.commentCard}>
                 <View style={styles.commentHeader}>
-                  <Text style={styles.commentAuthor}>{comment.author || 'Unknown'}</Text>
+                  <Text style={styles.commentAuthor}>
+                    {comment.author || t('beads.detail.unknownAuthor', 'Unknown')}
+                  </Text>
                   <Text style={styles.commentTime}>
                     {formatBeadRelativeTime(comment.createdAt)}
                   </Text>
@@ -232,7 +263,7 @@ export function MobileBeadDetailSections({
           <TextInput
             value={commentText}
             onChangeText={setCommentText}
-            placeholder="Add a comment…"
+            placeholder={t('beads.detail.commentPlaceholder', 'Add a comment…')}
             placeholderTextColor={colors.textMuted}
             multiline
             style={[common.textInput, styles.commentInput]}
@@ -241,7 +272,7 @@ export function MobileBeadDetailSections({
             onPress={() => void handleSubmitComment()}
             disabled={mutating || commentText.trim().length === 0}
             accessibilityRole="button"
-            accessibilityLabel="Send comment"
+            accessibilityLabel={t('beads.detail.sendCommentAccessibilityLabel', 'Send comment')}
             style={({ pressed }) => [
               styles.sendBtn,
               pressed && pressedStyle,
@@ -261,7 +292,9 @@ export function MobileBeadDetailSections({
         >
           <View style={styles.sectionHeadingLeft}>
             <History size={15} color={colors.textSecondary} />
-            <Text style={styles.sectionTitle}>History ({history.length})</Text>
+            <Text style={styles.sectionTitle}>
+              {t('beads.detail.historyCount', 'History ({{count}})', { count: history.length })}
+            </Text>
           </View>
           {historyOpen ? (
             <ChevronDown size={16} color={colors.textMuted} />
@@ -272,20 +305,24 @@ export function MobileBeadDetailSections({
 
         {historyOpen ? (
           history.length === 0 ? (
-            <Text style={styles.mutedLine}>No version history recorded.</Text>
+            <Text style={styles.mutedLine}>
+              {t('beads.detail.noHistory', 'No version history recorded.')}
+            </Text>
           ) : (
             <View style={styles.historyList}>
               {history.map((entry, idx) => (
                 <View key={`${entry.commitHash}-${idx}`} style={styles.historyCard}>
                   <View style={styles.commentHeader}>
-                    <Text style={styles.commentAuthor}>{entry.committer || 'System'}</Text>
+                    <Text style={styles.commentAuthor}>
+                      {entry.committer || t('beads.detail.systemCommitter', 'System')}
+                    </Text>
                     <Text style={styles.commentTime}>
                       {formatBeadRelativeTime(entry.commitDate) || entry.commitDate}
                     </Text>
                   </View>
                   <Text style={styles.historyTitle}>{entry.title}</Text>
                   <Text style={styles.historyMeta}>
-                    {formatBeadStatusLabel(entry.status)} · {formatBeadPriorityCode(entry.priority)}
+                    {beadStatusLabel(t, entry.status)} · {formatBeadPriorityCode(entry.priority)}
                     {entry.assignee ? ` · ${entry.assignee}` : ''}
                   </Text>
                 </View>
@@ -297,98 +334,3 @@ export function MobileBeadDetailSections({
     </>
   )
 }
-
-const stylesSheet = themedStyleSheet((colors) => ({
-  section: { gap: spacing.sm },
-  sectionHeaderRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between'
-  },
-  sectionHeadingLeft: { flexDirection: 'row', alignItems: 'center', gap: spacing.xsm },
-  sectionTitle: { ...type.sectionHeader, color: colors.textSecondary },
-  bodyText: { ...type.body, color: colors.textPrimary },
-  mutedLine: { ...type.footnote, color: colors.textMuted },
-  inlineAction: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  inlineActionText: { ...type.buttonCompact, color: colors.accentBlue },
-  blockerForm: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  blockerInput: { flex: 1 },
-  addBtn: {
-    paddingHorizontal: spacing.md,
-    minHeight: 44,
-    borderRadius: radii.control,
-    backgroundColor: colors.textPrimary,
-    alignItems: 'center',
-    justifyContent: 'center'
-  },
-  addBtnText: { ...type.buttonCompact, color: colors.bgBase },
-  depGroup: { gap: spacing.xs },
-  depGroupLabel: { ...type.meta, color: colors.textMuted },
-  depRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    borderRadius: radii.control,
-    backgroundColor: colors.bgPanel,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.borderSubtle,
-    gap: spacing.sm
-  },
-  depMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minWidth: 0 },
-  depTitle: { ...type.footnote, color: colors.textPrimary, flex: 1 },
-  removeBtn: {
-    width: 28,
-    height: 28,
-    borderRadius: radii.pill,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.bgRaised
-  },
-  commentList: { gap: spacing.sm },
-  commentCard: {
-    padding: spacing.md,
-    borderRadius: radii.control,
-    backgroundColor: colors.bgPanel,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.borderSubtle,
-    gap: spacing.xs
-  },
-  commentHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: spacing.sm
-  },
-  commentAuthor: { ...type.chatAuthor, color: colors.textPrimary },
-  commentTime: { ...type.meta, color: colors.textMuted },
-  commentComposer: { flexDirection: 'row', alignItems: 'flex-end', gap: spacing.sm },
-  commentInput: { flex: 1, minHeight: 44, maxHeight: 120 },
-  sendBtn: {
-    width: 44,
-    height: 44,
-    borderRadius: radii.control,
-    backgroundColor: colors.textPrimary,
-    alignItems: 'center',
-    justifyContent: 'center'
-  },
-  historyHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: spacing.xs
-  },
-  historyList: { gap: spacing.sm },
-  historyCard: {
-    padding: spacing.md,
-    borderRadius: radii.control,
-    backgroundColor: colors.bgPanel,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.borderSubtle,
-    gap: 3
-  },
-  historyTitle: { ...type.footnote, fontWeight: '600', color: colors.textPrimary },
-  historyMeta: { ...type.meta, color: colors.textMuted },
-  disabled: { opacity: feedback.disabledOpacity }
-}))

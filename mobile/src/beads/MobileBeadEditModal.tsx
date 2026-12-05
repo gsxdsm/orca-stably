@@ -9,11 +9,7 @@ import {
   TextInput,
   View
 } from 'react-native'
-import {
-  formatBeadPriorityCode,
-  formatBeadStatusLabel,
-  formatBeadTypeLabel
-} from '../../../src/shared/beads/beads-display'
+import { formatBeadPriorityCode } from '../../../src/shared/beads/beads-display'
 import {
   BEAD_PRIORITIES,
   BEAD_STATUSES,
@@ -25,9 +21,11 @@ import {
 } from '../../../src/shared/beads/beads-types'
 import { BottomDrawer } from '../components/bottom-drawer/BottomDrawer'
 import { SheetHeader } from '../components/nav-bar/SheetHeader'
+import { useMobileTranslation } from '../i18n/use-mobile-translation'
 import { feedback, pressedStyle, spacing } from '../theme/mobile-theme'
 import { themedStyleSheet, useThemedStyles } from '../theme/themed-styles'
 import { useMobileColors } from '../theme/use-mobile-color-scheme'
+import { beadStatusLabel, beadTypeLabel } from './beads-labels'
 import { beadsCommonStylesSheet } from './beads-styles'
 
 type MobileBeadEditModalProps = {
@@ -72,6 +70,7 @@ function EditModalBody({
   onClose: () => void
   onSave: (input: BeadsUpdateInput) => Promise<void>
 }) {
+  const t = useMobileTranslation()
   const colors = useMobileColors()
   const styles = useThemedStyles(stylesSheet)
   const common = useThemedStyles(beadsCommonStylesSheet)
@@ -130,10 +129,14 @@ function EditModalBody({
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
       <SheetHeader
-        title={`Edit ${bead.id}`}
-        leading={{ label: 'Cancel', onPress: onClose, disabled: submitting }}
+        title={t('beads.edit.title', 'Edit {{id}}', { id: bead.id })}
+        leading={{
+          label: t('beads.actions.cancel', 'Cancel'),
+          onPress: onClose,
+          disabled: submitting
+        }}
         trailing={{
-          label: 'Save',
+          label: t('beads.actions.save', 'Save'),
           onPress: () => void handleSave(),
           disabled: !canSave,
           busy: submitting
@@ -151,22 +154,22 @@ function EditModalBody({
         ) : null}
 
         <View>
-          <Text style={common.fieldLabel}>Title *</Text>
+          <Text style={common.fieldLabel}>{t('beads.fields.titleRequired', 'Title *')}</Text>
           <TextInput
             value={title}
             onChangeText={setTitle}
-            placeholder="Issue title"
+            placeholder={t('beads.edit.titlePlaceholder', 'Issue title')}
             placeholderTextColor={colors.textMuted}
             style={common.textInput}
           />
         </View>
 
         <View>
-          <Text style={common.fieldLabel}>Description</Text>
+          <Text style={common.fieldLabel}>{t('beads.fields.description', 'Description')}</Text>
           <TextInput
             value={description}
             onChangeText={setDescription}
-            placeholder="Description"
+            placeholder={t('beads.edit.descriptionPlaceholder', 'Description')}
             placeholderTextColor={colors.textMuted}
             multiline
             style={[common.textInput, common.multilineInput]}
@@ -174,11 +177,11 @@ function EditModalBody({
         </View>
 
         <View>
-          <Text style={common.fieldLabel}>Notes</Text>
+          <Text style={common.fieldLabel}>{t('beads.fields.notes', 'Notes')}</Text>
           <TextInput
             value={notes}
             onChangeText={setNotes}
-            placeholder="Working notes or findings"
+            placeholder={t('beads.edit.notesPlaceholder', 'Working notes or findings')}
             placeholderTextColor={colors.textMuted}
             multiline
             style={[common.textInput, common.multilineInput]}
@@ -186,7 +189,7 @@ function EditModalBody({
         </View>
 
         <View>
-          <Text style={common.fieldLabel}>Status</Text>
+          <Text style={common.fieldLabel}>{t('beads.fields.status', 'Status')}</Text>
           <View style={common.chipRow}>
             {BEAD_STATUSES.map((option) => {
               const active = option === status
@@ -201,7 +204,7 @@ function EditModalBody({
                   ]}
                 >
                   <Text style={[common.selectChipText, active && common.selectChipTextActive]}>
-                    {formatBeadStatusLabel(option)}
+                    {beadStatusLabel(t, option)}
                   </Text>
                 </Pressable>
               )
@@ -210,7 +213,7 @@ function EditModalBody({
         </View>
 
         <View>
-          <Text style={common.fieldLabel}>Priority</Text>
+          <Text style={common.fieldLabel}>{t('beads.fields.priority', 'Priority')}</Text>
           <View style={common.chipRow}>
             {BEAD_PRIORITIES.map((option) => {
               const active = option === priority
@@ -234,7 +237,7 @@ function EditModalBody({
         </View>
 
         <View>
-          <Text style={common.fieldLabel}>Type</Text>
+          <Text style={common.fieldLabel}>{t('beads.fields.type', 'Type')}</Text>
           <View style={common.chipRow}>
             {BEAD_TYPES.map((option) => {
               const active = option === issueType
@@ -249,7 +252,7 @@ function EditModalBody({
                   ]}
                 >
                   <Text style={[common.selectChipText, active && common.selectChipTextActive]}>
-                    {formatBeadTypeLabel(option)}
+                    {beadTypeLabel(t, option)}
                   </Text>
                 </Pressable>
               )
@@ -258,11 +261,11 @@ function EditModalBody({
         </View>
 
         <View>
-          <Text style={common.fieldLabel}>Assignee</Text>
+          <Text style={common.fieldLabel}>{t('beads.fields.assignee', 'Assignee')}</Text>
           <TextInput
             value={assignee}
             onChangeText={setAssignee}
-            placeholder="Unassigned"
+            placeholder={t('beads.fields.unassigned', 'Unassigned')}
             placeholderTextColor={colors.textMuted}
             autoCapitalize="none"
             autoCorrect={false}
@@ -271,11 +274,11 @@ function EditModalBody({
         </View>
 
         <View>
-          <Text style={common.fieldLabel}>Labels</Text>
+          <Text style={common.fieldLabel}>{t('beads.fields.labels', 'Labels')}</Text>
           <TextInput
             value={labelsInput}
             onChangeText={setLabelsInput}
-            placeholder="Comma-separated labels"
+            placeholder={t('beads.edit.labelsPlaceholder', 'Comma-separated labels')}
             placeholderTextColor={colors.textMuted}
             autoCapitalize="none"
             autoCorrect={false}
@@ -289,7 +292,7 @@ function EditModalBody({
             disabled={submitting}
             style={({ pressed }) => [common.secondaryButton, pressed && pressedStyle]}
           >
-            <Text style={common.secondaryButtonText}>Cancel</Text>
+            <Text style={common.secondaryButtonText}>{t('beads.actions.cancel', 'Cancel')}</Text>
           </Pressable>
           <Pressable
             onPress={() => void handleSave()}
@@ -301,7 +304,7 @@ function EditModalBody({
             ]}
           >
             {submitting ? <ActivityIndicator size="small" color={colors.bgBase} /> : null}
-            <Text style={common.primaryButtonText}>Save</Text>
+            <Text style={common.primaryButtonText}>{t('beads.actions.save', 'Save')}</Text>
           </Pressable>
         </View>
       </ScrollView>

@@ -10,6 +10,7 @@ import {
 } from 'react-native'
 import { BottomDrawer } from '../components/bottom-drawer/BottomDrawer'
 import { SheetHeader } from '../components/nav-bar/SheetHeader'
+import { useMobileTranslation } from '../i18n/use-mobile-translation'
 import { feedback, pressedStyle, spacing } from '../theme/mobile-theme'
 import { themedStyleSheet, useThemedStyles } from '../theme/themed-styles'
 import { useMobileColors } from '../theme/use-mobile-color-scheme'
@@ -51,6 +52,7 @@ function CloseModalBody({
   onClose: () => void
   onConfirmClose: (reason?: string) => Promise<void>
 }) {
+  const t = useMobileTranslation()
   const colors = useMobileColors()
   const styles = useThemedStyles(stylesSheet)
   const common = useThemedStyles(beadsCommonStylesSheet)
@@ -76,7 +78,7 @@ function CloseModalBody({
 
   return (
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <SheetHeader title={`Close ${beadId}`} />
+      <SheetHeader title={t('beads.close.title', 'Close {{id}}', { id: beadId })} />
       <View style={styles.body}>
         {error ? (
           <View style={[common.errorBanner, { marginHorizontal: 0, marginTop: 0 }]}>
@@ -85,11 +87,16 @@ function CloseModalBody({
         ) : null}
 
         <View>
-          <Text style={common.fieldLabel}>Close reason (optional)</Text>
+          <Text style={common.fieldLabel}>
+            {t('beads.close.reasonLabel', 'Close reason (optional)')}
+          </Text>
           <TextInput
             value={reason}
             onChangeText={setReason}
-            placeholder="Fixed in commit, duplicate, won't fix…"
+            placeholder={t(
+              'beads.close.reasonPlaceholder',
+              "Fixed in commit, duplicate, won't fix…"
+            )}
             placeholderTextColor={colors.textMuted}
             multiline
             style={[common.textInput, common.multilineInput]}
@@ -103,7 +110,7 @@ function CloseModalBody({
             disabled={submitting}
             style={({ pressed }) => [common.secondaryButton, pressed && pressedStyle]}
           >
-            <Text style={common.secondaryButtonText}>Cancel</Text>
+            <Text style={common.secondaryButtonText}>{t('beads.actions.cancel', 'Cancel')}</Text>
           </Pressable>
           <Pressable
             onPress={() => void handleConfirm()}
@@ -115,7 +122,7 @@ function CloseModalBody({
             ]}
           >
             {submitting ? <ActivityIndicator size="small" color={colors.bgBase} /> : null}
-            <Text style={common.primaryButtonText}>Close bead</Text>
+            <Text style={common.primaryButtonText}>{t('beads.close.submit', 'Close bead')}</Text>
           </Pressable>
         </View>
       </View>

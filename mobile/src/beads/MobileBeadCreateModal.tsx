@@ -9,10 +9,7 @@ import {
   TextInput,
   View
 } from 'react-native'
-import {
-  formatBeadPriorityCode,
-  formatBeadTypeLabel
-} from '../../../src/shared/beads/beads-display'
+import { formatBeadPriorityCode } from '../../../src/shared/beads/beads-display'
 import {
   BEAD_PRIORITIES,
   BEAD_TYPES,
@@ -22,9 +19,11 @@ import {
 } from '../../../src/shared/beads/beads-types'
 import { BottomDrawer } from '../components/bottom-drawer/BottomDrawer'
 import { SheetHeader } from '../components/nav-bar/SheetHeader'
+import { useMobileTranslation } from '../i18n/use-mobile-translation'
 import { feedback, pressedStyle, spacing } from '../theme/mobile-theme'
 import { themedStyleSheet, useThemedStyles } from '../theme/themed-styles'
 import { useMobileColors } from '../theme/use-mobile-color-scheme'
+import { beadTypeLabel } from './beads-labels'
 import { beadsCommonStylesSheet } from './beads-styles'
 
 type MobileBeadCreateModalProps = {
@@ -55,6 +54,7 @@ function CreateModalBody({
   onClose: () => void
   onCreate: (input: BeadsCreateInput) => Promise<void>
 }) {
+  const t = useMobileTranslation()
   const colors = useMobileColors()
   const styles = useThemedStyles(stylesSheet)
   const common = useThemedStyles(beadsCommonStylesSheet)
@@ -108,10 +108,14 @@ function CreateModalBody({
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
       <SheetHeader
-        title="New Bead"
-        leading={{ label: 'Cancel', onPress: onClose, disabled: submitting }}
+        title={t('beads.create.title', 'New Bead')}
+        leading={{
+          label: t('beads.actions.cancel', 'Cancel'),
+          onPress: onClose,
+          disabled: submitting
+        }}
         trailing={{
-          label: 'Create',
+          label: t('beads.actions.create', 'Create'),
           onPress: () => void handleSubmit(),
           disabled: !canSubmit,
           busy: submitting
@@ -129,11 +133,11 @@ function CreateModalBody({
         ) : null}
 
         <View>
-          <Text style={common.fieldLabel}>Title *</Text>
+          <Text style={common.fieldLabel}>{t('beads.fields.titleRequired', 'Title *')}</Text>
           <TextInput
             value={title}
             onChangeText={setTitle}
-            placeholder="Short summary of the issue"
+            placeholder={t('beads.create.titlePlaceholder', 'Short summary of the issue')}
             placeholderTextColor={colors.textMuted}
             style={common.textInput}
             autoFocus
@@ -141,11 +145,14 @@ function CreateModalBody({
         </View>
 
         <View>
-          <Text style={common.fieldLabel}>Description</Text>
+          <Text style={common.fieldLabel}>{t('beads.fields.description', 'Description')}</Text>
           <TextInput
             value={description}
             onChangeText={setDescription}
-            placeholder="Details, acceptance criteria, or context"
+            placeholder={t(
+              'beads.create.descriptionPlaceholder',
+              'Details, acceptance criteria, or context'
+            )}
             placeholderTextColor={colors.textMuted}
             multiline
             style={[common.textInput, common.multilineInput]}
@@ -153,7 +160,7 @@ function CreateModalBody({
         </View>
 
         <View>
-          <Text style={common.fieldLabel}>Type</Text>
+          <Text style={common.fieldLabel}>{t('beads.fields.type', 'Type')}</Text>
           <View style={common.chipRow}>
             {BEAD_TYPES.map((option) => {
               const active = option === issueType
@@ -168,7 +175,7 @@ function CreateModalBody({
                   ]}
                 >
                   <Text style={[common.selectChipText, active && common.selectChipTextActive]}>
-                    {formatBeadTypeLabel(option)}
+                    {beadTypeLabel(t, option)}
                   </Text>
                 </Pressable>
               )
@@ -177,7 +184,7 @@ function CreateModalBody({
         </View>
 
         <View>
-          <Text style={common.fieldLabel}>Priority</Text>
+          <Text style={common.fieldLabel}>{t('beads.fields.priority', 'Priority')}</Text>
           <View style={common.chipRow}>
             {BEAD_PRIORITIES.map((option) => {
               const active = option === priority
@@ -201,11 +208,11 @@ function CreateModalBody({
         </View>
 
         <View>
-          <Text style={common.fieldLabel}>Assignee</Text>
+          <Text style={common.fieldLabel}>{t('beads.fields.assignee', 'Assignee')}</Text>
           <TextInput
             value={assignee}
             onChangeText={setAssignee}
-            placeholder="Optional owner or agent name"
+            placeholder={t('beads.create.assigneePlaceholder', 'Optional owner or agent name')}
             placeholderTextColor={colors.textMuted}
             autoCapitalize="none"
             autoCorrect={false}
@@ -214,11 +221,11 @@ function CreateModalBody({
         </View>
 
         <View>
-          <Text style={common.fieldLabel}>Labels</Text>
+          <Text style={common.fieldLabel}>{t('beads.fields.labels', 'Labels')}</Text>
           <TextInput
             value={labels}
             onChangeText={setLabels}
-            placeholder="Comma-separated (e.g. mobile, ui)"
+            placeholder={t('beads.create.labelsPlaceholder', 'Comma-separated (e.g. mobile, ui)')}
             placeholderTextColor={colors.textMuted}
             autoCapitalize="none"
             autoCorrect={false}
@@ -227,11 +234,11 @@ function CreateModalBody({
         </View>
 
         <View>
-          <Text style={common.fieldLabel}>Parent ID</Text>
+          <Text style={common.fieldLabel}>{t('beads.create.parentIdLabel', 'Parent ID')}</Text>
           <TextInput
             value={parent}
             onChangeText={setParent}
-            placeholder="Optional epic or parent bead ID"
+            placeholder={t('beads.create.parentIdPlaceholder', 'Optional epic or parent bead ID')}
             placeholderTextColor={colors.textMuted}
             autoCapitalize="none"
             autoCorrect={false}
@@ -240,11 +247,14 @@ function CreateModalBody({
         </View>
 
         <View>
-          <Text style={common.fieldLabel}>Blocks IDs</Text>
+          <Text style={common.fieldLabel}>{t('beads.create.blocksIdsLabel', 'Blocks IDs')}</Text>
           <TextInput
             value={blocks}
             onChangeText={setBlocks}
-            placeholder="Comma-separated bead IDs this blocks"
+            placeholder={t(
+              'beads.create.blocksIdsPlaceholder',
+              'Comma-separated bead IDs this blocks'
+            )}
             placeholderTextColor={colors.textMuted}
             autoCapitalize="none"
             autoCorrect={false}
@@ -253,11 +263,16 @@ function CreateModalBody({
         </View>
 
         <View>
-          <Text style={common.fieldLabel}>Blocked-by IDs</Text>
+          <Text style={common.fieldLabel}>
+            {t('beads.create.blockedByIdsLabel', 'Blocked-by IDs')}
+          </Text>
           <TextInput
             value={blockedBy}
             onChangeText={setBlockedBy}
-            placeholder="Comma-separated blocker bead IDs"
+            placeholder={t(
+              'beads.create.blockedByIdsPlaceholder',
+              'Comma-separated blocker bead IDs'
+            )}
             placeholderTextColor={colors.textMuted}
             autoCapitalize="none"
             autoCorrect={false}
@@ -271,7 +286,7 @@ function CreateModalBody({
             disabled={submitting}
             style={({ pressed }) => [common.secondaryButton, pressed && pressedStyle]}
           >
-            <Text style={common.secondaryButtonText}>Cancel</Text>
+            <Text style={common.secondaryButtonText}>{t('beads.actions.cancel', 'Cancel')}</Text>
           </Pressable>
           <Pressable
             onPress={() => void handleSubmit()}
@@ -283,7 +298,7 @@ function CreateModalBody({
             ]}
           >
             {submitting ? <ActivityIndicator size="small" color={colors.bgBase} /> : null}
-            <Text style={common.primaryButtonText}>Create</Text>
+            <Text style={common.primaryButtonText}>{t('beads.actions.create', 'Create')}</Text>
           </Pressable>
         </View>
       </ScrollView>
