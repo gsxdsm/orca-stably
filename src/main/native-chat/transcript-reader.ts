@@ -13,6 +13,7 @@ import { openTranscriptReadStream } from './transcript-filesystem/wsl-transcript
 import { wslTranscriptFsRefusal } from './transcript-filesystem/wsl-transcript-fs-error'
 import { nativeChatLineDecoderForAgent } from './transcript-decoding/transcript-line-decoder-for-agent'
 import { decodeTranscriptStream } from './transcript-streaming/transcript-stream-lines'
+import { attachResolvedToolImages } from './tool-result-images'
 
 export type ReadTranscriptResult =
   | {
@@ -90,5 +91,5 @@ async function readTranscript(
     Infinity,
     sourceOrder
   )
-  return messages
+  return attachResolvedToolImages(messages)
 }
