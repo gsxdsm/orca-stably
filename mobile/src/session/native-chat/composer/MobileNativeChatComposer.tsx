@@ -116,10 +116,8 @@ export function MobileNativeChatComposer({
   // This composer's ✕, which its own held mic may be released over.
   const cancelRef = useRef<HostInstance>(null)
   const { focused, fieldFocusProps } = useMobileComposerFocus(draftScopeKey)
-  const pickerState = useMobileNativeChatPickerPresentation(
-    sessionOptions?.controller.optionPickerRequest
-  )
-  const picker = pickerState[0]
+  const options = sessionOptions?.controller
+  const pickerState = useMobileNativeChatPickerPresentation(options?.optionPickerRequest)
   const files = structured?.files ?? NO_FILES
   const attachmentCount = attachments.length + files.length
   const hidden = useMobileNativeChatHiddenCharacters(draftScopeKey, value, attachmentCount)
@@ -166,10 +164,10 @@ export function MobileNativeChatComposer({
     structuredCatalog: orca.catalog,
     interactionModeSupported:
       editSession?.interactionModeSupported ??
-      sessionOptions?.controller.snapshot.some((entry) => entry.id === 'interactionMode'),
+      options?.snapshot.some((entry) => entry.id === 'interactionMode'),
     admitsInteractionMode: (mode) =>
-      sessionOptions?.controller.optionSurface?.admits?.('interactionMode', mode) === true,
-    onPickInteractionMode: (mode) => sessionOptions?.controller.setOption('interactionMode', mode),
+      options?.optionSurface?.admits?.('interactionMode', mode) === true,
+    onPickInteractionMode: (mode) => options?.setOption('interactionMode', mode),
     filePaths,
     roomMentions,
     mentionBots,
@@ -194,7 +192,7 @@ export function MobileNativeChatComposer({
     getComposerEditGeneration
   })
   const sending = delivery.sending
-  const sessionOptionDispatching = sessionOptions?.controller.pendingId != null
+  const sessionOptionDispatching = options?.pendingId != null
   const filesUploading = files.some((file) => file.path === null)
   const micLive = micActive || micStarting === true || micProcessing === true
   // An attachment alone is a valid send (desktop parity), so it rides even with no text.
@@ -202,10 +200,7 @@ export function MobileNativeChatComposer({
     (value.trim().length > 0 || attachmentCount > 0) &&
     !disabled &&
     !sendDisabled &&
-    !sending &&
-    !isAttaching &&
-    !filesUploading &&
-    !micLive &&
+    !(sending || isAttaching || filesUploading || micLive) &&
     !sessionOptionDispatching
 
   const handleSend = async (
@@ -237,7 +232,7 @@ export function MobileNativeChatComposer({
   }
 
   const modes = mobileNativeChatComposerModes({
-    options: sessionOptions?.controller,
+    options,
     structured: structured !== null,
     editing: editSession !== undefined,
     offline,
@@ -267,10 +262,10 @@ export function MobileNativeChatComposer({
     !isAttaching &&
     !micLive &&
     !dictationFailed &&
-    picker == null &&
+    pickerState[0] == null &&
     menu.rows.length === 0 &&
     !mobileNativeChatContextNearLimit(modes.context.usage)
-  const collapse = useMobileNativeChatComposerCollapse(collapsed)
+  const collapse = useMobileNativeChatComposerCollapse(collapsed, fitScreenCorners, !!widthToggle)
   const followUp = goal.sendFollowUp(sendFollowUp)
   const headChord = goal.holdsFollowUp ? undefined : steerHead
   const content = (
@@ -288,7 +283,6 @@ export function MobileNativeChatComposer({
         {goal.strip}
         <MobileNativeChatEdgeTabs {...{ value, onChangeText, fieldRef, hidden, editSession }} />
         <Animated.View style={[frame.bar, collapse.frame]} testID="native-chat-composer">
-
           <View
             style={[frame.content, collapsed && styles.barContentPill]}
             onLayout={collapse.onContentLayout}
@@ -372,10 +366,11 @@ export function MobileNativeChatComposer({
                   />
                 )}
               </MobileNativeChatDictationLeading>
-              {/* The pill's field lies over the row's middle, so the meter and toggle wait for the full form. */}
-              {collapsed ? null : (
-                <MobileNativeChatActionGap agent={editSession ? null : agent} toggle={widthToggle} />
-              )}
+              <MobileNativeChatActionGap
+                collapsed={collapsed}
+                agent={editSession ? null : agent}
+                toggle={widthToggle}
+              />
               {editSession ? mic : null}
               {editSession ? (
                 <MobileNativeChatEditActions
@@ -400,7 +395,7 @@ export function MobileNativeChatComposer({
                     mic
                   }}
                   micLive={micLive}
-                  snapshot={sessionOptions?.controller.snapshot}
+                  snapshot={options?.snapshot}
                   steerHead={headChord}
                   pickerOpen={menu.rows.length > 0}
                   sendDisabled={sendDisabled}

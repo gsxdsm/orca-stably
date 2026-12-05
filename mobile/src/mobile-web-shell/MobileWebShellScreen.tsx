@@ -1,18 +1,16 @@
-/* eslint-disable max-lines -- Why: the fork's additions sit beside upstream's in this owner after the upstream merge. */
-import { useEffect, useState, useCallback } from 'react'
+import { useEffect, useState } from 'react'
 import { Alert, Linking, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { useFocusEffect, useNavigation, useNavigationContainerRef, useRouter } from 'expo-router'
+import { useNavigation, useNavigationContainerRef, useRouter } from 'expo-router'
 import { OrcaMobileWebShellView } from '../../modules/orca-mobile-web-shell/src/index'
 import { parseMobileWebShellLoadState } from '../../modules/orca-mobile-web-shell/src/load-state'
 import { HostRouteNoticeBanner } from '../components/host-connection/HostRouteNoticeBanner'
-import { themedStyleSheet, useThemedStyles } from '../theme/themed-styles'
 import { useMobileTranslation, useMobileUiLocale } from '../i18n/use-mobile-translation'
 import { botLinkUpdateNeededLine } from '../bots/bot-link-copy'
 import { botLinkDisplayName } from '../bots/bot-link-notice'
 import { getUiIntlLocale } from '../i18n/ui-intl-locale'
 import { reportPageRouteRefusal } from './routing/page-route-refusal'
-import { useMobileColorScheme } from '../theme/use-mobile-color-scheme'
+import { useMobileColors, useMobileColorScheme } from '../theme/use-mobile-color-scheme'
 import type { BridgeInitRoute } from './bridge/protocol/bridge-init-route'
 import type { BridgeClearableRouteParam } from './bridge/page-lifecycle/bridge-route-update'
 import type { MobileWebShellUpdateNotice } from './session/mobile-web-shell-session-contract'
@@ -23,8 +21,6 @@ import { playPageHaptic } from './native-capabilities/page-haptics'
 import { useMobileWebShellBridge } from './page-document/use-mobile-web-shell-bridge'
 import type { MobileWebShellRuntime } from './session/mobile-web-shell-runtime'
 import { useKeyboardOcclusion } from '../platform/keyboard/keyboard-occlusion'
-import { useSideRailStrip } from '../layout/side-rail'
-import { useClaimSideRelease } from '../layout/released-side-inset'
 import { BRIDGE_TERMINAL_KEY_RAIL_GRANT } from './bridge/native-capabilities/bridge-terminal-key'
 import { useNativeDeviceVerbs } from '../platform/use-native-device-verbs'
 import { useNativeHostFileVerbs } from '../platform/host-file-handoff/use-native-host-file-verbs'
@@ -41,6 +37,7 @@ import { useMobileWebShellSession } from './session/use-mobile-web-shell-session
 import { useShellBanner } from './session/use-shell-update-check'
 import { useShellPageStorageRefresh } from './page-storage/use-shell-page-storage-refresh'
 import { useDuoChatWidthPublish } from './use-duo-chat-width-publish'
+import { useShellDuoSideRelease } from './use-shell-duo-side-release'
 import { usePageHostSnapshot } from './host-gates/use-page-host-snapshot'
 import { useReportedHostAreaServing } from './host-gates/host-area-serving'
 import { isHostRouteOf } from './routing/page-route-policy'
@@ -105,7 +102,7 @@ export function MobileWebShellScreen({
   runtime,
   notice
 }: MobileWebShellScreenProps) {
-  const styles = useThemedStyles(stylesSheet)
+  const colors = useMobileColors()
   const colorScheme = useMobileColorScheme()
   const t = useMobileTranslation()
   const uiLocale = useMobileUiLocale()
@@ -158,21 +155,7 @@ export function MobileWebShellScreen({
   })
   const readySessionId = state.kind === 'ready' ? state.sessionId : null
   const keyRail = useShellKeyRail({ sessionId: readySessionId, overlay, routeGrants })
-  // The session page lays its chat across the status column, so this screen gives up its padding while focused.
-  const [shellFocused, setShellFocused] = useState(false)
-  useFocusEffect(
-    useCallback(() => {
-      setShellFocused(true)
-      return () => setShellFocused(false)
-    }, [])
-  )
-  const strip = useSideRailStrip()
-  useClaimSideRelease(
-    shellFocused &&
-      strip !== null &&
-      !overlay &&
-      routeGrants.includes(BRIDGE_TERMINAL_KEY_RAIL_GRANT)
-  )
+  useShellDuoSideRelease(!overlay && routeGrants.includes(BRIDGE_TERMINAL_KEY_RAIL_GRANT))
   const {
     snapshot,
     unreadable,
@@ -397,12 +380,12 @@ export function MobileWebShellScreen({
     <View
       ref={pageFold.rootRef}
       onLayout={pageFold.onRootLayout}
-      style={[
-        styles.shellRoot,
+      style={{
+        flex: 1,
         // The page pads system bars from init insets; a visible banner owns the status-bar strip.
-        { paddingTop: noticeShown ? insets.top : 0 },
-        overlay && { backgroundColor: 'transparent' }
-      ]}
+        paddingTop: noticeShown ? insets.top : 0,
+        backgroundColor: overlay ? 'transparent' : colors.bgBase
+      }}
       testID="mobile-web-shell-ready"
     >
       {/* Keep the notice above the working page so dismissal leaves its document intact. */}
@@ -411,7 +394,7 @@ export function MobileWebShellScreen({
         key={state.sessionId}
         ref={bridge.viewRef}
         // Overlays cannot cover the screen beneath; hide their opaque WebView until first paint.
-        style={[styles.shellView, overlay && pageFrame !== 'painted' && styles.unpaintedOverlay]}
+        style={{ flex: 1, opacity: overlay && pageFrame !== 'painted' ? 0 : undefined }}
         onLayout={pageFold.onShellLayout}
         generationDirectory={state.generationDirectory}
         sessionId={state.sessionId}
@@ -444,12 +427,3 @@ export function MobileWebShellScreen({
     </View>
   )
 }
-
-const stylesSheet = themedStyleSheet((colors) => ({
-  shellRoot: {
-    flex: 1,
-    backgroundColor: colors.bgBase
-  },
-  shellView: { flex: 1 },
-  unpaintedOverlay: { opacity: 0 }
-}))

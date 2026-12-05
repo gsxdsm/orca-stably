@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo } from 'react'
+import { useCallback, useEffect, useMemo, type ComponentProps } from 'react'
 import { View } from 'react-native'
 import { stylesSheet } from './mobile-session-styles'
 import { useThemedStyles } from '../theme/themed-styles'
@@ -10,6 +10,8 @@ import { MobileWorkerAutoCloseStrip } from './tabs/MobileWorkerAutoCloseStrip'
 import { BotChatOpenContext, BotItemOpenContext, BotPanelOpenContext } from '../bots/bot-item-open'
 import { openBotChatTab } from './bot-chat-tab-open'
 import { useResponsiveLayout } from '../layout/responsive-layout'
+import { useKeyboardOcclusion } from '../platform/keyboard/keyboard-occlusion'
+import { DuoRailBackButton } from './DuoRailBackButton'
 import { MobileSessionSidebar } from './tabs/MobileSessionSidebar'
 import { MobileSessionSidebarStage } from './tabs/MobileSessionSidebarStage'
 import { useMobileSessionSidebar } from './tabs/use-mobile-session-sidebar'
@@ -18,15 +20,23 @@ import {
   MobileSessionTabSummariesContext,
   useMobileSessionTabSummaryChannel
 } from './tabs/use-mobile-session-tab-summaries'
+import { useSessionRailBack } from './use-duo-rail-back'
 import { useSessionRouteRequest } from './use-session-route-request'
 import { useReleasedSideInset } from '../layout/released-side-inset'
 import { sideStripPadding } from './session-side-strip-inset'
+
+function KeyboardDuoRailBackButton(
+  props: Omit<ComponentProps<typeof DuoRailBackButton>, 'keyboardInset'>
+) {
+  return <DuoRailBackButton {...props} keyboardInset={useKeyboardOcclusion()} />
+}
 
 export function MobileSessionSurface({ controller }: { controller: MobileSessionController }) {
   const styles = useThemedStyles(stylesSheet)
   const releasedStrip = useReleasedSideInset()
   const { setMobileSessionRootRef } = controller
   const layout = useResponsiveLayout()
+  const onRailBack = useSessionRailBack(controller.requestLeaveSession)
   const { itemsOnPhone, openBotPanel, openNativeSession, worktreeId, sessionTabs } = controller
   const { switchSessionTab, activeSessionTabId, routeBot } = controller
   const homeChatId = routeBot?.bot.chatSessionId
@@ -119,6 +129,7 @@ export function MobileSessionSurface({ controller }: { controller: MobileSession
             </BotChatOpenContext.Provider>
           </BotItemOpenContext.Provider>
         </View>
+        <KeyboardDuoRailBackButton chatVisible={controller.showNativeChat} onBack={onRailBack} />
       </MobileSessionSidebarStage>
       <MobileSessionSheets controller={controller} />
     </View>

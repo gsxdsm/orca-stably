@@ -2,6 +2,8 @@ import { useCallback, useSyncExternalStore } from 'react'
 import { decodeAccountsSnapshot, type AccountsSnapshot } from '../accounts/accounts-snapshot'
 import type { RpcClient } from '../transport/rpc/rpc-client-contract'
 
+type AccountsSnapshotClient = Pick<RpcClient, 'subscribe' | 'sendRequest'>
+
 type Entry = {
   snapshot: AccountsSnapshot | null
   listeners: Set<() => void>
@@ -13,9 +15,9 @@ type Entry = {
 const STOP_GRACE_MS = 2_000
 
 // One stream per client however many composers show usage; the last snapshot survives a pause.
-const entries = new WeakMap<RpcClient, Entry>()
+const entries = new WeakMap<AccountsSnapshotClient, Entry>()
 
-function entryFor(client: RpcClient): Entry {
+function entryFor(client: AccountsSnapshotClient): Entry {
   let entry = entries.get(client)
   if (!entry) {
     entry = { snapshot: null, listeners: new Set(), stop: null, stopTimer: null }
@@ -24,7 +26,7 @@ function entryFor(client: RpcClient): Entry {
   return entry
 }
 
-function startStream(client: RpcClient, entry: Entry): () => void {
+function startStream(client: AccountsSnapshotClient, entry: Entry): () => void {
   let stopped = false
   // A retained snapshot must not block a later list. Only a snapshot from this call's stream is newer.
   let sawStream = false
@@ -67,7 +69,10 @@ function startStream(client: RpcClient, entry: Entry): () => void {
   }
 }
 
-export function subscribeAccountsSnapshot(client: RpcClient, listener: () => void): () => void {
+export function subscribeAccountsSnapshot(
+  client: AccountsSnapshotClient,
+  listener: () => void
+): () => void {
   const entry = entryFor(client)
   entry.listeners.add(listener)
   if (entry.stopTimer !== null) {
