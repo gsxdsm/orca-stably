@@ -42,6 +42,7 @@ describe.skipIf(!hasBdCli())('autoCloseLinkedBeads integration with real bd', ()
     repoDir = mkdtempSync(join(tmpdir(), 'orca-beads-autoclose-'))
     execFileSync('git', ['init', '-q'], { cwd: repoDir })
     await initStealth(repoDir, { stealth: true, prefix: 'test' })
+    // ast-grep-ignore: test-timeout-needs-reason -- real bd init --stealth runs embedded Dolt migrations
   }, 30_000)
 
   afterAll(() => {
@@ -87,5 +88,6 @@ describe.skipIf(!hasBdCli())('autoCloseLinkedBeads integration with real bd', ()
     expect(second.closed).toEqual([])
     expect(second.skipped).toContain(beadByRepoId.id)
     expect(second.skipped).toContain('test-doesnotexist')
+    // ast-grep-ignore: test-timeout-needs-reason -- real bd CLI invocations against embedded Dolt store
   }, 30_000)
 })

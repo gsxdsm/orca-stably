@@ -1,4 +1,4 @@
-import { spawn } from 'node:child_process'
+import { runProcess } from '@orca/process-host'
 import { access, constants } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { delimiter, join } from 'node:path'
@@ -90,49 +90,24 @@ export async function getBdVersion(): Promise<string | null> {
     return null
   }
 
-  return new Promise<string | null>((resolve) => {
-    const child = spawn(binary, ['--version'], {
-      stdio: ['ignore', 'pipe', 'pipe'],
-      windowsHide: true
+  try {
+    const result = await runProcess({
+      program: binary,
+      args: ['--version'],
+      timeoutMs: VERSION_TIMEOUT_MS,
+      maxOutputBytes: 4_096
     })
-
-    let stdout = ''
-    let settled = false
-    const finish = (value: string | null): void => {
-      if (settled) {
-        return
-      }
-      settled = true
-      clearTimeout(timer)
-      resolve(value)
+    if (result.timedOut || result.code !== 0) {
+      return null
     }
-
-    const timer = setTimeout(() => {
-      child.kill('SIGTERM')
-      finish(null)
-    }, VERSION_TIMEOUT_MS)
-
-    child.stdout.on('data', (chunk: Buffer) => {
-      stdout += chunk.toString('utf8')
-    })
-
-    child.on('error', () => {
-      clearBdBinaryCache()
-      finish(null)
-    })
-
-    child.on('close', (code) => {
-      if (code !== 0) {
-        finish(null)
-        return
-      }
-      const trimmed = stdout.trim()
-      if (!trimmed) {
-        finish(null)
-        return
-      }
-      const match = /\bbd version ([^\s(]+)/i.exec(trimmed)
-      finish(match?.[1] ?? trimmed)
-    })
-  })
+    const trimmed = result.stdout.trim()
+    if (!trimmed) {
+      return null
+    }
+    const match = /\bbd version ([^\s(]+)/i.exec(trimmed)
+    return match?.[1] ?? trimmed
+  } catch {
+    clearBdBinaryCache()
+    return null
+  }
 }

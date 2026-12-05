@@ -1,8 +1,8 @@
-import { spawn } from 'node:child_process'
+import { runProcess } from '@orca/process-host'
 import { clearBdBinaryCache, resolveBdBinary } from './bd-binary'
 
 const DEFAULT_TIMEOUT_MS = 30_000
-const KILL_GRACE_MS = 2_000
+const MAX_BD_OUTPUT_BYTES = 16 * 1024 * 1024
 
 export type BeadsErrorCode =
   | 'bd_not_found'
@@ -105,102 +105,56 @@ export async function runBdCommand(
 
   const timeoutMs = options?.timeoutMs ?? DEFAULT_TIMEOUT_MS
 
-  return new Promise<RunBdResult>((resolve, reject) => {
-    const child = spawn(binary, [...args], {
+  let result: Awaited<ReturnType<typeof runProcess>>
+  try {
+    result = await runProcess({
+      program: binary,
+      args: [...args],
       cwd,
-      stdio: ['ignore', 'pipe', 'pipe'],
-      windowsHide: true
+      timeoutMs,
+      maxOutputBytes: MAX_BD_OUTPUT_BYTES
     })
-
-    let stdout = ''
-    let stderr = ''
-    let settled = false
-    let timedOut = false
-    let killTimer: ReturnType<typeof setTimeout> | null = null
-
-    const cleanup = (): void => {
-      clearTimeout(timeoutTimer)
-      if (killTimer) {
-        clearTimeout(killTimer)
-        killTimer = null
-      }
+  } catch (error) {
+    const errno = error as NodeJS.ErrnoException
+    if (errno?.code === 'ENOENT') {
+      clearBdBinaryCache()
+      throw new BeadsError(
+        'bd_not_found',
+        'Beads CLI (`bd`) was not found on PATH. Install `bd` to use Beads Manager.'
+      )
     }
+    throw new BeadsError(
+      'bd_command_failed',
+      error instanceof Error ? error.message : String(error)
+    )
+  }
 
-    const timeoutTimer = setTimeout(() => {
-      timedOut = true
-      child.kill('SIGTERM')
-      killTimer = setTimeout(() => {
-        child.kill('SIGKILL')
-      }, KILL_GRACE_MS)
-    }, timeoutMs)
-
-    child.stdout.on('data', (chunk: Buffer) => {
-      stdout += chunk.toString('utf8')
+  const { stdout, stderr } = result
+  if (result.timedOut) {
+    throw new BeadsError('bd_command_failed', `bd command timed out after ${timeoutMs}ms`, {
+      stderr
     })
+  }
 
-    child.stderr.on('data', (chunk: Buffer) => {
-      stderr += chunk.toString('utf8')
-    })
-
-    child.on('error', (err: NodeJS.ErrnoException) => {
-      if (settled) {
-        return
-      }
-      settled = true
-      cleanup()
-      if (err.code === 'ENOENT') {
-        clearBdBinaryCache()
-        reject(
-          new BeadsError(
-            'bd_not_found',
-            'Beads CLI (`bd`) was not found on PATH. Install `bd` to use Beads Manager.'
-          )
-        )
-        return
-      }
-      reject(new BeadsError('bd_command_failed', err.message, { stderr }))
-    })
-
-    child.on('close', (code) => {
-      if (settled) {
-        return
-      }
-      settled = true
-      cleanup()
-
-      if (timedOut) {
-        reject(
-          new BeadsError('bd_command_failed', `bd command timed out after ${timeoutMs}ms`, {
-            stderr
-          })
-        )
-        return
-      }
-
-      const exitCode = code ?? 1
-      if (exitCode !== 0) {
-        if (isNotInitializedOutput(stdout, stderr)) {
-          reject(
-            new BeadsError(
-              'beads_not_initialized',
-              'Beads is not initialized in this repository.',
-              { exitCode, stderr }
-            )
-          )
-          return
+  const exitCode = result.code ?? 1
+  if (exitCode !== 0) {
+    if (isNotInitializedOutput(stdout, stderr)) {
+      throw new BeadsError(
+        'beads_not_initialized',
+        'Beads is not initialized in this repository.',
+        {
+          exitCode,
+          stderr
         }
-        reject(
-          new BeadsError('bd_command_failed', extractCleanErrorMessage(stdout, stderr, exitCode), {
-            exitCode,
-            stderr
-          })
-        )
-        return
-      }
-
-      resolve({ stdout, stderr, exitCode })
+      )
+    }
+    throw new BeadsError('bd_command_failed', extractCleanErrorMessage(stdout, stderr, exitCode), {
+      exitCode,
+      stderr
     })
-  })
+  }
+
+  return { stdout, stderr, exitCode }
 }
 
 export function parseBdJsonOutput<T>(stdout: string): T {

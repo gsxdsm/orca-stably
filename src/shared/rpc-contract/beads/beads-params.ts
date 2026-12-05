@@ -9,18 +9,20 @@ import {
   requiredString
 } from '../rpc-param-primitives'
 
-const BeadPrioritySchema = z
-  .number()
-  .int()
-  .min(0)
-  .max(4)
-  .transform((value) => value as BeadPriority)
+function beadPrioritySchema() {
+  return z
+    .number()
+    .int()
+    .min(0)
+    .max(4)
+    .transform((value) => value as BeadPriority)
+}
 
-const OptionalBeadPriority = BeadPrioritySchema.optional()
-const OptionalBeadStatus = z.enum(BEAD_STATUSES).optional()
-const OptionalBeadListStatus = z.enum([...BEAD_STATUSES, 'all'] as const).optional()
-const OptionalBeadDependencyType = z.enum(BEAD_DEPENDENCY_TYPES).optional()
-const OptionalStringArray = z.array(requiredString('Invalid list entry')).optional()
+const optionalBeadPriority = () => beadPrioritySchema().optional()
+const optionalBeadStatus = () => z.enum(BEAD_STATUSES).optional()
+const optionalBeadListStatus = () => z.enum([...BEAD_STATUSES, 'all'] as const).optional()
+const optionalBeadDependencyType = () => z.enum(BEAD_DEPENDENCY_TYPES).optional()
+const optionalStringArray = () => z.array(requiredString('Invalid list entry')).optional()
 
 const repoSelectorFields = {
   repoId: OptionalString,
@@ -42,9 +44,9 @@ export const BeadsInitParams = lazyZodSchema(() =>
 export const BeadsListParams = lazyZodSchema(() =>
   z.object({
     ...repoSelectorFields,
-    status: OptionalBeadListStatus,
+    status: optionalBeadListStatus(),
     type: OptionalString,
-    priority: OptionalBeadPriority,
+    priority: optionalBeadPriority(),
     assignee: OptionalString,
     label: OptionalString,
     parent: OptionalString,
@@ -57,7 +59,7 @@ export const BeadsReadyParams = lazyZodSchema(() =>
   z.object({
     ...repoSelectorFields,
     type: OptionalString,
-    priority: OptionalBeadPriority,
+    priority: optionalBeadPriority(),
     assignee: OptionalString,
     label: OptionalString,
     limit: OptionalPositiveInt
@@ -78,12 +80,12 @@ export const BeadsCreateParams = lazyZodSchema(() =>
     title: requiredString('Title is required'),
     description: OptionalPlainString,
     type: OptionalString,
-    priority: OptionalBeadPriority,
+    priority: optionalBeadPriority(),
     assignee: OptionalString,
-    labels: OptionalStringArray,
+    labels: optionalStringArray(),
     parent: OptionalString,
-    blocks: OptionalStringArray,
-    blockedBy: OptionalStringArray
+    blocks: optionalStringArray(),
+    blockedBy: optionalStringArray()
   })
 )
 
@@ -94,12 +96,12 @@ export const BeadsUpdateParams = lazyZodSchema(() =>
     title: OptionalString,
     description: OptionalPlainString,
     notes: OptionalPlainString,
-    status: OptionalBeadStatus,
-    priority: OptionalBeadPriority,
+    status: optionalBeadStatus(),
+    priority: optionalBeadPriority(),
     type: OptionalString,
     assignee: OptionalPlainString,
-    addLabels: OptionalStringArray,
-    removeLabels: OptionalStringArray
+    addLabels: optionalStringArray(),
+    removeLabels: optionalStringArray()
   })
 )
 
@@ -132,6 +134,6 @@ export const BeadsDepParams = lazyZodSchema(() =>
     ...repoSelectorFields,
     issueId: requiredString('Issue ID is required'),
     dependsOnId: requiredString('Dependency ID is required'),
-    type: OptionalBeadDependencyType
+    type: optionalBeadDependencyType()
   })
 )

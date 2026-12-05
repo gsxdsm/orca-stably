@@ -28,6 +28,7 @@ import {
   BeadsStatusParams,
   BeadsUpdateParams
 } from '../../../../../shared/rpc-contract/beads/beads-params'
+import { getRepoRoutingConnectionId } from '../../../../../shared/execution-host/execution-host'
 import { defineMethod, InvalidArgumentError, notShared, type RpcContext } from '../../core'
 
 type RepoTargetParams = {
@@ -80,7 +81,9 @@ export const BEADS_METHODS = [
     ...notShared('workspace'),
     params: BeadsReposParams,
     handler: async (_params, context) => {
-      const localRepos = context.runtime.listVisibleRepos().filter((repo) => !repo.connectionId)
+      const localRepos = context.runtime
+        .listVisibleRepos()
+        .filter((repo) => !getRepoRoutingConnectionId(repo))
       return { repos: await listRepos(localRepos) }
     }
   }),

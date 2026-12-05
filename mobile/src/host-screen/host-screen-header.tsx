@@ -3,14 +3,14 @@ import { Pressable, Text, type HostInstance } from 'react-native'
 import {
   CalendarClock,
   ChevronLeft,
-  CircleDot,
   Link,
   List,
   MoreHorizontal,
   PanelLeftClose,
   Server,
   SquareTerminal,
-  UserCircle
+  UserCircle,
+  CircleDot
 } from 'lucide-react-native'
 import type { ActionSheetAction } from '../components/sheets/ActionSheetModal'
 import { hostDiagnosticsAction, hostEditAction } from '../host-list-action-sheet-actions'

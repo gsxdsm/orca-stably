@@ -259,5 +259,7 @@ describe('beads-service integration', () => {
       name: 'BeadsError',
       code: 'invalid_argument'
     } satisfies Partial<BeadsError>)
+    // Runs ~15 sequential real `bd` CLI invocations (including embedded Dolt migrations on init).
+    // ast-grep-ignore: test-timeout-needs-reason -- real bd CLI + Dolt init migrations need >5s
   }, 60_000)
 })

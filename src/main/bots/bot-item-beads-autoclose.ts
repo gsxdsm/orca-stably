@@ -2,6 +2,7 @@ import { stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { BeadDetail } from '../../shared/beads/beads-types'
 import { parseBotItemBeadRef } from '../../shared/bots/bot-items'
+import { getRepoRoutingConnectionId } from '../../shared/execution-host/execution-host'
 import { closeBead, showBead } from '../beads/beads-service'
 import type { BotItemLinkRecord } from './bot-items-schema'
 
@@ -32,7 +33,7 @@ async function findBeadInRepos(
 ): Promise<{ repoPath: string; bead: BeadDetail } | null> {
   if (repoRef) {
     const matchedRepo = repos.find(
-      (repo) => !repo.connectionId && (repo.id === repoRef || repo.path === repoRef)
+      (repo) => !getRepoRoutingConnectionId(repo) && (repo.id === repoRef || repo.path === repoRef)
     )
     const candidatePath = matchedRepo?.path ?? ((await isDirectory(repoRef)) ? repoRef : null)
     if (!candidatePath) {
@@ -43,7 +44,7 @@ async function findBeadInRepos(
   }
 
   for (const repo of repos) {
-    if (repo.connectionId) {
+    if (getRepoRoutingConnectionId(repo)) {
       continue
     }
     if (!(await isDirectory(join(repo.path, '.beads')))) {
