@@ -110,9 +110,9 @@ function makeController(bracketedPasteMode: boolean | 'unknown', activeHandle = 
     activeHandle,
     canSend: true,
     ptyModesRef: { current: modes },
-    handlePaste: vi.fn<TerminalHistorySendController['handlePaste']>(async (text?: string) => {
-      if (text !== undefined) {
-        pasted.push(text)
+    handlePaste: vi.fn<TerminalHistorySendController['handlePaste']>(async (input) => {
+      if (typeof input === 'string') {
+        pasted.push(input)
       }
     }),
     showToast: vi.fn<TerminalHistorySendController['showToast']>((toast) => {

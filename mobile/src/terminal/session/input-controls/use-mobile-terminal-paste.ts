@@ -62,6 +62,8 @@ type UseMobileTerminalPasteOptions = {
   readonly showToast: (message: string, durationMs?: number) => void
 }
 
+export type MobileTerminalPasteInput = string | { readonly preferImage?: boolean }
+
 export function useMobileTerminalPaste({
   sendTerminalUserInput,
   sendTerminalUserInputChunks,
@@ -82,14 +84,14 @@ export function useMobileTerminalPaste({
   ptyModesRef,
   refreshCanPaste,
   showToast
-}: UseMobileTerminalPasteOptions): (text?: string) => Promise<void> {
+}: UseMobileTerminalPasteOptions): (input?: MobileTerminalPasteInput) => Promise<void> {
   // Read images through native media handles: inline clipboard base64 can exceed the bridge reply cap.
   const clipboard = useClipboardReader()
   // One paste at a time owns the terminal's input, so another paste or its held-text flush cannot land inside it.
   const pasteRunningRef = useRef(false)
   // Given text (a History entry) is pasted like the clipboard's, without reading it.
   return useCallback(
-    async (given?: string) => {
+    async (input?: MobileTerminalPasteInput) => {
       if (!client || !activeHandle || !canSend) {
         return
       }
@@ -101,7 +103,9 @@ export function useMobileTerminalPaste({
       pasteRunningRef.current = true
       const targetHandle = activeHandle
       try {
-        const text = typeof given === 'string' ? given : await clipboard.readText()
+        // A claimed image paste can still carry the filename as text. That text is not the command.
+        const text =
+          typeof input === 'string' ? input : input?.preferImage ? '' : await clipboard.readText()
         let payload: string | null = null
         let bracketed = false
         if (text.length > 0) {
@@ -109,7 +113,7 @@ export function useMobileTerminalPaste({
           bracketed = modes?.bracketedPasteMode === true
           payload = buildMobileTerminalClipboardTextPayload(text, modes)
           onStart()
-        } else if (typeof given === 'string') {
+        } else if (typeof input === 'string') {
           return
         } else {
           const image = await clipboard.readImage()
