@@ -1,3 +1,4 @@
+import type { WorkerScheduledWaitMethods } from './worker-scheduled-waits'
 import type { AttemptObservationStoreMethods } from './attempt-observation-store'
 import type { BotGroupStoreDbMethods } from './bot-groups/bot-group-store-db'
 import type { CoordinatorRunStoreMethods } from './coordinator-runs/coordinator-run-store'
@@ -140,4 +141,5 @@ export type OrchestrationDbMethods = AttemptObservationStoreMethods &
   WorkerReportSettlementMethods &
   DecisionGateStoreMethods &
   CoordinatorRunStoreMethods &
-  OrchestrationResetMethods
+  OrchestrationResetMethods &
+  WorkerScheduledWaitMethods

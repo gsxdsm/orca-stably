@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- Why: the fork's additions sit beside upstream's in this owner after the upstream merge. */
 import { defineOrchestrationMethod } from '../access/orchestration-method-access'
 import { OrchestrationError } from '../../../../orchestration/orchestration-error'
 import { isGroupAddress } from '../../../../orchestration/addressing/groups/group-addressing'
@@ -8,6 +9,8 @@ import {
 import { SendParams } from './send-params'
 import { isDispatchMutationMessageType } from '../../../../../../shared/rpc-contract/orchestration/orchestration-params'
 import { assertSendParamsDeliverable, assertSendRecipient } from './send-params-checks'
+import { assertSendLifecycleAdmission } from './send-lifecycle-admission'
+import { scheduledWaitFromMessage } from '../../../../orchestration/scheduled-wait-message'
 import { resolveMessageRun } from '../routing'
 import { resolveBareOrchestrationRecipient, type SendRecipientWarning } from './recipient-routing'
 import { replayAcceptedSend } from './send-replay'
@@ -60,7 +63,12 @@ export const ORCHESTRATION_SEND_METHODS = [
         orchestrationCompatibilityEvidence
       } = context
       const db = runtime.getOrchestrationDb()
+      const scheduledWait = scheduledWaitFromMessage(params)
       const from = params.from ?? 'unknown'
+      const progressCaller = {
+        evidence: orchestrationCompatibilityEvidence,
+        authenticatedSession: !!orchestrationCaller
+      }
       const reporter = resolveWorkerReporterIdentity(runtime, db, {
         from,
         authority: orchestrationCompatibilityCallerAuthority,
@@ -74,7 +82,7 @@ export const ORCHESTRATION_SEND_METHODS = [
       })
       const senderPaneKey = sender.paneKey ?? undefined
       // Why: a session caller was already bound to its own identity at the dispatch entry.
-      if (isDispatchMutationMessageType(params.type) && !orchestrationCaller) {
+      if ((isDispatchMutationMessageType(params.type) || scheduledWait) && !orchestrationCaller) {
         assertLifecycleCallerIsNotAnotherParty(runtime, {
           from,
           fromPaneKey: senderPaneKey,
@@ -93,6 +101,7 @@ export const ORCHESTRATION_SEND_METHODS = [
           from,
           senderPaneKey,
           remoteAttachment,
+          progressCaller,
           processIncarnation: processIncarnation(),
           signal: context.signal
         })
@@ -114,6 +123,15 @@ export const ORCHESTRATION_SEND_METHODS = [
         : finishedWorkerSend(db, { ...sender, processIncarnation }, routing, params)
       ;({ params, routing } = finished ?? { params, routing })
       assertSendParamsDeliverable(params)
+      assertSendLifecycleAdmission({
+        db,
+        params,
+        dispatchId: routing.dispatchId,
+        from,
+        senderPaneKey,
+        scheduledWait,
+        resolveProcessIncarnation: processIncarnation
+      })
 
       let to = params.to
       if (
@@ -271,6 +289,7 @@ export const ORCHESTRATION_SEND_METHODS = [
           messageRunId,
           senderPaneKey,
           legacyCoordinatorRunId: context.legacyCoordinatorRunId,
+          progressCaller,
           resolveProcessIncarnation: processIncarnation,
           revalidateLegacyCoordinator,
           recordMutationReceipt,
