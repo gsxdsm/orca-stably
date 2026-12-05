@@ -170,7 +170,7 @@ export function HostScreenHeader({
     },
     {
       id: 'beads',
-      label: t('hostScreen.hostScreenHeader.beads', 'Beads'),
+      label: t('beads.nav.title', 'Beads'),
       icon: CircleDot,
       disabled: disconnected,
       closeBeforePress: true,

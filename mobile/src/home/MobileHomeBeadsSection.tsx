@@ -48,17 +48,14 @@ export const MobileHomeBeadsSection = memo(function MobileHomeBeadsSection(
     <>
       <View style={[styles.group, styles.headinglessGroup]}>
         <ListRow
-          title={t('home.sections.beads', 'Beads')}
+          title={t('beads.nav.title', 'Beads')}
           leading={<CircleDot size={18} color={colors.textSecondary} />}
           navigates={props.connectedHosts.length === 1}
           picker={props.connectedHosts.length > 1}
           onPress={() => hostPicker.pickHost(handleOpen)}
         />
       </View>
-      <PickerModal
-        title={t('home.listFooter.openBeadsOn', 'Open Beads on')}
-        {...hostPicker.pickerProps}
-      />
+      <PickerModal title={t('beads.nav.openOn', 'Open Beads on')} {...hostPicker.pickerProps} />
     </>
   )
 }, sameHosts)

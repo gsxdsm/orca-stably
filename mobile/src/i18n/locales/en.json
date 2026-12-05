@@ -13,6 +13,176 @@
     "limits": "The queued messages exceed the limits for one message.",
     "incomplete": "The full queue must be loaded to send all messages."
   },
+  "beads": {
+    "nav": {
+      "title": "Beads",
+      "openOn": "Open Beads on"
+    },
+    "close": {
+      "title": "Close {{id}}",
+      "reasonLabel": "Close reason (optional)",
+      "reasonPlaceholder": "Fixed in commit, duplicate, won't fix…",
+      "submit": "Close bead"
+    },
+    "actions": {
+      "cancel": "Cancel",
+      "create": "Create",
+      "retry": "Retry",
+      "edit": "Edit",
+      "reopen": "Reopen",
+      "close": "Close",
+      "start": "Start",
+      "add": "Add",
+      "save": "Save",
+      "newBead": "New bead"
+    },
+    "create": {
+      "title": "New Bead",
+      "titlePlaceholder": "Short summary of the issue",
+      "descriptionPlaceholder": "Details, acceptance criteria, or context",
+      "assigneePlaceholder": "Optional owner or agent name",
+      "labelsPlaceholder": "Comma-separated (e.g. mobile, ui)",
+      "parentIdLabel": "Parent ID",
+      "parentIdPlaceholder": "Optional epic or parent bead ID",
+      "blocksIdsLabel": "Blocks IDs",
+      "blocksIdsPlaceholder": "Comma-separated bead IDs this blocks",
+      "blockedByIdsLabel": "Blocked-by IDs",
+      "blockedByIdsPlaceholder": "Comma-separated blocker bead IDs"
+    },
+    "fields": {
+      "titleRequired": "Title *",
+      "description": "Description",
+      "type": "Type",
+      "priority": "Priority",
+      "assignee": "Assignee",
+      "labels": "Labels",
+      "status": "Status",
+      "notes": "Notes",
+      "unassigned": "Unassigned"
+    },
+    "detail": {
+      "loadErrorTitle": "Could not load bead",
+      "emptyTitle": "Select a bead",
+      "emptyMessage": "Choose an issue from the list to inspect details, dependencies, and comments.",
+      "editAccessibilityLabel": "Edit bead",
+      "moveToOpen": "Move to Open",
+      "created": "Created",
+      "updated": "Updated",
+      "closed": "Closed",
+      "closeReason": "Close reason",
+      "changeStatusTitle": "Change status",
+      "changePriorityTitle": "Change priority",
+      "dependenciesTitle": "Dependencies",
+      "addBlocker": "Add blocker",
+      "blockerPlaceholder": "Blocker bead ID (e.g. orca-123)",
+      "parentEpic": "Parent / Epic",
+      "blockedByCount": "Blocked by ({{count}})",
+      "removeBlockerAccessibilityLabel": "Remove blocker {{id}}",
+      "blocksCount": "Blocks ({{count}})",
+      "childrenCount": "Children ({{count}})",
+      "noDependencies": "No dependencies linked.",
+      "commentsCount": "Comments ({{count}})",
+      "noComments": "No comments yet.",
+      "unknownAuthor": "Unknown",
+      "commentPlaceholder": "Add a comment…",
+      "sendCommentAccessibilityLabel": "Send comment",
+      "historyCount": "History ({{count}})",
+      "noHistory": "No version history recorded.",
+      "systemCommitter": "System"
+    },
+    "edit": {
+      "title": "Edit {{id}}",
+      "titlePlaceholder": "Issue title",
+      "descriptionPlaceholder": "Description",
+      "notesPlaceholder": "Working notes or findings",
+      "labelsPlaceholder": "Comma-separated labels"
+    },
+    "list": {
+      "searchPlaceholder": "Search title, ID, label…"
+    },
+    "empty": {
+      "noTabBeads": {
+        "ready": "No ready beads",
+        "open": "No open beads",
+        "inProgress": "No in progress beads",
+        "blocked": "No blocked beads",
+        "deferred": "No deferred beads",
+        "closed": "No closed beads",
+        "all": "No beads"
+      },
+      "noReposTitle": "No repositories found",
+      "noReposMessage": "Add a repository or folder workspace on this computer to manage beads.",
+      "cliMissingTitle": "bd CLI not installed",
+      "cliMissingMessage": "The beads CLI (bd) was not found on this computer. Install bd and tap Retry.",
+      "notInitializedTitle": "Beads not initialized",
+      "notInitializedMessage": "Initialize beads in stealth mode to track tasks locally via .git/info/exclude without modifying tracked git files.",
+      "initializeStealth": "Initialize beads (stealth)",
+      "noMatchesTitle": "No matching beads",
+      "noMatchesMessage": "Nothing in {{tab}} matches \"{{query}}\".",
+      "clearSearch": "Clear search",
+      "noBeadsMessage": "Create a new bead or switch tabs to browse other issues."
+    },
+    "screen": {
+      "repoInitialized": "Beads initialized",
+      "title": "Beads",
+      "selectRepository": "Select repository",
+      "switchRepositoryAccessibilityLabel": "Switch repository",
+      "refreshAccessibilityLabel": "Refresh beads",
+      "backToListAccessibilityLabel": "Back to list",
+      "backAccessibilityLabel": "Back",
+      "detailFallbackTitle": "Bead",
+      "connectingTo": "Connecting to {{host}}…",
+      "connecting": "Connecting…",
+      "repositoryPickerTitle": "Repository"
+    },
+    "toast": {
+      "statusUpdated": "Status updated",
+      "priorityUpdated": "Priority updated",
+      "beadReopened": "Bead reopened",
+      "commentAdded": "Comment added",
+      "blockedBy": "Blocked by {{id}}",
+      "removedBlocker": "Removed blocker {{id}}",
+      "initializedStealth": "Beads initialized (stealth)",
+      "beadCreated": "Bead created",
+      "beadUpdated": "Bead updated",
+      "beadClosed": "Bead closed"
+    },
+    "initConfirm": {
+      "title": "Initialize beads (stealth)",
+      "message": "This runs `bd init --stealth` in the selected repository and adds `.beads` to local `.git/info/exclude` without modifying tracked git files.",
+      "confirm": "Initialize"
+    },
+    "tabs": {
+      "ready": "Ready",
+      "open": "Open",
+      "inProgress": "In Progress",
+      "blocked": "Blocked",
+      "deferred": "Deferred",
+      "closed": "Closed",
+      "all": "All"
+    },
+    "status": {
+      "open": "Open",
+      "inProgress": "In Progress",
+      "blocked": "Blocked",
+      "deferred": "Deferred",
+      "closed": "Closed"
+    },
+    "types": {
+      "task": "Task",
+      "bug": "Bug",
+      "feature": "Feature",
+      "epic": "Epic",
+      "chore": "Chore"
+    },
+    "priority": {
+      "p0": "P0 Critical",
+      "p1": "P1 High",
+      "p2": "P2 Medium",
+      "p3": "P3 Low",
+      "p4": "P4 Backlog"
+    }
+  },
   "settings": {
     "appearance": {
       "theme": {
@@ -858,8 +1028,7 @@
       "openSettingsMobile": "Open Orca on your computer, then Settings → Mobile."
     },
     "listFooter": {
-      "openTasksOn": "Open Tasks on",
-      "openBeadsOn": "Open Beads on"
+      "openTasksOn": "Open Tasks on"
     },
     "listHeader": {
       "computersHeading": "Computers"
@@ -876,8 +1045,7 @@
       "newWorkspace": "New workspace"
     },
     "sections": {
-      "tasks": "Tasks",
-      "beads": "Beads"
+      "tasks": "Tasks"
     },
     "stats": {
       "heading": "Your stats",
@@ -991,8 +1159,7 @@
       "moreActions": "More actions",
       "automations": "Automations",
       "sharedLinks": "Shared links",
-      "mcpServers": "MCP servers",
-      "beads": "Beads"
+      "mcpServers": "MCP servers"
     },
     "deleteConfirm": {
       "changes_one": "{{count}} uncommitted change",
@@ -1187,8 +1354,7 @@
       "workspace": "Workspace",
       "automations": "Automations",
       "mcpServers": "MCP servers",
-      "editComputer": "Edit computer",
-      "beads": "Beads"
+      "editComputer": "Edit computer"
     }
   },
   "notifications": {
@@ -9165,172 +9331,6 @@
       },
       "removedOne": "1 hidden character removed ({{kinds}}). Hidden characters can carry instructions you can't see.",
       "removedMany": "{{count}} hidden characters removed ({{kinds}}). Hidden characters can carry instructions you can't see."
-    }
-  },
-  "beads": {
-    "close": {
-      "title": "Close {{id}}",
-      "reasonLabel": "Close reason (optional)",
-      "reasonPlaceholder": "Fixed in commit, duplicate, won't fix…",
-      "submit": "Close bead"
-    },
-    "actions": {
-      "cancel": "Cancel",
-      "create": "Create",
-      "retry": "Retry",
-      "edit": "Edit",
-      "reopen": "Reopen",
-      "close": "Close",
-      "start": "Start",
-      "add": "Add",
-      "save": "Save",
-      "newBead": "New bead"
-    },
-    "create": {
-      "title": "New Bead",
-      "titlePlaceholder": "Short summary of the issue",
-      "descriptionPlaceholder": "Details, acceptance criteria, or context",
-      "assigneePlaceholder": "Optional owner or agent name",
-      "labelsPlaceholder": "Comma-separated (e.g. mobile, ui)",
-      "parentIdLabel": "Parent ID",
-      "parentIdPlaceholder": "Optional epic or parent bead ID",
-      "blocksIdsLabel": "Blocks IDs",
-      "blocksIdsPlaceholder": "Comma-separated bead IDs this blocks",
-      "blockedByIdsLabel": "Blocked-by IDs",
-      "blockedByIdsPlaceholder": "Comma-separated blocker bead IDs"
-    },
-    "fields": {
-      "titleRequired": "Title *",
-      "description": "Description",
-      "type": "Type",
-      "priority": "Priority",
-      "assignee": "Assignee",
-      "labels": "Labels",
-      "status": "Status",
-      "notes": "Notes",
-      "unassigned": "Unassigned"
-    },
-    "detail": {
-      "loadErrorTitle": "Could not load bead",
-      "emptyTitle": "Select a bead",
-      "emptyMessage": "Choose an issue from the list to inspect details, dependencies, and comments.",
-      "editAccessibilityLabel": "Edit bead",
-      "moveToOpen": "Move to Open",
-      "created": "Created",
-      "updated": "Updated",
-      "closed": "Closed",
-      "closeReason": "Close reason",
-      "changeStatusTitle": "Change status",
-      "changePriorityTitle": "Change priority",
-      "dependenciesTitle": "Dependencies",
-      "addBlocker": "Add blocker",
-      "blockerPlaceholder": "Blocker bead ID (e.g. orca-123)",
-      "parentEpic": "Parent / Epic",
-      "blockedByCount": "Blocked by ({{count}})",
-      "removeBlockerAccessibilityLabel": "Remove blocker {{id}}",
-      "blocksCount": "Blocks ({{count}})",
-      "childrenCount": "Children ({{count}})",
-      "noDependencies": "No dependencies linked.",
-      "commentsCount": "Comments ({{count}})",
-      "noComments": "No comments yet.",
-      "unknownAuthor": "Unknown",
-      "commentPlaceholder": "Add a comment…",
-      "sendCommentAccessibilityLabel": "Send comment",
-      "historyCount": "History ({{count}})",
-      "noHistory": "No version history recorded.",
-      "systemCommitter": "System"
-    },
-    "edit": {
-      "title": "Edit {{id}}",
-      "titlePlaceholder": "Issue title",
-      "descriptionPlaceholder": "Description",
-      "notesPlaceholder": "Working notes or findings",
-      "labelsPlaceholder": "Comma-separated labels"
-    },
-    "list": {
-      "searchPlaceholder": "Search title, ID, label…"
-    },
-    "empty": {
-      "noTabBeads": {
-        "ready": "No ready beads",
-        "open": "No open beads",
-        "inProgress": "No in progress beads",
-        "blocked": "No blocked beads",
-        "deferred": "No deferred beads",
-        "closed": "No closed beads",
-        "all": "No beads"
-      },
-      "noReposTitle": "No repositories found",
-      "noReposMessage": "Add a repository or folder workspace on this computer to manage beads.",
-      "cliMissingTitle": "bd CLI not installed",
-      "cliMissingMessage": "The beads CLI (bd) was not found on this computer. Install bd and tap Retry.",
-      "notInitializedTitle": "Beads not initialized",
-      "notInitializedMessage": "Initialize beads in stealth mode to track tasks locally via .git/info/exclude without modifying tracked git files.",
-      "initializeStealth": "Initialize beads (stealth)",
-      "noMatchesTitle": "No matching beads",
-      "noMatchesMessage": "Nothing in {{tab}} matches \"{{query}}\".",
-      "clearSearch": "Clear search",
-      "noBeadsMessage": "Create a new bead or switch tabs to browse other issues."
-    },
-    "screen": {
-      "repoInitialized": "Beads initialized",
-      "title": "Beads",
-      "selectRepository": "Select repository",
-      "switchRepositoryAccessibilityLabel": "Switch repository",
-      "refreshAccessibilityLabel": "Refresh beads",
-      "backToListAccessibilityLabel": "Back to list",
-      "backAccessibilityLabel": "Back",
-      "detailFallbackTitle": "Bead",
-      "connectingTo": "Connecting to {{host}}…",
-      "connecting": "Connecting…",
-      "repositoryPickerTitle": "Repository"
-    },
-    "toast": {
-      "statusUpdated": "Status updated",
-      "priorityUpdated": "Priority updated",
-      "beadReopened": "Bead reopened",
-      "commentAdded": "Comment added",
-      "blockedBy": "Blocked by {{id}}",
-      "removedBlocker": "Removed blocker {{id}}",
-      "initializedStealth": "Beads initialized (stealth)",
-      "beadCreated": "Bead created",
-      "beadUpdated": "Bead updated",
-      "beadClosed": "Bead closed"
-    },
-    "initConfirm": {
-      "title": "Initialize beads (stealth)",
-      "message": "This runs `bd init --stealth` in the selected repository and adds `.beads` to local `.git/info/exclude` without modifying tracked git files.",
-      "confirm": "Initialize"
-    },
-    "tabs": {
-      "ready": "Ready",
-      "open": "Open",
-      "inProgress": "In Progress",
-      "blocked": "Blocked",
-      "deferred": "Deferred",
-      "closed": "Closed",
-      "all": "All"
-    },
-    "status": {
-      "open": "Open",
-      "inProgress": "In Progress",
-      "blocked": "Blocked",
-      "deferred": "Deferred",
-      "closed": "Closed"
-    },
-    "types": {
-      "task": "Task",
-      "bug": "Bug",
-      "feature": "Feature",
-      "epic": "Epic",
-      "chore": "Chore"
-    },
-    "priority": {
-      "p0": "P0 Critical",
-      "p1": "P1 High",
-      "p2": "P2 Medium",
-      "p3": "P3 Low",
-      "p4": "P4 Backlog"
     }
   }
 }

@@ -24,7 +24,7 @@ export const HOST_STACK_SCREENS = [
   },
   {
     name: '[hostId]/beads',
-    title: (t: Translate) => t('navigation.hostStackScreens.beads', 'Beads')
+    title: (t: Translate) => t('beads.nav.title', 'Beads')
   },
   {
     name: '[hostId]/automations',
