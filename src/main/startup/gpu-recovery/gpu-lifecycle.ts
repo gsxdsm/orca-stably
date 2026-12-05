@@ -26,6 +26,7 @@ import {
 import { mainProcessState as state, gpuFallbackEnvironment } from '../main-process-state'
 import { noteGpuInfoUpdate } from '../../diagnostics/gpu-process-activity'
 import { createGpuAccelerationAboutPanelOptions } from '../../menu/gpu-acceleration-about-panel'
+import { applyStudioDevAboutPanelOverrides } from '../profile-startup/studio-dev-branding'
 
 export type LazyGpuCrashDiagnosticsRecorder = Pick<GpuCrashDiagnosticsRecorder, 'warm' | 'record'>
 
@@ -80,13 +81,15 @@ export function createGpuCrashDiagnosticsRecorder(): LazyGpuCrashDiagnosticsReco
 
 export function updateGpuAccelerationAboutPanel(): void {
   app.setAboutPanelOptions(
-    createGpuAccelerationAboutPanelOptions({
-      appName: app.name,
-      appVersion: app.getVersion(),
-      platform: process.platform,
-      gpuFallbackActive: state.gpuFallbackActiveThisLaunch,
-      gpuFeatureStatus: state.gpuFeatureStatus
-    })
+    applyStudioDevAboutPanelOverrides(
+      createGpuAccelerationAboutPanelOptions({
+        appName: app.name,
+        appVersion: app.getVersion(),
+        platform: process.platform,
+        gpuFallbackActive: state.gpuFallbackActiveThisLaunch,
+        gpuFeatureStatus: state.gpuFeatureStatus
+      })
+    )
   )
 }
 
