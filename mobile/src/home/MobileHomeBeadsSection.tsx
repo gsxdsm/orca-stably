@@ -1,4 +1,5 @@
 import { memo, useCallback } from 'react'
+import { useRouter } from 'expo-router'
 import { CircleDot } from 'lucide-react-native'
 import { View } from 'react-native'
 import { ListRow } from '../components/list/ListGroup'
@@ -6,7 +7,6 @@ import { PickerModal } from '../components/sheets/PickerModal'
 import type { HostProfile } from '../host-catalog/host-profile'
 import { useConnectedHostPicker } from '../host-catalog/selection/use-connected-host-picker'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
-import { useOpenHostStackRoute } from '../navigation/use-open-host-stack-route'
 import { useThemedStyles } from '../theme/themed-styles'
 import { useMobileColors } from '../theme/use-mobile-color-scheme'
 import { homeListStylesSheet } from './home-list-styles'
@@ -30,14 +30,10 @@ export const MobileHomeBeadsSection = memo(function MobileHomeBeadsSection(
   const styles = useThemedStyles(homeListStylesSheet)
   const colors = useMobileColors()
   const hostPicker = useConnectedHostPicker(props.connectedHosts)
-  const openHostStackRoute = useOpenHostStackRoute()
+  const router = useRouter()
   const handleOpen = useCallback(
-    (hostId: string) =>
-      openHostStackRoute(hostId, {
-        name: '[hostId]/beads',
-        params: { hostId }
-      }),
-    [openHostStackRoute]
+    (hostId: string) => router.push({ pathname: '/beads', params: { hostId } }),
+    [router]
   )
 
   if (props.connectedHosts.length === 0) {

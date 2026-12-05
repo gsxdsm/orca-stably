@@ -174,7 +174,7 @@ export function HostScreenHeader({
       icon: CircleDot,
       disabled: disconnected,
       closeBeforePress: true,
-      onPress: () => actions.navigateFromHostList(`${hostPath}/beads`)
+      onPress: () => router.push({ pathname: '/beads', params: { hostId } })
     },
     {
       id: 'automations',

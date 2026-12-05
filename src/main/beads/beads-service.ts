@@ -131,7 +131,7 @@ export async function closeBead(
   reason?: string
 ): Promise<BeadDetail> {
   const safeId = assertSafeBeadIdentifier(id, 'Bead ID')
-  const args = ['close', safeId, '--json']
+  const args = ['close', safeId, '--force', '--json']
   if (reason?.trim()) {
     args.push(`--reason=${reason.trim()}`)
   }
