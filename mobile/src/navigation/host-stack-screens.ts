@@ -23,6 +23,10 @@ export const HOST_STACK_SCREENS = [
     title: (t: Translate) => t('navigation.hostStackScreens.tasks', 'Tasks')
   },
   {
+    name: '[hostId]/beads',
+    title: (t: Translate) => t('navigation.hostStackScreens.beads', 'Beads')
+  },
+  {
     name: '[hostId]/automations',
     title: (t: Translate) => t('navigation.hostStackScreens.automations', 'Automations')
   },

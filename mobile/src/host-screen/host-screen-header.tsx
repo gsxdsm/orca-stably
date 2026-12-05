@@ -3,6 +3,7 @@ import { Pressable, Text, type HostInstance } from 'react-native'
 import {
   CalendarClock,
   ChevronLeft,
+  CircleDot,
   Link,
   List,
   MoreHorizontal,
@@ -166,6 +167,14 @@ export function HostScreenHeader({
       disabled: disconnected,
       closeBeforePress: true,
       onPress: () => actions.navigateFromHostList(`${hostPath}/tasks`)
+    },
+    {
+      id: 'beads',
+      label: t('hostScreen.hostScreenHeader.beads', 'Beads'),
+      icon: CircleDot,
+      disabled: disconnected,
+      closeBeforePress: true,
+      onPress: () => actions.navigateFromHostList(`${hostPath}/beads`)
     },
     {
       id: 'automations',

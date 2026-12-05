@@ -22,6 +22,7 @@ import { MobileHomeAppMoveBanner } from '../MobileHomeAppMoveBanner'
 import { MobileHomeActiveAgents } from '../MobileHomeActiveAgents'
 import { MobileHomeBots } from '../MobileHomeBots'
 import type { HomeBotRow } from '../bots/home-bot-rows'
+import { MobileHomeBeadsSection } from '../MobileHomeBeadsSection'
 import { MobileHomeTasksSection } from '../MobileHomeTasksSection'
 import type { MobileHomeData } from '../use-mobile-home-data'
 import { HOME_EASE_OUT } from './home-tabs'
@@ -167,6 +168,7 @@ export function MobileHomeFeedTab(props: {
               connectedHosts={data.connectedHosts}
               onOpen={props.onOpenTasks}
             />
+            <MobileHomeBeadsSection connectedHosts={data.connectedHosts} />
             <MobileHomeAppUpdateCard />
           </FeedSection>
         </FeedMotionContext>
