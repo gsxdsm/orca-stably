@@ -86,6 +86,10 @@ export const LAZY_INTEGRATION_RPC_METHOD_GROUPS: readonly LazyRpcMethodGroup[] =
     async () => (await import('./host-management/diagnostics')).DIAGNOSTICS_METHODS
   ),
   prefixRpcMethodGroup(
+    ['beads.'],
+    async () => (await import('./beads/beads-methods')).BEADS_METHODS
+  ),
+  prefixRpcMethodGroup(
     ['managedServer.'],
     async () => (await import('./host-management/managed-server')).MANAGED_SERVER_METHODS
   )

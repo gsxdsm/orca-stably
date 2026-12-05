@@ -165,6 +165,20 @@ import {
   AutomationUpdate
 } from './automations/automation-params'
 import {
+  BeadsCloseParams,
+  BeadsCommentParams,
+  BeadsCreateParams,
+  BeadsDepParams,
+  BeadsInitParams,
+  BeadsListParams,
+  BeadsReadyParams,
+  BeadsReopenParams,
+  BeadsReposParams,
+  BeadsShowParams,
+  BeadsStatusParams,
+  BeadsUpdateParams
+} from './beads/beads-params'
+import {
   BotAvatarRead,
   BotAvatarUpload,
   BotSlackIconUpload,
@@ -1377,6 +1391,19 @@ export const RPC_PARAMS_BY_METHOD = {
   'automation.runs': AutomationRuns,
   'automation.show': AutomationId,
   'automation.update': AutomationUpdate,
+  'beads.close': BeadsCloseParams,
+  'beads.comment': BeadsCommentParams,
+  'beads.create': BeadsCreateParams,
+  'beads.depAdd': BeadsDepParams,
+  'beads.depRemove': BeadsDepParams,
+  'beads.init': BeadsInitParams,
+  'beads.list': BeadsListParams,
+  'beads.ready': BeadsReadyParams,
+  'beads.reopen': BeadsReopenParams,
+  'beads.repos': BeadsReposParams,
+  'beads.show': BeadsShowParams,
+  'beads.status': BeadsStatusParams,
+  'beads.update': BeadsUpdateParams,
   'bitbucket.connect': BitbucketConnectParams,
   'bitbucket.disconnect': null,
   'bitbucket.status': null,

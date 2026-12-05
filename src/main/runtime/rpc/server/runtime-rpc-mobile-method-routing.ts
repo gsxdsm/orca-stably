@@ -1,5 +1,6 @@
 import { ORCA_LAYOUT_OWNER_IS_MAIN } from '../../../../shared/workspace-layout/layout-owner-switch'
 import { MOBILE_AGENT_SESSION_RPC_METHODS } from './runtime-rpc-mobile-agent-session-methods'
+import { MOBILE_BEADS_RPC_METHODS } from './runtime-rpc-mobile-beads-methods'
 import { PAIRED_DESKTOP_METHODS } from './runtime-rpc-mobile-paired-desktop-methods'
 import { MOBILE_BOT_RPC_METHODS } from './runtime-rpc-mobile-bot-methods'
 import { MOBILE_HOST_UPDATE_RPC_METHODS } from './runtime-rpc-mobile-host-update-methods'
@@ -37,6 +38,7 @@ export const EXECUTION_HOST_METHODS = [
   'agentTeams.prepareLaunch',
   'agentTeams.tmuxCompat',
   ...MOBILE_BOT_RPC_METHODS,
+  ...MOBILE_BEADS_RPC_METHODS,
   ...MOBILE_MCP_SERVER_RPC_METHODS,
   ...MOBILE_HOST_UPDATE_RPC_METHODS,
   // A bot chat's Slack thread switch and its posts' Retry, Dismiss and Delete, on the bot's host.
