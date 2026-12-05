@@ -11,8 +11,9 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
+import { useTranslate } from '@/i18n/use-translate'
 import { readIpcErrorDetail } from '@/runtime/errors/ipc-error'
-import { isMacPlatform, isPrimarySubmitModifier } from './beads-presentation'
+import { isMacPlatform, isPrimarySubmitModifier, runWithFinally } from './beads-presentation'
 import { BeadDependenciesSection } from './BeadDependenciesSection'
 
 type BeadDetailSectionsProps = {
@@ -36,6 +37,7 @@ export function BeadDetailSections({
   onAddBlocker,
   onRemoveBlocker
 }: BeadDetailSectionsProps): React.JSX.Element {
+  const t = useTranslate()
   const [descriptionDraft, setDescriptionDraft] = useState(bead.description)
   const [notesDraft, setNotesDraft] = useState(bead.notes)
   const [newLabel, setNewLabel] = useState('')
@@ -57,15 +59,21 @@ export function BeadDetailSections({
 
   const handleSaveBody = async (): Promise<void> => {
     setSavingBody(true)
-    try {
-      await onUpdate({ id: bead.id, description: descriptionDraft, notes: notesDraft })
-      toast.success('Saved changes')
-      onFinishEditBody()
-    } catch (error) {
-      toast.error(readIpcErrorDetail(error) ?? 'Failed to save changes.')
-    } finally {
-      setSavingBody(false)
-    }
+    await runWithFinally(
+      async () => {
+        try {
+          await onUpdate({ id: bead.id, description: descriptionDraft, notes: notesDraft })
+          toast.success(t('beads.sections.savedChanges', 'Saved changes'))
+          onFinishEditBody()
+        } catch (error) {
+          toast.error(
+            readIpcErrorDetail(error) ??
+              t('beads.sections.saveChangesFailed', 'Failed to save changes.')
+          )
+        }
+      },
+      () => setSavingBody(false)
+    )
   }
 
   const handleAddLabel = async (): Promise<void> => {
@@ -77,7 +85,9 @@ export function BeadDetailSections({
       await onUpdate({ id: bead.id, addLabels: [trimmed] })
       setNewLabel('')
     } catch (error) {
-      toast.error(readIpcErrorDetail(error) ?? 'Failed to add label.')
+      toast.error(
+        readIpcErrorDetail(error) ?? t('beads.sections.addLabelFailed', 'Failed to add label.')
+      )
     }
   }
 
@@ -85,7 +95,10 @@ export function BeadDetailSections({
     try {
       await onUpdate({ id: bead.id, removeLabels: [label] })
     } catch (error) {
-      toast.error(readIpcErrorDetail(error) ?? 'Failed to remove label.')
+      toast.error(
+        readIpcErrorDetail(error) ??
+          t('beads.sections.removeLabelFailed', 'Failed to remove label.')
+      )
     }
   }
 
@@ -95,34 +108,46 @@ export function BeadDetailSections({
       return
     }
     setSubmittingComment(true)
-    try {
-      await onAddComment(bead.id, trimmed)
-      setCommentText('')
-    } catch (error) {
-      toast.error(readIpcErrorDetail(error) ?? 'Failed to post comment.')
-    } finally {
-      setSubmittingComment(false)
-    }
+    await runWithFinally(
+      async () => {
+        try {
+          await onAddComment(bead.id, trimmed)
+          setCommentText('')
+        } catch (error) {
+          toast.error(
+            readIpcErrorDetail(error) ??
+              t('beads.sections.postCommentFailed', 'Failed to post comment.')
+          )
+        }
+      },
+      () => setSubmittingComment(false)
+    )
   }
 
-  const submitHint = isMacPlatform() ? '⌘Enter to post' : 'Ctrl+Enter to post'
+  const submitHint = isMacPlatform()
+    ? t('beads.sections.submitHintMac', '⌘Enter to post')
+    : t('beads.sections.submitHintOther', 'Ctrl+Enter to post')
 
   return (
     <div className="space-y-6 px-5 py-4">
       <section className="space-y-2">
         <h3 className="text-2xs font-semibold uppercase tracking-wider text-muted-foreground">
-          Labels
+          {t('beads.sections.labels', 'Labels')}
         </h3>
         <div className="flex flex-wrap items-center gap-1.5">
           {bead.labels.length === 0 && !editingBody ? (
-            <span className="text-xs text-muted-foreground">No labels</span>
+            <span className="text-xs text-muted-foreground">
+              {t('beads.sections.noLabels', 'No labels')}
+            </span>
           ) : null}
           {bead.labels.map((label) => (
             <Badge key={label} variant="secondary" className="gap-1 px-2 py-0.5 text-2xs">
               <span>{label}</span>
               <button
                 type="button"
-                aria-label={`Remove label ${label}`}
+                aria-label={t('beads.sections.removeLabelAria', 'Remove label {{label}}', {
+                  label
+                })}
                 onClick={() => void handleRemoveLabel(label)}
                 className="rounded hover:text-foreground"
               >
@@ -140,12 +165,17 @@ export function BeadDetailSections({
             <Input
               value={newLabel}
               onChange={(event) => setNewLabel(event.target.value)}
-              placeholder="Add label…"
-              aria-label="Add label"
+              placeholder={t('beads.sections.addLabelPlaceholder', 'Add label…')}
+              aria-label={t('beads.sections.addLabelAria', 'Add label')}
               className="h-6 w-28 px-2 text-2xs"
             />
             {newLabel.trim() ? (
-              <Button type="submit" variant="ghost" size="icon-xs" aria-label="Confirm label">
+              <Button
+                type="submit"
+                variant="ghost"
+                size="icon-xs"
+                aria-label={t('beads.sections.confirmLabelAria', 'Confirm label')}
+              >
                 <Plus className="size-3" />
               </Button>
             ) : null}
@@ -155,7 +185,7 @@ export function BeadDetailSections({
 
       <section className="space-y-3">
         <h3 className="text-2xs font-semibold uppercase tracking-wider text-muted-foreground">
-          Description &amp; Notes
+          {t('beads.sections.descriptionAndNotes', 'Description & Notes')}
         </h3>
         {editingBody ? (
           <div className="space-y-3">
@@ -164,27 +194,33 @@ export function BeadDetailSections({
                 htmlFor="bead-description-edit"
                 className="text-xs font-medium text-foreground"
               >
-                Description
+                {t('beads.sections.description', 'Description')}
               </label>
               <Textarea
                 id="bead-description-edit"
                 value={descriptionDraft}
                 onChange={(event) => setDescriptionDraft(event.target.value)}
                 rows={4}
-                placeholder="Describe the issue or work item…"
+                placeholder={t(
+                  'beads.sections.descriptionPlaceholder',
+                  'Describe the issue or work item…'
+                )}
                 className="text-xs"
               />
             </div>
             <div className="space-y-1">
               <label htmlFor="bead-notes-edit" className="text-xs font-medium text-foreground">
-                Notes
+                {t('beads.sections.notes', 'Notes')}
               </label>
               <Textarea
                 id="bead-notes-edit"
                 value={notesDraft}
                 onChange={(event) => setNotesDraft(event.target.value)}
                 rows={3}
-                placeholder="Additional implementation notes…"
+                placeholder={t(
+                  'beads.sections.notesPlaceholder',
+                  'Additional implementation notes…'
+                )}
                 className="text-xs"
               />
             </div>
@@ -200,7 +236,7 @@ export function BeadDetailSections({
                   onFinishEditBody()
                 }}
               >
-                Cancel
+                {t('beads.common.cancel', 'Cancel')}
               </Button>
               <Button
                 type="button"
@@ -209,7 +245,7 @@ export function BeadDetailSections({
                 onClick={() => void handleSaveBody()}
               >
                 {savingBody ? <Loader2 className="size-3 animate-spin" /> : null}
-                Save
+                {t('beads.sections.save', 'Save')}
               </Button>
             </div>
           </div>
@@ -218,12 +254,14 @@ export function BeadDetailSections({
             {bead.description ? (
               <p className="whitespace-pre-wrap text-foreground">{bead.description}</p>
             ) : (
-              <p className="text-xs text-muted-foreground">No description.</p>
+              <p className="text-xs text-muted-foreground">
+                {t('beads.sections.noDescription', 'No description.')}
+              </p>
             )}
             {bead.notes ? (
               <div className="rounded-md border border-border bg-muted/30 px-3 py-2">
                 <div className="mb-1 text-2xs font-semibold uppercase tracking-wider text-muted-foreground">
-                  Notes
+                  {t('beads.sections.notes', 'Notes')}
                 </div>
                 <p className="whitespace-pre-wrap text-xs text-foreground">{bead.notes}</p>
               </div>
@@ -241,7 +279,9 @@ export function BeadDetailSections({
 
       <section className="space-y-3 border-t border-border pt-4">
         <h3 className="text-2xs font-semibold uppercase tracking-wider text-muted-foreground">
-          Comments ({bead.comments.length})
+          {t('beads.sections.commentsHeading', 'Comments ({{count}})', {
+            count: bead.comments.length
+          })}
         </h3>
         {bead.comments.length > 0 ? (
           <div className="space-y-2.5">
@@ -261,7 +301,9 @@ export function BeadDetailSections({
             ))}
           </div>
         ) : (
-          <p className="text-xs text-muted-foreground">No comments yet.</p>
+          <p className="text-xs text-muted-foreground">
+            {t('beads.sections.noComments', 'No comments yet.')}
+          </p>
         )}
 
         <div className="space-y-2">
@@ -276,8 +318,8 @@ export function BeadDetailSections({
               }
             }}
             rows={2}
-            placeholder="Write a comment…"
-            aria-label="Write a comment"
+            placeholder={t('beads.sections.writeCommentPlaceholder', 'Write a comment…')}
+            aria-label={t('beads.sections.writeCommentAria', 'Write a comment')}
             className="text-xs"
           />
           <div className="flex items-center justify-between">
@@ -293,7 +335,7 @@ export function BeadDetailSections({
               ) : (
                 <Send className="size-3" />
               )}
-              Comment
+              {t('beads.sections.commentButton', 'Comment')}
             </Button>
           </div>
         </div>
@@ -311,12 +353,16 @@ export function BeadDetailSections({
           ) : (
             <ChevronRight className="size-3.5 shrink-0" />
           )}
-          <span>History ({history.length})</span>
+          <span>
+            {t('beads.sections.historyHeading', 'History ({{count}})', { count: history.length })}
+          </span>
         </button>
         {historyOpen ? (
           <div className="mt-3 space-y-2">
             {history.length === 0 ? (
-              <p className="pl-5 text-xs text-muted-foreground">No version history recorded.</p>
+              <p className="pl-5 text-xs text-muted-foreground">
+                {t('beads.sections.noHistory', 'No version history recorded.')}
+              </p>
             ) : (
               history.map((entry) => (
                 <div

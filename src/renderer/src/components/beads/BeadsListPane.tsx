@@ -9,6 +9,7 @@ import {
 } from '../../../../shared/beads/beads-display'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import { getBeadPriorityBadgeClass, getBeadStatusDotClass } from './beads-presentation'
 
@@ -37,6 +38,7 @@ export function BeadsListPane({
   onSelectBead,
   onOpenCreate
 }: BeadsListPaneProps): React.JSX.Element {
+  const t = useTranslate()
   const listRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -77,7 +79,7 @@ export function BeadsListPane({
     return (
       <div className="flex flex-1 items-center justify-center p-6 text-xs text-muted-foreground">
         <Loader2 className="mr-2 size-4 animate-spin" />
-        Loading beads…
+        {t('beads.list.loading', 'Loading beads…')}
       </div>
     )
   }
@@ -86,17 +88,19 @@ export function BeadsListPane({
     return (
       <div className="flex flex-1 flex-col items-center justify-center px-6 py-10 text-center">
         <p className="text-xs font-medium text-foreground">
-          {hasSearchOrFilter ? 'No beads match the current filters' : 'No beads in this view'}
+          {hasSearchOrFilter
+            ? t('beads.list.noMatchTitle', 'No beads match the current filters')
+            : t('beads.list.emptyTitle', 'No beads in this view')}
         </p>
         <p className="mt-1 text-xs text-muted-foreground">
           {hasSearchOrFilter
-            ? 'Adjust your search query or filters to see more beads.'
-            : 'Create a bead to start tracking work in this repository.'}
+            ? t('beads.list.noMatchBody', 'Adjust your search query or filters to see more beads.')
+            : t('beads.list.emptyBody', 'Create a bead to start tracking work in this repository.')}
         </p>
         {!hasSearchOrFilter ? (
           <Button type="button" variant="outline" size="sm" onClick={onOpenCreate} className="mt-3">
             <Plus className="size-3.5" />
-            New bead
+            {t('beads.header.newBead', 'New bead')}
           </Button>
         ) : null}
       </div>
@@ -107,7 +111,7 @@ export function BeadsListPane({
     <div
       ref={listRef}
       role="listbox"
-      aria-label="Beads list"
+      aria-label={t('beads.list.ariaLabel', 'Beads list')}
       className="scrollbar-sleek flex-1 overflow-y-auto divide-y divide-border/60"
     >
       {items.map((item) => {

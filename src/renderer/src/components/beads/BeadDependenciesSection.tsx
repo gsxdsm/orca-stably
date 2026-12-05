@@ -4,7 +4,9 @@ import { toast } from 'sonner'
 import type { BeadDependencyRef, BeadDetail } from '../../../../shared/beads/beads-types'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { useTranslate } from '@/i18n/use-translate'
 import { readIpcErrorDetail } from '@/runtime/errors/ipc-error'
+import { runWithFinally } from './beads-presentation'
 
 function DependencyChip({
   dep,
@@ -15,6 +17,7 @@ function DependencyChip({
   onSelect: (id: string) => void
   onRemove?: (id: string) => void
 }): React.JSX.Element {
+  const t = useTranslate()
   return (
     <span className="inline-flex max-w-full items-center gap-1 rounded-md border border-border bg-muted/35 px-2 py-0.5 text-xs">
       <button
@@ -28,7 +31,9 @@ function DependencyChip({
       {onRemove ? (
         <button
           type="button"
-          aria-label={`Remove blocker ${dep.id}`}
+          aria-label={t('beads.dependencies.removeBlockerAria', 'Remove blocker {{id}}', {
+            id: dep.id
+          })}
           onClick={() => onRemove(dep.id)}
           className="ml-0.5 rounded p-0.5 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
         >
@@ -50,6 +55,7 @@ export function BeadDependenciesSection({
   onAddBlocker: (issueId: string, dependsOnId: string) => Promise<void>
   onRemoveBlocker: (issueId: string, dependsOnId: string) => Promise<void>
 }): React.JSX.Element {
+  const t = useTranslate()
   const [blockerInput, setBlockerInput] = useState('')
   const [addingBlocker, setAddingBlocker] = useState(false)
 
@@ -68,32 +74,47 @@ export function BeadDependenciesSection({
       return
     }
     setAddingBlocker(true)
-    try {
-      await onAddBlocker(bead.id, targetId)
-      setBlockerInput('')
-    } catch (error) {
-      toast.error(readIpcErrorDetail(error) ?? `Failed to add blocker ${targetId}.`)
-    } finally {
-      setAddingBlocker(false)
-    }
+    await runWithFinally(
+      async () => {
+        try {
+          await onAddBlocker(bead.id, targetId)
+          setBlockerInput('')
+        } catch (error) {
+          toast.error(
+            readIpcErrorDetail(error) ??
+              t('beads.dependencies.addBlockerFailed', 'Failed to add blocker {{id}}.', {
+                id: targetId
+              })
+          )
+        }
+      },
+      () => setAddingBlocker(false)
+    )
   }
 
   const handleRemoveBlockerClick = async (dependsOnId: string): Promise<void> => {
     try {
       await onRemoveBlocker(bead.id, dependsOnId)
     } catch (error) {
-      toast.error(readIpcErrorDetail(error) ?? `Failed to remove blocker ${dependsOnId}.`)
+      toast.error(
+        readIpcErrorDetail(error) ??
+          t('beads.dependencies.removeBlockerFailed', 'Failed to remove blocker {{id}}.', {
+            id: dependsOnId
+          })
+      )
     }
   }
 
   return (
     <section className="space-y-3 border-t border-border pt-4">
       <h3 className="text-2xs font-semibold uppercase tracking-wider text-muted-foreground">
-        Dependencies
+        {t('beads.dependencies.heading', 'Dependencies')}
       </h3>
       {bead.parent ? (
         <div className="flex items-center gap-2 text-xs">
-          <span className="w-20 shrink-0 text-muted-foreground">Parent</span>
+          <span className="w-20 shrink-0 text-muted-foreground">
+            {t('beads.dependencies.parent', 'Parent')}
+          </span>
           <button
             type="button"
             onClick={() => onSelectBead(bead.parent!)}
@@ -105,7 +126,9 @@ export function BeadDependenciesSection({
       ) : null}
 
       <div className="space-y-1.5">
-        <div className="text-xs text-muted-foreground">Blocked by</div>
+        <div className="text-xs text-muted-foreground">
+          {t('beads.dependencies.blockedBy', 'Blocked by')}
+        </div>
         <div className="flex flex-wrap items-center gap-1.5">
           {blockedBy.map((dep) => (
             <DependencyChip
@@ -120,13 +143,13 @@ export function BeadDependenciesSection({
               value={blockerInput}
               disabled={addingBlocker}
               onChange={(event) => setBlockerInput(event.target.value)}
-              placeholder="Add blocker ID…"
-              aria-label="Add blocker ID"
+              placeholder={t('beads.dependencies.addBlockerPlaceholder', 'Add blocker ID…')}
+              aria-label={t('beads.dependencies.addBlockerAria', 'Add blocker ID')}
               className="h-6 w-32 px-2 font-mono text-2xs"
             />
             {blockerInput.trim() ? (
               <Button type="submit" variant="outline" size="xs" disabled={addingBlocker}>
-                Add
+                {t('beads.dependencies.addButton', 'Add')}
               </Button>
             ) : null}
           </form>
@@ -135,7 +158,9 @@ export function BeadDependenciesSection({
 
       {blocks.length > 0 ? (
         <div className="space-y-1.5">
-          <div className="text-xs text-muted-foreground">Blocks</div>
+          <div className="text-xs text-muted-foreground">
+            {t('beads.dependencies.blocks', 'Blocks')}
+          </div>
           <div className="flex flex-wrap gap-1.5">
             {blocks.map((dep) => (
               <DependencyChip key={dep.id} dep={dep} onSelect={onSelectBead} />
@@ -146,7 +171,9 @@ export function BeadDependenciesSection({
 
       {children.length > 0 ? (
         <div className="space-y-1.5">
-          <div className="text-xs text-muted-foreground">Children</div>
+          <div className="text-xs text-muted-foreground">
+            {t('beads.dependencies.children', 'Children')}
+          </div>
           <div className="flex flex-wrap gap-1.5">
             {children.map((dep) => (
               <DependencyChip key={dep.id} dep={dep} onSelect={onSelectBead} />

@@ -1,6 +1,7 @@
 import React, { useState } from 'react'
 import { Loader2 } from 'lucide-react'
 import { RailPage, RailPageBody, RailPageNotice } from '@/components/rail-page/RailPage'
+import { useTranslate } from '@/i18n/use-translate'
 import { useAppStore } from '@/store/index'
 import { useBeadsPageData } from './use-beads-page-data'
 import { BeadsPageHeader } from './BeadsPageHeader'
@@ -16,6 +17,7 @@ import { BeadDetailPane } from './BeadDetailPane'
 import { CreateBeadDialog } from './CreateBeadDialog'
 
 export default function BeadsPage(): React.JSX.Element {
+  const t = useTranslate()
   const closeBeadsPage = useAppStore((s) => s.closeBeadsPage)
   const [createOpen, setCreateOpen] = useState(false)
   const data = useBeadsPageData()
@@ -25,7 +27,7 @@ export default function BeadsPage(): React.JSX.Element {
     data.searchQuery.trim().length > 0 || data.priorityFilter !== 'all' || data.typeFilter !== 'all'
 
   return (
-    <RailPage as="main" aria-label="Beads">
+    <RailPage as="main" aria-label={t('beads.page.ariaLabel', 'Beads')}>
       <BeadsPageHeader
         hostOptions={data.hostOptions}
         selectedHostKey={data.selectedHostKey}
@@ -65,7 +67,7 @@ export default function BeadsPage(): React.JSX.Element {
         {data.reposLoading && data.repos.length === 0 ? (
           <div className="flex flex-1 items-center justify-center p-6 text-xs text-muted-foreground">
             <Loader2 className="mr-2 size-4 animate-spin" />
-            Loading repositories…
+            {t('beads.page.loadingRepos', 'Loading repositories…')}
           </div>
         ) : data.repos.length === 0 ? (
           <BeadsNoReposState onRetry={() => void data.reloadRepos()} />
@@ -73,7 +75,7 @@ export default function BeadsPage(): React.JSX.Element {
           <BeadsMissingCliState onRetry={() => void data.refreshAll()} />
         ) : data.repoStatus && !data.repoStatus.initialized ? (
           <BeadsUninitializedState
-            repoName={data.selectedRepo?.name ?? 'this repository'}
+            repoName={data.selectedRepo?.name ?? t('beads.page.thisRepository', 'this repository')}
             onInitStealth={data.handleInitStealth}
           />
         ) : (

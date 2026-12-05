@@ -8,7 +8,6 @@ import type {
   BeadTab
 } from '../../../../shared/beads/beads-types'
 import { matchesBeadSearch, sortBeads } from '../../../../shared/beads/beads-display'
-import type { RuntimeClientTarget } from '../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import {
   getBeadsStatus,
   listBeads,
@@ -16,14 +15,11 @@ import {
   listReadyBeads,
   showBead
 } from '@/runtime/beads/runtime-beads-client'
-import { runtimeTargetForOwnerEnvironment } from '@/runtime/rpc/targets/runtime-client-target'
 import { readIpcErrorDetail } from '@/runtime/errors/ipc-error'
-import { getSingleFocusedRuntimeEnvironmentId } from '@/lib/workspace/ownership/single-runtime-legacy-owner'
-import { getIndexedWorktreeMap } from '@/store/slices/worktrees/listing/worktree-catalog-index'
-import { selectWorktreesByRepo } from '@/store/workspaces/catalog/workspace-record-fields'
-import { useAppStore } from '@/store/index'
 import { useMountedRef } from '@/hooks/useMountedRef'
-import type { BeadsHostOption } from './beads-presentation'
+import { useTranslate } from '@/i18n/use-translate'
+import { runWithFinally } from './beads-presentation'
+import { useBeadsHostTarget } from './use-beads-host-target'
 import { useBeadsMutations } from './use-beads-mutations'
 
 const FOCUS_REFRESH_DEBOUNCE_MS = 1500
@@ -43,31 +39,10 @@ function pickDefaultRepoId(
 }
 
 export function useBeadsPageData() {
+  const t = useTranslate()
   const mountedRef = useMountedRef()
-  const runtimeEnvironments = useAppStore((s) => s.runtimeEnvironments)
-  const initialEnvId = useAppStore((s) => getSingleFocusedRuntimeEnvironmentId(s))
-  const activeRepoId = useAppStore((s) => {
-    if (!s.activeWorktreeId) {
-      return null
-    }
-    return getIndexedWorktreeMap(selectWorktreesByRepo(s)).get(s.activeWorktreeId)?.repoId ?? null
-  })
-
-  const [selectedHostKey, setSelectedHostKey] = useState<string>(() => initialEnvId ?? 'local')
-  const hostOptions = useMemo<BeadsHostOption[]>(() => {
-    const options: BeadsHostOption[] = [
-      { key: 'local', label: 'This machine', environmentId: null }
-    ]
-    for (const env of runtimeEnvironments) {
-      options.push({ key: env.id, label: env.name || env.id, environmentId: env.id })
-    }
-    return options
-  }, [runtimeEnvironments])
-
-  const runtimeTarget = useMemo<RuntimeClientTarget>(() => {
-    const envId = selectedHostKey === 'local' ? null : selectedHostKey
-    return runtimeTargetForOwnerEnvironment(envId)
-  }, [selectedHostKey])
+  const { activeRepoId, hostOptions, selectedHostKey, setSelectedHostKey, runtimeTarget } =
+    useBeadsHostTarget()
 
   const [repos, setRepos] = useState<BeadsRepoEntry[]>([])
   const [reposLoading, setReposLoading] = useState(true)
@@ -101,30 +76,38 @@ export function useBeadsPageData() {
     const gen = ++reposGenRef.current
     setReposLoading(true)
     setListError(null)
-    try {
-      const nextRepos = await listBeadsRepos(runtimeTarget)
-      if (!mountedRef.current || gen !== reposGenRef.current) {
-        return
+    await runWithFinally(
+      async () => {
+        try {
+          const nextRepos = await listBeadsRepos(runtimeTarget)
+          if (!mountedRef.current || gen !== reposGenRef.current) {
+            return
+          }
+          setRepos(nextRepos)
+          setSelectedRepoId((current) =>
+            current && nextRepos.some((repo) => repo.repoId === current)
+              ? current
+              : pickDefaultRepoId(nextRepos, activeRepoId)
+          )
+        } catch (error) {
+          if (!mountedRef.current || gen !== reposGenRef.current) {
+            return
+          }
+          setRepos([])
+          setSelectedRepoId(null)
+          setListError(
+            readIpcErrorDetail(error) ??
+              t('beads.errors.loadReposFailed', 'Failed to load repositories.')
+          )
+        }
+      },
+      () => {
+        if (mountedRef.current && gen === reposGenRef.current) {
+          setReposLoading(false)
+        }
       }
-      setRepos(nextRepos)
-      setSelectedRepoId((current) =>
-        current && nextRepos.some((repo) => repo.repoId === current)
-          ? current
-          : pickDefaultRepoId(nextRepos, activeRepoId)
-      )
-    } catch (error) {
-      if (!mountedRef.current || gen !== reposGenRef.current) {
-        return
-      }
-      setRepos([])
-      setSelectedRepoId(null)
-      setListError(readIpcErrorDetail(error) ?? 'Failed to load repositories.')
-    } finally {
-      if (mountedRef.current && gen === reposGenRef.current) {
-        setReposLoading(false)
-      }
-    }
-  }, [activeRepoId, mountedRef, runtimeTarget])
+    )
+  }, [activeRepoId, mountedRef, runtimeTarget, t])
 
   const loadList = useCallback(async () => {
     if (!selectedRepoId) {
@@ -135,53 +118,60 @@ export function useBeadsPageData() {
     const gen = ++listGenRef.current
     setListLoading(true)
     setListError(null)
-    try {
-      const repoTarget = { repoId: selectedRepoId }
-      const status = await getBeadsStatus(repoTarget, runtimeTarget)
-      if (!mountedRef.current || gen !== listGenRef.current) {
-        return
+    await runWithFinally(
+      async () => {
+        try {
+          const repoTarget = { repoId: selectedRepoId }
+          const status = await getBeadsStatus(repoTarget, runtimeTarget)
+          if (!mountedRef.current || gen !== listGenRef.current) {
+            return
+          }
+          setRepoStatus(status)
+          if (!status.available || !status.initialized) {
+            setItems([])
+            setSelectedBeadId(null)
+            setSelectedBead(null)
+            return
+          }
+          const commonFilter = {
+            ...(priorityFilter !== 'all' ? { priority: priorityFilter } : {}),
+            ...(typeFilter !== 'all' ? { type: typeFilter } : {}),
+            limit: LIST_LIMIT
+          }
+          const result =
+            activeTab === 'ready'
+              ? await listReadyBeads(repoTarget, commonFilter, runtimeTarget)
+              : await listBeads(
+                  repoTarget,
+                  { ...commonFilter, status: activeTab === 'all' ? 'all' : activeTab },
+                  runtimeTarget
+                )
+          if (!mountedRef.current || gen !== listGenRef.current) {
+            return
+          }
+          setRepoStatus(result.status)
+          setItems(result.items)
+          setSelectedBeadId((current) =>
+            current && result.items.some((item) => item.id === current)
+              ? current
+              : (result.items[0]?.id ?? null)
+          )
+        } catch (error) {
+          if (!mountedRef.current || gen !== listGenRef.current) {
+            return
+          }
+          setListError(
+            readIpcErrorDetail(error) ?? t('beads.errors.loadBeadsFailed', 'Failed to load beads.')
+          )
+        }
+      },
+      () => {
+        if (mountedRef.current && gen === listGenRef.current) {
+          setListLoading(false)
+        }
       }
-      setRepoStatus(status)
-      if (!status.available || !status.initialized) {
-        setItems([])
-        setSelectedBeadId(null)
-        setSelectedBead(null)
-        return
-      }
-      const commonFilter = {
-        ...(priorityFilter !== 'all' ? { priority: priorityFilter } : {}),
-        ...(typeFilter !== 'all' ? { type: typeFilter } : {}),
-        limit: LIST_LIMIT
-      }
-      const result =
-        activeTab === 'ready'
-          ? await listReadyBeads(repoTarget, commonFilter, runtimeTarget)
-          : await listBeads(
-              repoTarget,
-              { ...commonFilter, status: activeTab === 'all' ? 'all' : activeTab },
-              runtimeTarget
-            )
-      if (!mountedRef.current || gen !== listGenRef.current) {
-        return
-      }
-      setRepoStatus(result.status)
-      setItems(result.items)
-      setSelectedBeadId((current) =>
-        current && result.items.some((item) => item.id === current)
-          ? current
-          : (result.items[0]?.id ?? null)
-      )
-    } catch (error) {
-      if (!mountedRef.current || gen !== listGenRef.current) {
-        return
-      }
-      setListError(readIpcErrorDetail(error) ?? 'Failed to load beads.')
-    } finally {
-      if (mountedRef.current && gen === listGenRef.current) {
-        setListLoading(false)
-      }
-    }
-  }, [activeTab, mountedRef, priorityFilter, runtimeTarget, selectedRepoId, typeFilter])
+    )
+  }, [activeTab, mountedRef, priorityFilter, runtimeTarget, selectedRepoId, t, typeFilter])
 
   const loadDetail = useCallback(
     async (beadId: string | null) => {
@@ -193,29 +183,37 @@ export function useBeadsPageData() {
       const gen = ++detailGenRef.current
       setDetailLoading(true)
       setDetailError(null)
-      try {
-        const detail = await showBead(
-          { repoId: selectedRepoId },
-          beadId,
-          { includeHistory: true },
-          runtimeTarget
-        )
-        if (!mountedRef.current || gen !== detailGenRef.current) {
-          return
+      await runWithFinally(
+        async () => {
+          try {
+            const detail = await showBead(
+              { repoId: selectedRepoId },
+              beadId,
+              { includeHistory: true },
+              runtimeTarget
+            )
+            if (!mountedRef.current || gen !== detailGenRef.current) {
+              return
+            }
+            setSelectedBead(detail)
+          } catch (error) {
+            if (!mountedRef.current || gen !== detailGenRef.current) {
+              return
+            }
+            setDetailError(
+              readIpcErrorDetail(error) ??
+                t('beads.errors.loadDetailFailed', 'Failed to load bead {{id}}.', { id: beadId })
+            )
+          }
+        },
+        () => {
+          if (mountedRef.current && gen === detailGenRef.current) {
+            setDetailLoading(false)
+          }
         }
-        setSelectedBead(detail)
-      } catch (error) {
-        if (!mountedRef.current || gen !== detailGenRef.current) {
-          return
-        }
-        setDetailError(readIpcErrorDetail(error) ?? `Failed to load bead ${beadId}.`)
-      } finally {
-        if (mountedRef.current && gen === detailGenRef.current) {
-          setDetailLoading(false)
-        }
-      }
+      )
     },
-    [mountedRef, runtimeTarget, selectedRepoId]
+    [mountedRef, runtimeTarget, selectedRepoId, t]
   )
 
   useEffect(() => {
@@ -255,12 +253,15 @@ export function useBeadsPageData() {
     return sortBeads(filtered, 'priority')
   }, [items, searchQuery])
 
-  const handleHostChange = useCallback((hostKey: string) => {
-    setSelectedHostKey(hostKey)
-    setSelectedRepoId(null)
-    setSelectedBeadId(null)
-    setSelectedBead(null)
-  }, [])
+  const handleHostChange = useCallback(
+    (hostKey: string) => {
+      setSelectedHostKey(hostKey)
+      setSelectedRepoId(null)
+      setSelectedBeadId(null)
+      setSelectedBead(null)
+    },
+    [setSelectedHostKey]
+  )
 
   const handleRepoChange = useCallback((repoId: string) => {
     setSelectedRepoId(repoId)

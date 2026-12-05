@@ -8316,7 +8316,8 @@
           "fee535205b": "Tasks",
           "d599269755": "Hide from sidebar",
           "artifacts": "Artifacts",
-          "skills": "Skills"
+          "skills": "Skills",
+          "beads": "Beads"
         },
         "SidebarRepositoryFilterSection": {
           "d3a9c4cea1": "Clear",
@@ -32781,6 +32782,176 @@
     "relayedWsl": {
       "label": "{{distro}} on {{machine}}",
       "needsUpdate": "Update Orca on {{distro}} to open its projects here"
+    }
+  },
+  "beads": {
+    "dependencies": {
+      "removeBlockerAria": "Remove blocker {{id}}",
+      "addBlockerFailed": "Failed to add blocker {{id}}.",
+      "removeBlockerFailed": "Failed to remove blocker {{id}}.",
+      "heading": "Dependencies",
+      "parent": "Parent",
+      "blockedBy": "Blocked by",
+      "addBlockerPlaceholder": "Add blocker ID…",
+      "addBlockerAria": "Add blocker ID",
+      "addButton": "Add",
+      "blocks": "Blocks",
+      "children": "Children"
+    },
+    "detail": {
+      "updateTitleFailed": "Failed to update title.",
+      "updateAssigneeFailed": "Failed to update assignee.",
+      "updateStatusFailed": "Failed to update status.",
+      "updatePriorityFailed": "Failed to update priority.",
+      "updateTypeFailed": "Failed to update type.",
+      "copyIdFailed": "Failed to copy ID.",
+      "copiedCli": "Copied: {{command}}",
+      "copyCliFailed": "Failed to copy CLI command.",
+      "copyIdTooltip": "Copy bead ID",
+      "updatedAt": "Updated {{time}}",
+      "start": "Start",
+      "moveToOpen": "Move to Open",
+      "close": "Close",
+      "reopen": "Reopen",
+      "copyCliAria": "Copy CLI command",
+      "copyCliTooltip": "Copy bd show command",
+      "editing": "Editing",
+      "edit": "Edit",
+      "unassigned": "Unassigned",
+      "assigneeAria": "Assignee",
+      "closeReasonLabel": "Close reason:",
+      "loading": "Loading bead…",
+      "emptySelection": "Select a bead to view details",
+      "closeFailed": "Failed to close bead.",
+      "reopenFailed": "Failed to reopen bead."
+    },
+    "closeDialog": {
+      "title": "Close {{id}}",
+      "description": "Optionally add a short resolution reason before closing this bead.",
+      "reasonPlaceholder": "Reason (optional)",
+      "reasonAria": "Close reason",
+      "confirm": "Close bead"
+    },
+    "common": {
+      "cancel": "Cancel",
+      "retry": "Retry",
+      "refresh": "Refresh"
+    },
+    "sections": {
+      "savedChanges": "Saved changes",
+      "saveChangesFailed": "Failed to save changes.",
+      "addLabelFailed": "Failed to add label.",
+      "removeLabelFailed": "Failed to remove label.",
+      "postCommentFailed": "Failed to post comment.",
+      "submitHintMac": "⌘Enter to post",
+      "submitHintOther": "Ctrl+Enter to post",
+      "labels": "Labels",
+      "noLabels": "No labels",
+      "removeLabelAria": "Remove label {{label}}",
+      "addLabelPlaceholder": "Add label…",
+      "addLabelAria": "Add label",
+      "confirmLabelAria": "Confirm label",
+      "descriptionAndNotes": "Description & Notes",
+      "description": "Description",
+      "descriptionPlaceholder": "Describe the issue or work item…",
+      "notes": "Notes",
+      "notesPlaceholder": "Additional implementation notes…",
+      "save": "Save",
+      "noDescription": "No description.",
+      "commentsHeading": "Comments ({{count}})",
+      "noComments": "No comments yet.",
+      "writeCommentPlaceholder": "Write a comment…",
+      "writeCommentAria": "Write a comment",
+      "commentButton": "Comment",
+      "historyHeading": "History ({{count}})",
+      "noHistory": "No version history recorded."
+    },
+    "empty": {
+      "missingCliTitle": "bd CLI not found",
+      "missingCliBody": "Install the bd CLI from steveyegge/beads on this host to manage beads from Orca.",
+      "noReposTitle": "No repositories available",
+      "noReposBody": "Add a repository or folder workspace on this host to inspect and manage its beads.",
+      "initFailed": "Failed to initialize beads.",
+      "uninitializedTitle": "Beads is not initialized in {{repoName}}",
+      "uninitializedBody": "Initialize local beads tracking in stealth mode to create issues, dependencies, and history without modifying tracked git files.",
+      "initStealthButton": "Initialize beads (stealth)",
+      "initDialogTitle": "Initialize beads in {{repoName}}",
+      "initDialogDescription": "This runs bd init --stealth in the repository root. It stores the beads database locally and adds ignore rules to .git/info/exclude, keeping it invisible to git status and commits.",
+      "initDialogConfirm": "Initialize (stealth)"
+    },
+    "list": {
+      "loading": "Loading beads…",
+      "noMatchTitle": "No beads match the current filters",
+      "emptyTitle": "No beads in this view",
+      "noMatchBody": "Adjust your search query or filters to see more beads.",
+      "emptyBody": "Create a bead to start tracking work in this repository.",
+      "ariaLabel": "Beads list"
+    },
+    "header": {
+      "newBead": "New bead",
+      "title": "Beads",
+      "closeLabel": "Close Beads",
+      "closeTooltip": "Back to workspace",
+      "hostPlaceholder": "Host",
+      "selectHostAria": "Select host",
+      "selectRepository": "Select repository",
+      "prefixMeta": "prefix {{prefix}}",
+      "refreshLabel": "Refresh beads"
+    },
+    "page": {
+      "ariaLabel": "Beads",
+      "loadingRepos": "Loading repositories…",
+      "thisRepository": "this repository"
+    },
+    "toolbar": {
+      "statusFilterAria": "Bead status filter",
+      "filterHeading": "Filter beads",
+      "clear": "Clear",
+      "priority": "Priority",
+      "any": "Any",
+      "type": "Type",
+      "searchPlaceholder": "Search beads…",
+      "searchAria": "Search beads",
+      "clearSearchAria": "Clear search"
+    },
+    "createDialog": {
+      "createFailed": "Failed to create bead.",
+      "title": "New bead",
+      "description": "Create a tracked issue in this repository.",
+      "titleLabel": "Title",
+      "titlePlaceholder": "Short, concrete summary",
+      "descriptionLabel": "Description",
+      "descriptionPlaceholder": "Context, acceptance criteria, or notes (optional)",
+      "typeLabel": "Type",
+      "priorityLabel": "Priority",
+      "assigneeLabel": "Assignee",
+      "assigneePlaceholder": "Optional",
+      "labelsLabel": "Labels",
+      "labelsPlaceholder": "ui, cli, bugfix",
+      "parentLabel": "Parent ID",
+      "parentPlaceholder": "orca-abc",
+      "blocksLabel": "Blocks IDs",
+      "blocksPlaceholder": "id-1, id-2",
+      "blockedByLabel": "Blocked by IDs",
+      "blockedByPlaceholder": "id-3, id-4",
+      "submit": "Create bead"
+    },
+    "toast": {
+      "initializedStealth": "Beads initialized in stealth mode.",
+      "created": "Created {{id}}",
+      "closed": "Closed {{id}}",
+      "reopened": "Reopened {{id}}",
+      "addedBlocker": "Added blocker {{id}}",
+      "removedBlocker": "Removed blocker {{id}}"
+    },
+    "errors": {
+      "selectRepoFirst": "Select a repository first.",
+      "loadReposFailed": "Failed to load repositories.",
+      "loadBeadsFailed": "Failed to load beads.",
+      "loadDetailFailed": "Failed to load bead {{id}}."
+    },
+    "hosts": {
+      "thisMachine": "This machine"
     }
   }
 }

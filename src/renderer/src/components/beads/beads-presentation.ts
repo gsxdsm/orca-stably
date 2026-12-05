@@ -75,3 +75,14 @@ export function parseCsvTokens(raw: string): string[] {
     .map((entry) => entry.trim())
     .filter((entry) => entry.length > 0)
 }
+
+export async function runWithFinally(
+  work: () => Promise<void>,
+  onFinally: () => void
+): Promise<void> {
+  try {
+    await work()
+  } finally {
+    onFinally()
+  }
+}

@@ -28,8 +28,9 @@ import {
   SelectValue
 } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
+import { useTranslate } from '@/i18n/use-translate'
 import { readIpcErrorDetail } from '@/runtime/errors/ipc-error'
-import { parseCsvTokens } from './beads-presentation'
+import { parseCsvTokens, runWithFinally } from './beads-presentation'
 
 type CreateBeadDialogProps = {
   open: boolean
@@ -42,6 +43,7 @@ export function CreateBeadDialog({
   onOpenChange,
   onCreate
 }: CreateBeadDialogProps): React.JSX.Element {
+  const t = useTranslate()
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
   const [type, setType] = useState<BeadType>('task')
@@ -78,27 +80,33 @@ export function CreateBeadDialog({
     }
     setSubmitting(true)
     setError(null)
-    try {
-      const labels = parseCsvTokens(labelsInput)
-      const blocks = parseCsvTokens(blocksInput)
-      const blockedBy = parseCsvTokens(blockedByInput)
-      await onCreate({
-        title: title.trim(),
-        ...(description.trim() ? { description: description.trim() } : {}),
-        type,
-        priority,
-        ...(assignee.trim() ? { assignee: assignee.trim() } : {}),
-        ...(labels.length > 0 ? { labels } : {}),
-        ...(parent.trim() ? { parent: parent.trim() } : {}),
-        ...(blocks.length > 0 ? { blocks } : {}),
-        ...(blockedBy.length > 0 ? { blockedBy } : {})
-      })
-      onOpenChange(false)
-    } catch (err) {
-      setError(readIpcErrorDetail(err) ?? 'Failed to create bead.')
-    } finally {
-      setSubmitting(false)
-    }
+    await runWithFinally(
+      async () => {
+        try {
+          const labels = parseCsvTokens(labelsInput)
+          const blocks = parseCsvTokens(blocksInput)
+          const blockedBy = parseCsvTokens(blockedByInput)
+          await onCreate({
+            title: title.trim(),
+            ...(description.trim() ? { description: description.trim() } : {}),
+            type,
+            priority,
+            ...(assignee.trim() ? { assignee: assignee.trim() } : {}),
+            ...(labels.length > 0 ? { labels } : {}),
+            ...(parent.trim() ? { parent: parent.trim() } : {}),
+            ...(blocks.length > 0 ? { blocks } : {}),
+            ...(blockedBy.length > 0 ? { blockedBy } : {})
+          })
+          onOpenChange(false)
+        } catch (err) {
+          setError(
+            readIpcErrorDetail(err) ??
+              t('beads.createDialog.createFailed', 'Failed to create bead.')
+          )
+        }
+      },
+      () => setSubmitting(false)
+    )
   }
 
   return (
@@ -106,13 +114,17 @@ export function CreateBeadDialog({
       <DialogContent className="sm:max-w-lg">
         <form onSubmit={(e) => void handleSubmit(e)}>
           <DialogHeader>
-            <DialogTitle>New bead</DialogTitle>
-            <DialogDescription>Create a tracked issue in this repository.</DialogDescription>
+            <DialogTitle>{t('beads.createDialog.title', 'New bead')}</DialogTitle>
+            <DialogDescription>
+              {t('beads.createDialog.description', 'Create a tracked issue in this repository.')}
+            </DialogDescription>
           </DialogHeader>
 
           <div className="space-y-3.5 py-4">
             <div className="space-y-1.5">
-              <Label htmlFor="create-bead-title">Title</Label>
+              <Label htmlFor="create-bead-title">
+                {t('beads.createDialog.titleLabel', 'Title')}
+              </Label>
               <Input
                 id="create-bead-title"
                 autoFocus
@@ -120,25 +132,32 @@ export function CreateBeadDialog({
                 value={title}
                 disabled={submitting}
                 onChange={(event) => setTitle(event.target.value)}
-                placeholder="Short, concrete summary"
+                placeholder={t('beads.createDialog.titlePlaceholder', 'Short, concrete summary')}
               />
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="create-bead-description">Description</Label>
+              <Label htmlFor="create-bead-description">
+                {t('beads.createDialog.descriptionLabel', 'Description')}
+              </Label>
               <Textarea
                 id="create-bead-description"
                 rows={3}
                 value={description}
                 disabled={submitting}
                 onChange={(event) => setDescription(event.target.value)}
-                placeholder="Context, acceptance criteria, or notes (optional)"
+                placeholder={t(
+                  'beads.createDialog.descriptionPlaceholder',
+                  'Context, acceptance criteria, or notes (optional)'
+                )}
               />
             </div>
 
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
-                <Label htmlFor="create-bead-type">Type</Label>
+                <Label htmlFor="create-bead-type">
+                  {t('beads.createDialog.typeLabel', 'Type')}
+                </Label>
                 <Select
                   value={type}
                   disabled={submitting}
@@ -158,7 +177,9 @@ export function CreateBeadDialog({
               </div>
 
               <div className="space-y-1.5">
-                <Label htmlFor="create-bead-priority">Priority</Label>
+                <Label htmlFor="create-bead-priority">
+                  {t('beads.createDialog.priorityLabel', 'Priority')}
+                </Label>
                 <Select
                   value={String(priority)}
                   disabled={submitting}
@@ -180,61 +201,71 @@ export function CreateBeadDialog({
 
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
-                <Label htmlFor="create-bead-assignee">Assignee</Label>
+                <Label htmlFor="create-bead-assignee">
+                  {t('beads.createDialog.assigneeLabel', 'Assignee')}
+                </Label>
                 <Input
                   id="create-bead-assignee"
                   value={assignee}
                   disabled={submitting}
                   onChange={(event) => setAssignee(event.target.value)}
-                  placeholder="Optional"
+                  placeholder={t('beads.createDialog.assigneePlaceholder', 'Optional')}
                 />
               </div>
 
               <div className="space-y-1.5">
-                <Label htmlFor="create-bead-labels">Labels</Label>
+                <Label htmlFor="create-bead-labels">
+                  {t('beads.createDialog.labelsLabel', 'Labels')}
+                </Label>
                 <Input
                   id="create-bead-labels"
                   value={labelsInput}
                   disabled={submitting}
                   onChange={(event) => setLabelsInput(event.target.value)}
-                  placeholder="ui, cli, bugfix"
+                  placeholder={t('beads.createDialog.labelsPlaceholder', 'ui, cli, bugfix')}
                 />
               </div>
             </div>
 
             <div className="grid grid-cols-3 gap-2.5">
               <div className="space-y-1.5">
-                <Label htmlFor="create-bead-parent">Parent ID</Label>
+                <Label htmlFor="create-bead-parent">
+                  {t('beads.createDialog.parentLabel', 'Parent ID')}
+                </Label>
                 <Input
                   id="create-bead-parent"
                   value={parent}
                   disabled={submitting}
                   onChange={(event) => setParent(event.target.value)}
-                  placeholder="orca-abc"
+                  placeholder={t('beads.createDialog.parentPlaceholder', 'orca-abc')}
                   className="font-mono text-xs"
                 />
               </div>
 
               <div className="space-y-1.5">
-                <Label htmlFor="create-bead-blocks">Blocks IDs</Label>
+                <Label htmlFor="create-bead-blocks">
+                  {t('beads.createDialog.blocksLabel', 'Blocks IDs')}
+                </Label>
                 <Input
                   id="create-bead-blocks"
                   value={blocksInput}
                   disabled={submitting}
                   onChange={(event) => setBlocksInput(event.target.value)}
-                  placeholder="id-1, id-2"
+                  placeholder={t('beads.createDialog.blocksPlaceholder', 'id-1, id-2')}
                   className="font-mono text-xs"
                 />
               </div>
 
               <div className="space-y-1.5">
-                <Label htmlFor="create-bead-blocked-by">Blocked by IDs</Label>
+                <Label htmlFor="create-bead-blocked-by">
+                  {t('beads.createDialog.blockedByLabel', 'Blocked by IDs')}
+                </Label>
                 <Input
                   id="create-bead-blocked-by"
                   value={blockedByInput}
                   disabled={submitting}
                   onChange={(event) => setBlockedByInput(event.target.value)}
-                  placeholder="id-3, id-4"
+                  placeholder={t('beads.createDialog.blockedByPlaceholder', 'id-3, id-4')}
                   className="font-mono text-xs"
                 />
               </div>
@@ -257,11 +288,11 @@ export function CreateBeadDialog({
               disabled={submitting}
               onClick={() => onOpenChange(false)}
             >
-              Cancel
+              {t('beads.common.cancel', 'Cancel')}
             </Button>
             <Button type="submit" disabled={!canSubmit}>
               {submitting ? <Loader2 className="size-4 animate-spin" /> : null}
-              Create bead
+              {t('beads.createDialog.submit', 'Create bead')}
             </Button>
           </DialogFooter>
         </form>

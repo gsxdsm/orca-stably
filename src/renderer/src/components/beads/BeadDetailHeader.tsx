@@ -36,6 +36,7 @@ import {
   SelectValue
 } from '@/components/ui/select'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { useTranslate } from '@/i18n/use-translate'
 import { readIpcErrorDetail } from '@/runtime/errors/ipc-error'
 
 type BeadDetailHeaderProps = {
@@ -57,6 +58,7 @@ export function BeadDetailHeader({
   onOpenCloseDialog,
   onReopen
 }: BeadDetailHeaderProps): React.JSX.Element {
+  const t = useTranslate()
   const [editingTitle, setEditingTitle] = useState(false)
   const [titleDraft, setTitleDraft] = useState(bead.title)
   const [assigneeDraft, setAssigneeDraft] = useState(bead.assignee ?? '')
@@ -79,7 +81,9 @@ export function BeadDetailHeader({
       await onUpdate({ id: bead.id, title: trimmed })
     } catch (error) {
       setTitleDraft(bead.title)
-      toast.error(readIpcErrorDetail(error) ?? 'Failed to update title.')
+      toast.error(
+        readIpcErrorDetail(error) ?? t('beads.detail.updateTitleFailed', 'Failed to update title.')
+      )
     }
   }
 
@@ -93,7 +97,10 @@ export function BeadDetailHeader({
       await onUpdate({ id: bead.id, assignee: trimmed })
     } catch (error) {
       setAssigneeDraft(current)
-      toast.error(readIpcErrorDetail(error) ?? 'Failed to update assignee.')
+      toast.error(
+        readIpcErrorDetail(error) ??
+          t('beads.detail.updateAssigneeFailed', 'Failed to update assignee.')
+      )
     }
   }
 
@@ -105,7 +112,10 @@ export function BeadDetailHeader({
     try {
       await onUpdate({ id: bead.id, status: next as BeadStatus })
     } catch (error) {
-      toast.error(readIpcErrorDetail(error) ?? 'Failed to update status.')
+      toast.error(
+        readIpcErrorDetail(error) ??
+          t('beads.detail.updateStatusFailed', 'Failed to update status.')
+      )
     }
   }
 
@@ -113,7 +123,10 @@ export function BeadDetailHeader({
     try {
       await onUpdate({ id: bead.id, priority: Number(next) as BeadPriority })
     } catch (error) {
-      toast.error(readIpcErrorDetail(error) ?? 'Failed to update priority.')
+      toast.error(
+        readIpcErrorDetail(error) ??
+          t('beads.detail.updatePriorityFailed', 'Failed to update priority.')
+      )
     }
   }
 
@@ -121,7 +134,9 @@ export function BeadDetailHeader({
     try {
       await onUpdate({ id: bead.id, type: next })
     } catch (error) {
-      toast.error(readIpcErrorDetail(error) ?? 'Failed to update type.')
+      toast.error(
+        readIpcErrorDetail(error) ?? t('beads.detail.updateTypeFailed', 'Failed to update type.')
+      )
     }
   }
 
@@ -131,7 +146,7 @@ export function BeadDetailHeader({
       setCopiedId(true)
       window.setTimeout(() => setCopiedId(false), 1500)
     } catch {
-      toast.error('Failed to copy ID.')
+      toast.error(t('beads.detail.copyIdFailed', 'Failed to copy ID.'))
     }
   }
 
@@ -139,9 +154,9 @@ export function BeadDetailHeader({
     const command = `bd show ${bead.id}`
     try {
       await navigator.clipboard.writeText(command)
-      toast.success(`Copied: ${command}`)
+      toast.success(t('beads.detail.copiedCli', 'Copied: {{command}}', { command }))
     } catch {
-      toast.error('Failed to copy CLI command.')
+      toast.error(t('beads.detail.copyCliFailed', 'Failed to copy CLI command.'))
     }
   }
 
@@ -168,11 +183,13 @@ export function BeadDetailHeader({
               </button>
             </TooltipTrigger>
             <TooltipContent side="top" sideOffset={4}>
-              Copy bead ID
+              {t('beads.detail.copyIdTooltip', 'Copy bead ID')}
             </TooltipContent>
           </Tooltip>
           <span className="text-2xs text-muted-foreground">
-            Updated {formatBeadRelativeTime(bead.updatedAt)}
+            {t('beads.detail.updatedAt', 'Updated {{time}}', {
+              time: formatBeadRelativeTime(bead.updatedAt)
+            })}
           </span>
         </div>
 
@@ -185,7 +202,7 @@ export function BeadDetailHeader({
               onClick={() => void handleStatusSelect('in_progress')}
             >
               <Play className="size-3" />
-              Start
+              {t('beads.detail.start', 'Start')}
             </Button>
           ) : null}
           {isInProgress ? (
@@ -197,7 +214,7 @@ export function BeadDetailHeader({
               onClick={() => void handleStatusSelect('open')}
             >
               <Undo2 className="size-3" />
-              Move to Open
+              {t('beads.detail.moveToOpen', 'Move to Open')}
             </Button>
           ) : null}
           {!isClosed ? (
@@ -209,7 +226,7 @@ export function BeadDetailHeader({
               onClick={onOpenCloseDialog}
             >
               <CheckCircle2 className="size-3" />
-              Close
+              {t('beads.detail.close', 'Close')}
             </Button>
           ) : (
             <Button
@@ -220,7 +237,7 @@ export function BeadDetailHeader({
               onClick={() => void onReopen()}
             >
               <RotateCcw className="size-3" />
-              Reopen
+              {t('beads.detail.reopen', 'Reopen')}
             </Button>
           )}
           <Tooltip>
@@ -229,14 +246,14 @@ export function BeadDetailHeader({
                 type="button"
                 variant="ghost"
                 size="icon-xs"
-                aria-label="Copy CLI command"
+                aria-label={t('beads.detail.copyCliAria', 'Copy CLI command')}
                 onClick={() => void handleCopyCli()}
               >
                 <Terminal className="size-3.5" />
               </Button>
             </TooltipTrigger>
             <TooltipContent side="top" sideOffset={4}>
-              Copy bd show command
+              {t('beads.detail.copyCliTooltip', 'Copy bd show command')}
             </TooltipContent>
           </Tooltip>
           <Button
@@ -246,7 +263,7 @@ export function BeadDetailHeader({
             onClick={onToggleEditBody}
           >
             <Pencil className="size-3" />
-            {editingBody ? 'Editing' : 'Edit'}
+            {editingBody ? t('beads.detail.editing', 'Editing') : t('beads.detail.edit', 'Edit')}
           </Button>
         </div>
       </div>
@@ -348,8 +365,8 @@ export function BeadDetailHeader({
                 setAssigneeDraft(bead.assignee ?? '')
               }
             }}
-            placeholder="Unassigned"
-            aria-label="Assignee"
+            placeholder={t('beads.detail.unassigned', 'Unassigned')}
+            aria-label={t('beads.detail.assigneeAria', 'Assignee')}
             className="h-7 w-36 pl-6 text-xs"
           />
         </div>
@@ -357,7 +374,10 @@ export function BeadDetailHeader({
 
       {bead.closeReason ? (
         <div className="rounded-md border border-border bg-muted/40 px-3 py-1.5 text-xs text-muted-foreground">
-          <span className="font-medium text-foreground">Close reason:</span> {bead.closeReason}
+          <span className="font-medium text-foreground">
+            {t('beads.detail.closeReasonLabel', 'Close reason:')}
+          </span>{' '}
+          {bead.closeReason}
         </div>
       ) : null}
     </div>

@@ -24,6 +24,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Separator } from '@/components/ui/separator'
+import { useTranslate } from '@/i18n/use-translate'
 import { getBeadTabCount } from './beads-presentation'
 
 type BeadsToolbarProps = {
@@ -51,6 +52,7 @@ export function BeadsToolbar({
   onTypeFilterChange,
   disabled = false
 }: BeadsToolbarProps): React.JSX.Element {
+  const t = useTranslate()
   const searchInputRef = useRef<HTMLInputElement>(null)
 
   const viewItems = useMemo<RailPageViewItem<BeadTab>[]>(
@@ -71,7 +73,7 @@ export function BeadsToolbar({
       fadeOverflow
       start={
         <RailPageViews
-          label="Bead status filter"
+          label={t('beads.toolbar.statusFilterAria', 'Bead status filter')}
           items={viewItems}
           value={activeTab}
           onValueChange={onTabChange}
@@ -87,7 +89,7 @@ export function BeadsToolbar({
             <PopoverContent align="end" className="w-64 p-3">
               <div className="flex items-center justify-between">
                 <span className="text-2xs font-semibold uppercase tracking-wider text-muted-foreground">
-                  Filter beads
+                  {t('beads.toolbar.filterHeading', 'Filter beads')}
                 </span>
                 {activeFilterCount > 0 ? (
                   <Button
@@ -99,13 +101,15 @@ export function BeadsToolbar({
                       onTypeFilterChange('all')
                     }}
                   >
-                    Clear
+                    {t('beads.toolbar.clear', 'Clear')}
                   </Button>
                 ) : null}
               </div>
               <div className="mt-2.5 space-y-3">
                 <div>
-                  <div className="mb-1.5 text-2xs font-medium text-muted-foreground">Priority</div>
+                  <div className="mb-1.5 text-2xs font-medium text-muted-foreground">
+                    {t('beads.toolbar.priority', 'Priority')}
+                  </div>
                   <div className="flex flex-wrap gap-1">
                     <Button
                       type="button"
@@ -113,7 +117,7 @@ export function BeadsToolbar({
                       variant={priorityFilter === 'all' ? 'secondary' : 'ghost'}
                       onClick={() => onPriorityFilterChange('all')}
                     >
-                      Any
+                      {t('beads.toolbar.any', 'Any')}
                     </Button>
                     {BEAD_PRIORITIES.map((priority) => (
                       <Button
@@ -130,7 +134,9 @@ export function BeadsToolbar({
                 </div>
                 <Separator />
                 <div>
-                  <div className="mb-1.5 text-2xs font-medium text-muted-foreground">Type</div>
+                  <div className="mb-1.5 text-2xs font-medium text-muted-foreground">
+                    {t('beads.toolbar.type', 'Type')}
+                  </div>
                   <div className="flex flex-wrap gap-1">
                     <Button
                       type="button"
@@ -138,7 +144,7 @@ export function BeadsToolbar({
                       variant={typeFilter === 'all' ? 'secondary' : 'ghost'}
                       onClick={() => onTypeFilterChange('all')}
                     >
-                      Any
+                      {t('beads.toolbar.any', 'Any')}
                     </Button>
                     {BEAD_TYPES.map((type) => (
                       <Button
@@ -168,8 +174,8 @@ export function BeadsToolbar({
               value={searchQuery}
               disabled={disabled}
               onChange={(event) => onSearchChange(event.target.value)}
-              placeholder="Search beads…"
-              aria-label="Search beads"
+              placeholder={t('beads.toolbar.searchPlaceholder', 'Search beads…')}
+              aria-label={t('beads.toolbar.searchAria', 'Search beads')}
               className="h-7 w-44 pr-7 text-xs"
             />
             {searchQuery.length > 0 ? (
@@ -177,7 +183,7 @@ export function BeadsToolbar({
                 type="button"
                 variant="ghost"
                 size="icon-xs"
-                aria-label="Clear search"
+                aria-label={t('beads.toolbar.clearSearchAria', 'Clear search')}
                 onClick={() => onSearchChange('')}
                 className="absolute right-1 top-1/2 -translate-y-1/2"
               >

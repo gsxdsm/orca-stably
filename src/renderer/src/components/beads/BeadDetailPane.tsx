@@ -12,7 +12,9 @@ import {
   DialogTitle
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
+import { useTranslate } from '@/i18n/use-translate'
 import { readIpcErrorDetail } from '@/runtime/errors/ipc-error'
+import { runWithFinally } from './beads-presentation'
 import { BeadDetailHeader } from './BeadDetailHeader'
 import { BeadDetailSections } from './BeadDetailSections'
 import { BeadsErrorBanner } from './BeadsEmptyStates'
@@ -44,6 +46,7 @@ export function BeadDetailPane({
   onAddBlocker,
   onRemoveBlocker
 }: BeadDetailPaneProps): React.JSX.Element {
+  const t = useTranslate()
   const [editingBody, setEditingBody] = useState(false)
   const [closeDialogOpen, setCloseDialogOpen] = useState(false)
   const [closeReason, setCloseReason] = useState('')
@@ -67,7 +70,7 @@ export function BeadDetailPane({
     return (
       <div className="flex flex-1 items-center justify-center p-6 text-xs text-muted-foreground">
         <Loader2 className="mr-2 size-4 animate-spin" />
-        Loading bead…
+        {t('beads.detail.loading', 'Loading bead…')}
       </div>
     )
   }
@@ -76,7 +79,9 @@ export function BeadDetailPane({
     return (
       <div className="flex flex-1 flex-col items-center justify-center px-6 text-center text-muted-foreground">
         <CircleDot className="size-6 opacity-40" />
-        <p className="mt-2 text-xs">Select a bead to view details</p>
+        <p className="mt-2 text-xs">
+          {t('beads.detail.emptySelection', 'Select a bead to view details')}
+        </p>
       </div>
     )
   }
@@ -84,26 +89,36 @@ export function BeadDetailPane({
   const handleConfirmClose = async (event: React.FormEvent): Promise<void> => {
     event.preventDefault()
     setActionBusy(true)
-    try {
-      await onCloseBead(bead.id, closeReason.trim() || undefined)
-      setCloseDialogOpen(false)
-      setCloseReason('')
-    } catch (err) {
-      toast.error(readIpcErrorDetail(err) ?? 'Failed to close bead.')
-    } finally {
-      setActionBusy(false)
-    }
+    await runWithFinally(
+      async () => {
+        try {
+          await onCloseBead(bead.id, closeReason.trim() || undefined)
+          setCloseDialogOpen(false)
+          setCloseReason('')
+        } catch (err) {
+          toast.error(
+            readIpcErrorDetail(err) ?? t('beads.detail.closeFailed', 'Failed to close bead.')
+          )
+        }
+      },
+      () => setActionBusy(false)
+    )
   }
 
   const handleReopen = async (): Promise<void> => {
     setActionBusy(true)
-    try {
-      await onReopenBead(bead.id)
-    } catch (err) {
-      toast.error(readIpcErrorDetail(err) ?? 'Failed to reopen bead.')
-    } finally {
-      setActionBusy(false)
-    }
+    await runWithFinally(
+      async () => {
+        try {
+          await onReopenBead(bead.id)
+        } catch (err) {
+          toast.error(
+            readIpcErrorDetail(err) ?? t('beads.detail.reopenFailed', 'Failed to reopen bead.')
+          )
+        }
+      },
+      () => setActionBusy(false)
+    )
   }
 
   return (
@@ -142,9 +157,14 @@ export function BeadDetailPane({
         <DialogContent className="sm:max-w-md">
           <form onSubmit={(e) => void handleConfirmClose(e)}>
             <DialogHeader>
-              <DialogTitle>Close {bead.id}</DialogTitle>
+              <DialogTitle>
+                {t('beads.closeDialog.title', 'Close {{id}}', { id: bead.id })}
+              </DialogTitle>
               <DialogDescription>
-                Optionally add a short resolution reason before closing this bead.
+                {t(
+                  'beads.closeDialog.description',
+                  'Optionally add a short resolution reason before closing this bead.'
+                )}
               </DialogDescription>
             </DialogHeader>
             <div className="py-4">
@@ -153,8 +173,8 @@ export function BeadDetailPane({
                 value={closeReason}
                 disabled={actionBusy}
                 onChange={(event) => setCloseReason(event.target.value)}
-                placeholder="Reason (optional)"
-                aria-label="Close reason"
+                placeholder={t('beads.closeDialog.reasonPlaceholder', 'Reason (optional)')}
+                aria-label={t('beads.closeDialog.reasonAria', 'Close reason')}
               />
             </div>
             <DialogFooter>
@@ -164,11 +184,11 @@ export function BeadDetailPane({
                 disabled={actionBusy}
                 onClick={() => setCloseDialogOpen(false)}
               >
-                Cancel
+                {t('beads.common.cancel', 'Cancel')}
               </Button>
               <Button type="submit" disabled={actionBusy}>
                 {actionBusy ? <Loader2 className="size-4 animate-spin" /> : null}
-                Close bead
+                {t('beads.closeDialog.confirm', 'Close bead')}
               </Button>
             </DialogFooter>
           </form>

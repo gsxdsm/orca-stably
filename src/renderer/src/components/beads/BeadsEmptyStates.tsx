@@ -9,7 +9,9 @@ import {
   DialogHeader,
   DialogTitle
 } from '@/components/ui/dialog'
+import { useTranslate } from '@/i18n/use-translate'
 import { readIpcErrorDetail } from '@/runtime/errors/ipc-error'
+import { runWithFinally } from './beads-presentation'
 
 export function BeadsErrorBanner({
   message,
@@ -18,6 +20,7 @@ export function BeadsErrorBanner({
   message: string
   onRetry: () => void
 }): React.JSX.Element {
+  const t = useTranslate()
   return (
     <div
       role="alert"
@@ -29,45 +32,55 @@ export function BeadsErrorBanner({
       </div>
       <Button type="button" variant="outline" size="xs" onClick={onRetry} className="shrink-0">
         <RefreshCw className="size-3" />
-        Retry
+        {t('beads.common.retry', 'Retry')}
       </Button>
     </div>
   )
 }
 
 export function BeadsMissingCliState({ onRetry }: { onRetry: () => void }): React.JSX.Element {
+  const t = useTranslate()
   return (
     <div className="flex flex-1 flex-col items-center justify-center px-6 text-center">
       <div className="flex size-10 items-center justify-center rounded-full border border-border bg-muted/50 text-muted-foreground">
         <Terminal className="size-5" />
       </div>
-      <h2 className="mt-4 text-sm font-semibold text-foreground">bd CLI not found</h2>
+      <h2 className="mt-4 text-sm font-semibold text-foreground">
+        {t('beads.empty.missingCliTitle', 'bd CLI not found')}
+      </h2>
       <p className="mt-1.5 max-w-sm text-xs leading-relaxed text-muted-foreground">
-        Install the <code className="font-mono text-foreground">bd</code> CLI from{' '}
-        <code className="font-mono text-foreground">steveyegge/beads</code> on this host to manage
-        beads from Orca.
+        {t(
+          'beads.empty.missingCliBody',
+          'Install the bd CLI from steveyegge/beads on this host to manage beads from Orca.'
+        )}
       </p>
       <Button type="button" variant="outline" size="sm" onClick={onRetry} className="mt-4">
         <RefreshCw className="size-3.5" />
-        Retry
+        {t('beads.common.retry', 'Retry')}
       </Button>
     </div>
   )
 }
 
 export function BeadsNoReposState({ onRetry }: { onRetry: () => void }): React.JSX.Element {
+  const t = useTranslate()
   return (
     <div className="flex flex-1 flex-col items-center justify-center px-6 text-center">
       <div className="flex size-10 items-center justify-center rounded-full border border-border bg-muted/50 text-muted-foreground">
         <FolderGit2 className="size-5" />
       </div>
-      <h2 className="mt-4 text-sm font-semibold text-foreground">No repositories available</h2>
+      <h2 className="mt-4 text-sm font-semibold text-foreground">
+        {t('beads.empty.noReposTitle', 'No repositories available')}
+      </h2>
       <p className="mt-1.5 max-w-sm text-xs leading-relaxed text-muted-foreground">
-        Add a repository or folder workspace on this host to inspect and manage its beads.
+        {t(
+          'beads.empty.noReposBody',
+          'Add a repository or folder workspace on this host to inspect and manage its beads.'
+        )}
       </p>
       <Button type="button" variant="outline" size="sm" onClick={onRetry} className="mt-4">
         <RefreshCw className="size-3.5" />
-        Refresh
+        {t('beads.common.refresh', 'Refresh')}
       </Button>
     </div>
   )
@@ -80,6 +93,7 @@ export function BeadsUninitializedState({
   repoName: string
   onInitStealth: () => Promise<void>
 }): React.JSX.Element {
+  const t = useTranslate()
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [initializing, setInitializing] = useState(false)
   const [initError, setInitError] = useState<string | null>(null)
@@ -87,14 +101,19 @@ export function BeadsUninitializedState({
   const handleConfirmInit = async (): Promise<void> => {
     setInitializing(true)
     setInitError(null)
-    try {
-      await onInitStealth()
-      setConfirmOpen(false)
-    } catch (error) {
-      setInitError(readIpcErrorDetail(error) ?? 'Failed to initialize beads.')
-    } finally {
-      setInitializing(false)
-    }
+    await runWithFinally(
+      async () => {
+        try {
+          await onInitStealth()
+          setConfirmOpen(false)
+        } catch (error) {
+          setInitError(
+            readIpcErrorDetail(error) ?? t('beads.empty.initFailed', 'Failed to initialize beads.')
+          )
+        }
+      },
+      () => setInitializing(false)
+    )
   }
 
   return (
@@ -103,11 +122,15 @@ export function BeadsUninitializedState({
         <CircleDot className="size-5" />
       </div>
       <h2 className="mt-4 text-sm font-semibold text-foreground">
-        Beads is not initialized in {repoName}
+        {t('beads.empty.uninitializedTitle', 'Beads is not initialized in {{repoName}}', {
+          repoName
+        })}
       </h2>
       <p className="mt-1.5 max-w-md text-xs leading-relaxed text-muted-foreground">
-        Initialize local beads tracking in stealth mode to create issues, dependencies, and history
-        without modifying tracked git files.
+        {t(
+          'beads.empty.uninitializedBody',
+          'Initialize local beads tracking in stealth mode to create issues, dependencies, and history without modifying tracked git files.'
+        )}
       </p>
       <Button
         type="button"
@@ -118,18 +141,20 @@ export function BeadsUninitializedState({
         }}
         className="mt-4"
       >
-        Initialize beads (stealth)
+        {t('beads.empty.initStealthButton', 'Initialize beads (stealth)')}
       </Button>
 
       <Dialog open={confirmOpen} onOpenChange={(open) => !initializing && setConfirmOpen(open)}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Initialize beads in {repoName}</DialogTitle>
+            <DialogTitle>
+              {t('beads.empty.initDialogTitle', 'Initialize beads in {{repoName}}', { repoName })}
+            </DialogTitle>
             <DialogDescription>
-              This runs <code className="font-mono text-foreground">bd init --stealth</code> in the
-              repository root. It stores the beads database locally and adds ignore rules to{' '}
-              <code className="font-mono text-foreground">.git/info/exclude</code>, keeping it
-              invisible to git status and commits.
+              {t(
+                'beads.empty.initDialogDescription',
+                'This runs bd init --stealth in the repository root. It stores the beads database locally and adds ignore rules to .git/info/exclude, keeping it invisible to git status and commits.'
+              )}
             </DialogDescription>
           </DialogHeader>
           {initError ? (
@@ -147,11 +172,11 @@ export function BeadsUninitializedState({
               disabled={initializing}
               onClick={() => setConfirmOpen(false)}
             >
-              Cancel
+              {t('beads.common.cancel', 'Cancel')}
             </Button>
             <Button type="button" disabled={initializing} onClick={() => void handleConfirmInit()}>
               {initializing ? <Loader2 className="size-4 animate-spin" /> : null}
-              Initialize (stealth)
+              {t('beads.empty.initDialogConfirm', 'Initialize (stealth)')}
             </Button>
           </DialogFooter>
         </DialogContent>
