@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- Why: the fork's additions sit beside upstream's in this owner after the upstream merge. */
 import { MobileBotFirstScreen, useMobileBotFirstScreen } from './MobileBotFirstScreen'
 import { MobileBotCardSendContext } from './transcript/bot-cards/mobile-bot-card-host'
 import { mobileNativeChatOtherBotCard } from './transcript/bot-cards/mobile-native-chat-bot-cards'
@@ -141,6 +142,7 @@ export function MobileNativeChatView({
   collapsedPrompt,
   question,
   onAnswerQuestion,
+  questionAttachTo,
   permission,
   workerApprovals,
   promptKey,
@@ -212,9 +214,9 @@ export function MobileNativeChatView({
         cardId: '',
         timestamp: null,
         fallback: '',
-        fontScale: 1
+        fontScale
       }),
-    []
+    [fontScale]
   )
   const loadEarlier = useCallback(() => onLoadEarlier?.(), [onLoadEarlier])
   // After failure require a tap; automatic near-top retries could spin forever.
@@ -282,6 +284,7 @@ export function MobileNativeChatView({
     actionablePromptIds
   })
 
+  const composerHidden = promptOwnsInput || offlineQueue.composerHidden
   const liveStatus =
     awaitingInput === 'unshown' ? (
       <MobileNativeChatAwaitingInputRow subject={null} pending fontScale={fontScale} />
@@ -330,10 +333,11 @@ export function MobileNativeChatView({
         {...{ onCancelAsk, onCancelPrompt, onCollapseAsk }}
         requiresTerminal={askRequiresTerminal}
         {...{ permission, onRespondPermission, question, onAnswerQuestion, onCollapsePrompt }}
+        questionAttachTo={questionAttachTo}
         {...{ onAnswerInTerminal, notice }}
         collapsedPrompt={collapsed}
       />
-      <DuoRailComposerTop keyboardInset={keyboardInset} hidden={promptOwnsInput}>
+      <DuoRailComposerTop keyboardInset={keyboardInset} hidden={composerHidden}>
         <MobileNativeChatDraftComposer
           {...composerFit}
           draftScopeKey={composerScopeKey}

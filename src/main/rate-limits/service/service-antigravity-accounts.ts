@@ -47,10 +47,7 @@ export abstract class RateLimitServiceAntigravityAccounts extends RateLimitServi
 
   /** Refreshes `antigravityAccounts` from the vault without prompting or forcing a CLI poll. */
   async syncAntigravityAccountsSnapshot(
-    changedTarget?: {
-      runtime: 'host' | 'wsl'
-      wslDistro?: string | null
-    },
+    changedTarget?: { runtime: 'host' | 'wsl'; wslDistro?: string | null },
     options?: { refreshIfActiveChanged?: boolean }
   ): Promise<void> {
     const recorder = this.antigravityAccountUsageRecorder
@@ -107,7 +104,10 @@ export abstract class RateLimitServiceAntigravityAccounts extends RateLimitServi
     const targetKey = localAccountRuntimeTargetKey(target)
     const recorder = this.antigravityAccountUsageRecorder
     const previous = this.state.antigravity
-    const outgoingId = options?.outgoingAccountId ?? previous?.usageMetadata?.account?.id ?? null
+    const outgoingId =
+      options?.outgoingAccountId !== undefined
+        ? options.outgoingAccountId
+        : (previous?.usageMetadata?.account?.id ?? null)
     const stampedId = previous?.usageMetadata?.account?.id
     // Clear outgoing active usage synchronously before awaiting cache I/O so old meters never show under the new account.
     this.abortAntigravityUsageFetch()
@@ -218,7 +218,6 @@ export abstract class RateLimitServiceAntigravityAccounts extends RateLimitServi
       targetKey,
       previous: previousAntigravity,
       networkProxySettings: this.networkProxySettingsResolver?.(),
-      accountSwitchingEnabled: this.accountSwitchingEnabled,
       isStillValid
     })
     if (!rawAntigravity || !isStillValid()) {

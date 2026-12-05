@@ -40,13 +40,13 @@ export type AntigravityUsageDependencies = {
 }
 
 export type FetchAntigravityRateLimitsOptions = AntigravityUsageDependencies & {
-  accountSwitchingEnabled?: () => boolean
   signal?: AbortSignal
   /** Accepted for callers shared with network providers. Loopback reads are direct. */
   networkProxySettings?: NetworkProxySettings
   target?: LocalAccountRuntimeTarget
   /** Returned as-is while no agy runs, so the last reading stays until its window resets. */
   previous?: ProviderRateLimits | null
+  accountSwitchingEnabled?: () => boolean
 }
 
 function unavailable(

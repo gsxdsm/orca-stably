@@ -7,13 +7,19 @@ import {
   type AntigravityUsageSource
 } from '../../../shared/agent-usage/rate-limits/antigravity-usage-source'
 import { stampAttributedAntigravityReading } from './antigravity-reading-fetch'
-import { RateLimitServiceAntigravityQuotaEvidence } from './service-antigravity-quota-evidence'
+import { RateLimitServiceFetchPolicy } from './service-fetch-policy'
 import type { AntigravityUsageSourceResolver } from './service-types'
 import { hasUsageWindows, withoutResetWindows } from './service-result-policy'
 
-export abstract class RateLimitServiceAntigravitySource extends RateLimitServiceAntigravityQuotaEvidence {
+export abstract class RateLimitServiceAntigravitySource extends RateLimitServiceFetchPolicy {
   setAntigravityUsageSourceResolver(resolver: AntigravityUsageSourceResolver): void {
     this.antigravityUsageSourceResolver = resolver
+  }
+
+  invalidateAntigravityCredentialState(): void {
+    this.antigravityFetchGeneration += 1
+    this.liveAntigravityUsage = null
+    this.updateState({ ...this.state, antigravity: null })
   }
 
   applyAntigravityUsageSourceChange(source: AntigravityUsageSource): void {
