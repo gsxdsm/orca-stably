@@ -144,6 +144,8 @@ export function createBridgeRpcClient(options: BridgeRpcClientOptions): BridgeRp
     hasRequest: (id) => requests.has(id),
     notifySwapSafe: (safe, round) => notifications.notifySwapSafe(safe, round)
   })
+  // The last cover the page reported, resent to each new init like the rail claim.
+  let sideStripCover: Parameters<BridgeRpcClient['notifySideStripCover']> | null = null
   const readInboundFrame = createBridgeInboundFrameReader({
     requests,
     subscriptions,
@@ -155,6 +157,9 @@ export function createBridgeRpcClient(options: BridgeRpcClientOptions): BridgeRp
       back.reassert()
       terminalKeys.reassert()
       connectorReturnClaims.reassert()
+      if (sideStripCover !== null) {
+        notifications.notifySideStripCover(...sideStripCover)
+      }
     },
     acceptState: (connection) => acceptState(cache.apply(connection)),
     acceptConnectionPath: (connection) => acceptState(cache.applyPath(connection)),
@@ -321,6 +326,10 @@ export function createBridgeRpcClient(options: BridgeRpcClientOptions): BridgeRp
     notifyHaptics: notifications.notifyHaptics,
     notifyPageFault: notifications.notifyPageFault,
     notifyPagePainted: notifications.notifyPagePainted,
+    notifySideStripCover: (covered, free) => {
+      sideStripCover = [covered, free]
+      notifications.notifySideStripCover(covered, free)
+    },
     notifyPageLocation: (href) => {
       appPresence.navigated()
       notifications.notifyPageLocation(href)
