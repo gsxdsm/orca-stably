@@ -6354,9 +6354,16 @@
             "mainWorktree": "worktree principal",
             "detached": "détaché"
           },
+          "antigravity": {
+            "unknownAccount": "Compte Google",
+            "accounts": "Comptes Antigravity enregistrés",
+            "readAgo": "Relevé {{time}}",
+            "notRead": "Utilisation inconnue : pas encore relevée"
+          },
           "AccountSwitchList": {
             "used": "Utilisé",
             "left": "Restant",
+            "reset": "Réinitialisation",
             "accounts": "Comptes"
           },
           "InlineUsageBars": {
@@ -26015,6 +26022,8 @@
       "retry": "Réessayer",
       "changed": "Le compte natif a changé. Sélectionnez à nouveau un compte enregistré avant de lancer agy.",
       "refresh": "Actualiser les comptes",
+      "usage": "Actualiser l'utilisation",
+      "usageWithReading": "Actualiser l’utilisation ({{reading}})",
       "saved": "Compte Google enregistré",
       "remove": "Retirer",
       "searchDescription": "Enregistrez et sélectionnez les comptes Google agy natifs sur l’hôte d’exécution.",
@@ -26038,6 +26047,8 @@
       "settingsIncomplete": "Choisissez un type de compte Antigravity et saisissez son projet et son emplacement Google Cloud.",
       "settingsLoadFailed": "Orca n’a pas pu charger vos paramètres de connexion Antigravity. Réessayez.",
       "settingsSaveFailed": "Orca n’a pas pu enregistrer vos paramètres de connexion Antigravity. Réessayez.",
+      "lastReading": "{{reading}} · Relevé {{time}}",
+      "noReading": "Utilisation inconnue : pas encore relevée",
       "fd47b5a5dd": "Comptes antigravité",
       "personalOption": "Votre forfait personnel Google AI",
       "enterpriseOption": "La licence de votre organisation",
@@ -26077,6 +26088,7 @@
       "expiredOn": "Expirée le {{date}}",
       "signInAgain": "Se reconnecter",
       "saveShort": "Enregistrer",
+      "readAt": "Relevé {{time}}",
       "chatTitle": "Antigravity Chat",
       "terminalTitle": "agy dans le terminal",
       "terminalDescription": "Utilise les comptes enregistrés propres à agy. Le changement s'applique aux nouvelles sessions agy.",

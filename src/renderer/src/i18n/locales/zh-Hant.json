@@ -6532,9 +6532,16 @@
             "mainWorktree": "主工作樹",
             "detached": "分離狀態"
           },
+          "antigravity": {
+            "unknownAccount": "Google 帳戶",
+            "accounts": "已儲存的 Antigravity 帳戶",
+            "readAgo": "讀取於 {{time}}",
+            "notRead": "用量未知：尚未讀取"
+          },
           "AccountSwitchList": {
             "used": "已用",
             "left": "剩餘",
+            "reset": "重設",
             "accounts": "帳戶"
           },
           "InlineUsageBars": {
@@ -25415,6 +25422,8 @@
       "retry": "重試",
       "changed": "原生帳戶已變更。請在啟動 agy 前重新選擇已儲存的帳戶。",
       "refresh": "重新整理帳戶",
+      "usage": "重新整理用量",
+      "usageWithReading": "重新整理用量（{{reading}}）",
       "saved": "已儲存的 Google 帳戶",
       "remove": "移除",
       "searchDescription": "在執行主機上儲存並選擇 agy 的原生 Google 帳戶。",
@@ -25438,6 +25447,8 @@
       "settingsIncomplete": "請選擇 Antigravity 帳戶類型並輸入其 Google Cloud 專案和位置。",
       "settingsLoadFailed": "Orca 無法載入 Antigravity 登入設定。請再試一次。",
       "settingsSaveFailed": "Orca 無法儲存 Antigravity 登入設定。請再試一次。",
+      "lastReading": "{{reading}} · 讀取於 {{time}}",
+      "noReading": "用量未知：尚未讀取",
       "fd47b5a5dd": "Antigravity 帳戶",
       "personalOption": "你的個人 Google AI 方案",
       "enterpriseOption": "你所屬組織的授權",
@@ -25477,6 +25488,7 @@
       "expiredOn": "已於 {{date}} 過期",
       "signInAgain": "重新登入",
       "saveShort": "儲存",
+      "readAt": "讀取於 {{time}}",
       "chatTitle": "Antigravity 聊天",
       "terminalTitle": "終端機中的 agy",
       "terminalDescription": "使用 agy 本身已儲存的帳戶。切換後會套用至新的 agy 工作階段。",

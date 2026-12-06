@@ -97,6 +97,7 @@ export function fetchAntigravityReadingForTarget(options: {
   signal: AbortSignal
   target: LocalAccountRuntimeTarget
   targetKey: string
+  previous?: ProviderRateLimits | null
   networkProxySettings?: NetworkProxySettings
   isStillValid: () => boolean
 }): Promise<ProviderRateLimits | null> {
@@ -106,6 +107,7 @@ export function fetchAntigravityReadingForTarget(options: {
         ? fetchAntigravityRateLimits({
             signal: options.signal,
             target: options.target,
+            previous: options.previous,
             networkProxySettings: options.networkProxySettings
           })
         : null

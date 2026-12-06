@@ -39,6 +39,7 @@ import {
   buildRuntimeClientSettingsPatch,
   projectHostNotificationSettings,
   projectRuntimeClientSettingsUpdateReply,
+  projectRuntimeUsageSettings,
   type RuntimeClientSettings,
   type RuntimeClientSettingsUpdate,
   type RuntimeHostDisplayLabelOverrides
@@ -112,10 +113,7 @@ export class RuntimeClientSettingsController {
       worktreeCardStyleInSettings: settings.worktreeCardStyleInSettings === true,
       worktreeCardDetailsRow: settings.worktreeCardDetailsRow !== false,
       compactWorktreeCards: settings.compactWorktreeCards === true,
-      minimaxGroupId: settings.minimaxGroupId ?? '',
-      minimaxUsageModels: settings.minimaxUsageModels ?? 'general',
-      minimaxEndpoint: settings.minimaxEndpoint ?? 'overseas',
-      zcodePlanSite: settings.zcodePlanSite ?? 'zai',
+      ...projectRuntimeUsageSettings(settings),
       prBotAuthorOverrides: settings.prBotAuthorOverrides ?? [],
       // Paired clients order their Source Control lists the way this desktop does.
       sourceControlGroupOrder: normalizeSourceControlGroupOrder(settings.sourceControlGroupOrder),

@@ -1,4 +1,9 @@
-import { toErrorMessage } from './service-types'
+import { toErrorMessage, type InternalRateLimitState } from './service-types'
+import { localAccountRuntimeTargetKey } from '../../../shared/agent-accounts/local-account-runtime'
+import {
+  mergeRestoredUsageLastGood,
+  type UsageLastGoodStore
+} from '../usage-last-good/usage-last-good-store'
 import {
   normalizeCodexAccountSelectionTarget,
   type NormalizedCodexAccountSelectionTarget
@@ -31,6 +36,35 @@ const PROVIDERS: readonly RuntimeTargetUsageProvider[] = ['claude', 'codex']
 type ProviderRead = { reading: ProviderRateLimits | null; readingAccountId?: string | null }
 
 export abstract class RateLimitServiceTargetUsageRead extends RateLimitServiceAccountRefresh {
+  protected usageLastGood: UsageLastGoodStore | null = null
+  /** Set when startup picks a target other than the host default before last-good loads. */
+  protected antigravityTargetMoved = false
+
+  /** Shows each provider's persisted last windows until a poll replaces them. Loads well inside
+   *  the deferred startup poll; a provider already read by then keeps its own reading. */
+  setUsageLastGoodStore(store: UsageLastGoodStore): Promise<void> {
+    this.usageLastGood = store
+    return store.loaded.then((restored) => {
+      const target = localAccountRuntimeTargetKey(this.antigravityFetchTarget)
+      const filtered = this.isProviderUsageEnabled('antigravity')
+        ? restored
+        : { ...restored, antigravity: undefined }
+      this.updateState(
+        mergeRestoredUsageLastGood(
+          this.state,
+          filtered,
+          store.savedAntigravityTarget,
+          target,
+          this.antigravityTargetMoved
+        )
+      )
+    })
+  }
+
+  protected override updateState(next: InternalRateLimitState): void {
+    super.updateState(next)
+    this.usageLastGood?.record(next, localAccountRuntimeTargetKey(this.antigravityFetchTarget))
+  }
   /** A WSL distro's selected-account readings; never switches this desktop's fetch target or publishes state (#42644). */
   async readUsageForRuntimeTarget(
     target: RateLimitRuntimeTarget,

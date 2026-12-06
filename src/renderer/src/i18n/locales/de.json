@@ -6631,9 +6631,16 @@
             "mainWorktree": "Haupt-Worktree",
             "detached": "losgelöst"
           },
+          "antigravity": {
+            "unknownAccount": "Google-Konto",
+            "accounts": "Gespeicherte Antigravity-Konten",
+            "readAgo": "Ausgelesen {{time}}",
+            "notRead": "Nutzung unbekannt: noch nicht ausgelesen"
+          },
           "AccountSwitchList": {
             "used": "Verbraucht",
             "left": "Übrig",
+            "reset": "Zurücksetzung",
             "accounts": "Konten"
           },
           "InlineUsageBars": {
@@ -25774,6 +25781,8 @@
       "retry": "Erneut versuchen",
       "changed": "Das native Konto hat sich geändert. Vor dem Start von agy erneut ein gespeichertes Konto auswählen.",
       "refresh": "Konten aktualisieren",
+      "usage": "Nutzung aktualisieren",
+      "usageWithReading": "Nutzung aktualisieren ({{reading}})",
       "saved": "Gespeichertes Google-Konto",
       "remove": "Entfernen",
       "searchDescription": "Native Google-Konten von agy auf dem Ausführungshost speichern und auswählen.",
@@ -25797,6 +25806,8 @@
       "settingsIncomplete": "Wähle einen Antigravity-Kontotyp und gib dessen Google-Cloud-Projekt und -Standort ein.",
       "settingsLoadFailed": "Orca konnte deine Antigravity-Anmeldeeinstellungen nicht laden. Versuche es erneut.",
       "settingsSaveFailed": "Orca konnte deine Antigravity-Anmeldeeinstellungen nicht speichern. Versuche es erneut.",
+      "lastReading": "{{reading}} · Ausgelesen {{time}}",
+      "noReading": "Nutzung unbekannt: noch nicht ausgelesen",
       "fd47b5a5dd": "Antigravity-Konten",
       "personalOption": "Dein persönlicher Google AI-Tarif",
       "enterpriseOption": "Lizenz deiner Organisation",
@@ -25836,6 +25847,7 @@
       "expiredOn": "Abgelaufen am {{date}}",
       "signInAgain": "Erneut anmelden",
       "saveShort": "Speichern",
+      "readAt": "Ausgelesen {{time}}",
       "chatTitle": "Antigravity-Chat",
       "terminalTitle": "agy im Terminal",
       "terminalDescription": "Verwendet die eigenen gespeicherten Konten von agy. Ein Wechsel gilt für neue agy-Sitzungen.",

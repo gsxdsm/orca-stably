@@ -5790,9 +5790,16 @@
             "mainWorktree": "メインワークツリー",
             "detached": "分離状態"
           },
+          "antigravity": {
+            "unknownAccount": "Google アカウント",
+            "accounts": "保存済み Antigravity アカウント",
+            "readAgo": "{{time}} に取得",
+            "notRead": "使用量は不明：未取得"
+          },
           "AccountSwitchList": {
             "used": "使用済み",
             "left": "残り",
+            "reset": "リセット",
             "accounts": "アカウント"
           },
           "InlineUsageBars": {
@@ -25237,6 +25244,8 @@
       "retry": "再試行",
       "changed": "ネイティブアカウントが変更されました。AGYを起動する前に、保存したアカウントを再度選択してください。",
       "refresh": "アカウントを更新する",
+      "usage": "使用量を更新",
+      "usageWithReading": "使用状況を更新 ({{reading}})",
       "saved": "保存されたGoogleアカウント",
       "remove": "削除",
       "searchDescription": "実行ホストにネイティブのagy Googleアカウントを保存して選択します。",
@@ -25260,6 +25269,8 @@
       "settingsIncomplete": "Antigravity アカウントの種類を選択し、Google Cloud のプロジェクトとロケーションを入力してください。",
       "settingsLoadFailed": "Orca は Antigravity のサインイン設定を読み込めませんでした。もう一度お試しください。",
       "settingsSaveFailed": "Orca は Antigravity のサインイン設定を保存できませんでした。もう一度お試しください。",
+      "lastReading": "{{reading}} · {{time}} に取得",
+      "noReading": "使用量は不明：未取得",
       "fd47b5a5dd": "Antigravityアカウント",
       "personalOption": "個人の Google AI プラン",
       "enterpriseOption": "組織のライセンス",
@@ -25298,6 +25309,7 @@
       "expiredOn": "{{date}} に期限切れ",
       "signInAgain": "もう一度サインイン",
       "saveShort": "保存",
+      "readAt": "{{time}} に取得",
       "chatTitle": "Antigravity チャット",
       "terminalTitle": "ターミナルの agy",
       "terminalDescription": "agy 自身に保存されたアカウントを使用します。切り替えは新規 agy セッションに適用されます。",

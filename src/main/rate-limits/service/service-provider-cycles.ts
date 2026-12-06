@@ -260,7 +260,6 @@ export abstract class RateLimitServiceProviderCycles extends RateLimitServiceFul
       grok: this.applyStalePolicy(grok, previousState.grok)
     })
   }
-
   protected runFetchAntigravityOnlyCycle(
     signal: AbortSignal,
     options?: { force?: boolean; allowDisabled?: boolean }
