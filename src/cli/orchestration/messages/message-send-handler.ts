@@ -43,6 +43,10 @@ import {
 
 const WORKER_DONE_RETRY_MS = 120_000
 
+type ScheduledWaitSendResult = OrchestrationSendResult & {
+  scheduledWait?: { dispatchId: string; until: string; reason: string }
+}
+
 function getLifecycleGroupRecipientError(type: 'worker_done' | 'heartbeat'): string {
   return `${type} messages belong to one exact Dispatch and cannot target a group address.`
 }
@@ -87,7 +91,7 @@ export const ORCHESTRATION_SEND_HANDLER: Record<string, CommandHandler> = {
       )
     }
     if (
-      (type === 'worker_done' || type === 'heartbeat') &&
+      (type === 'worker_done' || type === 'heartbeat' || flags.has('wait-until')) &&
       !getOptionalStringFlag(flags, 'from') &&
       !process.env.ORCA_TERMINAL_HANDLE &&
       !readInjectedAgentSessionId()
@@ -145,7 +149,7 @@ export const ORCHESTRATION_SEND_HANDLER: Record<string, CommandHandler> = {
       interruptRuntimeId,
       sendParams
     )
-    const response = await callOrchestrationMutation<OrchestrationSendResult>(
+    const response = await callOrchestrationMutation<ScheduledWaitSendResult>(
       client,
       flags,
       'orchestration.send',
@@ -162,6 +166,12 @@ export const ORCHESTRATION_SEND_HANDLER: Record<string, CommandHandler> = {
       interrupt && !response.result.interrupt
         ? { ...response, result: { ...response.result, interrupt: INTERRUPT_UNAVAILABLE } }
         : response
+    if (flags.has('wait-until') && !result.result.scheduledWait) {
+      throw new RuntimeClientError(
+        'incompatible_runtime',
+        'The connected runtime did not confirm the scheduled wait. The status may have been sent; update the runtime before relying on idle-stop suppression.'
+      )
+    }
     await requireWorkerDoneSettlement(client, type, sendParams.payload, result.result)
     if ('lifecycle' in result.result && result.result.lifecycle?.action === 'rejected') {
       throw new RuntimeClientError(result.result.lifecycle.code, result.result.lifecycle.reason)
@@ -258,6 +268,7 @@ type SendFields = {
   warnings?: string[]
   interrupt?: SendInterruptStatus
   next?: string
+  scheduledWait?: { dispatchId: string; until: string; reason: string }
 }
 
 function formatUnlinkedQuestion(value: OrchestrationSendResult): string | undefined {
@@ -266,7 +277,7 @@ function formatUnlinkedQuestion(value: OrchestrationSendResult): string | undefi
 }
 
 // The message row echoes what the caller just sent; only its id is new.
-function sendFields(value: Exclude<OrchestrationSendResult, { delivery: string }>): SendFields {
+function sendFields(value: Exclude<ScheduledWaitSendResult, { delivery: string }>): SendFields {
   const lifecycle = 'lifecycle' in value ? value.lifecycle : undefined
   const common = {
     lifecycle: lifecycle?.action,
@@ -274,7 +285,8 @@ function sendFields(value: Exclude<OrchestrationSendResult, { delivery: string }
     questionNotLinked: formatUnlinkedQuestion(value),
     warnings: value.warnings?.length ? value.warnings.map((warning) => warning.message) : undefined,
     interrupt: value.interrupt,
-    next: value.next
+    next: value.next,
+    scheduledWait: value.scheduledWait
   }
   if ('message' in value) {
     return { messageId: value.message.id, ...common }
