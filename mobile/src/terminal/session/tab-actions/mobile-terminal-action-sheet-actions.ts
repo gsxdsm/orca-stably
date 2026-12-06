@@ -17,6 +17,7 @@ export function getMobileTerminalActionSheetActions<
   hermesOverlaySupported?: boolean
   structuredAgents?: readonly string[]
   hostAgentIdentity?: string | null
+  onActivateSessionTab?: (tab: Tab) => void
   onToggleChat: (tabId: string) => void
   /** Continue in chat, for a terminal whose conversation a chat can take over. */
   chatContinuationActions: ActionSheetAction[]
@@ -31,6 +32,7 @@ export function getMobileTerminalActionSheetActions<
     return []
   }
   const phoneMode = args.isPhoneMode(target.handle)
+  const sessionTab = args.tabs.find((tab) => tab.terminal === target.handle)
   return [
     ...getMobileNativeChatToggleActions({
       terminalHandle: target.handle,
@@ -40,7 +42,12 @@ export function getMobileTerminalActionSheetActions<
       hermesOverlaySupported: args.hermesOverlaySupported,
       structuredAgents: args.structuredAgents,
       hostAgentIdentity: args.hostAgentIdentity,
-      onToggle: args.onToggleChat,
+      onToggle: (tabId) => {
+        if (sessionTab) {
+          args.onActivateSessionTab?.(sessionTab)
+        }
+        args.onToggleChat(tabId)
+      },
       t
     }),
     ...args.chatContinuationActions,
@@ -51,6 +58,9 @@ export function getMobileTerminalActionSheetActions<
         : t('session.terminalActionSheetActions.switchToPhone', 'Switch to phone'),
       icon: phoneMode ? Monitor : Smartphone,
       onPress: () => {
+        if (sessionTab) {
+          args.onActivateSessionTab?.(sessionTab)
+        }
         args.onToggleDisplayMode(target.handle)
       }
     },

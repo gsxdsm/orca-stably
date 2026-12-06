@@ -1,6 +1,7 @@
 import { runPageMotion } from '../components/motion/page-motion.web'
 import { EASE_OUT_CSS, REDUCED_MOTION_FADE_MS } from '../components/motion/sheet-motion-values'
 import { PUSH_EASING_CSS, PUSH_SLIDE_MS, PUSH_UNDER_DIM, PUSH_UNDER_SHIFT } from './push-motion'
+import type { InteractiveBackSwipe } from './back-swipe'
 
 // Bound suspended-screen waits so a route with no content can still arrive.
 const CONTENT_WAIT_CAP_MS = 1000
@@ -19,6 +20,10 @@ export function runStackMotion(args: {
   under: HTMLElement | null
   reducedMotion: boolean
   onSettled: () => void
+  interactive?: {
+    ready: (swipe: InteractiveBackSwipe) => void
+    cancelled: () => void
+  }
 }): () => void {
   const { kind, moving, reducedMotion, onSettled } = args
   const under = reducedMotion ? null : args.under
@@ -26,17 +31,20 @@ export function runStackMotion(args: {
     return () => {}
   }
   const push = kind === 'push'
+  // A swipe drives progress by finger, so its motion runs linear.
+  const pushTiming = args.interactive ? { ...PUSH, easing: 'linear' } : PUSH
+  const fadeTiming = args.interactive ? { ...FADE, easing: 'linear' } : FADE
   const slide = reducedMotion
     ? runPageMotion(moving, {
         from: { opacity: push ? 0 : 1 },
         to: { opacity: push ? 1 : 0 },
-        timing: FADE,
+        timing: fadeTiming,
         onSettled
       })
     : runPageMotion(moving, {
         from: { transform: push ? 'translateX(100%)' : 'translateX(0)' },
         to: { transform: push ? 'translateX(0)' : 'translateX(100%)' },
-        timing: PUSH,
+        timing: pushTiming,
         onSettled
       })
   const dim = under === null ? null : appendDim(under)
@@ -46,7 +54,7 @@ export function runStackMotion(args: {
       : runPageMotion(under, {
           from: { transform: push ? 'translateX(0)' : UNDER_SHIFT },
           to: { transform: push ? UNDER_SHIFT : 'translateX(0)' },
-          timing: PUSH
+          timing: pushTiming
         })
   const underDim =
     dim === null
@@ -54,12 +62,53 @@ export function runStackMotion(args: {
       : runPageMotion(dim, {
           from: { opacity: push ? 0 : PUSH_UNDER_DIM },
           to: { opacity: push ? PUSH_UNDER_DIM : 0 },
-          timing: PUSH
+          timing: pushTiming
         })
   const motions = [slide, underSlide, underDim]
+  const animations = motions.map((motion) => motion?.animation)
 
   let observer: MutationObserver | null = null
   let cap: ReturnType<typeof setTimeout> | null = null
+  let alive = true
+  if (args.interactive) {
+    const duration = reducedMotion ? REDUCED_MOTION_FADE_MS : PUSH_SLIDE_MS
+    for (const animation of animations) {
+      animation?.pause()
+      if (animation) {
+        animation.currentTime = 0
+      }
+    }
+    let finishing = false
+    const finish = (commit: boolean) => {
+      if (finishing || !alive) {
+        return
+      }
+      finishing = true
+      slide.animation.onfinish = commit ? onSettled : args.interactive!.cancelled
+      for (const animation of animations) {
+        if (!animation) {
+          continue
+        }
+        animation.playbackRate = commit ? 1 : -1
+        animation.play()
+      }
+    }
+    args.interactive.ready({
+      width: moving.getBoundingClientRect().width,
+      update: (progress) => {
+        if (finishing || !alive) {
+          return
+        }
+        for (const animation of animations) {
+          if (animation) {
+            animation.currentTime = progress * duration
+          }
+        }
+      },
+      finish,
+      cancel: () => finish(false)
+    })
+  }
   // Keep a suspended chunk off-screen, with the screen under it still, until its content commits.
   if (push && moving.childElementCount === 0) {
     for (const motion of motions) {
@@ -80,6 +129,7 @@ export function runStackMotion(args: {
   }
 
   return () => {
+    alive = false
     observer?.disconnect()
     if (cap !== null) {
       clearTimeout(cap)

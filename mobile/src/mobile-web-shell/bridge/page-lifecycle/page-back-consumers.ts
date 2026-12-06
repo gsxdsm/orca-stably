@@ -1,4 +1,10 @@
-export type PageBackConsumer = () => boolean
+import type { InteractiveBackSwipe } from '../../../navigation/back-swipe'
+import { listenForPageBackSwipe } from '../../../navigation/page-back-swipe.web'
+import { hostOs } from '../../../platform/host-os.web'
+
+export type PageBackConsumer = (() => boolean) & {
+  beginBackSwipe?: (edge: boolean) => InteractiveBackSwipe | null
+}
 
 // One LIFO stack per page client matches native BackHandler false-fallthrough. Publish shell claim changes only on empty/nonempty edges so stacked sheets cannot flicker native key registration.
 // 'default-pop' goes under the claims its own screen already holds, so a late-mounted one cannot pop past a leave guard or an open sheet; it still sits above the screens beneath.
@@ -24,8 +30,18 @@ export function createPageBackConsumers(args: {
   onUnclaimed: () => void
 }): PageBackConsumers {
   const held: { consumer: PageBackConsumer; hold: PageBackHold | null }[] = []
+  let stopSwipe: (() => void) | null = null
 
   function publish(before: number): void {
+    if (held.length === 0) {
+      stopSwipe?.()
+      stopSwipe = null
+    } else if (stopSwipe === null && typeof document !== 'undefined' && hostOs() === 'ios') {
+      stopSwipe = listenForPageBackSwipe(
+        document,
+        (edge) => held.at(-1)?.consumer.beginBackSwipe?.(edge) ?? null
+      )
+    }
     if ((before === 0) !== (held.length === 0)) {
       args.publishClaim(held.length > 0)
     }
@@ -39,6 +55,8 @@ export function createPageBackConsumers(args: {
   return {
     claim: (consumer, hold) => {
       const entry = { consumer, hold: hold ?? null }
+      stopSwipe?.()
+      stopSwipe = null
       const before = held.length
       const guard =
         hold?.placement === 'default-pop'
@@ -55,6 +73,8 @@ export function createPageBackConsumers(args: {
         if (at === -1) {
           return
         }
+        stopSwipe?.()
+        stopSwipe = null
         const heldBefore = held.length
         held.splice(at, 1)
         publish(heldBefore)
