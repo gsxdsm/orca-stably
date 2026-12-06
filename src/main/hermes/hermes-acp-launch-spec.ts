@@ -35,9 +35,9 @@ function hermesAccountBinding(): AcpAccountBinding {
 export const HERMES_LAUNCH_SPEC: AcpLaunchSpec = {
   agent: 'hermes',
   command: 'hermes',
-  // `hermes acp --yolo` is rejected; the parent CLI consumes `--yolo` before `acp`.
-  args: ({ fullAccess }) => (fullAccess ? ['--yolo', 'acp'] : ['acp']),
-  env: { HERMES_YOLO_MODE: '0' },
+  // No bypass flag: Hermes freezes launch flags into the session, so full access answers requests.
+  args: () => ['acp'],
+  env: {},
   // Bare `--version` checks for updates over the network first.
   versionArgs: ['acp'],
   dialect: HERMES_ACP_DIALECT,
@@ -55,8 +55,9 @@ export const HERMES_LAUNCH_SPEC: AcpLaunchSpec = {
   // Its modes only gate edits; command approvals follow the profile, so Orca answers them in full access.
   permissionModeConfig: {
     values: { ask: 'ask', 'accept-edits': 'workspace_session', 'full-access': 'session' },
-    fullAccessAtLaunch: true,
-    fullAccessAnswersRequests: true
+    fullAccessAnswersRequests: true,
+    // Hermes refuses every mode write mid-turn, even one that changes nothing.
+    reopenReportsEnforcedMode: true
   },
   // Only a session lists models, and Hermes stores it at session/new without an ACP delete, so its
   // own CLI deletes the listing session once the process exits.

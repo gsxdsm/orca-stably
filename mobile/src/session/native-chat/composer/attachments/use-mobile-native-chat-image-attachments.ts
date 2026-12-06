@@ -26,7 +26,8 @@ import {
   clearMobileNativeChatInputStale,
   healMobileNativeChatStaleInput,
   isMobileNativeChatInputStale,
-  markMobileNativeChatInputStale
+  markMobileNativeChatInputStale,
+  markMobileNativeChatInputStaleIfStarted
 } from '../delivery/mobile-native-chat-stale-input'
 import {
   acquireMobileNativeChatTerminalWrite,
@@ -80,7 +81,7 @@ type Args = {
    *  paste's leading clear must cover every line of it, or the draft's earlier
    *  lines survive and ride along with the image. */
   readonly readSeededLaunchDraft: () => string | null
-  readonly onAttachSuccess?: () => void
+  readonly onUploadStart?: () => void
   readonly onError?: () => void
   // Injected so the settle between image paste and submit is instant in tests.
   readonly sleep?: (ms: number) => Promise<void>
@@ -118,7 +119,7 @@ export function useMobileNativeChatImageAttachments({
   files = NO_FILES,
   onFilesSent,
   readSeededLaunchDraft,
-  onAttachSuccess,
+  onUploadStart,
   onError,
   sleep = defaultSleep
 }: Args): MobileNativeChatImageAttachments {
@@ -135,7 +136,7 @@ export function useMobileNativeChatImageAttachments({
     structuredNativeChat,
     showToast,
     onImagesUploaded: addMobileNativeChatDraftImages,
-    onAttachSuccess,
+    onUploadStart,
     onError
   })
 
@@ -161,7 +162,7 @@ export function useMobileNativeChatImageAttachments({
         return false
       }
       // Use one action budget across paste, settle and text so per-leg clocks cannot double the composer lock.
-      const deadline = openMobileNativeChatSendBudget()
+      const deadline = openMobileNativeChatSendBudget(agent)
       const sentAt = Date.now()
       try {
         const scope = scopeKey
@@ -263,9 +264,7 @@ export function useMobileNativeChatImageAttachments({
             ...(seededLaunchDraft ? { seededText: seededLaunchDraft } : {})
           })
           if (!pasted) {
-            if (inputWriteStarted) {
-              markMobileNativeChatInputStale(handle)
-            }
+            markMobileNativeChatInputStaleIfStarted(inputWriteStarted, handle)
             onSendError('Message not sent')
             return false
           }
@@ -299,9 +298,7 @@ export function useMobileNativeChatImageAttachments({
           return outcome !== 'rejected'
         } catch {
           // Only attempted writes can leave partial input for the next action to heal.
-          if (inputWriteStarted) {
-            markMobileNativeChatInputStale(handle)
-          }
+          markMobileNativeChatInputStaleIfStarted(inputWriteStarted, handle)
           onSendError('Message not sent')
           return false
         }
