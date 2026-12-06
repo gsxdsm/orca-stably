@@ -6,11 +6,7 @@ import type {
   RateLimitRuntimeTarget,
   RateLimitState
 } from '../../../shared/agent-usage/rate-limits/rate-limit-types'
-import {
-  antigravityUsageReadsAcp,
-  antigravityUsageReadsStatusLine,
-  pickFresherAntigravityReading
-} from '../../../shared/agent-usage/rate-limits/antigravity-usage-source'
+import { antigravityUsageReadsAcp } from '../../../shared/agent-usage/rate-limits/antigravity-usage-source'
 import {
   antigravityTargetMatchesFetchTarget,
   type AntigravityUsageLoginToken
@@ -19,11 +15,7 @@ import type { AntigravityAccountUsageRecorder } from '../providers/antigravity/a
 import * as readingFetch from './antigravity-reading-fetch'
 import { providerDisabledUsageSnapshot } from './disabled-usage-snapshot'
 import { RateLimitServiceAntigravitySource } from './service-antigravity-source'
-import {
-  hasKnownProvenanceChange,
-  hasUsageWindows,
-  withoutResetWindows
-} from './service-result-policy'
+import { hasKnownProvenanceChange } from './service-result-policy'
 
 type AntigravityAccountRead = {
   target: RateLimitRuntimeTarget
@@ -239,6 +231,9 @@ export abstract class RateLimitServiceAntigravityAccounts extends RateLimitServi
       targetKey,
       previous: previousAntigravity,
       networkProxySettings: this.networkProxySettingsResolver?.(),
+      source,
+      liveUsage: this.liveAntigravityUsage,
+      force: options?.force === true,
       isStillValid
     })
     if (!rawAntigravity || !isStillValid()) {
@@ -255,15 +250,11 @@ export abstract class RateLimitServiceAntigravityAccounts extends RateLimitServi
     const applied = hasKnownProvenanceChange(previousAntigravity, antigravity)
       ? antigravity
       : this.applyStalePolicy(antigravity, previousAntigravity)
-    const now = Date.now()
-    const live =
-      antigravityUsageReadsStatusLine(source) && this.liveAntigravityUsage
-        ? withoutResetWindows(this.liveAntigravityUsage, now)
-        : null
-    const next =
-      live && hasUsageWindows(live)
-        ? (pickFresherAntigravityReading(live, applied, now) ?? applied)
-        : applied
+    const next = readingFetch.mergeAntigravityWithLiveReading(
+      source,
+      this.liveAntigravityUsage,
+      applied
+    )
     this.updateState({ ...this.state, antigravity: next })
   }
 

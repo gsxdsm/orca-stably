@@ -8,7 +8,15 @@ import type {
   ProviderRateLimits,
   RateLimitRuntimeTarget
 } from '../../../shared/agent-usage/rate-limits/rate-limit-types'
+import {
+  antigravityUsageAllowsCliFallback,
+  antigravityUsageReadsStatusLine,
+  pickFresherAntigravityReading,
+  type AntigravityUsageSource
+} from '../../../shared/agent-usage/rate-limits/antigravity-usage-source'
 import type { AntigravityAccountUsageRecorder } from '../providers/antigravity/antigravity-account-usage'
+import { ANTIGRAVITY_CLI_FALLBACK_INTERVAL_MS } from '../providers/antigravity/antigravity-cli-usage-fallback'
+import { hasUsageWindows, withoutResetWindows } from './service-result-policy'
 
 /** Best-effort outgoing cache seed followed by a quiet snapshot read during an account switch. */
 export async function seedAndReadAntigravitySwitchSnapshot(options: {
@@ -39,6 +47,45 @@ export async function seedAndReadAntigravitySwitchSnapshot(options: {
   } catch {
     return null
   }
+}
+
+export function mergeAntigravityWithLiveReading(
+  source: AntigravityUsageSource,
+  liveUsage: ProviderRateLimits | null,
+  applied: ProviderRateLimits,
+  now: number = Date.now()
+): ProviderRateLimits {
+  const live =
+    antigravityUsageReadsStatusLine(source) && liveUsage
+      ? withoutResetWindows(liveUsage, now)
+      : null
+  return live && hasUsageWindows(live)
+    ? (pickFresherAntigravityReading(live, applied, now) ?? applied)
+    : applied
+}
+
+export function shouldAllowAntigravityCliFallback(options: {
+  source: AntigravityUsageSource
+  liveUsage: ProviderRateLimits | null
+  force: boolean
+  now?: number
+}): boolean {
+  if (!antigravityUsageAllowsCliFallback(options.source)) {
+    return false
+  }
+  if (options.force) {
+    return true
+  }
+  const now = options.now ?? Date.now()
+  const live =
+    antigravityUsageReadsStatusLine(options.source) && options.liveUsage
+      ? withoutResetWindows(options.liveUsage, now)
+      : null
+  const hasFreshStatusLine =
+    live !== null &&
+    hasUsageWindows(live) &&
+    now - live.updatedAt < ANTIGRAVITY_CLI_FALLBACK_INTERVAL_MS
+  return !hasFreshStatusLine
 }
 
 export function sameAntigravityAccountList(
@@ -99,8 +146,18 @@ export function fetchAntigravityReadingForTarget(options: {
   targetKey: string
   previous?: ProviderRateLimits | null
   networkProxySettings?: NetworkProxySettings
+  source?: AntigravityUsageSource
+  liveUsage?: ProviderRateLimits | null
+  force?: boolean
   isStillValid: () => boolean
 }): Promise<ProviderRateLimits | null> {
+  const allowCliFallback = options.source
+    ? shouldAllowAntigravityCliFallback({
+        source: options.source,
+        liveUsage: options.liveUsage ?? null,
+        force: options.force === true
+      })
+    : false
   return import('../providers/antigravity/antigravity-usage-fetcher')
     .then(({ fetchAntigravityRateLimits }) =>
       options.isStillValid()
@@ -108,7 +165,9 @@ export function fetchAntigravityReadingForTarget(options: {
             signal: options.signal,
             target: options.target,
             previous: options.previous,
-            networkProxySettings: options.networkProxySettings
+            networkProxySettings: options.networkProxySettings,
+            allowCliFallback,
+            force: options.force
           })
         : null
     )

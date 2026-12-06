@@ -25,12 +25,15 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null
 }
 
+// Ignore Unix-epoch sentinel reset timestamps like 1970-01-01T00:00:00Z (antigravity-cli#2140).
+const MIN_VALID_RESET_MS = Date.UTC(1970, 0, 2)
+
 function parseResetsAt(value: unknown): number | null {
   if (typeof value !== 'string' || !value) {
     return null
   }
   const parsed = new Date(value).getTime()
-  return Number.isFinite(parsed) ? parsed : null
+  return Number.isFinite(parsed) && parsed >= MIN_VALID_RESET_MS ? parsed : null
 }
 
 // "Gemini 4 Neon (High)" and "(Low)" spend one model's quota; "Orchestrator (Neon)" is its own model.
@@ -78,7 +81,9 @@ export function parseAntigravityQuotaSummary(payload: unknown): AntigravityQuota
     const groupDisplayName =
       typeof group.displayName === 'string' && group.displayName.trim()
         ? group.displayName.trim()
-        : null
+        : typeof group.name === 'string' && group.name.trim()
+          ? group.name.trim()
+          : null
     for (const raw of group.buckets) {
       if (!isRecord(raw) || raw.disabled === true) {
         continue
@@ -92,14 +97,15 @@ export function parseAntigravityQuotaSummary(payload: unknown): AntigravityQuota
       if (!id) {
         continue
       }
-      const { remainingFraction, resetTime } = raw
+      const rawFraction =
+        raw.remainingFraction !== undefined ? raw.remainingFraction : raw.remaining_fraction
+      const rawResetTime = raw.resetTime !== undefined ? raw.resetTime : raw.reset_time
+      const resetsAt = parseResetsAt(rawResetTime)
       // proto3 JSON omits zero, so an exhausted bucket arrives with only its resetTime.
-      const fraction =
-        remainingFraction === undefined && typeof resetTime === 'string' ? 0 : remainingFraction
+      const fraction = rawFraction === undefined && resetsAt !== null ? 0 : rawFraction
       if (typeof fraction !== 'number' || !Number.isFinite(fraction)) {
         continue
       }
-      const resetsAt = parseResetsAt(resetTime)
       if (
         !includedQuota &&
         id === 'gemini-weekly' &&
