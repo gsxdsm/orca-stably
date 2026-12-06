@@ -180,7 +180,7 @@ export function useMobileTerminalChatQueue(args: {
       },
       resume: async () => false
     }
-  }, [scope, snapshot, request, appendText])
+  }, [scope, snapshot, request, appendText, t])
   const bindSend = (
     ...args: [
       Parameters<typeof mobileTerminalChatQueueSend>[1],
