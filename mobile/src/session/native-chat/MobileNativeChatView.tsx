@@ -164,6 +164,7 @@ export function MobileNativeChatView({
   const colors = useMobileColors()
   const t = useMobileTranslation()
   const { bottomPad, composerFit, transcriptInset } = useChatBottomFit(keyboardInset)
+  const loadingTitle = t('session.nativeChatView.loading', 'Loading conversation…')
   const rootStyle = [styles.root, { paddingBottom: bottomPad }]
   const { fontScale, pinchGesture } = useMobileNativeChatPinchGesture()
   const subagent = useMobileNativeChatSubagentTranscript({
@@ -328,6 +329,7 @@ export function MobileNativeChatView({
     actionablePromptIds
   })
 
+  const composerHidden = promptOwnsInput || offlineQueue.composerHidden
   const liveStatus = subagent.focusedId ? null : awaitingInput === 'unshown' ? (
     <MobileNativeChatAwaitingInputRow subject={null} pending fontScale={fontScale} />
   ) : turns.liveLine ? (
@@ -383,10 +385,7 @@ export function MobileNativeChatView({
         {...{ onAnswerInTerminal, notice }}
         collapsedPrompt={collapsed}
       />
-      <DuoRailComposerTop
-        keyboardInset={keyboardInset}
-        hidden={promptOwnsInput || offlineQueue.composerHidden}
-      >
+      <DuoRailComposerTop keyboardInset={keyboardInset} hidden={composerHidden}>
         <MobileNativeChatActivityBar
           list={subagent.taskList}
           subagents={subagent.subagents}
@@ -427,10 +426,7 @@ export function MobileNativeChatView({
     <MobileNativeChatOpenFileContext value={onOpenFile}>
       <MobileNativeChatComposerMenuHost testID="native-chat-view" style={rootStyle}>
         {status === 'loading' && messages.length === 0 ? (
-          <MobileStateView
-            loading
-            title={t('session.nativeChatView.loading', 'Loading conversation…')}
-          />
+          <MobileStateView loading title={loadingTitle} />
         ) : firstScreen ? (
           <MobileBotFirstScreen firstScreen={firstScreen} />
         ) : (
@@ -478,9 +474,8 @@ export function MobileNativeChatView({
             <MobileEdgeFade edge="bottom" color={colors.chatCanvas} />
             <MobileNativeChatJumpControls
               showJumpToTail={tail.showJumpToTail}
-              onJumpToTail={jumpToTail}
               showPreviousMessage={tail.showPreviousMessage}
-              onJumpToPrevious={jumpToPreviousMessage}
+              {...{ onJumpToTail: jumpToTail, onJumpToPrevious: jumpToPreviousMessage }}
             />
           </GestureHandlerRootView>
         )}
