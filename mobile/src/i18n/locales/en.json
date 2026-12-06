@@ -1296,11 +1296,8 @@
       "name": "Desktop Notifications"
     },
     "watchPrompt": {
-      "approve": "Approve",
-      "deny": "Deny",
-      "reply": "Reply",
-      "send": "Send",
-      "placeholder": "Message"
+      "approve": "Allow once",
+      "deny": "Deny"
     }
   },
   "onboarding": {
