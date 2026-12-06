@@ -3,8 +3,9 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 
 // Fork-only headroom over upstream's verify-mobile-web-app-bundle.mjs fence.
 // Keeping upstream's file untouched lets upstream budget bumps merge without conflict.
+// Script margin stays 0 above upstream: upstream's 23-route derived ceiling is already 256 (shell limit).
 const FORK_EAGER_ALLOWANCE_BYTES = 512 * 1024
-const FORK_SCRIPT_MARGIN_ALLOWANCE = 4
+const FORK_SCRIPT_MARGIN_ALLOWANCE = 0
 
 const verifierUrl = pathToFileURL(
   fileURLToPath(new URL('./verify-mobile-web-app-bundle.mjs', import.meta.url))
