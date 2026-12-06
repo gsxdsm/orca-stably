@@ -10,16 +10,16 @@ import type { AgentSessionProcessIdentity } from '../../shared/agent-session/lif
 import { providerRelayChannel } from './provider-relay-channel'
 import { retainProviderRelay, settleProviderRelay } from './provider-relay-ownership'
 import {
+  fenceOlderProviderRelayRunPlacements,
   forgetListedProviderRelayChat,
   keptProviderRelayAttachable,
   keptProviderRelayOutstanding,
-  listProviderRelayInstance,
+  lookupProviderRelayInstance,
   beginProviderRelayRunAsk,
   noteProviderRelayRunVerdict,
   providerRelayRunAskAwaitsProof,
   providerRelayRunAskCurrent,
   placeKeptProviderRelay,
-  providerRelayInstanceReportsOutputEnded,
   providerRelayMayKeep,
   providerRelayAgentReattachable
 } from './provider-relay-launch-inventory'
@@ -101,15 +101,21 @@ async function decide(
   }
   retainProviderRelay(placement.daemon.instance, placement.relayId)
   const client = await instanceClient(route.all, placement.daemon.instance, waitMs)
-  const listing = client
+  const listed = client
     ? await withTimeout(
-        listProviderRelayInstance(client, placement.daemon.instance, fresh, ask === null),
+        lookupProviderRelayInstance(
+          client,
+          placement.daemon.instance,
+          placement.relayId,
+          fresh,
+          ask === null
+        ),
         waitMs,
         null
       )
     : null
-  if (client && listing) {
-    const info = listing.get(placement.relayId)
+  if (client && listed) {
+    const { info, reportsOutputEnded } = listed
     if (
       info &&
       keptProviderRelayOutstanding(info) &&
@@ -123,20 +129,24 @@ async function decide(
       if (ask !== null && providerRelayRunAskCurrent(record.sessionId, ask)) {
         noteKeptProviderRelayUnderNewerOrca(record.sessionId, !usable)
       }
-      const reportsOutputEnded = providerRelayInstanceReportsOutputEnded(placement.daemon.instance)
       const heldByOther =
         providerRelayAttachedByOther(info) && keptProviderRelayAttachable(info, reportsOutputEnded)
-      if (usable && !heldByOther && ask !== null) {
-        await placeKeptProviderRelay(
-          record.sessionId,
-          {
-            channel: providerRelayChannel(client),
-            info,
-            daemonInstance: placement.daemon.instance,
-            reportsOutputEnded
-          },
-          ask
-        )
+      if (ask !== null) {
+        if (usable && !heldByOther) {
+          await placeKeptProviderRelay(
+            record.sessionId,
+            {
+              channel: providerRelayChannel(client),
+              info,
+              daemonInstance: placement.daemon.instance,
+              reportsOutputEnded
+            },
+            ask
+          )
+        } else if (providerRelayRunAskCurrent(record.sessionId, ask)) {
+          fenceOlderProviderRelayRunPlacements(record.sessionId, ask)
+          forgetListedProviderRelayChat(record.sessionId)
+        }
       }
       return 'kept'
     }

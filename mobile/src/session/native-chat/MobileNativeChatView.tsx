@@ -148,6 +148,7 @@ export function MobileNativeChatView({
   collapsedPrompt,
   question,
   onAnswerQuestion,
+  questionAttachTo,
   permission,
   workerApprovals,
   promptKey,
@@ -283,6 +284,7 @@ export function MobileNativeChatView({
     turnJournal,
     thinking: subagent.focusedId ? false : turnIndicator?.thinking === true,
     activityText: subagent.focusedId ? null : (turnIndicator?.activityText ?? null),
+    retry: subagent.focusedId ? null : (turnIndicator?.retry ?? null),
     stopping: subagent.focusedId ? false : turnIndicator?.stopping === true,
     lineYields: subagent.focusedId ? false : ask != null || permission != null || question != null,
     receipts,
@@ -371,6 +373,7 @@ export function MobileNativeChatView({
         {...{ onCancelAsk, onCancelPrompt, onCollapseAsk }}
         requiresTerminal={askRequiresTerminal}
         {...{ permission, onRespondPermission, question, onAnswerQuestion, onCollapsePrompt }}
+        questionAttachTo={questionAttachTo}
         {...{ onAnswerInTerminal, notice }}
         collapsedPrompt={collapsed}
       />
