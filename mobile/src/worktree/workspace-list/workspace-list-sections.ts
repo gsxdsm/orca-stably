@@ -170,7 +170,13 @@ export function buildMobileWorkspacePlan(
       if (groupMode === 'none') {
         if (canonicalGroupWorktrees.length > 0) {
           sections.push(
-            makeSection('all', groupLabels.all, withFolderWorkspacesLast(canonicalGroupWorktrees))
+            makeSection(
+              'all',
+              groupLabels.all,
+              sortMode === 'recent'
+                ? canonicalGroupWorktrees
+                : withFolderWorkspacesLast(canonicalGroupWorktrees)
+            )
           )
         }
       } else if (groupMode === 'repo') {
@@ -246,7 +252,7 @@ export function buildMobileWorkspacePlan(
               makeSection(
                 getWorkspaceStatusGroupKey(status.id),
                 translateWorkspaceStatusLabel(status, t),
-                withFolderWorkspacesLast(items)
+                sortMode === 'recent' ? items : withFolderWorkspacesLast(items)
               )
             )
           }
@@ -269,7 +275,7 @@ export function buildMobileWorkspacePlan(
               makeSection(
                 getPRLaneKey(groupKey),
                 groupLabels[groupKey],
-                withFolderWorkspacesLast(items)
+                sortMode === 'recent' ? items : withFolderWorkspacesLast(items)
               )
             )
           }
