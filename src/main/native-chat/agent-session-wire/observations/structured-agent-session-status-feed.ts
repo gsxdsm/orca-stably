@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- Why: the fork's publishedActionablePrompts accessor sits beside upstream's in this owner after the upstream merge. */
 import type { AgentSessionStatusSummary } from '../../../../shared/agent-session/agent-session-wire'
 import { createSavedStructuredStatusGroup } from './structured-agent-session-saved-status'
 import type { AgentChildWorkEvidence } from '../../../../shared/agent-status/child-work/agent-status-child-work-evidence'
@@ -48,6 +49,11 @@ export class StructuredAgentSessionStatusFeed {
 
   private logFailure = (scope: string, message: string, sessionId: string, error: unknown): void =>
     this.deps.logger.warn(message, { scope, sessionId, error })
+
+  /** The prompts the last published status read found waiting; empty before a live read. */
+  publishedActionablePrompts(sessionId: string) {
+    return this.published.get(sessionId)?.work?.actionablePrompts ?? []
+  }
 
   subscribe(subscriber: StructuredAgentSessionStatusSubscriber): () => void {
     // Naming completion must be observable even if a held journal cannot be read.

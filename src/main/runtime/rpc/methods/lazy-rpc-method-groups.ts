@@ -230,6 +230,10 @@ export const DEFAULT_LAZY_RPC_METHOD_GROUPS: readonly LazyRpcMethodGroup[] = [
     { exactNames: ['agentSession.readVisual', 'agentSession.readVisualImage'] }
   ),
   group(
+    ['agentPrompt.'],
+    async () => (await import('./structured-sessions/agent-prompt-methods')).AGENT_PROMPT_METHODS
+  ),
+  group(
     ['agentSession.'],
     async () =>
       (await import('./structured-sessions/structured-agent-session'))
