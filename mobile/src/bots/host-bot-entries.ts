@@ -7,6 +7,7 @@ import type { Translate } from '../i18n/mobile-i18n'
 import { accessRequestPerson } from '../../../src/shared/bots/bot-access-request'
 import { getBotSidebarEntries } from '../../../src/shared/bots/bot-sidebar-entries'
 import type { BotSidebarEntryActivity } from '../../../src/shared/bots/bot-sidebar-view'
+import type { WorkspaceSortBy } from '../../../src/shared/workspace-view/workspace-view-options'
 import { foldBotStatus, type BotRowStatus } from '../../../src/shared/bots/bot-row-status'
 import {
   botFoldLiveStatus,
@@ -26,13 +27,9 @@ import type {
 } from '../worktree/workspace-list/workspace-list-types'
 import { resolveWorktreeHostId } from '../worktree/row-presentation/worktree-host-context-labels'
 import type { MobileLineageStores } from '../worktree/agent-lineage/mobile-workspace-lineage'
-import { botStatusLine, mobileBotAvatarSource } from './host-bot-row-facts'
+import { botStatusLine, mobileBotAvatarSource, phonePurposeSnippet } from './host-bot-row-facts'
 import type { WorktreeStatus } from '../../../src/shared/worktree/row-display/worktree-status-rollup'
-import {
-  botPurposeSnippet,
-  matchBotSearchText,
-  type BotSearchRange
-} from '../../../src/shared/bots/bot-sidebar-search'
+import { matchBotSearchText } from '../../../src/shared/bots/bot-sidebar-search'
 import { botTemplateText } from '../../../src/shared/bots/bot-template-text'
 import type { ListedHostBots, HostBotListing } from './host-bot-listing'
 import {
@@ -42,7 +39,7 @@ import {
   listedHostBotGroups
 } from './host-bot-group-row'
 import { hostBotWorkerLines, type lazyHostBotLineage } from './host-bot-worker-lines'
-import { readersRows } from './mobile-bot-row-line'
+import { mobileBotRowNeedsYou, readersRows } from './mobile-bot-row-line'
 import type { BotChatFold } from '../../../src/shared/bots/bot-chat-tree'
 import { hostBotChatItems } from './host-bot-chat-items'
 import { hostBotFoldKey } from './host-bot-fold-key'
@@ -51,6 +48,7 @@ import { hostBotsKey } from './host-bots-read'
 import { hostBotTreeKey, type HostBotChatTrees } from './bot-chat-tree-reads'
 
 export type HostBotSectionInputs = {
+  sortBy?: WorkspaceSortBy
   /** Every live row on the host page, unfiltered, so a bot's lines show whatever the filters hide. */
   rows: readonly Worktree[]
   listings: readonly HostBotListing[]
@@ -94,29 +92,6 @@ function isLiveStatus(status: WorktreeStatus): boolean {
   return status === 'working' || status === 'monitoring' || botStatusNeedsAttention(status)
 }
 
-/** About what a row's line shows of a purpose before it cuts. */
-const PURPOSE_SHOWN = 32
-
-function phonePurposeSnippet(
-  purpose: string,
-  ranges: BotSearchRange[]
-): { text: string; ranges: BotSearchRange[] } {
-  if ((ranges[0]?.start ?? 0) <= PURPOSE_SHOWN) {
-    return { text: purpose, ranges }
-  }
-  const cut = botPurposeSnippet(purpose, ranges)
-  // The snippet leads with a one-unit "…" when it cuts.
-  return cut.text.startsWith('…')
-    ? {
-        text: cut.text.slice(1),
-        ranges: cut.ranges.map(({ start, end }) => ({ start: start - 1, end: end - 1 }))
-      }
-    : cut
-}
-
-const matches = (row: Worktree, query: string): boolean =>
-  row.displayName.toLowerCase().includes(query)
-
 /** A worker line on a server other than its bot's names it; one on a down server dims. */
 function placeWorkerLine(
   line: WorkspaceListItem,
@@ -141,10 +116,11 @@ export function drawHostBotEntries(
   hostRows: readonly Worktree[],
   inputs: HostBotSectionInputs,
   lineageOf: ReturnType<typeof lazyHostBotLineage>,
-  hosts: BotHostNames
+  hosts: BotHostNames,
+  now: number
 ): { drawn: DrawnBotEntry[]; listed: Set<string>; total: number } {
   const shown = inputs.drawRow
-  const { hostId } = listing
+  const { hostId, offline } = listing
   const hostOf = (row: Worktree) => resolveWorktreeHostId(row, inputs.repoHostIdByRepoId)
   const identity = (row: Worktree) => composeWorktreeHostIdentity(hostOf(row), row.worktreeId)
   const folderHomes = hostRows.flatMap((row) => {
@@ -164,7 +140,7 @@ export function drawHostBotEntries(
   const purposes = query && hostId === LOCAL_EXECUTION_HOST_ID ? inputs.purposes : undefined
   const listed = new Set<string>()
   const drawn: DrawnBotEntry[] = []
-  const offline = listing.offline
+  // A server bot says where it runs; a down one says the host's word in place of its own.
   const host =
     hostId === LOCAL_EXECUTION_HOST_ID
       ? undefined
@@ -309,7 +285,9 @@ export function drawHostBotEntries(
       }
     }
     const placed = chatItems ?? lines.map(place)
-    const shownLines = query ? placed.filter((line) => matches(line.row, query)) : placed
+    const shownLines = query
+      ? placed.filter((line) => line.row.displayName.toLowerCase().includes(query))
+      : placed
     if (!nameMatches && !purposeMatch && shownLines.length === 0) {
       continue
     }
@@ -334,9 +312,20 @@ export function drawHostBotEntries(
       },
       activity: {
         asleep: hostBotAsleep(preview, botFacts.line, offline, [drawnHome, ...lines]),
-        needsYou: preview.attention === true,
+        needsYou:
+          !offline &&
+          (preview.attention ||
+            mobileBotRowNeedsYou(
+              botFacts.line,
+              readersRows(home.row.agents ?? [], othersWork),
+              now
+            ) > 0),
+        working: !offline && status === 'working',
         // Other people's work never moves it up the list.
-        activityAt: activityAt([home.row, ...statusWorkers])
+        activityAt: Math.max(
+          listing.lastChatActivityAt?.[bot.id] ?? 0,
+          activityAt([home.row, ...statusWorkers])
+        )
       }
     })
   }
