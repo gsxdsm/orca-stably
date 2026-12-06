@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- Why: the fork's additions sit beside upstream's in this owner after the upstream merge. */
 import type { LiveTextReaders } from '../../journal-ingress/structured-agent-session-event-sink'
 import type { HostUsageLimitCut } from '../../recovery/structured-agent-session-usage-limit-chain'
 import { readForkMarker } from '../history/agent-session-fork-marker'

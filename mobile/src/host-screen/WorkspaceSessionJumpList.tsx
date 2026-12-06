@@ -28,7 +28,7 @@ export function WorkspaceSessionJumpList(props: Props) {
 function WorkspaceSessionJumpListContent({ agents, now, onJump }: Props) {
   const t = useMobileTranslation()
   const styles = useThemedStyles(stylesSheet)
-  const jumps = useMemo(() => sidebarSessionJumps(agents, now), [agents, now])
+  const jumps = useMemo(() => sidebarSessionJumps(agents, now, t), [agents, now, t])
   if (jumps.length === 0) {
     return null
   }
