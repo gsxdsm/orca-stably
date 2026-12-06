@@ -24,14 +24,14 @@ import { RailItemsButton } from './RailItemsButton'
 import type { RailBotsSource } from './rail-bot-targets'
 import { listRailUsage, railRingCenter } from './rail-usage-model'
 import { RailUsageRing } from './RailUsageRing'
-import { RailBandAtStripTopContext } from './RailUsageSpan'
+import { RailBandAtStripTopContext, RailUsageFadeColorContext } from './RailUsageSpan'
 import { railRingStackFit } from './rail-ring-stack-fit'
 
 /** The percent label below a ring hangs this far past its bottom edge (4.25pt, rounded up). */
 const RING_LABEL_OVERHANG = 5
 /** Extra gap below the solid circular Items button to match the blank descender under ring percent digits. */
 const LEADING_VISUAL_SLACK = 3
-const MIN_RING_GAP = spacing.sm
+const MIN_RING_GAP = 6
 const CUT_FADE = spacing.md
 /**
  * How far the reported status column runs below the Wi-Fi ring's page dots (iOS 27.1 simulator).
@@ -104,6 +104,7 @@ export function RailUsageStack({
   standalone?: boolean
 }): React.JSX.Element | null {
   const colors = useMobileColors()
+  const fadeColor = useContext(RailUsageFadeColorContext) ?? colors.bgBase
   const styles = useThemedStyles(stylesSheet)
   const usages = listRailUsage(snapshot)
   // Ticks at each ring's next label change, like the composer bar, so the two flip together.
@@ -119,7 +120,8 @@ export function RailUsageStack({
   // The band the rail gives the stack; a chat's composer can leave less than the whole column.
   const [room, setRoom] = useState<number | null>(null)
   // A tablet's own rail has no status column to rise into.
-  const lift = useStatusColumnLift(useContext(RailBandAtStripTopContext) && !standalone)
+  const atStripTop = useContext(RailBandAtStripTopContext) && !standalone
+  const lift = useStatusColumnLift(atStripTop)
   const hasItems = bots !== null
   const fit = railRingStackFit({
     count: standalone ? 0 : usages.length,
@@ -131,8 +133,10 @@ export function RailUsageStack({
     paddingTop: COLUMN_PADDING_TOP,
     paddingBottom: COLUMN_PADDING_BOTTOM,
     peek: CUT_FADE,
-    leadingHeight: !standalone && hasItems ? DUO_STATUS_RING_DIAMETER + LEADING_VISUAL_SLACK : 0
+    leadingHeight: !standalone && hasItems ? DUO_STATUS_RING_DIAMETER + LEADING_VISUAL_SLACK : 0,
+    tightenTop: !standalone && !atStripTop
   })
+  const diameter = fit.diameter ?? DUO_STATUS_RING_DIAMETER
   if (usages.length === 0 || (strip === null && !standalone)) {
     return null
   }
@@ -155,7 +159,7 @@ export function RailUsageStack({
                 ? styles.leadingStandalone
                 : {
                     paddingLeft: center - DUO_STATUS_RING_DIAMETER / 2,
-                    paddingTop: COLUMN_PADDING_TOP,
+                    paddingTop: fit.paddingTop,
                     paddingBottom: fit.clearGap + LEADING_VISUAL_SLACK
                   }
             ]}
@@ -177,7 +181,8 @@ export function RailUsageStack({
               standalone
                 ? styles.centered
                 : {
-                    paddingLeft: center - DUO_STATUS_RING_DIAMETER / 2,
+                    paddingLeft: center - diameter / 2,
+                    paddingTop: hasItems ? 0 : fit.paddingTop,
                     gap: fit.gap,
                     paddingBottom: fit.paddingBottom
                   }
@@ -193,14 +198,14 @@ export function RailUsageStack({
                 key={usage.provider}
                 usage={usage}
                 now={now}
-                diameter={standalone ? STANDALONE_RING_DIAMETER : undefined}
+                diameter={standalone ? STANDALONE_RING_DIAMETER : diameter}
                 onPress={() => open(usage.provider)}
               />
             ))}
           </ScrollView>
           {fit.height === null ? null : (
             <View style={[styles.cut, { top: fit.height - CUT_FADE }]} pointerEvents="none">
-              <MobileEdgeFade edge="bottom" size={CUT_FADE} color={colors.bgBase} />
+              <MobileEdgeFade edge="bottom" size={CUT_FADE} color={fadeColor} />
             </View>
           )}
         </View>
