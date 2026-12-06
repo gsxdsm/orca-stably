@@ -24,7 +24,6 @@ inline mobile/src/session/native-chat/use-mobile-native-chat-controller.ts
 inline mobile/src/session/use-mobile-screen-dictation.ts
 inline mobile/src/terminal/session/streaming/use-mobile-session-terminal-subscription.ts
 inline mobile/src/worktree/row-presentation/WorktreeListRow.tsx
-inline src/main/acp/session/start/acp-structured-handshake.ts
 inline src/main/acp/timeline/acp-tool-timeline.ts
 inline src/main/native-chat/agent-session-attachments/agent-session-attachment-store.ts
 inline src/main/native-chat/agent-session-wire/host/structured-agent-session-host.ts
