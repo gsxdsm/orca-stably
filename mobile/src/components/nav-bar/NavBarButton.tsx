@@ -56,7 +56,7 @@ export function NavBarButton({
   const onSheet = useContext(NavBarButtonOnSheetContext)
   return (
     <Pressable
-      style={styles.target}
+      style={size < NAV_BAR_BUTTON_SIZE + 2 * TARGET_PAD ? styles.target : undefined}
       onPress={onPress}
       disabled={disabled}
       accessibilityRole="button"
@@ -76,7 +76,7 @@ export function NavBarButton({
           ]}
         >
           <Icon
-            size={18}
+            size={size / 2}
             color={active ? colors.bgBase : (iconColor ?? colors.textPrimary)}
             strokeWidth={2.1}
           />

@@ -327,6 +327,7 @@ export function createBridgeRpcClient(options: BridgeRpcClientOptions): BridgeRp
     },
     claimBack: back.claim,
     claimConnectorReturns: connectorReturnClaims.set,
+    pressBack: () => back.dispatch() || notifications.notifyNavigateBack(),
     close,
     ...shellSessionListeners(shellSession),
     claimTerminalKeyRail: terminalKeys.claim,
