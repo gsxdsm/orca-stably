@@ -1,6 +1,7 @@
 import { STATUS_METHODS } from './host-management/status'
 import { SIDEBAR_INPUT_METHODS } from './sidebar-inputs/sidebar-inputs'
 import { CLIENT_EVENT_METHODS } from './client-events/client-events'
+import { HOST_RESOURCES_METHODS } from './host-management/host-resources'
 import {
   LAYOUT_APPLY_METHODS,
   LAYOUT_VIEW_REPORT_METHODS,
@@ -18,6 +19,7 @@ export const EAGER_SERVICE_RPC_METHODS = [
   ...WORKSPACE_LAYOUT_METHODS,
   // Switch point: a window-owned build registers no layout command.
   ...(ORCA_LAYOUT_OWNER_IS_MAIN ? [...LAYOUT_APPLY_METHODS, ...LAYOUT_VIEW_REPORT_METHODS] : []),
+  ...HOST_RESOURCES_METHODS,
   ...CLIENT_EVENT_METHODS,
   // Switch point: a window-fed build publishes no sidebar input.
   ...(ORCA_SIDEBAR_INPUTS_IS_MAIN ? SIDEBAR_INPUT_METHODS : [])
