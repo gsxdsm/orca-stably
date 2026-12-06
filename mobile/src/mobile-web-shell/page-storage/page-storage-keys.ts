@@ -33,7 +33,11 @@ export const TERMINAL_SETTINGS_STORAGE_KEYS = [
   /** Used or remaining on usage bars, so an open Accounts page follows Settings. */
   'orca:usagePercentageDisplay',
   /** Dictation and chat sends from other pages, so an open terminal's History shows them. */
-  'orca:terminal-input-history'
+  'orca:terminal-input-history',
+  /** Composer & rail usage meter window, display and position, so open chats follow Settings and the rail sheet. */
+  'orca:composerUsageWindow',
+  'orca:composerUsageDisplay',
+  'orca:composerUsagePosition'
 ] as const
 
 // Native Settings writes Chat UI after the page primes; a later refresh must copy it.
