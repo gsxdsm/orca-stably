@@ -13,7 +13,7 @@ import { asRecord } from '../../ai-vault/parsing/session-record-fields'
 import { extractString } from '../../../shared/text/trimmed-string'
 import { parseJsonObject } from '../../ai-vault/parsing/session-json-object'
 import { timestampMs } from '../../ai-vault/parsing/session-record-time'
-import { toolResultOutput } from './transcript-record-blocks'
+import { toolResultBlocks } from './transcript-record-blocks'
 import { agentSessionCompactionRow } from '../../../shared/agent-session/conversation-context/agent-session-compaction'
 import { structuredAgentSessionStatusBlock } from '../../../shared/agent-session/view/structured-agent-session-status-block'
 
@@ -57,16 +57,14 @@ export function decodeOmpTranscriptLine(
   const role = extractString(message.role)
 
   if (role === 'toolResult') {
+    const callId = extractString(message.toolCallId) ?? undefined
     return {
       id,
       role: 'tool',
-      blocks: [
-        {
-          type: 'tool-result',
-          output: toolResultOutput(message.content),
-          ...(message.isError === true ? { isError: true } : {})
-        }
-      ],
+      blocks: toolResultBlocks(message.content, {
+        ...(callId ? { callId } : {}),
+        ...(message.isError === true ? { isError: true } : {})
+      }),
       timestamp,
       source: 'transcript'
     }
