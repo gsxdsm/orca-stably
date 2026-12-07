@@ -34,6 +34,7 @@ export function subagentEntryOf(
     ...(block.startedAt !== undefined ? { startedAt: block.startedAt } : {}),
     ...(block.settledAt !== undefined ? { settledAt: block.settledAt } : {}),
     ...(block.activity !== undefined ? { activity: block.activity } : {}),
+    ...(block.earlierRunsMs !== undefined ? { earlierRunsMs: block.earlierRunsMs } : {}),
     ...(block.agentType !== undefined ? { agentType: block.agentType } : {}),
     ...(block.model !== undefined ? { model: block.model } : {}),
     ...(block.effort !== undefined ? { effort: block.effort } : {}),

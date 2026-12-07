@@ -1,6 +1,6 @@
 import { MessageSquare, SquareTerminal } from 'lucide-react-native'
 import type { ActionSheetAction } from '../../../components/sheets/ActionSheetModal'
-import { translate } from '../../../i18n/mobile-i18n'
+import { translate, type Translate } from '../../../i18n/mobile-i18n'
 import { formatAgentTypeLabel } from '../../../../../src/shared/agent-status/presentation/agent-type-label'
 import { isNativeChatSupportedAgent } from '../../../../../src/shared/native-chat/native-chat-agent-support'
 import { resolveMobileNativeChat, type MobileNativeChatTab } from './mobile-native-chat-eligibility'
@@ -19,10 +19,10 @@ export function getMobileNativeChatToggleActions(args: {
   structuredAgents?: readonly string[]
   /** terminal.list identity. Used only when the tab itself does not name an agent, and only for Hermes. */
   hostAgentIdentity?: string | null
-  onClose: () => void
   onToggle: (tabId: string) => void
+  t: Translate
 }): ActionSheetAction[] {
-  const { terminalHandle, tabs, isTabChatView, onClose, onToggle } = args
+  const { terminalHandle, tabs, isTabChatView, onToggle } = args
   const tab = terminalHandle
     ? tabs.find((candidate) => candidate.terminal === terminalHandle)
     : null
@@ -49,11 +49,10 @@ export function getMobileNativeChatToggleActions(args: {
     {
       id: 'toggleChatView',
       label: isChat
-        ? translate('session.nativeChatToggleAction.switchToTerminalView', 'Switch to terminal')
-        : translate('session.nativeChatToggleAction.switchToChatView', 'Switch to chat'),
+        ? args.t('session.nativeChatToggleAction.switchToTerminalView', 'Switch to terminal')
+        : args.t('session.nativeChatToggleAction.switchToChatView', 'Switch to chat'),
       icon: isChat ? SquareTerminal : MessageSquare,
       onPress: () => {
-        onClose()
         onToggle(tab.id)
       }
     }

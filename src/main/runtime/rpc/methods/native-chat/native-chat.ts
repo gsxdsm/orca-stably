@@ -1,4 +1,3 @@
-import type { NativeChatMessage } from '../../../../../shared/native-chat/native-chat-types'
 import {
   MOBILE_NATIVE_CHAT_DEFAULT_WINDOW,
   isDatabaseTranscript,
@@ -7,11 +6,13 @@ import {
 import { NATIVE_CHAT_TERMINAL_QUEUE_METHODS } from './native-chat-terminal-queue'
 import { recordMobileViewOpened } from '../../../../telemetry/mobile-client-telemetry'
 import type { NativeChatTranscriptFrame } from '../../../../../shared/native-chat/transcript/streaming/native-chat-transcript-frames'
-import { resolveNativeChatTranscriptAgent } from '../../../../../shared/native-chat/native-chat-agent-support'
 import {
-  readNativeChatTranscriptTail,
-  subscribeNativeChatTranscript
-} from '../../../../native-chat/transcript-watch'
+  resolveNativeChatTranscriptAgent,
+  type NativeChatTranscriptAgent
+} from '../../../../../shared/native-chat/native-chat-agent-support'
+import { MOBILE_BRIDGE_STREAM_EVENT_PAYLOAD_BUDGET_BYTES } from '../../../../../shared/mobile-bridge/mobile-bridge-frame-bytes'
+import { subscribeNativeChatTranscript } from '../../../../native-chat/transcript-watch'
+import { readNativeChatTranscriptTail } from '../../../../native-chat/transcript-live-tail'
 import type {
   NativeChatTranscriptSubscription,
   SubscribeNativeChatTranscriptArgs
@@ -22,30 +23,17 @@ import {
   publishTranscriptTaskList,
   scanNativeChatTranscriptTasks
 } from '../../../../native-chat/native-chat-transcript-task-scan'
+import { HISTORY_PAGE_CONTENT_BUDGET_BYTES } from '../../../../native-chat/agent-session-wire/publication/history/agent-session-history-page-bounds'
 import { sanitizeNativeChatRpcMessages } from './native-chat-rpc-block-sanitize'
 import { nativeChatRpcAppendBatches } from './native-chat-rpc-page-bounds'
+import { resumeIndex } from './native-chat-resume-index'
 import {
   NativeChatSession,
-  NativeChatUnsubscribe,
-  type NativeChatResumePoint
+  NativeChatUnsubscribe
 } from '../../../../../shared/rpc-contract/native-chat/native-chat-params'
 
-/** Where the first page starts for a client holding `resumeAfter`; its offset and timestamp catch a rewritten file. */
-function resumeIndex(
-  messages: readonly NativeChatMessage[],
-  resumeAfter: NativeChatResumePoint | undefined,
-  agent: string
-): number {
-  // OpenCode rows can change after they are written, so holding the newest says nothing about the rest.
-  if (!resumeAfter || resolveNativeChatTranscriptAgent(agent) === 'opencode') {
-    return -1
-  }
-  return messages.findLastIndex(
-    (message) =>
-      message.id === resumeAfter.id &&
-      message.transcriptOrder === resumeAfter.transcriptOrder &&
-      (message.timestamp ?? null) === resumeAfter.timestamp
-  )
+function databaseHistoryBudget(agent: NativeChatTranscriptAgent | null): number | undefined {
+  return isDatabaseTranscript(agent) ? HISTORY_PAGE_CONTENT_BUDGET_BYTES : undefined
 }
 
 export const NATIVE_CHAT_METHODS = [
@@ -53,9 +41,11 @@ export const NATIVE_CHAT_METHODS = [
   defineMethod({
     name: 'nativeChat.readSession',
     permission: 'workspace',
+    share: 'not-shared',
     params: NativeChatSession,
     handler: async (params, { runtime, clientKind, signal }) => {
       const limit = params.limit ?? MOBILE_NATIVE_CHAT_DEFAULT_WINDOW
+      const agent = resolveNativeChatTranscriptAgent(params.agent)
       const transcriptPath = nativeChatTranscriptPathOnExecutionHost(
         runtime.getAgentProviderSessionRows(),
         params.sessionId,
@@ -89,7 +79,8 @@ export const NATIVE_CHAT_METHODS = [
               result.beforeOffset,
               clientKind,
               limit,
-              params.agent
+              agent,
+              databaseHistoryBudget(agent)
             ),
             ...(result.lifecycle ? { lifecycle: result.lifecycle } : {}),
             ...(taskList ? { taskList } : {})
@@ -100,6 +91,7 @@ export const NATIVE_CHAT_METHODS = [
   defineStreamingMethod({
     name: 'nativeChat.subscribe',
     permission: 'workspace',
+    share: 'not-shared',
     params: NativeChatSession,
     handler: async (
       params,
@@ -117,6 +109,16 @@ export const NATIVE_CHAT_METHODS = [
       const cleanupToken = params.subscriptionId ?? `${params.agent}:${params.sessionId}`
       const subscriptionId = `nativeChat:${connectionId ?? 'local'}:${cleanupToken}`
       const limit = params.limit ?? MOBILE_NATIVE_CHAT_DEFAULT_WINDOW
+      const sourceOrder = params.capabilities?.transcriptSourceOrder === 1
+      const agent = resolveNativeChatTranscriptAgent(params.agent)
+      const historyBudget = databaseHistoryBudget(agent)
+      // Mobile shells end a stream on any frame over their cap, so mobile frames get the bridge's payload budget.
+      const mobile = clientKind === 'mobile'
+      const appendBudget = mobile ? MOBILE_BRIDGE_STREAM_EVENT_PAYLOAD_BUDGET_BYTES : historyBudget
+      // Trimming a page needs a row cursor: database rows always carry one, JSONL rows only with source order.
+      const pageHasCursor = isDatabaseTranscript(agent) || sourceOrder
+      const pageBudget =
+        mobile && pageHasCursor ? MOBILE_BRIDGE_STREAM_EVENT_PAYLOAD_BUDGET_BYTES : historyBudget
       const cleanup = (): void => {
         if (closed) {
           return
@@ -168,28 +170,35 @@ export const NATIVE_CHAT_METHODS = [
         sessionId: params.sessionId,
         transcriptPath,
         initialLimit: limit,
-        sourceOrder: params.capabilities?.transcriptSourceOrder === 1,
+        sourceOrder,
         onInitialSnapshot: (messages, hasMore, beforeOffset, error, lifecycle) => {
           if (closed) {
             return
           }
-          const resumeAt = resumeIndex(messages, params.resumeAfter, params.agent)
+          const resumeAt = resumeIndex(messages, params.resumeAfter, agent)
           const resumed = resumeAt !== -1
+          const replay = resumed ? messages.slice(resumeAt) : messages
+          const pageHasMore = resumeAt > 0 || hasMore
+          const pageOffset = resumed ? messages[resumeAt].transcriptOrder! : beforeOffset
+          // A resumed replay merges only while it starts at the client's row, so it goes oldest-first and newer rows follow as appends.
+          const [head, ...rest] =
+            resumed && pageBudget !== undefined
+              ? nativeChatRpcAppendBatches(sanitizeNativeChatRpcMessages(replay, clientKind), pageBudget)
+              : []
+          const page = head
+            ? { messages: head, hasMore: pageHasMore, beforeOffset: pageOffset }
+            : pageForClient(replay, pageHasMore, pageOffset, clientKind, limit, agent, pageBudget)
           // Emit initial-read errors so a watching view cannot remain loading forever.
           emit({
             type: 'snapshot',
-            ...pageForClient(
-              resumed ? messages.slice(resumeAt) : messages,
-              resumeAt > 0 || hasMore,
-              resumed ? messages[resumeAt].transcriptOrder! : beforeOffset,
-              clientKind,
-              limit,
-              params.agent
-            ),
+            ...page,
             ...(resumed ? { resumed } : {}),
             ...(error ? { error } : {}),
             ...(lifecycle ? { lifecycle } : {})
           })
+          for (const batch of rest) {
+            emit({ type: 'appended', messages: batch })
+          }
           if (!error) {
             publishTasks()
           }
@@ -209,7 +218,7 @@ export const NATIVE_CHAT_METHODS = [
           }
           emit({
             type: 'replacement',
-            ...pageForClient(messages, hasMore, beforeOffset, clientKind, limit, params.agent),
+            ...pageForClient(messages, hasMore, beforeOffset, clientKind, limit, agent, pageBudget),
             ...(lifecycle ? { lifecycle } : {})
           })
           publishTasks()
@@ -220,8 +229,8 @@ export const NATIVE_CHAT_METHODS = [
           }
           const sanitized = sanitizeNativeChatRpcMessages(messages, clientKind)
           const batches =
-            sanitized.length > 0 && isDatabaseTranscript(params.agent)
-              ? nativeChatRpcAppendBatches(sanitized)
+            sanitized.length > 0 && appendBudget !== undefined
+              ? nativeChatRpcAppendBatches(sanitized, appendBudget)
               : [sanitized]
           for (const batch of batches) {
             emit({
@@ -271,6 +280,7 @@ export const NATIVE_CHAT_METHODS = [
   defineMethod({
     name: 'nativeChat.unsubscribe',
     permission: 'workspace',
+    share: 'not-shared',
     params: NativeChatUnsubscribe,
     handler: async (params, { runtime, connectionId }) => {
       const connection = connectionId ?? 'local'

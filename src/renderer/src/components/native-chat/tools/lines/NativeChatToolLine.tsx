@@ -57,7 +57,7 @@ function ToolLineDetail({
       ? diffFromText(block.output)
       : null
   return (
-    <div className="ml-6 space-y-1.5 py-1">
+    <div className="ml-5 space-y-1.5 py-1">
       {results.length > 0 ? <NativeChatSearchResults results={results} /> : null}
       {diff ? <NativeChatDiffView lines={diff} /> : null}
       {!diff && fullCommand ? (
@@ -133,7 +133,7 @@ export function NativeChatToolLine({
           }
         }}
         className={cn(
-          'group/tool-line flex min-h-6.5 w-full items-center gap-2 rounded-md text-left font-sans text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
+          'group/tool-line flex min-h-6.5 w-full items-center gap-1.5 rounded-md text-left font-sans text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
           hasDetail || opensChild ? 'cursor-pointer' : 'cursor-default'
         )}
         aria-expanded={opensChild ? undefined : hasDetail ? expanded : undefined}
@@ -154,7 +154,7 @@ export function NativeChatToolLine({
           />
         ) : (
           /* Translated result labels identify no tool category; reserve an empty slot for alignment. */
-          <span aria-hidden className="size-4 shrink-0" />
+          <span aria-hidden className="size-3.5 shrink-0" />
         )}
         {label?.verb && label.verb !== name ? <span className="sr-only">{name} </span> : null}
         {commandAlone ? (

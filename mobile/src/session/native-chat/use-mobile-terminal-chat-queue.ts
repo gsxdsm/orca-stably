@@ -9,6 +9,7 @@ import {
 } from '../../../../src/shared/native-chat/native-chat-terminal-queue'
 import type { MobileStructuredQueuedMessageControls } from './input/queued-messages/use-mobile-structured-queued-message-controls'
 import { mobileQueuedMessageCards } from './input/queued-messages/mobile-structured-queued-message-cards'
+import { translate } from '../../i18n/mobile-i18n'
 import type { z } from 'zod'
 import type { NativeChatMessage } from '../../../../src/shared/native-chat/native-chat-types'
 import { NATIVE_CHAT_TERMINAL_QUEUE_CAPABILITY } from '../../../../src/shared/native-chat/native-chat-terminal-queue-capability'
@@ -142,7 +143,7 @@ export function useMobileTerminalChatQueue(args: {
     [request, args.onSendError]
   )
   const controls = useMemo<MobileStructuredQueuedMessageControls>(() => {
-    const cards = mobileQueuedMessageCards(snapshot?.queuedMessages, [], {
+    const cards = mobileQueuedMessageCards(snapshot?.queuedMessages, [], translate, {
       agentWorking: snapshot?.activity.state === 'working'
     }).map((card) => ({ ...card, waitsForAgent: true as const }))
     return {

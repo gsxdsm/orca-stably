@@ -19,8 +19,8 @@ function windowTranscript(
   return windowNativeChatWithChildren(messages, window)
 }
 
-export function isDatabaseTranscript(agent: string | undefined): boolean {
-  const source = resolveNativeChatTranscriptAgent(agent)
+export function isDatabaseTranscript(agent: string | null | undefined): boolean {
+  const source = resolveNativeChatTranscriptAgent(agent ?? undefined)
   return source === 'opencode' || source === 'hermes'
 }
 
@@ -30,13 +30,14 @@ export function pageForClient(
   beforeOffset: number,
   clientKind: RpcContext['clientKind'],
   limit = MOBILE_NATIVE_CHAT_DEFAULT_WINDOW,
-  agent?: string
+  agent?: string | null,
+  budget?: number
 ): NativeChatTranscriptPage {
   const isDatabase = isDatabaseTranscript(agent)
   const sanitized = (isDatabase ? messages : windowTranscript(messages, limit)).map((message) =>
     sanitizeNativeChatRpcMessage(message, clientKind)
   )
-  return isDatabase
-    ? boundNativeChatRpcPageByBytes(sanitized, hasMore, beforeOffset)
-    : { messages: sanitized, hasMore, beforeOffset }
+  return budget === undefined
+    ? { messages: sanitized, hasMore, beforeOffset }
+    : boundNativeChatRpcPageByBytes(sanitized, hasMore, beforeOffset, budget)
 }

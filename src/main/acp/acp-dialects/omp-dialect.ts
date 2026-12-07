@@ -3,6 +3,7 @@ import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
 import type { ToolCallContent, ToolCallUpdate } from '../generated/acp-protocol.generated'
 import type { AcpAgentError } from '../transport/acp-errors'
 import type { AcpCompactionReply, AcpDialect, AcpModelCommandReply } from './acp-dialect'
+import type { AgentSessionCompactionTokens } from '../../../shared/agent-session/conversation-context/agent-session-compaction'
 
 // Read raw result text instead of the repeated command echo in content.
 // Only timed foreground completion implies exit zero; service/background launches prove no exit.
@@ -29,6 +30,9 @@ const toolResultSchema = lazyZodSchema(() =>
   })
 )
 const asyncInputSchema = lazyZodSchema(() => z.looseObject({ async: z.literal(true) }))
+const steeringSupportSchema = lazyZodSchema(() =>
+  z.looseObject({ steering: z.looseObject({ supported: z.literal(true) }) })
+)
 
 function contentText(block: ToolCallContent | undefined): string | undefined {
   return block?.type === 'content' && block.content.type === 'text' ? block.content.text : undefined
@@ -112,6 +116,14 @@ function compactionReply(text: string): AcpCompactionReply | undefined {
     : { outcome: 'failed', detail: reply }
 }
 
+// `/compact` (builtin-lifecycle.ts) replies "Compaction complete. Tokens: <before> -> <after> (saved <n>)."
+const COMPACTED_TOKENS = /^Compaction complete\. Tokens: (\d+) -> (\d+) /
+
+function compactionReplyTokens(reply: string): AgentSessionCompactionTokens | undefined {
+  const tokens = COMPACTED_TOKENS.exec(reply.trim())
+  return tokens ? { tokensBefore: Number(tokens[1]), tokensAfter: Number(tokens[2]) } : undefined
+}
+
 // `/model` (builtin-modes.ts) says "Model set to p/id." only after the model and any :level apply.
 const MODEL_SET = /^Model set to (\S+)\.$/
 
@@ -143,12 +155,14 @@ export function reportsNoApiKey(error: AcpAgentError): boolean {
 }
 
 export const OMP_ACP_DIALECT: AcpDialect = {
+  sessionSteering: ({ _meta }) => steeringSupportSchema.safeParse(_meta).success,
   // OMP resolves any thinking level against the selected model (model-controls.ts setThinkingLevel).
   clampsUnlistedEffort: true,
   // OMP offers its `ask` tool and extension dialogs only to clients that answer forms.
   clientCapabilities: { elicitation: { form: {} } },
   normalizeToolUpdate,
   compactionReply,
+  compactionReplyTokens,
   modelCommand: {
     // #setModelById (acp-agent.ts) takes listed provider/id values only.
     refusedByOption: (error) => errorDetails(error)?.startsWith('Unknown ACP model: ') === true,
