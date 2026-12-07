@@ -784,7 +784,7 @@
 2 src/main/native-chat/transcript-live-tail.ts # fork-only (gsxdsm/orca), not for upstream
 2 src/main/native-chat/transcript-read-cache.ts # fork-only (gsxdsm/orca), not for upstream
 2 src/main/native-chat/transcript-reader.ts # fork-only (gsxdsm/orca), not for upstream
-1 src/main/native-chat/transcript-tail-reader.ts # fork-only (gsxdsm/orca), not for upstream
+2 src/main/native-chat/transcript-tail-reader.ts # fork-only (gsxdsm/orca), not for upstream
 1 src/main/network/macos-tailscale-dns-diagnostic.ts
 3 src/main/node-runtime/managed-runtime-installation.ts
 1 src/main/node-runtime/managed-runtime-release-install.ts
