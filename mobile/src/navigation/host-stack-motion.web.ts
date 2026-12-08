@@ -31,10 +31,8 @@ export function runStackMotion(args: {
     return () => {}
   }
   const push = kind === 'push'
-  const timing = args.interactive ? { duration: PUSH_SLIDE_MS, easing: 'linear' } : PUSH
-  const fadeTiming = args.interactive
-    ? { duration: REDUCED_MOTION_FADE_MS, easing: 'linear' }
-    : FADE
+  const pushTiming = args.interactive ? { ...PUSH, easing: 'linear' } : PUSH
+  const fadeTiming = args.interactive ? { ...FADE, easing: 'linear' } : FADE
   const slide = reducedMotion
     ? runPageMotion(moving, {
         from: { opacity: push ? 0 : 1 },
@@ -45,7 +43,7 @@ export function runStackMotion(args: {
     : runPageMotion(moving, {
         from: { transform: push ? 'translateX(100%)' : 'translateX(0)' },
         to: { transform: push ? 'translateX(0)' : 'translateX(100%)' },
-        timing,
+        timing: pushTiming,
         onSettled
       })
   const dim = under === null ? null : appendDim(under)
@@ -55,7 +53,7 @@ export function runStackMotion(args: {
       : runPageMotion(under, {
           from: { transform: push ? 'translateX(0)' : UNDER_SHIFT },
           to: { transform: push ? UNDER_SHIFT : 'translateX(0)' },
-          timing
+          timing: pushTiming
         })
   const underDim =
     dim === null
@@ -63,7 +61,7 @@ export function runStackMotion(args: {
       : runPageMotion(dim, {
           from: { opacity: push ? 0 : PUSH_UNDER_DIM },
           to: { opacity: push ? PUSH_UNDER_DIM : 0 },
-          timing
+          timing: pushTiming
         })
   const motions = [slide, underSlide, underDim]
 

@@ -103,10 +103,7 @@ export function usePageBackClaim(
       return
     }
     return latest.current.client?.claimBack(
-      Object.assign(() => (latest.current.shown ? (latest.current.claim?.() ?? false) : false), {
-        beginBackSwipe: (edge: boolean) =>
-          latest.current.shown ? (latest.current.claim?.beginBackSwipe?.(edge) ?? null) : null
-      }),
+      () => (latest.current.shown ? (latest.current.claim?.() ?? false) : false),
       { scope, placement }
     )
   }, [claimed, scope, placement])
