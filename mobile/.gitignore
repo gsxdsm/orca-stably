@@ -9,6 +9,7 @@ src/components/markdown/math/katex-page-style.generated.ts
 dist/
 /android/
 /ios/
+targets/watch/Info.plist
 *.jks
 *.p8
 *.p12
