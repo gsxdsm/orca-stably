@@ -11,6 +11,12 @@ import {
   ACCOUNTS_COPILOT_SECTION_ID,
   getAccountsCopilotSearchEntries
 } from './accounts-copilot-search'
+import {
+  ACCOUNTS_DEEPSEEK_SECTION_ID,
+  getAccountsDeepSeekSearchEntries
+} from './accounts-deepseek-search'
+
+export { getAccountsDeepSeekSearchEntries }
 
 export const ACCOUNTS_SECTION_IDS = {
   codex: 'accounts-codex',
@@ -19,7 +25,7 @@ export const ACCOUNTS_SECTION_IDS = {
   antigravity: 'accounts-antigravity',
   cursor: 'accounts-cursor',
   copilot: ACCOUNTS_COPILOT_SECTION_ID,
-  deepseek: 'accounts-deepseek'
+  deepseek: ACCOUNTS_DEEPSEEK_SECTION_ID
 } as const
 
 export const getAccountsLocationSearchEntries = createLocalizedCatalog(() => [
@@ -270,33 +276,15 @@ export const getAccountsZcodePlanSearchEntries = createLocalizedCatalog(() => [
   }
 ])
 
-export const getAccountsDeepSeekSearchEntries = createLocalizedCatalog(() => [
-  {
-    targetSectionId: ACCOUNTS_SECTION_IDS.deepseek,
-    title: translate('auto.components.settings.accounts.search.deepseek.title', 'DeepSeek API'),
-    description: translate(
-      'auto.components.settings.accounts.search.deepseek.description',
-      'Track your DeepSeek API prepaid balance in the status bar and on mobile.'
-    ),
-    keywords: [
-      ...kw('auto.components.settings.accounts.search.deepseek.kw.deepseek', 'deepseek'),
-      ...kw('auto.components.settings.accounts.search.deepseek.kw.dsh', 'dsh'),
-      ...kw('auto.components.settings.accounts.search.deepseek.kw.balance', 'balance'),
-      ...kw('auto.components.settings.accounts.search.3a9b6d2c4e', 'api key'),
-      ...kw('auto.components.settings.accounts.search.86edc96bc9', 'status bar')
-    ]
-  }
-])
-
 export const getAccountsPaneSearchEntries = createLocalizedCatalog((): SettingsSearchEntry[] => [
   ...getAccountsLocationSearchEntries(),
   ...getAccountsClaudeSearchEntries(),
   ...getAccountsCodexSearchEntries(),
-  ...getAccountsGeminiSearchEntries(),
   ...getAccountsOpencodeSearchEntries(),
   ...getAccountsMiniMaxSearchEntries(),
   ...getAccountsGrokSearchEntries(),
   ...getAccountsAntigravitySearchEntries(),
+  ...getAccountsGeminiSearchEntries(),
   ...getAccountsCursorSearchEntries(),
   ...getAccountsCopilotSearchEntries(),
   ...getAccountsZcodePlanSearchEntries(),

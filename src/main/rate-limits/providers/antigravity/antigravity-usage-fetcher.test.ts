@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { ProviderRateLimits } from '../../../../shared/agent-usage/rate-limits/rate-limit-types'
 import { ANTIGRAVITY_NO_USAGE_YET_NOTICE } from '../../../../shared/agent-usage/rate-limits/antigravity-statusline-usage'
 import { fetchAntigravityRateLimits, selectAgyStatusPorts } from './antigravity-usage-fetcher'
+import { parseAntigravityUsageEnvelope } from './antigravity-usage-response'
 import {
   parseAntigravityQuotaSummary,
   parseAntigravityUserStatusQuota
@@ -325,4 +326,61 @@ describe('fetchAntigravityRateLimits', () => {
       ])
     ).toEqual([1, 2])
   })
+})
+
+it('derives session/weekly rollups from Gemini buckets without letting exhausted 3P buckets overwrite them', () => {
+  const reading = parseAntigravityUsageEnvelope({
+    status: 'SUCCESS',
+    command: {
+      name: 'usage',
+      data: {
+        groups: [
+          {
+            name: 'Gemini Models',
+            buckets: [
+              {
+                id: 'gemini-weekly',
+                name: 'Weekly Limit Remaining',
+                window: 'weekly',
+                remaining_fraction: 0.26,
+                reset_time: '2026-12-10T15:00:00Z',
+                disabled: false
+              }
+            ]
+          },
+          {
+            name: 'Claude and GPT models',
+            buckets: [
+              {
+                id: '3p-weekly',
+                name: 'Weekly Limit Remaining',
+                window: 'weekly',
+                remaining_fraction: 0,
+                reset_time: '2026-12-09T15:00:00Z',
+                disabled: false
+              },
+              {
+                id: '3p-5h',
+                name: 'Five Hour Limit Remaining',
+                window: '5h',
+                remaining_fraction: 0.5,
+                reset_time: '2026-12-06T14:00:00Z',
+                disabled: false
+              }
+            ]
+          }
+        ]
+      }
+    }
+  })
+
+  expect(reading?.weekly?.usedPercent).toBe(74)
+  expect(reading?.weekly?.resetsAt).toBe(Date.parse('2026-12-10T15:00:00Z'))
+  // 3p-5h must not leak into session when Gemini has no 5h bucket.
+  expect(reading?.session).toBeNull()
+  expect(reading?.buckets.map((bucket) => bucket.id)).toEqual([
+    'gemini-weekly',
+    '3p-weekly',
+    '3p-5h'
+  ])
 })

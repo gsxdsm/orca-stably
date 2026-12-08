@@ -1,6 +1,7 @@
-import { AlertCircle, Eye, RefreshCw, Save, Trash2 } from 'lucide-react'
+import { AlertCircle, Eye, LogIn, RefreshCw, Save } from 'lucide-react'
 import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 import type { AntigravityAccountState } from '../../../../../../shared/agent-accounts/antigravity/antigravity-account-types'
+import { getOptionalEmailAccountPrimaryLabel } from '../../../../../../shared/agent-accounts/managed-account-display-names'
 import type { ProviderRateLimits } from '../../../../../../shared/agent-usage/rate-limits/rate-limit-types'
 import { openAppHttpLinkFromAnchor } from '@/lib/browser/navigation/app-http-link-open'
 import { Button } from '../../../ui/button'
@@ -8,7 +9,13 @@ import { AntigravityAccountSignIn } from './AntigravityAccountSignIn'
 import type { AntigravityChatSignInControls } from '../../../provider-accounts/use-antigravity-chat-sign-in'
 import { AccountCard, AccountCardPlaceholder, AccountCardTag } from '../account-card'
 import * as agyUsage from './AntigravityAccountUsage'
-import { AccountRowActionButton, SavedAccountList } from '../provider-account-list'
+import type { AccountsPanePaused } from '../accounts-pane-types'
+import { SavedAccountList } from '../provider-account-list'
+import { joinAccountDetails } from '../scope/accounts-pane-runtime'
+import {
+  AntigravitySavedAccountCard,
+  type AntigravityAccountRename
+} from './AntigravitySavedAccountCard'
 
 export type AntigravityAccountAction =
   | 'List'
@@ -32,6 +39,8 @@ export function AntigravityAgyAccountRows({
   windowsHost,
   run,
   reorder,
+  rename,
+  pause,
   signIn
 }: {
   state: AntigravityAccountState | null
@@ -42,6 +51,8 @@ export function AntigravityAgyAccountRows({
   windowsHost: boolean
   run: (action: AntigravityAccountAction, accountId?: string) => void
   reorder?: (accountIds: string[]) => void
+  rename?: AntigravityAccountRename
+  pause?: AccountsPanePaused
   /** This host's in-app agy sign-in; absent where Orca can't run it (a WSL distro). */
   signIn?: AntigravityChatSignInControls
 }): React.JSX.Element {
@@ -74,13 +85,14 @@ export function AntigravityAgyAccountRows({
     t('accounts.antigravity.expiredOn', 'Expired {{date}}', {
       date: new Date(at).toLocaleDateString(locale)
     })
-  const signInAgain = signIn ? (
+  const signInAgainButton = signIn ? (
     <Button
       size="xs"
       variant="outline"
       disabled={busy || signIn.signInDisabled}
       onClick={signIn.addAccount}
     >
+      <LogIn />
       {t('accounts.antigravity.signInAgain', 'Sign in again')}
     </Button>
   ) : null
@@ -299,7 +311,7 @@ export function AntigravityAgyAccountRows({
           expired ? (
             <>
               {identityKnown ? saveCurrent : null}
-              {signInAgain}
+              {signInAgainButton}
             </>
           ) : (
             <>
@@ -312,6 +324,7 @@ export function AntigravityAgyAccountRows({
     )
   }
   const savedAccounts = state?.accounts ?? []
+  const savedAccountFallback = t('accounts.antigravity.saved', 'Saved Google account')
   if (savedAccounts.length > 0) {
     cards.push(
       <SavedAccountList
@@ -322,12 +335,11 @@ export function AntigravityAgyAccountRows({
           reorder && {
             move: reorder,
             saving: busy || signIn?.signingIn,
-            label: (account) =>
-              account.email ?? t('accounts.antigravity.saved', 'Saved Google account')
+            label: (account) => getOptionalEmailAccountPrimaryLabel(account, savedAccountFallback)
           }
         }
         getSearchText={(account) =>
-          [account.email, account.subject, t('accounts.antigravity.saved', 'Saved Google account')]
+          [account.displayName, account.email, account.subject, savedAccountFallback]
             .filter(Boolean)
             .join(' ')
         }
@@ -338,7 +350,6 @@ export function AntigravityAgyAccountRows({
             : null
           const expiredAt = active ? currentExpiredAt : undefined
           const expired = expiredAt !== undefined
-          const cardError = errorOn(account.id) ?? (active ? currentError : null)
           const note =
             expiredAt !== undefined
               ? expiredOn(expiredAt)
@@ -348,45 +359,32 @@ export function AntigravityAgyAccountRows({
                   ? t('accounts.antigravity.loginNow', "agy's login right now")
                   : null
           return (
-            <AccountCard
+            <AntigravitySavedAccountCard
               key={account.id}
+              account={account}
               orderHandle={orderHandle}
-              title={account.email ?? t('accounts.antigravity.saved', 'Saved Google account')}
-              active={active && !adc && !expired}
-              attention={expired ? expiredTag : undefined}
-              detail={
-                cardError ||
-                (expired && signInAlert) ||
-                (active && usageError) ||
-                note ||
-                reading ? (
-                  <DetailLines>
-                    {cardError ?? (expired ? signInAlert : active ? usageError : null)}
-                    {note ? <span className="truncate">{note}</span> : null}
-                    {reading ? <span>{reading}</span> : null}
-                  </DetailLines>
-                ) : undefined
+              active={active}
+              paused={pause?.isPaused('antigravity', account.id) === true}
+              onTogglePause={pause && (() => pause.toggle('antigravity', account.id))}
+              adc={adc}
+              expiredTag={expiredTag}
+              expired={expired}
+              cardError={
+                errorOn(account.id) ??
+                (active ? (currentError ?? (!expired ? usageError : null)) : null)
               }
+              signInAlert={signInAlert}
+              note={joinAccountDetails([note, reading]) || null}
+              busy={busy}
+              rename={rename}
+              signInAgain={
+                signIn && { disabled: signIn.signInDisabled, onClick: signIn.addAccount }
+              }
+              extraActions={active && !expired ? renderUsageButton(usage ?? account.usage) : null}
+              savedAccountFallback={savedAccountFallback}
+              t={t}
               onSelect={() => run('Select', account.id)}
-              selectDisabled={busy}
-              actions={
-                expired ? (
-                  signInAgain
-                ) : active ? (
-                  renderUsageButton(usage ?? account.usage)
-                ) : (
-                  <AccountRowActionButton
-                    icon={<Trash2 className="size-3.5" />}
-                    label={t('accounts.antigravity.remove', 'Remove')}
-                    disabled={busy}
-                    destructive
-                    onClick={(event) => {
-                      event.stopPropagation()
-                      run('Remove', account.id)
-                    }}
-                  />
-                )
-              }
+              onRemove={() => run('Remove', account.id)}
             />
           )
         }}
@@ -413,9 +411,9 @@ function DetailLines({ children }: { children: React.ReactNode }): React.JSX.Ele
 
 function ActionError({ message }: { message: string }): React.JSX.Element {
   return (
-    <span role="alert" className="flex min-w-0 items-center gap-1.5 text-destructive">
-      <AlertCircle className="size-3 shrink-0" />
-      {message}
+    <span role="alert" className="flex min-w-0 items-start gap-1.5 text-destructive">
+      <AlertCircle className="mt-0.5 size-3 shrink-0" />
+      <span className="min-w-0 break-words">{message}</span>
     </span>
   )
 }

@@ -91,6 +91,7 @@ export function refreshSavedAntigravityLogin(
     owner.email = current.identity?.email ?? owner.email
     owner.updatedAt = now
     owner.usage ??= account.usage
+    owner.displayName ??= account.displayName
     vault.accounts = vault.accounts.filter((entry) => entry !== account)
     if (vault.selectedAccountId === account.id) {
       vault.selectedAccountId = owner.id
@@ -319,7 +320,10 @@ export function antigravityAccountState(
       ? known.accountId
       : null
   return {
-    accounts: antigravityAccountSummariesWithUsage(vault.accounts, target),
+    accounts: antigravityAccountSummariesWithUsage(
+      vault.accounts.map(({ signedOutAt: _signedOutAt, ...account }) => account),
+      target
+    ),
     activeAccountId,
     selectedAccountId: vault.selectedAccountId,
     ...(restoresSelectionAtLaunch ? { restoresSelectionAtLaunch: true as const } : {}),

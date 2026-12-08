@@ -1,5 +1,5 @@
 /* eslint-disable max-lines -- Why: the fork's additions sit beside upstream's in this owner after the upstream merge. */
-import { useEffect, useState, useCallback } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useState } from 'react'
 import { Alert, Linking, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useFocusEffect, useNavigation, useNavigationContainerRef, useRouter } from 'expo-router'
@@ -34,9 +34,10 @@ import { serveDeviceStoreVerb } from './native-capabilities/device-store-verb-se
 import { keepPairConfirmServerName } from '../pairing/pair-confirm-server-name'
 import { BRIDGE_STORE_VERB } from './bridge/native-capabilities/bridge-store-verb'
 import { useShellPageBack } from './routing/use-shell-page-back'
+import { useShellConnectorReturnOwner } from './session/shell-connector-returns'
 import { useShellStackPop } from './routing/use-shell-stack-pop'
 import { usePageLocationOnFold } from './page-geometry/page-location-on-fold'
-import { usePageOpenTarget } from './routing/page-open-target'
+import { stripOpenIntentParam, usePageOpenTarget } from './routing/page-open-target'
 import { useMobileWebShellSession } from './session/use-mobile-web-shell-session'
 import { useShellBanner } from './session/use-shell-update-check'
 import { useShellPageStorageRefresh } from './page-storage/use-shell-page-storage-refresh'
@@ -207,6 +208,7 @@ export function MobileWebShellScreen({
           : null
       : null
   )
+  const connectorReturn = useShellConnectorReturnOwner(!overlay, readySessionId)
   const {
     snapshot,
     unreadable,
@@ -217,7 +219,11 @@ export function MobileWebShellScreen({
     readWorkspaceKey
   } = usePageHostSnapshot(hostId, route.pathname, ownsHostArea)
   // Create the media registry before the bridge; staged files belong to this page session.
-  const serveDeviceVerb = useNativeDeviceVerbs(readySessionId, hostId)
+  const serveDeviceVerb = useNativeDeviceVerbs(
+    readySessionId,
+    hostId,
+    routeGrants.includes('native.media.skipped')
+  )
   const serveHostFile = useNativeHostFileVerbs(hostId, readySessionId)
   const serveImageAction = useNativeImageActions(readySessionId)
   // Read the shell's storage for this host.
@@ -340,7 +346,7 @@ export function MobileWebShellScreen({
         setPageLocation({ sessionId: readySessionId, href })
       }
       return onPageLocation === undefined
-        ? holdPageLocation(href, ownsHostArea)
+        ? holdPageLocation(stripOpenIntentParam(href), ownsHostArea)
         : onPageLocation(href)
     },
     // A newer build swaps in only on a resume where the page has nothing to lose (no draft, upload or open sheet).
@@ -351,6 +357,7 @@ export function MobileWebShellScreen({
       }
     },
     onTerminalKeyRailClaim: keyRail.reportClaim,
+    onConnectorReturnClaim: connectorReturn.reportClaim,
     onRouteParamClear: openTarget.onRouteParamClear,
     onRouteRefused: (issue) => {
       console.warn('[web-shell] refused to open this screen', issue)
@@ -399,6 +406,9 @@ export function MobileWebShellScreen({
     setOptions: navigation.setOptions,
     parent: navigation.getParent()
   })
+  useLayoutEffect(() => {
+    connectorReturn.bindSend(bridge.sendConnectorReturn)
+  }, [connectorReturn, bridge.sendConnectorReturn])
   useReportedShellOverlayLoad(onOverlayLoad, state, pageFrame, downloadProgress)
 
   // Profile failures preserve verified bundle bytes and retry the device store.
