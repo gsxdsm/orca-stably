@@ -82,6 +82,9 @@
 1 src/main/bots/bot-items-link-join.ts
 1 src/main/bots/bot-look-around-store.ts
 1 src/main/bots/bot-memory-history.ts
+2 src/main/bots/bot-migration-export-files.ts # fork-only (mod/bot-export-import): botToolCredentialHeaderNames and readRawBotToolsSnapshot
+1 src/main/bots/bot-migration-export.ts # fork-only (mod/bot-export-import): exportMigrationTools
+1 src/main/bots/bot-migration-import.ts # fork-only (mod/bot-export-import): changeBotToolServers
 1 src/main/bots/bot-package-apply.ts
 14 src/main/bots/bot-tool-credentials.ts # +1 botToolCredentialFingerprints: botToolCredentialsFingerprint split so one store read serves every credential; +1 botToolCredentialsReader: one store read serves every sign-in and saved-value lookup of a list, check or write
 5 src/main/bots/bot-tool-details.ts # +1 botToolDetailsOf: readBotToolDetails split so the host MCP list masks one id-keyed read; +2 withSavedBotToolHeaders moved from bot-tool-credentials.ts (its row went 16 to 14), read per edit
@@ -1144,7 +1147,8 @@
 13 src/main/runtime/orchestration/db/orchestration-db.ts # installs unread_worker_report_dispatches side table and triggers and runs one-shot paired_server_access carryover migration once at database open
 1 src/main/runtime/orchestration/db/remote-owned/remote-dispatch-records.ts
 6 src/main/runtime/orchestration/db/remote-owned/remote-owned-import.ts
-16 src/main/runtime/orchestration/db/remote-owned/remote-placements.ts
+2 src/main/runtime/orchestration/db/remote-owned/remote-placement-hold.ts # mod/worker-start-item-on-remote: reconcileTaskAfterDispatchInterruption and runLifecycleWriteTransaction moved from remote-placements.ts
+14 src/main/runtime/orchestration/db/remote-owned/remote-placements.ts
 10 src/main/runtime/orchestration/db/remote-owned/remote-run-links.ts
 4 src/main/runtime/orchestration/db/reset/orchestration-reset.ts
 3 src/main/runtime/orchestration/db/reset/removed-orchestration-work-read.ts
@@ -1175,8 +1179,9 @@
 1 src/main/runtime/orchestration/federation/peer-mail/peer-questions-out.ts # one savepoint per asker told on an unpair, around orchestration DB writes that were already synchronous
 1 src/main/runtime/orchestration/federation/remote-owned/remote-owed-actions.ts
 1 src/main/runtime/orchestration/federation/remote-owned/remote-owned-calls.ts
+2 src/main/runtime/orchestration/federation/remote-owned/remote-owned-item-origin.ts # fork-only (mod/worker-start-item-on-remote): recordRemoteStart and releaseRemotePlacement moved from remote-owned-start.ts
 2 src/main/runtime/orchestration/federation/remote-owned/remote-owned-route.ts
-5 src/main/runtime/orchestration/federation/remote-owned/remote-owned-start.ts
+3 src/main/runtime/orchestration/federation/remote-owned/remote-owned-start.ts
 15 src/main/runtime/orchestration/legacy-remote-home/federated-worker-start-reconcile.ts
 1 src/main/runtime/orchestration/legacy-remote-home/legacy-remote-home-db-methods.ts
 5 src/main/runtime/orchestration/legacy-remote/federated-dispatch-observation-fence.ts
