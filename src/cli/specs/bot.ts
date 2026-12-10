@@ -54,11 +54,14 @@ export const BOT_COMMAND_SPECS: CommandSpec[] = [
   },
   {
     path: ['bot', 'set'],
-    summary: 'Set the model or reasoning effort an existing bot uses',
-    usage: 'orca bot set --bot <name> [--model <id>] [--effort <level>] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'bot', 'model', 'effort'],
+    summary: 'Set the model, reasoning effort or picture of an existing bot',
+    usage:
+      'orca bot set --bot <name> [--model <id>] [--effort <level>] [--avatar <path-to-png>] [--json]',
+    allowedFlags: [...GLOBAL_FLAGS, 'bot', 'model', 'effort', 'avatar'],
     notes: [
-      'Pass --model, --effort or both. A choice you leave out keeps its current value.',
+      'Pass --model, --effort, --avatar or any of them. A choice you leave out keeps its current value.',
+      "--avatar is read on this computer and sent to the bot's host, so it works for a paired server's bot too. It must be a square PNG, 512 to 2000 px a side and at most 2 MB; a JPEG or any other shape is refused with what to do (Orca's bot settings crop and convert any picture).",
+      'If the picture changes some other way while this runs, it is left as it is; run the command again.',
       'On hosts that sync bot settings to open chats, chats using the bot’s defaults pick up the change on their next turn.'
     ]
   },
