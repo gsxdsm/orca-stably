@@ -60,7 +60,7 @@ export const BOT_COMMAND_SPECS: CommandSpec[] = [
     allowedFlags: [...GLOBAL_FLAGS, 'bot', 'model', 'effort', 'avatar'],
     notes: [
       'Pass --model, --effort, --avatar or any of them. A choice you leave out keeps its current value.',
-      "--avatar is read on this computer and sent to the bot's host, so it works for a paired server's bot too. It must be a square PNG, 512 to 2000 px a side and at most 2 MB; a JPEG or any other shape is refused with what to do (Orca's bot settings crop and convert any picture).",
+      "--avatar is read on this computer and sent to the bot's host, so it works for a paired server's bot too. It must be a square PNG, 512 to 2000 px a side and at most 572 KB (what one request to a host carries); a JPEG, any other shape or a larger file is refused with what to do (Orca's bot settings crop and convert any picture).",
       'If the picture changes some other way while this runs, it is left as it is; run the command again.',
       'On hosts that sync bot settings to open chats, chats using the bot’s defaults pick up the change on their next turn.'
     ]
