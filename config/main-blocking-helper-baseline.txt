@@ -82,7 +82,7 @@
 1 src/main/bots/bot-items-link-join.ts
 1 src/main/bots/bot-look-around-store.ts
 1 src/main/bots/bot-memory-history.ts
-2 src/main/bots/bot-migration-export-files.ts # fork-only (mod/bot-export-import): botToolCredentialHeaderNames and readRawBotToolsSnapshot
+2 src/main/bots/bot-migration-export-tools.ts # fork-only (mod/bot-migration-handoff): botToolCredentialHeaderNames and readRawBotToolsSnapshot moved from bot-migration-export-files.ts
 1 src/main/bots/bot-migration-export.ts # fork-only (mod/bot-export-import): exportMigrationTools
 1 src/main/bots/bot-migration-import.ts # fork-only (mod/bot-export-import): changeBotToolServers
 1 src/main/bots/bot-package-apply.ts
