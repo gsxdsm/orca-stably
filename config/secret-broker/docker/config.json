@@ -1,0 +1,11 @@
+{
+  "socketPath": "/run/orca-secretd/orca-secretd.sock",
+  "stateDir": "/var/lib/orca-secretd",
+  "approversFile": "/etc/orca-secretd/approvers.json",
+  "vault": "Orca agents",
+  "backend": {
+    "kind": "op",
+    "opPath": "/usr/local/bin/op",
+    "tokenFile": "/run/secrets/op_sa_token"
+  }
+}
