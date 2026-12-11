@@ -16,12 +16,14 @@ const MAX_TASKS = 20
 const MAX_TASK_CHARS = 120
 const MAX_TASK_LIST_CHARS = 1_000
 
-const TASK_STATUS_MARKER: Record<NativeChatTaskStatus, string> = {
+// 'cancelled' comes from mod/native-chat-tasks-subagents; listing it here keeps both trees typing.
+const TASK_STATUS_MARKER: Record<NativeChatTaskStatus | 'cancelled', string> = {
   completed: '[x]',
   in_progress: '[>]',
   skipped: '[-]',
   failed: '[!]',
-  pending: '[ ]'
+  pending: '[ ]',
+  cancelled: '[~]'
 }
 
 export function formatAgentSessionHandoffState(args: {
