@@ -22,6 +22,7 @@ import { MobileBotToolAddedCard } from './MobileBotToolAddedCard'
 import { MobileBotWebhookCard } from './MobileBotWebhookCard'
 import { MobileComposioSetupCard } from './MobileComposioSetupCard'
 import { MobileGoogleSetupCard } from './MobileGoogleSetupCard'
+import { MobileSecretRequestCard } from './MobileSecretRequestCard'
 
 export type MobileBotCardContext = {
   /** The transcript row carrying the card: its fold and its offer answer key. */
@@ -68,8 +69,9 @@ const MOBILE_BOT_CARDS: NativeChatPhoneBotCardRenderers<
   composioSetup: (card, { fallback, fontScale }) => (
     <MobileComposioSetupCard card={card} fallback={fallback} fontScale={fontScale} />
   ),
-  // The phone shows the host's line until it can sign answers with Face ID.
-  secretRequest: () => null,
+  secretRequest: (card, { fallback, fontScale }) => (
+    <MobileSecretRequestCard card={card} fallback={fallback} fontScale={fontScale} />
+  ),
   createOffer: (offer, { cardId, fallback, fontScale }) => (
     <MobileBotCreateOfferCard
       offer={offer}

@@ -1,4 +1,5 @@
 import * as z from 'zod'
+import * as secretApprover from './bridge-secret-approver-verbs'
 import { isChatAttachmentStorePath } from '../../../../../src/shared/native-chat/attachments/native-chat-text-attachment-references'
 import {
   audioReadParamsSchema,
@@ -46,6 +47,7 @@ import { BRIDGE_MAX_EXTERNAL_LINK_CHARS } from '../protocol/bridge-caps'
 export const BRIDGE_NATIVE_METHOD_PREFIX = 'native.'
 
 export const BRIDGE_NATIVE_VERB_NAMES = [
+  ...secretApprover.BRIDGE_SECRET_APPROVER_VERB_NAMES,
   'native.clipboard.write',
   'native.clipboard.read',
   'native.media.pick',
@@ -204,6 +206,7 @@ export const linkOpenParamsSchema = z.strictObject({
 export const linkOpenResultSchema = z.strictObject({ opened: z.boolean() })
 
 export const BRIDGE_NATIVE_VERBS: Readonly<Record<BridgeNativeVerb, BridgeNativeVerbSpec>> = {
+  ...secretApprover.BRIDGE_SECRET_APPROVER_VERB_SPECS,
   'native.clipboard.write': {
     params: clipboardWriteParamsSchema,
     result: clipboardWriteResultSchema

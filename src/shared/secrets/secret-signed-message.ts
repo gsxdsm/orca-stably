@@ -25,8 +25,12 @@ export function secretRequestCanonical(facts: SecretRequestFacts): string {
   ])
 }
 
+function text(domain: string, fields: unknown[]): string {
+  return `${domain}\n${JSON.stringify(fields)}`
+}
+
 function encode(domain: string, fields: unknown[]): Uint8Array {
-  return new TextEncoder().encode(`${domain}\n${JSON.stringify(fields)}`)
+  return new TextEncoder().encode(text(domain, fields))
 }
 
 export function secretRequestMessage(requestHash: string, signedAt: number): Uint8Array {
@@ -42,15 +46,24 @@ export type SecretDecisionFields = {
   signedAt: number
 }
 
+/** The decision as text, for the phone, whose Face ID key signs its UTF-8. */
+export function secretDecisionText(fields: SecretDecisionFields): string {
+  return text(SECRET_DECISION_DOMAIN, decisionFields(fields))
+}
+
 export function secretDecisionMessage(fields: SecretDecisionFields): Uint8Array {
-  return encode(SECRET_DECISION_DOMAIN, [
+  return encode(SECRET_DECISION_DOMAIN, decisionFields(fields))
+}
+
+function decisionFields(fields: SecretDecisionFields): unknown[] {
+  return [
     fields.requestId,
     fields.requestHash,
     fields.choice,
     fields.grantMinutes,
     fields.pauseMinutes,
     fields.signedAt
-  ])
+  ]
 }
 
 export type SecretAdminAction = 'unlock' | 'unpause'
@@ -61,4 +74,12 @@ export function secretAdminMessage(
   signedAt: number
 ): Uint8Array {
   return encode(SECRET_ADMIN_DOMAIN, [action, target, signedAt])
+}
+
+export function secretAdminText(
+  action: SecretAdminAction,
+  target: string,
+  signedAt: number
+): string {
+  return text(SECRET_ADMIN_DOMAIN, [action, target, signedAt])
 }

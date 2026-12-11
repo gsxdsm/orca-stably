@@ -81,6 +81,12 @@ export const MOBILE_BOT_RPC_METHODS = [
   'bots.offer.answer',
   'bots.request.outcome',
   'bots.roster',
+  // Answers carry the phone's own Face ID signature; the broker refuses them without it.
+  'bots.secrets.decide',
+  'bots.secrets.revoke',
+  'bots.secrets.status',
+  'bots.secrets.unpause',
+  'bots.secrets.view',
   'bots.sendRunAgain',
   'bots.session.start',
   'bots.share.prepare',

@@ -44,6 +44,12 @@ import {
   type BridgeSpeechStartResult,
   type BridgeSpeechStatusResult
 } from './bridge-speech-verbs'
+import {
+  BRIDGE_SECRET_APPROVER_KEY_VERB,
+  BRIDGE_SECRET_APPROVER_SIGN_VERB,
+  secretApproverKeyResultSchema,
+  secretApproverSignResultSchema
+} from './bridge-secret-approver-verbs'
 
 // Use ordinary request frames/caps, served only on-device. Refuse ungranted verbs before posting and parse results because the installed shell can differ from this page build.
 export type NativeVerbs = {
@@ -89,6 +95,13 @@ export type NativeVerbs = {
   canAnnounce: boolean
   // True when the shell spoke it.
   announce: (message: string) => Promise<boolean>
+  // Older shells lack the Face ID key that answers secret requests.
+  canApproveSecrets: boolean
+  secretApproverKey: () => Promise<z.infer<typeof secretApproverKeyResultSchema>>
+  signSecretAnswer: (
+    message: string,
+    reason: string
+  ) => Promise<z.infer<typeof secretApproverSignResultSchema>>
 }
 
 // Expose stable reason codes, including local ungranted and frame refusals. Unknown newer-shell codes floor to unreported so caller switches remain exhaustive.
@@ -244,7 +257,13 @@ export function useNativeVerbs(): NativeVerbs {
       },
       canAnnounce: has('native.a11y.announce'),
       announce: async (message) =>
-        (await call('native.a11y.announce', { message }, a11yAnnounceResultSchema)).announced
+        (await call('native.a11y.announce', { message }, a11yAnnounceResultSchema)).announced,
+      canApproveSecrets:
+        has(BRIDGE_SECRET_APPROVER_KEY_VERB) && has(BRIDGE_SECRET_APPROVER_SIGN_VERB),
+      secretApproverKey: () =>
+        call(BRIDGE_SECRET_APPROVER_KEY_VERB, {}, secretApproverKeyResultSchema),
+      signSecretAnswer: (message, reason) =>
+        call(BRIDGE_SECRET_APPROVER_SIGN_VERB, { message, reason }, secretApproverSignResultSchema)
     }
   }, [client])
 }
