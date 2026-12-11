@@ -45,8 +45,7 @@ import {
   type BridgeSpeechStatusResult
 } from './bridge-speech-verbs'
 import {
-  BRIDGE_SECRET_APPROVER_KEY_VERB,
-  BRIDGE_SECRET_APPROVER_SIGN_VERB,
+  BRIDGE_SECRET_APPROVER_VERB,
   secretApproverKeyResultSchema,
   secretApproverSignResultSchema
 } from './bridge-secret-approver-verbs'
@@ -258,12 +257,15 @@ export function useNativeVerbs(): NativeVerbs {
       canAnnounce: has('native.a11y.announce'),
       announce: async (message) =>
         (await call('native.a11y.announce', { message }, a11yAnnounceResultSchema)).announced,
-      canApproveSecrets:
-        has(BRIDGE_SECRET_APPROVER_KEY_VERB) && has(BRIDGE_SECRET_APPROVER_SIGN_VERB),
+      canApproveSecrets: has(BRIDGE_SECRET_APPROVER_VERB),
       secretApproverKey: () =>
-        call(BRIDGE_SECRET_APPROVER_KEY_VERB, {}, secretApproverKeyResultSchema),
+        call(BRIDGE_SECRET_APPROVER_VERB, { action: 'key' }, secretApproverKeyResultSchema),
       signSecretAnswer: (message, reason) =>
-        call(BRIDGE_SECRET_APPROVER_SIGN_VERB, { message, reason }, secretApproverSignResultSchema)
+        call(
+          BRIDGE_SECRET_APPROVER_VERB,
+          { action: 'sign', message, reason },
+          secretApproverSignResultSchema
+        )
     }
   }, [client])
 }

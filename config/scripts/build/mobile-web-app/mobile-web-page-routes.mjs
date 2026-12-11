@@ -196,9 +196,8 @@ const DECLARED_PAGE_ROUTES = [
       'native.speech.act',
       'native.a11y.announce',
       'native.link.open',
-      // A bot's secret request card answers with the phone's Face ID key; without them it says to update the app.
-      'native.secrets.key',
-      'native.secrets.sign',
+      // A bot's secret request card answers with the phone's Face ID key; without it the card says to update the app.
+      'native.secrets.approver',
       'terminalKeyRail',
       DEVICE_STORE_GRANT
     ]

@@ -21,11 +21,8 @@ import { serveNativeLinkOpenVerb } from './external-links/native-link-open-verb'
 import { createNativeMediaVerbServer } from './media-picking/native-media'
 import { discardStagedMedia, nativeMediaDeviceDeps } from './media-picking/native-media-device'
 import { recomputeOn } from '../hooks/recompute-on'
-import {
-  BRIDGE_SECRET_APPROVER_KEY_VERB,
-  BRIDGE_SECRET_APPROVER_SIGN_VERB
-} from '../mobile-web-shell/bridge/native-capabilities/bridge-secret-approver-verbs'
-import { secretApproverKey, signSecretAnswer } from './secret-approver/native-secret-approver'
+import { BRIDGE_SECRET_APPROVER_VERB } from '../mobile-web-shell/bridge/native-capabilities/bridge-secret-approver-verbs'
+import { serveSecretApproverVerb } from './secret-approver/native-secret-approver'
 import { BRIDGE_DIRECT_PAIRINGS_VERB } from '../mobile-web-shell/bridge/native-capabilities/bridge-direct-pairings-verb'
 import { directPairingInstallationIds } from '../host-descriptors/direct-pairing-installations'
 
@@ -78,11 +75,8 @@ export function useNativeDeviceVerbs(
       if (verb === BRIDGE_SHARED_AGENTS_VERB) {
         return serveSharedAgentsVerb(phoneSharedAgents(), hostId, params)
       }
-      if (verb === BRIDGE_SECRET_APPROVER_KEY_VERB) {
-        return secretApproverKey()
-      }
-      if (verb === BRIDGE_SECRET_APPROVER_SIGN_VERB) {
-        return signSecretAnswer(params)
+      if (verb === BRIDGE_SECRET_APPROVER_VERB) {
+        return serveSecretApproverVerb(params)
       }
       if (verb === 'native.link.open') {
         return serveNativeLinkOpenVerb(params)

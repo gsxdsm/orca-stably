@@ -4,7 +4,7 @@
 import * as SecureStore from 'expo-secure-store'
 import nacl from 'tweetnacl'
 import {
-  secretApproverSignParamsSchema,
+  secretApproverParamsSchema,
   type secretApproverKeyResultSchema,
   type secretApproverSignResultSchema
 } from '../../mobile-web-shell/bridge/native-capabilities/bridge-secret-approver-verbs'
@@ -47,8 +47,14 @@ export async function secretApproverKey(): Promise<KeyResult> {
   return { keyId: keyIdOf(pair.publicKey), publicKey }
 }
 
-export async function signSecretAnswer(params: unknown): Promise<SignResult> {
-  const { message, reason } = secretApproverSignParamsSchema.parse(params)
+export async function serveSecretApproverVerb(params: unknown): Promise<KeyResult | SignResult> {
+  const parsed = secretApproverParamsSchema.parse(params)
+  return parsed.action === 'key'
+    ? secretApproverKey()
+    : signSecretAnswer(parsed.message, parsed.reason)
+}
+
+export async function signSecretAnswer(message: string, reason: string): Promise<SignResult> {
   if (!SIGNABLE.some((prefix) => message.startsWith(prefix))) {
     throw new Error('This key signs only answers to secret requests.')
   }

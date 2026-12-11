@@ -19,7 +19,7 @@ export function useSecretApprover(): SecretApprover {
       },
       sign: async (message, reason) => {
         const { signSecretAnswer } = await import('./native-secret-approver')
-        const signed = await signSecretAnswer({ message, reason })
+        const signed = await signSecretAnswer(message, reason)
         return 'cancelled' in signed ? null : signed
       }
     }),
