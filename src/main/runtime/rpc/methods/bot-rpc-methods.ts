@@ -37,6 +37,7 @@ import { MCP_SERVER_METHODS } from './mcp-servers'
 import { MCP_SERVER_SIGN_IN_METHODS } from './mcp-servers-sign-in'
 import { MCP_SERVER_PASTE_METHODS } from './mcp-servers-paste'
 import { BOT_COMPOSIO_METHODS } from './bots-composio'
+import { BOT_SECRETS_METHODS } from './bots-secrets'
 import { BOT_COMPOSIO_EVENTS_METHODS } from './bots-composio-events'
 import { WEBHOOK_METHODS } from './webhooks'
 
@@ -80,6 +81,7 @@ export const BOT_RPC_METHODS = [
   ...MCP_SERVER_SIGN_IN_METHODS,
   ...MCP_SERVER_PASTE_METHODS,
   ...BOT_COMPOSIO_METHODS,
+  ...BOT_SECRETS_METHODS,
   ...BOT_COMPOSIO_EVENTS_METHODS,
   ...WEBHOOK_METHODS
 ] as const

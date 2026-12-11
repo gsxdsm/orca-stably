@@ -1,4 +1,5 @@
 import { ComposioSetupChatCard } from '../bots/composio/ComposioSetupChatCard'
+import { SecretRequestChatCard } from '../bots/secrets/SecretRequestChatCard'
 import { GoogleSetupChatCard } from '../bots/google/setup-cards/GoogleSetupChatCard'
 import type {
   NativeChatBlockBotCardKind,
@@ -52,6 +53,7 @@ const DESKTOP_BOT_CARDS: {
   ),
   googleSetup: (card, { fallback }) => <GoogleSetupChatCard card={card} fallback={fallback} />,
   composioSetup: (card, { fallback }) => <ComposioSetupChatCard card={card} fallback={fallback} />,
+  secretRequest: (card, { fallback }) => <SecretRequestChatCard card={card} fallback={fallback} />,
   createOffer: (offer, { messageId, fallback }) => (
     <NativeChatBotCreateOfferCard offer={offer} messageId={messageId} fallback={fallback} />
   )

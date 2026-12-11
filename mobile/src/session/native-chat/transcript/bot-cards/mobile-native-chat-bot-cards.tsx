@@ -68,6 +68,8 @@ const MOBILE_BOT_CARDS: NativeChatPhoneBotCardRenderers<
   composioSetup: (card, { fallback, fontScale }) => (
     <MobileComposioSetupCard card={card} fallback={fallback} fontScale={fontScale} />
   ),
+  // The phone shows the host's line until it can sign answers with Face ID.
+  secretRequest: () => null,
   createOffer: (offer, { cardId, fallback, fontScale }) => (
     <MobileBotCreateOfferCard
       offer={offer}

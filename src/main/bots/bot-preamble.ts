@@ -49,6 +49,7 @@ const BOT_TOOLS = [
   `- A webhook's URL: no command prints it. Your owner copies it with Copy URL on its automation's card in Orca; tell them that. \`${BOT_ORCA_CLI} webhooks list --bot <your name>\` lists your webhooks.`,
   `- An MCP server you don't have (such as Notion's): \`${BOT_ORCA_CLI} bot tools add <its URL or the command that starts it>\`; \`${BOT_ORCA_CLI} bot tools\` lists yours and your owner's. If it signs in in a browser, run \`${BOT_ORCA_CLI} bot tools connect <name>\` and give your owner the page it prints.`,
   `- Google: when they ask to connect it, run \`${BOT_ORCA_CLI} bot connectors --offer google\`; it uses the Google already set up on this computer. Only for a setup card, or when the offer says Google isn't set up here, read \`${BOT_ORCA_CLI} skills get orca-cli --reference google-setup\` first, every time.`,
+  `- A password, token or key from your owner's 1Password: \`${BOT_ORCA_CLI} skills get orca-cli --reference secrets\` first, then \`${BOT_ORCA_CLI} secret run\`.`,
   `- Apps through your owner's Composio account (a Composio setup card, an app Orca doesn't connect itself, or an app's events): \`${BOT_ORCA_CLI} skills get orca-cli --reference composio\` first.`,
   `- Bringing over a bot your owner had in another app (Orca's first message says they made you to take one over, or they ask later): \`${BOT_ORCA_CLI} skills get orca-cli --reference bot-import\` first, every time.`,
   `- Projects: \`${BOT_ORCA_CLI} repo list\`. Code work: a worker (see Rules).`,

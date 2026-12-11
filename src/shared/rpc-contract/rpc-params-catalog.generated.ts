@@ -301,6 +301,16 @@ import {
   BotTakeOverParams
 } from './bots-params'
 import {
+  SecretsAsk,
+  SecretsAudit,
+  SecretsCaller,
+  SecretsDecide,
+  SecretsRevoke,
+  SecretsUnlock,
+  SecretsUnpause,
+  SecretsView
+} from './bots-secrets-params'
+import {
   BotSharePartView,
   BotSharePrepare,
   BotSharePublish,
@@ -1560,6 +1570,17 @@ export const RPC_PARAMS_BY_METHOD = {
   'bots.offer.settle': BotRemoteOfferReceipt,
   'bots.request.outcome': BotRequestOutcomeParams,
   'bots.roster': BotRoster,
+  'bots.secrets.ask': SecretsAsk,
+  'bots.secrets.audit': SecretsAudit,
+  'bots.secrets.decide': SecretsDecide,
+  'bots.secrets.grants': null,
+  'bots.secrets.lock': null,
+  'bots.secrets.refs': SecretsCaller,
+  'bots.secrets.revoke': SecretsRevoke,
+  'bots.secrets.status': null,
+  'bots.secrets.unlock': SecretsUnlock,
+  'bots.secrets.unpause': SecretsUnpause,
+  'bots.secrets.view': SecretsView,
   'bots.sendRunAgain': BotRunSendAgainParams,
   'bots.session.start': BotSessionStart,
   'bots.share.prepare': BotSharePrepare,

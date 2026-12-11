@@ -76,6 +76,14 @@ export async function runCliMain(
     await runClaudeTeams(argv.slice(1), cwd)
     return
   }
+  if (argv[0] === 'secret' && argv.length >= 2 && !argv[1].startsWith('-')) {
+    if (argv.length === 3 && (argv[2] === '--help' || argv[2] === '-h')) {
+      printHelp(COMMAND_SPECS, argv.slice(0, 2))
+      return
+    }
+    await runSecretCommand(argv, cwd)
+    return
+  }
   // Why: tools that use orca as BROWSER run it with the URL as the only argument (#21956).
   const commandArgv =
     argv.length === 1 && /^https?:\/\//i.test(argv[0]) ? ['open-url', '--url', argv[0]] : argv
@@ -272,6 +280,23 @@ async function runClaudeTeams(argv: string[], cwd: string): Promise<void> {
   } catch (error) {
     reportCliError(error, false, { commandPath: ['claude-teams'] })
     process.exitCode = 1
+  }
+}
+
+// Everything after the subcommand is raw: `--` ends the flags and the rest is the bot's command.
+async function runSecretCommand(argv: string[], cwd: string): Promise<void> {
+  try {
+    const client = new (await loadRuntimeClientClass())()
+    await dispatch(argv.slice(0, 2), {
+      flags: new Map(),
+      client,
+      cwd,
+      json: false,
+      rawArgs: argv.slice(2)
+    })
+  } catch (error) {
+    reportCliError(error, false, { commandPath: argv.slice(0, 2) })
+    process.exitCode = process.exitCode || 1
   }
 }
 

@@ -30,5 +30,17 @@ export const storedBotSetupNotes = {
         step: z.object({ index: z.number(), total: z.number() }).optional()
       })
       .optional()
+  ),
+  secretRequest: lazyZodSchema(() =>
+    z
+      .object({
+        requestId: z.string(),
+        botId: z.string(),
+        botName: z.string(),
+        ref: z.string(),
+        mode: z.string(),
+        envName: z.string().nullable()
+      })
+      .optional()
   )
 }

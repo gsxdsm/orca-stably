@@ -33559,6 +33559,50 @@
         "diagnosticsCopyFailed": "Could not copy diagnostics to clipboard",
         "removeFailed": "Could not remove {{service}}. Try again."
       }
+    },
+    "secrets": {
+      "card": {
+        "answerFailed": "Orca could not send your answer.",
+        "item": "item #{{number}}",
+        "revealTitle": "{{bot}} wants to see a secret",
+        "title": "{{bot}} wants a secret",
+        "expires": "Expires in {{time}} · then denied",
+        "revealOnce": "Show it to the bot once",
+        "allowOnce": "Allow once",
+        "allowChat": "Allow in this chat for {{minutes}}",
+        "allowChatFor": "Allow in this chat for {{minutes}}",
+        "deny": "Deny",
+        "denyMore": "More ways to deny",
+        "denyPause": "Deny and pause its asks for 30 min",
+        "secret": "Secret",
+        "as": "As",
+        "revealValue": "The value itself, shown to the bot",
+        "asEnv": "{{env}} for one command",
+        "lastUse": "Last use",
+        "neverUsed": "Never used by this bot",
+        "in": "in {{cwd}}",
+        "revealWarning": "The bot will see this value. It can land in the chat transcript, the bot’s memory and anything it writes. Allow only what you would paste into the chat yourself.",
+        "injectNote": "The bot never sees the value; Orca hides it in the command’s output. Approving trusts this command with it."
+      },
+      "receipt": {
+        "closed": "Closed",
+        "gone": "{{what}} · the secret broker no longer has this request",
+        "allowedChat": "Allowed in this chat for {{minutes}}",
+        "revealed": "Shown to the bot once",
+        "allowedOnce": "Allowed once",
+        "from": "{{what}} · from {{device}}",
+        "grantEnded": "grant ended",
+        "revoke": "Revoke",
+        "expired": "Expired",
+        "expiredDetail": "{{what}} · nobody answered in {{minutes}}, so Orca denied it",
+        "denied": "Denied",
+        "deniedOn": "{{what}} · denied on {{device}}",
+        "deniedLocked": "{{what}} · secret access was locked",
+        "paused": "{{bot}}’s asks are paused until {{time}}",
+        "unpause": "Unpause"
+      },
+      "hours": "{{count}} h",
+      "minutes": "{{count}} min"
     }
   },
   "plugins": {

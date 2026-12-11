@@ -58,6 +58,8 @@ const STATUS_LINE_CARDS = {
     block.googleSetup ? ({ kind: 'googleSetup', value: block.googleSetup } as const) : null,
   composioSetup: (block: NativeChatBotCardFields) =>
     block.composioSetup ? ({ kind: 'composioSetup', value: block.composioSetup } as const) : null,
+  secretRequest: (block: NativeChatBotCardFields) =>
+    block.secretRequest ? ({ kind: 'secretRequest', value: block.secretRequest } as const) : null,
   botCreateOffer: (block: NativeChatBotCardBlock) => {
     const value = readCreateOffer(block)
     return value ? ({ kind: 'createOffer', value } as const) : null
