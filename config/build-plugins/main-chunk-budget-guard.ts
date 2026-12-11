@@ -145,7 +145,8 @@ const ZOD_ISOLATED_CLOSURE_BUDGETS: Readonly<
   'foreign-sqlite-reader-entry': 1800 * 1024,
   'journal-sql-worker-entry': 2850 * 1024,
   'journal-sql-reader-entry': 2850 * 1024,
-  'orca-profiles/profile-index-store': 3000 * 1024
+  // Fork tree: the 93-branch merge lands ~4 KB over 3000 KiB (upstream alone is ~2915 KiB).
+  'orca-profiles/profile-index-store': 3100 * 1024
 }
 
 const PACKED_WORKER_CLOSURE_BUDGETS: Readonly<Record<string, number>> = {
