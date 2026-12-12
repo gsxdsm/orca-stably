@@ -17,6 +17,7 @@ export function getMobileTerminalActionSheetActions<
   hermesOverlaySupported?: boolean
   structuredAgents?: readonly string[]
   hostAgentIdentity?: string | null
+  onDismiss?: () => void
   onToggleChat: (tabId: string) => void
   /** Continue in chat, for a terminal whose conversation a chat can take over. */
   chatContinuationActions: ActionSheetAction[]
@@ -40,6 +41,7 @@ export function getMobileTerminalActionSheetActions<
       hermesOverlaySupported: args.hermesOverlaySupported,
       structuredAgents: args.structuredAgents,
       hostAgentIdentity: args.hostAgentIdentity,
+      onClose: args.onDismiss,
       onToggle: args.onToggleChat,
       t
     }),

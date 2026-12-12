@@ -19,6 +19,7 @@ export function getMobileNativeChatToggleActions(args: {
   structuredAgents?: readonly string[]
   /** terminal.list identity. Used only when the tab itself does not name an agent, and only for Hermes. */
   hostAgentIdentity?: string | null
+  onClose?: () => void
   onToggle: (tabId: string) => void
   t: Translate
 }): ActionSheetAction[] {

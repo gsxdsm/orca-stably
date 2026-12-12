@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- Why: the fork's additions sit beside upstream's in this owner after the upstream merge. */
 import { parseAgentSessionInteractionCommand } from '../../../../../../src/shared/agent-session/options/permissions/agent-session-interaction-mode'
 import type { StructuredAgentSessionHostSupport } from '../../agent-session/mobile-structured-agent-session-host-support'
 import { useHostUpdateToast } from '../../../../host-update-notice/HostUpdateNotice'
@@ -37,6 +38,8 @@ import {
   prepareMobileStructuredSendBody,
   type StructuredMobileSendAttachment
 } from './mobile-structured-send-body'
+
+export { mobileStructuredSendQueues }
 
 export type { StructuredMobileSendAttachment }
 
