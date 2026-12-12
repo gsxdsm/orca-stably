@@ -22,6 +22,12 @@ import { mobileNativeChatComposerFieldKeyAction } from './mobile-native-chat-com
 import { useThemedStyles } from '../../../../theme/themed-styles'
 import type { MobilePalette } from '../../../../theme/mobile-theme'
 import { useMobileColors } from '../../../../theme/use-mobile-color-scheme'
+import { useChatHardwareEnterToSend } from '../../preferences/mobile-chat-keyboard-settings'
+import {
+  submitMobileChatHardwareReturn,
+  submitMobileChatKeyboardEvent
+} from './mobile-chat-keyboard-submit'
+import { hostOs } from '../../../../platform/host-os'
 
 // Share of the space above the keyboard the field may grow into before it scrolls.
 const MAX_HEIGHT_SHARE = 0.35
@@ -52,6 +58,7 @@ export function MobileNativeChatComposerField({
   ref,
   onKeyboardSubmit,
   onAcceptSuggestion,
+  dictating = false,
   onKeyPress,
   onWebPaste,
   minHeight,
@@ -64,9 +71,35 @@ export function MobileNativeChatComposerField({
   const [scrollTop, setScrollTop] = useState(0)
   const [fieldHeight, setFieldHeight] = useState(0)
   const ownRef = useRef<TextInputInstance>(null)
+  const composing = useRef(false)
+  const enterToSend = useChatHardwareEnterToSend()
+  const hardwareReturnEnabled =
+    enterToSend && Boolean(onKeyboardSubmit) && !dictating && !dictationPreview
   const input = ref ?? ownRef
   useTextInputSelectionReveal(input)
   const paste = useEffectEvent((event: ClipboardEvent) => onWebPaste?.(event))
+  const hardwareReturn = useEffectEvent(() => {
+    if (onKeyboardSubmit) {
+      submitMobileChatHardwareReturn({
+        enterToSend,
+        composing: composing.current,
+        dictating: dictating || Boolean(dictationPreview),
+        submit: onKeyboardSubmit
+      })
+    }
+  })
+  useEffect(() => {
+    const field: unknown = input.current
+    if (!(field instanceof HTMLElement)) {
+      return
+    }
+    field.setAttribute('data-orca-hardware-enter-to-send', String(hardwareReturnEnabled))
+    document.dispatchEvent(new Event('orca-chat-keyboard-policy'))
+    return () => {
+      field.removeAttribute('data-orca-hardware-enter-to-send')
+      document.dispatchEvent(new Event('orca-chat-keyboard-policy'))
+    }
+  }, [input, hardwareReturnEnabled])
   // react-native-web forwards no paste prop; its TextInput ref is the textarea itself.
   useEffect(() => {
     const field: unknown = input.current
@@ -74,8 +107,27 @@ export function MobileNativeChatComposerField({
       return
     }
     const listener = (event: ClipboardEvent) => paste(event)
+    const startComposition = () => {
+      composing.current = true
+    }
+    const endComposition = () => {
+      composing.current = false
+    }
+    const returnListener = () => {
+      if (document.activeElement === field) {
+        hardwareReturn()
+      }
+    }
     field.addEventListener('paste', listener)
-    return () => field.removeEventListener('paste', listener)
+    field.addEventListener('compositionstart', startComposition)
+    field.addEventListener('compositionend', endComposition)
+    field.addEventListener('orca-chat-hardware-return', returnListener)
+    return () => {
+      field.removeEventListener('paste', listener)
+      field.removeEventListener('compositionstart', startComposition)
+      field.removeEventListener('compositionend', endComposition)
+      field.removeEventListener('orca-chat-hardware-return', returnListener)
+    }
   }, [input])
   // The text of the open composition, which the key handler cannot read from the field.
   const composingText = useRef('')
@@ -161,18 +213,30 @@ export function MobileNativeChatComposerField({
           if (event.defaultPrevented || !(key instanceof KeyboardEvent)) {
             return
           }
+          const dictatingNow = dictating || Boolean(dictationPreview)
           const action = mobileNativeChatComposerFieldKeyAction(key, {
             composingText: composingText.current,
             primaryModifier: primaryModifierKey(),
-            canSubmit: onKeyboardSubmit !== undefined,
+            canSubmit: onKeyboardSubmit !== undefined && !dictatingNow,
             canAcceptSuggestion: onAcceptSuggestion !== undefined && value === ''
           })
           if (action === 'pass') {
+            // The send chord and suggestions are decided above; plain hardware Return follows the Enter-to-send setting.
+            if (onKeyboardSubmit) {
+              submitMobileChatKeyboardEvent(key, {
+                enterToSend,
+                requiresNativeHardwareReturn: hostOs() === 'ios',
+                composing: composing.current,
+                dictating: dictatingNow,
+                primaryModifier: primaryModifierKey(),
+                submit: onKeyboardSubmit
+              })
+            }
             return
           }
           event.preventDefault()
           if (action === 'submit') {
-            onKeyboardSubmit?.()
+            onKeyboardSubmit?.(true)
           } else if (action === 'accept-suggestion') {
             onAcceptSuggestion?.()
           }
