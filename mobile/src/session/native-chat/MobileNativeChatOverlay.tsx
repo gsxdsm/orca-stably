@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- Why: the overlay wires the fork activity bar and upstream composer surfaces together. */
 import type { ChatAccountSignIn } from '../../accounts/sign-in/use-chat-account-sign-in'
 import { slackPeopleOf } from '../../../../src/shared/connectors/slack-mention-tokens'
 import { MobileQueuedMessageComposerContext } from './input/queued-messages/mobile-queued-message-composer-context'
@@ -6,7 +7,6 @@ import { useCallback, useContext, useLayoutEffect, useMemo, useRef } from 'react
 import { StyleSheet, View } from 'react-native'
 import { MobileNativeChatView, type MobileNativeChatInputLockReason } from './MobileNativeChatView'
 import { useMobileNativeChatProjection } from './transcript/projection/use-mobile-native-chat-projection'
-import { nativeChatDockedTaskList } from '../../../../src/shared/native-chat/input/task-lists/native-chat-task-list-state'
 import type { MobileNativeChatImageAttachments } from './composer/attachments/use-mobile-native-chat-image-attachments'
 import type { MobileNativeChatController } from './mobile-native-chat-controller-contract'
 import { useMobileNativeChatFiles } from './links/use-mobile-native-chat-files'
@@ -115,7 +115,7 @@ export function MobileNativeChatOverlayContent({
   onOpenAccounts,
   accountSignIn,
   onToast
-}: MobileNativeChatOverlayProps): React.JSX.Element {
+}: MobileNativeChatOverlayProps): React.JSX.Element | null {
   const session = controller.nativeChatSession
   const agent = controller.nativeChatAgent ?? ''
   const fullContent = useMobileNativeChatMessageDetail(
@@ -134,7 +134,6 @@ export function MobileNativeChatOverlayContent({
     ],
     controller.nativeChatShowsCiResultLines
   )
-  const taskList = useMemo(() => nativeChatDockedTaskList(folded), [folded])
   const streaming = controller.nativeChatStreamingText ?? null
   const senderSource = useContext(MobileAgentMessageContext)
   const dockWorkers = controller.nativeChatWorkerDock
@@ -160,7 +159,6 @@ export function MobileNativeChatOverlayContent({
       agentWorking: controller.nativeChatTurnActive,
       steerInterrupts: controller.nativeChatSteerInterrupts
     },
-    taskList,
     backgroundTasks: controller.nativeChatBackgroundTasks,
     workerDock: controller.nativeChatWorkerDock,
     workerApprovals: controller.nativeChatWorkerApprovals.open
@@ -287,6 +285,9 @@ export function MobileNativeChatOverlayContent({
                       itemNavigation={session.itemNavigation}
                       messages={session.messages}
                       folded={folded}
+                      taskList={session.taskList}
+                      subagentSeed={session.subagentSeed}
+                      readSubagentPage={session.readSubagentPage}
                       status={session.status}
                       error={session.error}
                       readFailedFinally={session.readFailedFinally === true}
@@ -407,6 +408,4 @@ export function MobileNativeChatOverlayContent({
   )
 }
 
-const styles = StyleSheet.create({
-  overlay: StyleSheet.absoluteFill
-})
+const styles = StyleSheet.create({ overlay: StyleSheet.absoluteFill })

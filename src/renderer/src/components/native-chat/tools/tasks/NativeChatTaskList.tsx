@@ -1,4 +1,5 @@
 import {
+  Ban,
   Circle,
   CircleCheck,
   CircleDot,
@@ -35,6 +36,9 @@ function statusLabel(task: NativeChatTask, t: Translate = translate): string {
   if (task.status === 'failed') {
     return t('components.native-chat.taskList.failed', 'Failed')
   }
+  if (task.status === 'cancelled') {
+    return t('components.native-chat.taskList.cancelled', 'Cancelled')
+  }
   return t('components.native-chat.taskList.pending', 'Pending')
 }
 
@@ -59,6 +63,8 @@ function changeLabel(change: NativeChatTaskChange, t: Translate = translate): st
       })
     case 'updated':
       return t('components.native-chat.taskList.updated', 'Updated {{task}}', { task })
+    case 'cancelledTask':
+      return t('components.native-chat.taskList.cancelledTask', 'Cancelled {{task}}', { task })
   }
 }
 
@@ -67,6 +73,7 @@ const TASK_ICONS = {
   in_progress: CircleDot,
   skipped: CircleMinus,
   failed: CircleX,
+  cancelled: Ban,
   pending: Circle
 } as const
 
@@ -88,7 +95,11 @@ function TaskRow({ task, label }: { task: NativeChatTask; label?: string }): Rea
       <span
         className={cn(
           'min-w-0 whitespace-pre-wrap break-words',
-          !label && (task.status === 'completed' || task.status === 'skipped') && 'line-through'
+          !label &&
+            (task.status === 'completed' ||
+              task.status === 'skipped' ||
+              task.status === 'cancelled') &&
+            'line-through'
         )}
       >
         {label ?? nativeChatTaskLabel(task)}
@@ -126,13 +137,23 @@ export function NativeChatTaskList({
 }: {
   list: TaskList
   previous?: TaskList
-  presentation?: 'inline' | 'composer'
+  presentation?: 'inline' | 'composer' | 'sheet'
   /** Identity the full list's open state is remembered under while its row is unmounted. */
   disclosureKey?: string
 }): React.JSX.Element {
   const t = useTranslate()
   const fullList = useNativeChatDisclosure(disclosureKey, false)
   const completed = nativeChatCompletedTaskCount(list)
+  if (presentation === 'sheet') {
+    return (
+      <div className="max-h-80 overflow-y-auto px-3 py-2 text-xs text-muted-foreground scrollbar-sleek">
+        <Checklist list={list} />
+        {list.explanation ? (
+          <p className="whitespace-pre-wrap break-words">{list.explanation}</p>
+        ) : null}
+      </div>
+    )
+  }
   if (presentation === 'composer') {
     return (
       <Collapsible className="rounded-md border border-border bg-muted/30">

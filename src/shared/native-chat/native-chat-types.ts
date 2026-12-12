@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- Why: the fork's additions sit beside upstream's in this owner after the upstream merge. */
 import type { BotTidyUpNote } from '../bots/bot-tidy-up'
 import type { LookAroundOffNote, TidyUpOffNote } from '../bots/bot-look-around-off-note'
 import type { TookOverNotice } from './took-over-notice'
@@ -140,6 +141,8 @@ export type NativeChatToolResultBlock = {
   editPatch?: NativeChatEditPatch
   /** The journal item to fetch when `output` is only a head of what the tool returned. */
   fullOutputItemId?: string
+  /** Claude's synchronous Agent result. The roster id is this agent, not the tool-call id. */
+  subagent?: { id: string; state: NativeChatSubagentState }
 }
 
 /** Local path or remote URL, exactly one populated; optional alt text. */
@@ -175,6 +178,8 @@ export type NativeChatSubagentEntry = {
   startedAt?: number
   /** Epoch ms the entry latched terminal. */
   settledAt?: number
+  /** One capped sheet line from the parent. Absent until a prompt or result exists. */
+  activity?: string
   /** Time its earlier runs worked (a follow-up wakes a finished child): its duration then covers
    *  every run, as its tokens do. */
   earlierRunsMs?: number

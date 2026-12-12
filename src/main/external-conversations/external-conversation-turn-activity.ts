@@ -35,10 +35,13 @@ function stepsOf(list: NativeChatTaskList | null): ConnectorTurnActivityStep[] |
     .slice(0, CONNECTOR_TURN_ACTIVITY_LIMITS.maxActivitySteps)
     .map((task) => ({
       title: connectorTurnActivityStepTitle(task.content),
+      // Connectors know no cancelled step; a cancelled task is done with.
       status:
-        task.status === 'completed' || task.status === 'in_progress'
-          ? task.status
-          : ('pending' as const)
+        task.status === 'cancelled'
+          ? ('completed' as const)
+          : task.status === 'completed' || task.status === 'in_progress'
+            ? task.status
+            : ('pending' as const)
     }))
   return steps?.length ? steps : undefined
 }

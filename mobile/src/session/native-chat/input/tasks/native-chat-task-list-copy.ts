@@ -11,6 +11,7 @@ export function nativeChatTaskListCopy(
     pending: t('chat.taskList.pending', 'Pending'),
     skipped: t('chat.taskList.skipped', 'Skipped'),
     failed: t('chat.taskList.failed', 'Failed'),
+    cancelled: t('chat.taskList.cancelled', 'Cancelled'),
     empty: t('chat.taskList.empty', 'No tasks'),
     progress: t('chat.taskList.progress', '{{completed}} of {{total}} tasks completed', values),
     added: t('chat.taskList.added', 'Added {{task}}', values),
@@ -21,6 +22,7 @@ export function nativeChatTaskListCopy(
     failedTask: t('chat.taskList.failedTask', 'Failed {{task}}', values),
     reset: t('chat.taskList.reset', 'Marked pending: {{task}}', values),
     updated: t('chat.taskList.updated', 'Updated {{task}}', values),
+    cancelledTask: t('chat.taskList.cancelledTask', 'Cancelled {{task}}', values),
     unchanged: t('chat.taskList.unchanged', 'Tasks unchanged'),
     showAll: t('chat.taskList.showAll', 'Full task list')
   }
