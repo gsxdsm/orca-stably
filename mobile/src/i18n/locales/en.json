@@ -3889,7 +3889,9 @@
       "sendQueueHint": "Runs after the current turn",
       "sendSteerHint": "Goes into what the agent is doing now",
       "promptSuggestionHint": "Swipe right to accept suggestion",
-      "acceptPromptSuggestion": "Accept suggestion"
+      "acceptPromptSuggestion": "Accept suggestion",
+      "skippedUnsupportedPaste_one": "Skipped {{count}} unsupported file",
+      "skippedUnsupportedPaste_other": "Skipped {{count}} unsupported files"
     },
     "contextUsage": {
       "title": "Context",
