@@ -95,7 +95,8 @@ export function useNativeChatSurface({
   const active = isVisible && isFocusedGroup
   const keybindings = useAppStore((state) => state.keybindings)
   const appearance = useNativeChatStoreAppearanceStyle(undefined, isVisible)
-  useNativeChatFontSize(conversationShown && active, rootRef)
+  // A trackpad pinch resizes the chat under the pointer even when its group is not focused.
+  useNativeChatFontSize(isFocusedGroup, rootRef, conversationShown, isVisible)
   const findKey = JSON.stringify([tabId, sessionId])
   const find = useNativeChatFind(active, rootRef, composerRef, transcriptRef, findKey)
   const { onLinkClick, openFile, linkActionRequest, requestLinkActions, closeLinkActions } =
