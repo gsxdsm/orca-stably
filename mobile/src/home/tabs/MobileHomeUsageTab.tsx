@@ -7,13 +7,17 @@ import { UsageStatusNote } from '../../accounts/usage/UsageStatusNote'
 import { hasRenderableUsage } from '../../accounts/usage/usage-selectors'
 import { resolveUsageWindowRows } from '../../accounts/usage/usage-window-rows'
 import type { AccountsSnapshot } from '../../accounts/accounts-snapshot'
+import { BottomDrawerModalHost } from '../../components/bottom-drawer/bottom-drawer-modal-host'
 import { pressFeedbackStyle } from '../../components/controls/press-feedback'
 import { LoadingSpinner } from '../../components/feedback/LoadingSpinner'
 import { MobileStateView } from '../../components/feedback/MobileStateView'
 import { MobileAgentIcon } from '../../components/icons/MobileAgentIcon'
 import { MOTION_ROLES } from '../../components/motion/motion-roles'
 import { NavBarButton } from '../../components/nav-bar/NavBarButton'
+import type { UsageProviderKey } from '../../composer-usage/agent-usage-provider'
+import { ComposerUsageSheet } from '../../composer-usage/ComposerUsageSheet'
 import { hostPickerOptions } from '../../host-catalog/selection/use-connected-host-picker'
+import { listRailUsage } from '../../rail-usage/rail-usage-model'
 import { useNow } from '../../hooks/use-now'
 import type { Translate } from '../../i18n/mobile-i18n'
 import { useMobileTranslation } from '../../i18n/use-mobile-translation'
@@ -216,6 +220,18 @@ function HostUsage(props: {
   const now = useNow(60_000, props.connected && props.active)
   // The tab's first desktop appears in place; only a switch to another one fades in.
   const [initialHostId] = useState(props.host.id)
+  const [selectedProvider, setSelectedProvider] = useState<UsageProviderKey | null>(null)
+  // Kept after close so the sheet slides out still showing what it showed.
+  const [shownProvider, setShownProvider] = useState<UsageProviderKey | null>(null)
+  const usages = listRailUsage(props.snapshot)
+  const sheetUsage =
+    (shownProvider ? usages.find((usage) => usage.provider === shownProvider) : null) ??
+    usages[0] ??
+    null
+  const openDetail = (provider: UsageProviderKey): void => {
+    setShownProvider(provider)
+    setSelectedProvider(provider)
+  }
 
   if (!props.connected) {
     return (
@@ -243,38 +259,61 @@ function HostUsage(props: {
     )
   }
   return (
-    <Animated.View
-      key={props.host.id}
-      entering={reducedMotion || props.host.id === initialHostId ? undefined : FadeIn.duration(180)}
-    >
-      {sections.map((section, index) => (
-        <View key={section.id}>
-          <MobileHomeSectionHeading
-            title={
-              section.id === 'other'
-                ? sections.length === 1
-                  ? t('home.tabs.agents', 'Agents')
-                  : t('accounts.screen.otherAgents', 'Other agents')
-                : getProviderDisplayName(section.id)
-            }
-            first={props.first && index === 0}
-            aside={formatUpdatedLabel(section.updatedAt, now, t)}
-          />
-          <View style={homeListStyles.group}>
-            {section.cards.map((card, cardIndex) => (
-              <UsageCard
-                key={card.key}
-                card={card}
-                separated={cardIndex > 0}
-                now={now}
-                reducedMotion={reducedMotion}
-                onPress={() => props.onOpenAccounts(props.host.id)}
-              />
-            ))}
+    <>
+      <Animated.View
+        key={props.host.id}
+        entering={
+          reducedMotion || props.host.id === initialHostId ? undefined : FadeIn.duration(180)
+        }
+      >
+        {sections.map((section, index) => (
+          <View key={section.id}>
+            <MobileHomeSectionHeading
+              title={
+                section.id === 'other'
+                  ? sections.length === 1
+                    ? t('home.tabs.agents', 'Agents')
+                    : t('accounts.screen.otherAgents', 'Other agents')
+                  : getProviderDisplayName(section.id)
+              }
+              first={props.first && index === 0}
+              aside={formatUpdatedLabel(section.updatedAt, now, t)}
+            />
+            <View style={homeListStyles.group}>
+              {section.cards.map((card, cardIndex) => {
+                const detailProvider =
+                  usages.find((usage) => usage.provider === card.provider)?.provider ?? null
+                return (
+                  <UsageCard
+                    key={card.key}
+                    card={card}
+                    separated={cardIndex > 0}
+                    now={now}
+                    reducedMotion={reducedMotion}
+                    hasDetail={detailProvider !== null}
+                    onPress={() =>
+                      detailProvider
+                        ? openDetail(detailProvider)
+                        : props.onOpenAccounts(props.host.id)
+                    }
+                  />
+                )
+              })}
+            </View>
           </View>
-        </View>
-      ))}
-    </Animated.View>
+        ))}
+      </Animated.View>
+      {sheetUsage ? (
+        <BottomDrawerModalHost>
+          <ComposerUsageSheet
+            visible={selectedProvider !== null}
+            onClose={() => setSelectedProvider(null)}
+            usage={sheetUsage}
+            snapshot={props.snapshot}
+          />
+        </BottomDrawerModalHost>
+      ) : null}
+    </>
   )
 }
 
@@ -283,6 +322,7 @@ function UsageCard(props: {
   separated: boolean
   now: number
   reducedMotion: boolean
+  hasDetail: boolean
   onPress: () => void
 }) {
   const styles = useThemedStyles(mobileHomeUsageStylesSheet)
@@ -308,11 +348,16 @@ function UsageCard(props: {
     : []
   return (
     <Pressable
+      testID={`home-usage-card-${card.provider}-${card.accountId ?? 'default'}`}
       accessibilityRole="button"
       accessibilityLabel={[title, subtitle, card.active ? t('home.usage.active', 'Active') : null]
         .filter(Boolean)
         .join(', ')}
-      accessibilityHint={t('home.usage.openComputerAccountsHint', 'Opens this computer’s accounts')}
+      accessibilityHint={
+        props.hasDetail
+          ? t('home.usage.openDetailHint', 'Opens detailed usage and history')
+          : t('home.usage.openComputerAccountsHint', 'Opens this computer’s accounts')
+      }
       onPressIn={() => setPressed(true)}
       onPressOut={() => setPressed(false)}
       onPress={props.onPress}
