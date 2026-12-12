@@ -42,7 +42,11 @@ export const TERMINAL_SETTINGS_STORAGE_KEYS = [
   'orca:terminalPredictiveEchoMode',
   'orca:terminalPredictiveEchoStyle',
   /** Per-page browser view mode choices from other pages, so mounted pages merge current choices. */
-  'orca:browserViewModes'
+  'orca:browserViewModes',
+  /** Composer & rail usage meter window, display and position, so open chats follow Settings and the rail sheet. */
+  'orca:composerUsageWindow',
+  'orca:composerUsageDisplay',
+  'orca:composerUsagePosition'
 ] as const
 
 // Native Settings writes Chat UI after the page primes; a later refresh must copy it.
