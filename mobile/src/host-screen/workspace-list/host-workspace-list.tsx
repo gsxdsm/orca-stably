@@ -1,3 +1,4 @@
+import { useSharedNow } from '../../hooks/use-now'
 import { useCallback, useEffect, useMemo, useRef, type ReactElement } from 'react'
 import { Animated, Platform, RefreshControl, View } from 'react-native'
 import { isBotsListRow, useMobileBotsListParts } from '../../bots/use-mobile-bots-list-parts'
@@ -38,6 +39,8 @@ import type { HostScreenController } from '../use-host-screen-controller'
 import { isWorktreePinned } from '../../worktree/workspace-list/workspace-list-sections'
 import { folderIdOfSelector } from '../../../../src/shared/workspace/identity/workspace-scope'
 import { useThemedStyles } from '../../theme/themed-styles'
+import { sidebarSessionAction } from '../sidebar-session-action'
+import { useSelectableSidebarSessions } from '../selectable-sidebar-sessions'
 
 export function HostWorkspaceList({
   controller,
@@ -56,6 +59,7 @@ export function HostWorkspaceList({
   const rowStyles = useThemedStyles(rowStylesSheet)
   const colors = useMobileColors()
   const colorScheme = useMobileColorScheme()
+  const selectableSessions = useSelectableSidebarSessions()
   const {
     actions,
     activeWorktreeScroll,
@@ -75,6 +79,14 @@ export function HostWorkspaceList({
     state
   } = controller
   const { rawSections, sections, repoById } = sectionsResult
+  const { setSessionAction } = state
+  const now = useSharedNow(30_000)
+  const openSessionMenu = useCallback(
+    (item: Worktree, paneKey: string) => {
+      setSessionAction(sidebarSessionAction(item, paneKey, now))
+    },
+    [now, setSessionAction]
+  )
   const chatsHidden = useOptionalHostProtocolGates()?.agentSessionsHidden === true
   const bots = useMobileBotsListParts(controller, botGroupEditor)
   const { pending } = settings.pendingViewChanges
@@ -199,9 +211,11 @@ export function HostWorkspaceList({
               agentActivityDisplayMode={agentActivityDisplayMode}
               onPress={openWorktreeSession}
               onAgentPress={openWorktreeSession}
+              selectableSessions={selectableSessions}
               statusLive={statusLive && !view.hostContextHealthLabel}
               // A bot's home goes through the bot's own delete, not the workspace menu.
               onLongPress={item.botHome === true || view.botFacts ? undefined : setActionTarget}
+              onSessionLongPress={openSessionMenu}
               onToggleLineage={
                 view.botFacts
                   ? // A search lists every bot's matches open.
@@ -245,6 +259,8 @@ export function HostWorkspaceList({
       statusLive,
       setActionTarget,
       isSearching,
+      selectableSessions,
+      openSessionMenu,
       toggleWorktreeLineage,
       offline
     ]
