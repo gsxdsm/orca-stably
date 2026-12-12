@@ -37,6 +37,7 @@ import type { RateLimitState } from '../../../shared/agent-usage/rate-limits/rat
 import type { NetworkProxySettings } from '../../../shared/network/network-proxy'
 import type { AccountStreamUsage } from './service-publication'
 import { withCodexUsageRetry } from '../providers/codex/codex-usage-refresh-retry'
+import type { UsageHistoryRecorder } from '../usage-history/usage-history-recorder'
 
 export class RateLimitService extends RateLimitServiceTargetUsageRead {
   /** A person's Codex refresh: a held Codex login it checks may send once more. */
@@ -180,6 +181,17 @@ export class RateLimitService extends RateLimitServiceTargetUsageRead {
     this.networkProxySettingsResolver = resolver
   }
 
+  setUsageHistoryRecorder(recorder: UsageHistoryRecorder): void {
+    this.usageHistory = recorder
+    recorder.record(this.state)
+    // A client that read state before the saved history loaded gets it without waiting for a poll.
+    void recorder.loaded.then(() => {
+      if (this.usageHistory === recorder) {
+        this.pushToRenderer()
+      }
+    })
+  }
+
   setInactiveClaudeAccountsResolver(resolver: () => InactiveClaudeAccount[]): void {
     this.inactiveClaudeAccountsResolver = resolver
     this.inactiveClaudeAccountsGeneration += 1
@@ -289,6 +301,7 @@ export class RateLimitService extends RateLimitServiceTargetUsageRead {
     this.detachWindowListeners = null
     this.mainWindow = null
     this.readingsStore?.stop()
+    void this.usageHistory?.flush()
   }
 
   async getState(): Promise<RateLimitState> {
@@ -320,7 +333,8 @@ export class RateLimitService extends RateLimitServiceTargetUsageRead {
           this.inactiveCodexFetching
         ),
         antigravityAccounts: this.antigravityAccounts,
-        inactiveAntigravityReads: this.publishedInactiveAntigravityReads()
+        inactiveAntigravityReads: this.publishedInactiveAntigravityReads(),
+        usageHistory: this.usageHistory?.snapshot()
       }
     }
   }
