@@ -313,6 +313,9 @@ export function mobileWebAppBuildOptions(
     alias: {
       'react-native': 'react-native-web',
       '@react-native-async-storage/async-storage': PAGE_ASYNC_STORAGE_MODULE,
+      // Resolve both imports with the ESM package metadata, regardless of which esbuild sees first.
+      'react-native-reanimated/src/createAnimatedComponent/AnimatedComponent':
+        'react-native-reanimated/lib/module/createAnimatedComponent/AnimatedComponent.js',
       zod: MOBILE_ZOD_PACKAGE
     },
     plugins: [
