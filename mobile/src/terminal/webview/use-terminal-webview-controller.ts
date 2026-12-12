@@ -1,4 +1,3 @@
-/* eslint-disable max-lines -- Why: the controller keeps the fork swipe gestures beside upstream terminal font wiring. */
 import { parseTerminalKittyKeyboardFlags } from '../../../../src/shared/terminal/protocol/input-modes/terminal-kitty-keyboard-flags'
 import { useCallback, useEffect, useMemo, useRef } from 'react'
 import { readTerminalCellBox, type TerminalCellBox } from '../viewport/terminal-cell-box'
@@ -42,14 +41,7 @@ export function useTerminalWebViewController(
     fontStyle = DEFAULT_TERMINAL_FONT_STYLE,
     onWebReady,
     onEngineError,
-    onTerminalInput,
     onTerminalQueryReply,
-    onTerminalInteraction,
-    onTerminalTap,
-    onTerminalSwipeDown,
-    onTerminalSwipeBack,
-    onFileTap,
-    onOpenUrl,
     onCellBoxChange
   } = props
   const { coalesce, pingsOnForegroundRecovery, post } = transport
@@ -178,12 +170,13 @@ export function useTerminalWebViewController(
         dispatchTerminalWebViewNotification(msg, {
           ...props,
           reportEngineError,
-          onTerminalInput: interactionActive ? onTerminalInput : undefined,
-          onTerminalInteraction: interactionActive ? onTerminalInteraction : undefined,
-          onTerminalTap: interactionActive ? onTerminalTap : undefined,
-          ...(interactionActive ? { onTerminalSwipeDown, onTerminalSwipeBack } : {}),
-          onFileTap: interactionActive ? onFileTap : undefined,
-          onOpenUrl: interactionActive ? onOpenUrl : undefined
+          onTerminalInput: interactionActive ? props.onTerminalInput : undefined,
+          onTerminalInteraction: interactionActive ? props.onTerminalInteraction : undefined,
+          onTerminalTap: interactionActive ? props.onTerminalTap : undefined,
+          onTerminalSwipeDown: interactionActive ? props.onTerminalSwipeDown : undefined,
+          onTerminalSwipeBack: interactionActive ? props.onTerminalSwipeBack : undefined,
+          onFileTap: interactionActive ? props.onFileTap : undefined,
+          onOpenUrl: interactionActive ? props.onOpenUrl : undefined
         })
       }
     },
@@ -193,14 +186,7 @@ export function useTerminalWebViewController(
       promises,
       reportEngineError,
       props,
-      onTerminalInput,
       onTerminalQueryReply,
-      onTerminalInteraction,
-      onTerminalTap,
-      onTerminalSwipeDown,
-      onTerminalSwipeBack,
-      onFileTap,
-      onOpenUrl,
       onCellBoxChange,
       writeCoalescer
     ]
