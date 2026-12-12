@@ -61,6 +61,7 @@ type Props = {
   onAgentPress?: (item: Worktree, paneKey: string) => void
   /** Phone view setting: session rows are taller and open that session. */
   selectableSessions?: boolean
+  onBotPress?: (item: Worktree, botId: string, chatSessionId: string | null) => void
   statusLive?: boolean
   onLongPress?: (item: Worktree) => void
   /** Actions for one session. The card long-press stays the workspace menu. */
@@ -90,6 +91,7 @@ function WorktreeListRowComponent({
   onPress,
   onAgentPress,
   selectableSessions = false,
+  onBotPress,
   statusLive,
   onLongPress,
   onSessionLongPress,
@@ -186,13 +188,14 @@ function WorktreeListRowComponent({
         pairedHostId={pairedHostId}
         // Open the chat the row previews when it names a side chat or thread; otherwise Home Chat.
         onPress={(previewPaneKey) => {
-          const targetPaneKey =
-            previewPaneKey ??
-            (view.botFacts?.line.chatSessionId
-              ? chatPaneKey(view.botFacts.line.chatSessionId)
-              : undefined)
-          if (targetPaneKey && onAgentPress) {
-            onAgentPress(item, targetPaneKey)
+          const facts = view.botFacts!
+          const chat = facts.line.chatSessionId
+          if (previewPaneKey && onAgentPress) {
+            onAgentPress(item, previewPaneKey)
+          } else if (onBotPress) {
+            onBotPress(item, facts.botId, chat)
+          } else if (chat && onAgentPress) {
+            onAgentPress(item, chatPaneKey(chat))
           } else {
             onPress(item)
           }
