@@ -14,7 +14,6 @@ import {
   StyleSheet,
   Text,
   View,
-  useWindowDimensions,
   type HostInstance
 } from 'react-native'
 import { Check } from 'lucide-react-native'
@@ -56,6 +55,8 @@ function freezeMenuGroups(
   )
 }
 
+type LayerBox = { x: number; y: number; width: number; height: number }
+
 type PullDownMenuProps = {
   visible: boolean
   /** The button the menu drops from. */
@@ -80,10 +81,12 @@ export function PullDownMenu({
   const colors = useMobileColors()
   const styles = useThemedStyles(stylesSheet)
   const t = useMobileTranslation()
-  const window = useWindowDimensions()
   const insets = useWindowSafeAreaInsets()
   const reduceMotion = useReduceMotion()
   const [placement, setPlacement] = useState<PullDownMenuPlacement | null>(null)
+  // The modal layer's own box: the page's window size can lag its WebView (Duo fold, stack motion).
+  const layerRef = useRef<HostInstance>(null)
+  const [layer, setLayer] = useState<LayerBox | null>(null)
   // The Modal outlives `visible` by the exit fade, so the menu fades out instead of vanishing.
   const [presented, setPresented] = useState(visible)
   if (visible && !presented) {
@@ -97,14 +100,37 @@ export function PullDownMenu({
   }
   const frozen = visible ? null : closedOn
 
+  const { top, right, bottom, left } = insets
   useLayoutEffect(() => {
-    if (!visible) {
+    if (!visible || layer === null) {
       return
     }
     anchorRef.current?.measureInWindow((x, y, width, height) => {
-      setPlacement(placePullDownMenu({ anchor: { x, y, width, height }, window, insets, align }))
+      setPlacement(
+        placePullDownMenu({
+          anchor: { x: x - layer.x, y: y - layer.y, width, height },
+          layer,
+          insets: { top, right, bottom, left },
+          align
+        })
+      )
     })
-  }, [anchorRef, visible, window.width, window.height, insets, align])
+  }, [anchorRef, visible, layer, top, right, bottom, left, align])
+
+  const measureLayer = () => {
+    layerRef.current?.measureInWindow((x, y, width, height) => {
+      if (width > 0 && height > 0) {
+        setLayer((current) =>
+          current?.x === x &&
+          current.y === y &&
+          current.width === width &&
+          current.height === height
+            ? current
+            : { x, y, width, height }
+        )
+      }
+    })
+  }
 
   // The modal goes once the close has played; reopening mid-close keeps it and grows back from there.
   useEffect(() => {
@@ -114,6 +140,7 @@ export function PullDownMenu({
     const timer = setTimeout(() => {
       setPresented(false)
       setPlacement(null)
+      setLayer(null)
       setClosedOn(null)
     }, menuClose.opacityMs)
     return () => clearTimeout(timer)
@@ -164,6 +191,12 @@ export function PullDownMenu({
   )
   return (
     <Modal visible={presented} transparent animationType="none" onRequestClose={onClose}>
+      <View
+        ref={layerRef}
+        style={StyleSheet.absoluteFill}
+        onLayout={measureLayer}
+        pointerEvents="none"
+      />
       <Pressable
         style={StyleSheet.absoluteFill}
         onPress={onClose}
@@ -293,8 +326,9 @@ function PullDownMenuPanel({
     },
     [fadeRef]
   )
+  const { origin, ...position } = placement
   return (
-    <MotionView ref={outerRef} style={[styles.placed, placement, fade.style]}>
+    <MotionView ref={outerRef} style={[styles.placed, position, fade.style]}>
       <MotionView
         ref={grow.ref}
         style={[
@@ -302,7 +336,7 @@ function PullDownMenuPanel({
           { maxHeight: placement.maxHeight },
           // Grows out of the button it hangs from rather than from its own middle.
           {
-            transformOrigin: `${'top' in placement ? 'top' : 'bottom'} ${align === 'center' ? 'center' : 'right'}`
+            transformOrigin: `${origin} ${align === 'center' ? 'center' : 'right'}`
           },
           grow.style
         ]}
