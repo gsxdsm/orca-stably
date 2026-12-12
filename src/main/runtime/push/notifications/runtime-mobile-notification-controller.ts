@@ -86,6 +86,8 @@ export type OwnerNotice = {
   phone?: false
   /** False when this host's windows already show it, like an access request's toast. */
   desktop?: false
+  /** The paired server a relayed notice came from; `id` is then its delivery id. */
+  executionHost?: `runtime:${string}`
 }
 
 export class RuntimeMobileNotificationController {
@@ -110,6 +112,8 @@ export class RuntimeMobileNotificationController {
   closeDismissals(): Promise<void> {
     return this.dismissalStore?.close() ?? Promise.resolve()
   }
+
+  readonly liveDeliveries = () => this.dismissalStore?.liveDeliveries() ?? []
 
   reconcileDismissedPushes(
     delivered: readonly DeliveredNotificationIdentity[]
@@ -311,7 +315,7 @@ export class RuntimeMobileNotificationController {
     ) {
       return
     }
-    const { id, title, body, worktreeId, paneKey } = notice
+    const { id, title, body, worktreeId, paneKey, executionHost } = notice
     if (notice.desktop !== false) {
       const sound = settings && {
         id: getEffectiveNotificationSoundId(settings),
@@ -334,6 +338,7 @@ export class RuntimeMobileNotificationController {
       body,
       ...(worktreeId ? { worktreeId } : {}),
       ...(paneKey ? { paneKey } : {}),
+      ...(executionHost ? { executionHost } : {}),
       notificationId: id,
       attentionKey: id
     })
