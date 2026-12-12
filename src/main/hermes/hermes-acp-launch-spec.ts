@@ -4,10 +4,7 @@ import { HERMES_ACP_DIALECT } from '../acp/acp-dialects/hermes-dialect'
 import { directoryAccountBinding, type AcpAccountBinding } from '../acp/launch/acp-account-binding'
 import { isLegacyAgentSessionAccountHome } from '../../shared/agent-session/lifecycle/accounts/agent-session-account-home'
 import { agentSessionSetupFor } from '../../shared/agent-session/lifecycle/launch/agent-session-setup-commands'
-import {
-  resumeInvocationFromOptions,
-  type StructuredAgentSessionHistory
-} from '../native-chat/conversation-adoption/structured-agent-cli-conversations'
+import { HERMES_SESSION_HISTORY } from './hermes-session-history'
 import {
   getHermesHome,
   resolveDefaultHermesHome,
@@ -22,17 +19,6 @@ import {
 } from './hermes-arguments-profile'
 import { deliverHermesInstructions } from '../acp/launch/acp-instructions'
 import { hermesSessionEnvGap, publishHermesSessionToolEnv } from './hermes-session-tool-env'
-
-// Chats and terminals share the profile's session store; `--resume` also takes a session title.
-const HERMES_SESSION_HISTORY: StructuredAgentSessionHistory = {
-  rowAgents: ['hermes'],
-  rowSessionId: (link) => link.handle.nativeId,
-  parseResumeArgs: (args) =>
-    resumeInvocationFromOptions(args, {
-      targetless: ['-c', '--continue'],
-      markers: ['-r', '--resume']
-    })
-}
 
 const hermesHome = (homePath: string, env: NodeJS.ProcessEnv) =>
   resolveDefaultHermesHome({ homeDir: homePath, env })
@@ -88,6 +74,8 @@ export const HERMES_LAUNCH_SPEC: AcpLaunchSpec = {
   versionArgs: ['acp'],
   dialect: HERMES_ACP_DIALECT,
   loginCommand: agentSessionSetupFor('hermes')?.loginCommand ?? [],
+  // `hermes-setup` is interactive and authenticates only after credentials exist.
+  authMethod: ({ advertised }) => advertised.find((id) => id !== 'hermes-setup'),
   account: hermesAccountBinding(),
   // The installers' command folders: ~/.local/bin, and the home's own bin on Windows.
   installDirectories: ({ env, homePath }) => [

@@ -322,6 +322,8 @@ export type AcpDialect = {
   switchedEffort?: StructuredAgentSwitchedEffort
   /** Native thinking choices remain valid across models; the agent clamps unsupported levels. */
   clampsUnlistedEffort?: true
+  /** session/load answered, but this body means the session is gone. */
+  loadedSessionMissing?(response: AcpLoadedSessionBody): boolean
   /** Opt-in because advertising forms changes agent behaviour; requests use the generic handlers. */
   clientCapabilities?: Pick<ClientCapabilities, 'elicitation' | '_meta'>
   /** Requests that name no session; they belong to the chat's own. */
@@ -426,6 +428,13 @@ export type AcpDialect = {
   interactionModes?: Readonly<Record<AgentSessionInteractionMode, string>>
   /** Translate ACP `plan`, `plan_update` and `plan_removed` into structured task lists. */
   structuredPlanTasks?: true
+}
+
+export type AcpLoadedSessionBody = {
+  modes?: unknown
+  models?: unknown
+  configOptions?: unknown
+  _meta?: unknown
 }
 
 export type AcpChildStops = { subagents: boolean; backgroundTasks: boolean }

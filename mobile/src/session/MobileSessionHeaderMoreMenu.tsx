@@ -34,7 +34,9 @@ import {
   resolveMobileSessionHeaderMenu
 } from './mobile-header-menu-target'
 import { AGENT_SESSION_PHONE_RENAME_RUNTIME_CAPABILITY } from '../../../src/shared/agent-session/capabilities/structured-agent-session-surface-capabilities'
+import { HERMES_TRANSCRIPT_RUNTIME_CAPABILITY } from '../../../src/shared/native-chat/native-chat-hermes-capability'
 import { useRouteCapability } from '../worktree/execution-hosts/use-route-capability'
+import { useMobileStructuredChatLaunch } from './use-mobile-structured-chat-launch'
 
 type Props = {
   controller: MobileSessionController
@@ -110,6 +112,10 @@ export function MobileSessionHeaderMoreMenu({ controller, anchorRef, align }: Pr
     browserProfileLabel !== null
       ? `${t('session.browserProfile.title', 'Profile')} · ${browserProfileLabel}`
       : null
+  const structuredChat = useMobileStructuredChatLaunch(
+    controller.client,
+    controller.hostCapabilities
+  )
   // Files, Source control and Checks live in the tabs sidebar.
   const workspace: ActionSheetAction[] = [
     ...(showAgentSessionHistoryAction
@@ -188,6 +194,13 @@ export function MobileSessionHeaderMoreMenu({ controller, anchorRef, align }: Pr
               tabs: [tab],
               isTabChatView: controller.nativeChatController.isTabChatView,
               nativeChatTranscriptIsLocalReadable: controller.nativeChatTranscriptIsLocalReadable,
+              hermesOverlaySupported:
+                controller.hostCapabilities?.includes(HERMES_TRANSCRIPT_RUNTIME_CAPABILITY) ===
+                true,
+              structuredAgents: structuredChat?.registeredAgents ?? [],
+              hostAgentIdentity: controller.terminals.find(
+                (terminal) => terminal.handle === tab.terminal
+              )?.agentIdentity,
               onToggleChat: controller.toggleTabChatView,
               chatContinuationActions: continueIn,
               isPhoneMode: (handle) => isTerminalPhoneDisplayMode(handle, controller.terminalModes),
