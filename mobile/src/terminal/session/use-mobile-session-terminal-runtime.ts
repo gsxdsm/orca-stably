@@ -91,6 +91,8 @@ export function useMobileSessionTerminalRuntime(scope: MobileSessionScreenStateM
   // Track explicit user terminal opens across deferred WebView-ready/layout retries until subscribe sends.
   const explicitOpenHandlesRef = useRef<Set<string>>(new Set())
   const leaseOnlyHandlesRef = useRef<Set<string>>(new Set())
+  // Handles whose stream another surface of this phone took over; they wait for the user instead of rearming.
+  const replacedHandlesRef = useRef<Set<string>>(new Set())
   const initializedHandlesRef = useRef<Set<string>>(new Set())
   const terminalDiagnosticsRef = useRef(new MobileTerminalDiagnostics())
   const viewportResubscribeBudgetRef = useRef(new TerminalViewportResubscribeBudget())
@@ -205,6 +207,7 @@ export function useMobileSessionTerminalRuntime(scope: MobileSessionScreenStateM
     subscribingHandlesRef,
     explicitOpenHandlesRef,
     leaseOnlyHandlesRef,
+    replacedHandlesRef,
     initializedHandlesRef,
     terminalDiagnosticsRef,
     viewportResubscribeBudgetRef,
