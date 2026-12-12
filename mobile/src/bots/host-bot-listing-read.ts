@@ -79,6 +79,9 @@ export async function readHostBotListing(
     ...(ownChats?.kind === 'answered' && ownChats.value.othersWork
       ? { othersWork: ownChats.value.othersWork }
       : {}),
+    ...(ownChats?.kind === 'answered' && ownChats.value.lastChatActivityAt
+      ? { lastChatActivityAt: ownChats.value.lastChatActivityAt }
+      : {}),
     ...(accessRequests ? { accessRequests } : {}),
     waits: bots.waits,
     needsYou: bots.needsYou,
