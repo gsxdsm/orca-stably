@@ -13,6 +13,12 @@ import type { MobileSessionController } from './use-mobile-session-controller'
 import { MobileSessionActiveContent } from './MobileSessionActiveContent'
 import { MobileSessionCommandDock } from './MobileSessionCommandDock'
 import { MobileSessionConnectionBanner } from './MobileSessionConnectionBanner'
+import {
+  sideStripMargin,
+  sideStripPadding,
+  SideStripReservedByRowProvider,
+  useSessionSideStripInset
+} from './session-side-strip-inset'
 import { MobileDictationLiveContext } from '../dictation/mobile-dictation-live-context'
 import { useMobileDictationLive } from '../dictation/use-mobile-dictation-live'
 import { useThemedStyles } from '../theme/themed-styles'
@@ -45,6 +51,7 @@ export const MobileSessionContentRow = memo(function MobileSessionContentRow({
     handleSessionContentRowLayout
   } = controller
   const dictationLive = useMobileDictationLive(dictation, cancelDictation, hostId)
+  const strip = useSessionSideStripInset(canDockPanel && activePanel !== null)
   // The phone dock's open keys cover the terminal's bottom; its output lifts by that much.
   const [dockOverlap, setDockOverlap] = useState(0)
   const [terminalHeight, setTerminalHeight] = useState(0)
@@ -57,75 +64,84 @@ export const MobileSessionContentRow = memo(function MobileSessionContentRow({
       controller.activeSessionTab?.type === 'terminal'
   )
   return (
-    <View style={styles.sessionContentRow} onLayout={handleSessionContentRowLayout}>
-      <View ref={swipeOpensSidebar} style={styles.sessionContentMain}>
-        {createWarning.setupUpdate ? (
-          <View style={styles.createWarningNotice}>
-            <View style={styles.createWarningNoticeRow}>
-              <HostUpdateNotice
-                variant="row"
-                feature={t(
-                  'session.contentRow.setupNeedsNewerOrca',
-                  'Setup was approved. Running it here needs a newer version.'
-                )}
+    <SideStripReservedByRowProvider value={strip.row !== null}>
+      <View
+        style={[styles.sessionContentRow, sideStripPadding(strip.row)]}
+        onLayout={handleSessionContentRowLayout}
+      >
+        <View ref={swipeOpensSidebar} style={styles.sessionContentMain}>
+          {createWarning.setupUpdate ? (
+            <View style={[styles.createWarningNotice, sideStripMargin(strip.main)]}>
+              <View style={styles.createWarningNoticeRow}>
+                <HostUpdateNotice
+                  variant="row"
+                  feature={t(
+                    'session.contentRow.setupNeedsNewerOrca',
+                    'Setup was approved. Running it here needs a newer version.'
+                  )}
+                />
+              </View>
+              <CreateWarningDismiss
+                label={t('session.contentRow.dismissSetupUpdateNotice', 'Dismiss update notice')}
+                onPress={() =>
+                  setCreateWarningState((current) =>
+                    dismissMobileSessionCreateWarningState(current, 'setupUpdate')
+                  )
+                }
               />
             </View>
-            <CreateWarningDismiss
-              label={t('session.contentRow.dismissSetupUpdateNotice', 'Dismiss update notice')}
-              onPress={() =>
-                setCreateWarningState((current) =>
-                  dismissMobileSessionCreateWarningState(current, 'setupUpdate')
-                )
-              }
+          ) : null}
+          {createWarning.text ? (
+            <View style={[styles.createWarningBanner, sideStripMargin(strip.main)]}>
+              <AlertTriangle size={16} color={colors.statusAmber} strokeWidth={2.2} />
+              <Text style={styles.createWarningText}>{createWarning.text}</Text>
+              <CreateWarningDismiss
+                label={t(
+                  'session.contentRow.dismissCreationWarning',
+                  'Dismiss workspace creation warning'
+                )}
+                onPress={() =>
+                  setCreateWarningState((current) =>
+                    dismissMobileSessionCreateWarningState(current, 'text')
+                  )
+                }
+              />
+            </View>
+          ) : null}
+          <MobileDictationLiveContext.Provider value={dictationLive}>
+            <MobileSessionDockOverlapContext.Provider value={dockOverlap}>
+              <MobileSessionActiveContent
+                controller={controller}
+                onTerminalHeightChange={setTerminalHeight}
+              />
+            </MobileSessionDockOverlapContext.Provider>
+            {/* Why: translate instead of resize so keyboard toggles don't trigger a server-side PTY viewport change. */}
+            <View style={sideStripMargin(strip.main)}>
+              <MobileSessionCommandDock
+                controller={controller}
+                terminalHeight={terminalHeight}
+                onOverlapChange={setDockOverlap}
+              />
+            </View>
+          </MobileDictationLiveContext.Provider>
+        </View>
+        {canDockPanel && activePanel !== null && (
+          <MobileDictationLiveContext.Provider value={dictationLive}>
+            <SessionDockColumn
+              activePanel={activePanel}
+              hostId={hostId}
+              worktreeId={worktreeId}
+              name={worktreeName || ''}
+              itemsOpen={controller.botPanel}
+              itemsSlot={controller.botItemsPageSlot}
+              availableWidth={sessionContentRowWidth}
+              onRequestClose={() => setActivePanel(null)}
             />
-          </View>
-        ) : null}
-        {createWarning.text ? (
-          <View style={styles.createWarningBanner}>
-            <AlertTriangle size={16} color={colors.statusAmber} strokeWidth={2.2} />
-            <Text style={styles.createWarningText}>{createWarning.text}</Text>
-            <CreateWarningDismiss
-              label={t(
-                'session.contentRow.dismissCreationWarning',
-                'Dismiss workspace creation warning'
-              )}
-              onPress={() =>
-                setCreateWarningState((current) =>
-                  dismissMobileSessionCreateWarningState(current, 'text')
-                )
-              }
-            />
-          </View>
-        ) : null}
-        <MobileDictationLiveContext.Provider value={dictationLive}>
-          <MobileSessionDockOverlapContext.Provider value={dockOverlap}>
-            <MobileSessionActiveContent
-              controller={controller}
-              onTerminalHeightChange={setTerminalHeight}
-            />
-          </MobileSessionDockOverlapContext.Provider>
-          {/* Why: translate instead of resize so keyboard toggles don't trigger a server-side PTY viewport change. */}
-          <MobileSessionCommandDock
-            controller={controller}
-            terminalHeight={terminalHeight}
-            onOverlapChange={setDockOverlap}
-          />
-        </MobileDictationLiveContext.Provider>
+          </MobileDictationLiveContext.Provider>
+        )}
         <MobileSessionConnectionBanner controller={controller} connectionIssue={connectionIssue} />
       </View>
-      {canDockPanel && activePanel !== null && (
-        <SessionDockColumn
-          activePanel={activePanel}
-          hostId={hostId}
-          worktreeId={worktreeId}
-          name={worktreeName || ''}
-          itemsOpen={controller.botPanel}
-          itemsSlot={controller.botItemsPageSlot}
-          availableWidth={sessionContentRowWidth}
-          onRequestClose={() => setActivePanel(null)}
-        />
-      )}
-    </View>
+    </SideStripReservedByRowProvider>
   )
 })
 
