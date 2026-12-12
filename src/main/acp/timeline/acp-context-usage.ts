@@ -9,7 +9,7 @@ import type {
 } from '../../native-chat/agent-session-timeline/provider-timeline-event'
 
 import type { AcpDialect, AcpDialectNotification } from '../acp-dialects/acp-dialect'
-import type { SessionUpdate, UsageUpdate } from '../generated/acp-protocol.generated'
+import type { SessionUpdate, Usage, UsageUpdate } from '../generated/acp-protocol.generated'
 
 export class AcpContextTimeline {
   loading = false
@@ -120,6 +120,15 @@ export class AcpContextTimeline {
     return [{ type: 'context.usage', usage: merged, join }]
   }
 
+  prompt(
+    usage: Usage | null | undefined,
+    at: number,
+    join: ProviderTimelineJoin
+  ): ProviderTimelineEvent[] {
+    const parsed = usage ? acpPromptUsage(usage, at) : undefined
+    return parsed ? this.update(parsed, join) : []
+  }
+
   /** Retain only context-window information from replayed history. */
   history(
     update: SessionUpdate | undefined,
@@ -185,4 +194,32 @@ function windowUsage(
   usage: AgentSessionContextUsage | undefined
 ): AgentSessionContextUsage | undefined {
   return usage?.window ? { window: usage.window } : undefined
+}
+
+export function acpPromptUsage(usage: Usage, at: number): AgentSessionContextUsage | undefined {
+  const cacheReadInputTokens = usage.cachedReadTokens ?? 0
+  const cacheCreationInputTokens = usage.cachedWriteTokens ?? 0
+  if (
+    usage.totalTokens === 0 &&
+    usage.inputTokens === 0 &&
+    usage.outputTokens === 0 &&
+    cacheReadInputTokens === 0 &&
+    cacheCreationInputTokens === 0
+  ) {
+    return undefined
+  }
+  return {
+    used: {
+      kind: 'estimate',
+      capturedAt: at,
+      usage: {
+        inputTokens: usage.inputTokens,
+        cacheCreationInputTokens,
+        cacheReadInputTokens,
+        outputTokens: usage.outputTokens,
+        ...(usage.thoughtTokens != null ? { thoughtTokens: usage.thoughtTokens } : {}),
+        totalTokens: usage.totalTokens
+      }
+    }
+  }
 }

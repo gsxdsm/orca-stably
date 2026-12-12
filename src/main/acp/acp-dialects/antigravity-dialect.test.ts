@@ -7,7 +7,10 @@ import { applyAcpMessageOptions } from '../turns/acp-message-execution-options'
 import type { SessionConfigOption, SessionModelState } from '../generated/acp-protocol.generated'
 import { AcpAgentError } from '../transport/acp-errors'
 import { parseAgyModelListing } from '../../antigravity/antigravity-model-listing'
-import { composeAntigravityLaunchModel } from '../../../shared/agent-session/options/catalog-providers/agent-session-option-catalog-antigravity'
+import {
+  ANTIGRAVITY_SESSION_OPTION_CATALOG,
+  composeAntigravityLaunchModel
+} from '../../../shared/agent-session/options/catalog-providers/agent-session-option-catalog-antigravity'
 import { structuredLaunchModelSeedOptions } from '../../../shared/native-chat/input/session-options/native-chat-session-option-defaults'
 
 // `agy models` 1.5.14: gemini-3.5-flash is a model itself, so its levels stay their own rows.
@@ -607,4 +610,38 @@ it('treats a top-level Session not found for this session as session loss', () =
   const lost = (id: string) => new AcpAgentError(-32002, `Session not found: ${id}`)
   expect(ANTIGRAVITY_ACP_DIALECT.sessionLost?.(lost('agy-1'), 'agy-1')).toBe(true)
   expect(ANTIGRAVITY_ACP_DIALECT.sessionLost?.(lost('agy-2'), 'agy-1')).toBe(false)
+})
+
+it('includes xhigh in the fallback effort catalog and maps Neon/Hydrogen xhigh variants', () => {
+  const effortOption = ANTIGRAVITY_SESSION_OPTION_CATALOG.unknownModelOptions?.find(
+    (option) => option.id === 'effort'
+  )
+  expect(effortOption?.kind.type).toBe('select')
+  if (effortOption?.kind.type === 'select') {
+    expect(effortOption.kind.choices.map((choice) => choice.value)).toEqual([
+      'low',
+      'medium',
+      'high',
+      'xhigh'
+    ])
+  }
+
+  const listed = parseAgyModelListing(
+    [
+      'gemini-4-neon-xhigh\tGemini 4 Neon (XHigh)',
+      'gemini-4-neon-high\tGemini 4 Neon (High)',
+      'gemini-4-neon-medium\tGemini 4 Neon (Medium)',
+      'gemini-4-neon-low\tGemini 4 Neon (Low)',
+      'gemini-4-hydrogen-xhigh\tGemini 4 Hydrogen (XHigh)',
+      'gemini-4-hydrogen-high\tGemini 4 Hydrogen (High)'
+    ].join('\n')
+  )
+  expect(antigravityListedFamilySelection({ model: 'gemini-4-neon-xhigh' }, listed)).toEqual({
+    model: 'gemini-4-neon',
+    effort: 'xhigh'
+  })
+  expect(antigravityListedFamilySelection({ model: 'gemini-4-hydrogen-xhigh' }, listed)).toEqual({
+    model: 'gemini-4-hydrogen',
+    effort: 'xhigh'
+  })
 })
