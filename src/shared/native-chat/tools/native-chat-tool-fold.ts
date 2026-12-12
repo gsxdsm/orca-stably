@@ -19,7 +19,10 @@ import {
 function isToolOnlyMessage(message: NativeChatMessage): boolean {
   return (
     message.blocks.length > 0 &&
-    message.blocks.every((block) => isToolCallBlock(block) || isToolResultBlock(block))
+    message.blocks.some((block) => isToolCallBlock(block) || isToolResultBlock(block)) &&
+    message.blocks.every(
+      (block) => isToolCallBlock(block) || isToolResultBlock(block) || block.type === 'image-ref'
+    )
   )
 }
 
