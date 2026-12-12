@@ -35,12 +35,12 @@ function sourceDescription(source: AntigravityUsageSource, t: Translate): string
     case 'both':
       return t(
         'accounts.antigravity.usageSource.bothHelp',
-        'Reads running Antigravity chats (agy acp) and interactive agy terminal status-line updates. Freshest reading wins.'
+        'Reads running Antigravity chats (agy acp) and interactive agy terminal status-line updates; falls back to agy usage (1.5.22+) when neither is active. Freshest reading wins.'
       )
     case 'acp':
       return t(
         'accounts.antigravity.usageSource.acpHelp',
-        'Reads running Antigravity chats only. Does not configure or ingest the agy CLI status line.'
+        'Reads running Antigravity chats only. Does not configure or ingest the agy CLI status line or run agy usage.'
       )
     case 'statusline':
       return t(
