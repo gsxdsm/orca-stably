@@ -77,8 +77,11 @@ export const mobileNativeChatComposerStylesSheet = themedStyleSheet((colors, sch
       gap: spacing.sm
     },
     trailingControls: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+    // Basis auto, like the usage slot beside it, so the two share the row's spare room.
     leadingControls: {
-      flex: 1,
+      flexGrow: 1,
+      flexShrink: 1,
+      flexBasis: 'auto',
       minWidth: 0,
       flexDirection: 'row',
       alignItems: 'center',
