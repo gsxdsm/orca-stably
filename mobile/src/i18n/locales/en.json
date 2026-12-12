@@ -86,7 +86,9 @@
       "openInChat": "Open agent sessions in chat",
       "composerUsageHeading": "COMPOSER USAGE",
       "composerUsageDescription": "Chat and agent terminal composers show your agent plan as used or left. Tap the meter for every window, reset times and pace.",
-      "defaultViewFooter": "Switch one session from its long-press menu."
+      "defaultViewFooter": "Switch one session from its long-press menu.",
+      "railRingsDuringChats": "Show usage rings in the side rail during chats",
+      "railRingsDuringChatsHint": "When a chat leaves the status column free. A chat that fills the column always hides them."
     },
     "nativeChatText": {
       "heading": "Text",
