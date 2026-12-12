@@ -3,7 +3,10 @@ import { Pressable, type PressableProps } from 'react-native'
 import { act, create, type ReactTestRenderer } from 'react-test-renderer'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
-  DUO_RAIL_CONTROL_SIZE,
+  DUO_RAIL_BACK_SIZE,
+  DUO_STATUS_COLUMN_SLACK_FOLDED,
+  DUO_STATUS_COLUMN_SLACK_UNFOLDED,
+  DUO_STATUS_FOCUS_ROW_MARGIN,
   DUO_STATUS_GLYPH_FROM_EDGE,
   DUO_STATUS_GLYPH_SIZE
 } from '../layout/duo-status-row'
@@ -132,22 +135,25 @@ describe('the Duo rail back button', () => {
     const button = backs(collapsed)
     expect(button).toHaveLength(1)
     const column = RIGHT_RAIL.occlusions[0]!
+    const unfoldedLift = DUO_STATUS_COLUMN_SLACK_UNFOLDED - DUO_STATUS_FOCUS_ROW_MARGIN - spacing.xs
     expect(railSlot(collapsed)?.props.style).toMatchObject({
-      top: column.y + column.height + spacing.sm,
+      top: column.y + column.height - unfoldedLift,
       left:
         RIGHT_RAIL.windowWidth -
         (DUO_STATUS_GLYPH_FROM_EDGE + DUO_STATUS_GLYPH_SIZE / 2) -
-        DUO_RAIL_CONTROL_SIZE / 2,
-      width: DUO_RAIL_CONTROL_SIZE,
-      height: DUO_RAIL_CONTROL_SIZE
+        DUO_RAIL_BACK_SIZE / 2,
+      width: DUO_RAIL_BACK_SIZE,
+      height: DUO_RAIL_BACK_SIZE
     })
+    const target = [button[0]?.props.style({ pressed: false })].flat()
+    expect(Object.assign({}, ...target)).toMatchObject({ padding: spacing.xs })
     const circle = button[0]!.find((node) => hostNamed(node.type, 'View'))
     expect(Object.assign({}, ...circle.props.style)).toMatchObject({
-      width: DUO_RAIL_CONTROL_SIZE,
-      height: DUO_RAIL_CONTROL_SIZE
+      width: DUO_RAIL_BACK_SIZE,
+      height: DUO_RAIL_BACK_SIZE
     })
     expect(circle.find((node) => hostNamed(node.type, 'ChevronLeft')).props.size).toBe(
-      DUO_RAIL_CONTROL_SIZE / 2
+      DUO_RAIL_BACK_SIZE / 2
     )
     act(() => {
       button[0]?.props.onPress()
@@ -171,10 +177,11 @@ describe('the Duo rail back button', () => {
     const occlusion = { x: 0, y: 545, width: 84, height: 124 }
     scene.occlusions = [occlusion]
     const left = mount(railButton(true, vi.fn()))
+    const unfoldedLift = DUO_STATUS_COLUMN_SLACK_UNFOLDED - DUO_STATUS_FOCUS_ROW_MARGIN - spacing.xs
     expect(railSlot(left)?.props.style).toMatchObject({
-      left: DUO_STATUS_GLYPH_FROM_EDGE + DUO_STATUS_GLYPH_SIZE / 2 - DUO_RAIL_CONTROL_SIZE / 2,
-      width: DUO_RAIL_CONTROL_SIZE,
-      top: occlusion.y - spacing.sm - DUO_RAIL_CONTROL_SIZE
+      left: DUO_STATUS_GLYPH_FROM_EDGE + DUO_STATUS_GLYPH_SIZE / 2 - DUO_RAIL_BACK_SIZE / 2,
+      width: DUO_RAIL_BACK_SIZE,
+      top: occlusion.y + unfoldedLift - DUO_RAIL_BACK_SIZE
     })
     expect(left.root.findAll((node) => hostNamed(node.type, 'ChevronLeft'))).toHaveLength(1)
   })
@@ -188,11 +195,12 @@ describe('the Duo rail back button', () => {
     scene.occlusions = [glyph, column]
     const cover = mount(railButton(true, vi.fn()))
     const slot = railSlot(cover)?.props.style
+    const foldedLift = DUO_STATUS_COLUMN_SLACK_FOLDED - DUO_STATUS_FOCUS_ROW_MARGIN - spacing.xs
     expect(slot).toMatchObject({
-      top: column.y + column.height + spacing.sm,
-      left: glyph.x + glyph.width / 2 - DUO_RAIL_CONTROL_SIZE / 2,
-      width: DUO_RAIL_CONTROL_SIZE,
-      height: DUO_RAIL_CONTROL_SIZE
+      top: column.y + column.height - foldedLift,
+      left: glyph.x + glyph.width / 2 - DUO_RAIL_BACK_SIZE / 2,
+      width: DUO_RAIL_BACK_SIZE,
+      height: DUO_RAIL_BACK_SIZE
     })
     expect(slot.left + slot.width / 2).toBe(glyph.x + glyph.width / 2)
     const misses = (region: { x: number; y: number; width: number; height: number }) =>
@@ -202,7 +210,6 @@ describe('the Duo rail back button', () => {
       slot.top >= region.y + region.height
     expect(slot.left).toBeGreaterThanOrEqual(column.x)
     expect(slot.left + slot.width).toBeLessThanOrEqual(column.x + column.width)
-    expect(misses(column)).toBe(true)
     expect(misses(glyph)).toBe(true)
   })
 
