@@ -10,6 +10,7 @@ import type { BotDeepLinkOutcome } from '../../../../shared/bot-deep-link'
 import { watchAccessRequests } from '@/lib/bot-access-requests'
 import { openAccessRequestLink, openBotLinkHome, openBotLinkItem } from '@/lib/bot-link-open'
 import { logBotDeepLinkOutcome, logBotDeepLinkReceived } from '@/lib/bot-link-open-feedback'
+import { openBotItemNotice } from '@/lib/bot-item-notice-open'
 import { openBotShareLink } from '@/components/bots/sharing/bot-share-receive-open'
 import {
   CONNECTOR_SETTINGS_PANE,
@@ -113,5 +114,6 @@ export function registerBotDeepLinkIpcBridge(unsubs: (() => void)[]): void {
   }
   unsubs.push(watchAccessRequests())
   unsubs.push(window.api.ui.onBotLinkPending(pullBotLink))
+  unsubs.push(window.api.ui.onOpenBotItemNotice((target) => void openBotItemNotice(target)))
   pullBotLink()
 }
