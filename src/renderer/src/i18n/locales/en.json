@@ -34104,6 +34104,13 @@
         "denied": "Access wasn’t allowed. You can close this tab.",
         "expired": "This sign-in expired. Start again in Orca."
       }
+    },
+    "pairedServers": {
+      "readOnly": "On {{server}}, read only here. Open its chats in Orca on {{server}} or a window paired to it.",
+      "on": "On {{server}}",
+      "unreachable": "Can’t reach {{server}} right now.",
+      "none": "No bots on {{server}}.",
+      "paused": "Paused"
     }
   },
   "plugins": {
