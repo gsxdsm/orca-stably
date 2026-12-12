@@ -293,7 +293,7 @@ export function MobileNativeChatComposer({
             onLayout={collapse.onContentLayout}
           >
             {collapsed ? null : <MobileNativeChatContextLimitLine {...modes.context} />}
-            {collapsed || editSession ? null : <ComposerUsageStrip agent={agent} spanSideStrip />}
+            {collapsed || editSession ? null : <ComposerUsageStrip agent={agent} />}
             <MobileNativeChatComposerAttachments
               images={attachments}
               files={files}
