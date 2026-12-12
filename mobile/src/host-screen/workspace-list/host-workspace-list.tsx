@@ -59,7 +59,6 @@ export function HostWorkspaceList({
   const rowStyles = useThemedStyles(rowStylesSheet)
   const colors = useMobileColors()
   const colorScheme = useMobileColorScheme()
-  const selectableSessions = useSelectableSidebarSessions()
   const {
     actions,
     activeWorktreeScroll,
@@ -87,6 +86,7 @@ export function HostWorkspaceList({
     },
     [now, setSessionAction]
   )
+  const selectableSessions = useSelectableSidebarSessions()
   const chatsHidden = useOptionalHostProtocolGates()?.agentSessionsHidden === true
   const bots = useMobileBotsListParts(controller, botGroupEditor)
   const { pending } = settings.pendingViewChanges

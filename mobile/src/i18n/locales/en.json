@@ -1041,6 +1041,7 @@
       "unpin": "Unpin",
       "pin": "Pin",
       "rename": "Rename",
+      "primaryWorktreeDeleteHint": "Primary worktree — can't be deleted. Remove the project instead.",
       "removeHost": "Remove Host",
       "removeHostMessage": "Remove \"{{name}}\"? You can re-pair later.",
       "deleteFailed": "Failed to delete \"{{name}}\"",
@@ -1233,6 +1234,10 @@
       "automations": "Automations",
       "mcpServers": "MCP servers",
       "editComputer": "Edit computer"
+    },
+    "sessionListBack": {
+      "action": "Back to sessions",
+      "hint": "Long press to go back to sessions"
     }
   },
   "resources": {

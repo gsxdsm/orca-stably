@@ -7,9 +7,11 @@ import {
   type StyleProp,
   type ViewStyle
 } from 'react-native'
+import { ChevronLeft } from 'lucide-react-native'
 import { feedback, radii, spacing, type } from '../../theme/mobile-theme'
 import { themedStyleSheet, useThemedStyles } from '../../theme/themed-styles'
 import { useMobileColors } from '../../theme/use-mobile-color-scheme'
+import { useSessionListLongPressProps } from '../../navigation/session-list-long-press-props'
 
 export const NAV_BAR_BUTTON_SIZE = 36
 /** The pad around the circle that makes a 44 pt target; pages ignore hitSlop. Negative margins keep the 36 pt layout. */
@@ -25,6 +27,8 @@ type NavBarButtonProps = {
   icon: ComponentType<IconProps>
   accessibilityLabel: string
   onPress: () => void
+  /** Replaces the session-list long press. Tap still uses onPress. */
+  onLongPress?: () => void
   size?: number
   /** The screen or panel this button opens is showing. */
   active?: boolean
@@ -44,6 +48,7 @@ export function NavBarButton({
   icon: Icon,
   accessibilityLabel,
   onPress,
+  onLongPress,
   size = NAV_BAR_BUTTON_SIZE,
   active = false,
   disabled = false,
@@ -53,6 +58,8 @@ export function NavBarButton({
 }: NavBarButtonProps) {
   const colors = useMobileColors()
   const styles = useThemedStyles(stylesSheet)
+  const sessionListLongPress = useSessionListLongPressProps(onLongPress)
+  const longPress = Icon === ChevronLeft || onLongPress ? sessionListLongPress : undefined
   const onSheet = useContext(NavBarButtonOnSheetContext)
   return (
     <Pressable
@@ -67,6 +74,7 @@ export function NavBarButton({
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
       accessibilityState={{ disabled, selected: active, busy }}
+      {...longPress}
     >
       <View
         ref={ref}
