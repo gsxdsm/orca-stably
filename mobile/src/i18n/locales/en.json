@@ -85,7 +85,8 @@
     "nativeChatSettingsScreen": {
       "openInChat": "Open agent sessions in chat",
       "composerUsageHeading": "COMPOSER USAGE",
-      "composerUsageDescription": "Chat and agent terminal composers show your agent plan as used or left. Tap the meter for every window, reset times and pace."
+      "composerUsageDescription": "Chat and agent terminal composers show your agent plan as used or left. Tap the meter for every window, reset times and pace.",
+      "defaultViewFooter": "Switch one session from its long-press menu."
     },
     "nativeChatText": {
       "heading": "Text",
@@ -1213,6 +1214,7 @@
     "downloadProgress": {
       "megabytes": "{{received}} of {{total}} MB"
     },
+    "updateFailedCachedVersion": "Couldn't download the latest app from this host. Showing the last version that worked.",
     "iosTooOld": {
       "update": "Orca needs iOS {{version}} or newer. Update it in Settings > General > Software Update.",
       "cannotUpdate": "Orca needs iOS {{version}} or newer, which this device can’t install.",
@@ -2877,7 +2879,9 @@
       "latchLocked": "Locked",
       "latchWithState": "{{key}}, {{state}}",
       "showKeyboard": "Show keyboard",
-      "pasteFromClipboard": "Paste from clipboard"
+      "pasteFromClipboard": "Paste from clipboard",
+      "keysMode": "Keys",
+      "messageMode": "Message"
     },
     "activeContent": {
       "creatingTab": "Creating...",
@@ -2890,6 +2894,10 @@
     "commandDock": {
       "liveInputLabel": "Live terminal input",
       "liveInputHint": "Typed text is sent directly to the active terminal",
+      "sendCommand": "Send command",
+      "messageAgentPlaceholder": "Message {{agent}}",
+      "theAgent": "the agent",
+      "writeCommandPlaceholder": "Write a command, then send",
       "typeIntoTerminal": "Type into terminal"
     },
     "contentRow": {

@@ -29,6 +29,7 @@ type NavBarButtonProps = {
   onPress: () => void
   /** Replaces the session-list long press. Tap still uses onPress. */
   onLongPress?: () => void
+  /** Drawn size. The header stays at 36; a Duo rail control passes the 44pt target. */
   size?: number
   /** The screen or panel this button opens is showing. */
   active?: boolean

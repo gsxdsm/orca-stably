@@ -75,7 +75,6 @@ const UPDATE_NOTICE_MESSAGE: Record<MobileWebShellUpdateNotice, string> = {
   'update-failed':
     "Couldn't download the latest app from this host. Showing the last version that worked."
 }
-
 export type MobileWebShellScreenProps = {
   hostId: string
   // Overlay callers draw waiting/exits; stay transparent until the page paints its drawer.
@@ -144,6 +143,7 @@ export function MobileWebShellScreen({
   })
   // Full screen from the download on, as on a phone; while checking, nobody knows the page owns it.
   useReportedHostAreaServing(ownsHostArea && state.kind !== 'checking')
+  const readySessionId = state.kind === 'ready' ? state.sessionId : null
   // One slot for the failed-update and route notices; the banner and the page's top inset read the same value.
   const [banner, dismissBanner] = useShellBanner(noticeSlot, UPDATE_NOTICE_MESSAGE, notice)
   const noticeShown = banner !== null
@@ -154,7 +154,6 @@ export function MobileWebShellScreen({
     insets: pageFold.safeAreaInsets,
     topCovered: noticeShown
   })
-  const readySessionId = state.kind === 'ready' ? state.sessionId : null
   const keyRail = useShellKeyRail({ sessionId: readySessionId, overlay, routeGrants })
   const connectorReturn = useShellConnectorReturnOwner(!overlay, readySessionId)
   // The session page lays its chat across the status column, so this screen gives up its padding while focused.

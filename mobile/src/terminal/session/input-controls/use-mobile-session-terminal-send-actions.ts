@@ -24,6 +24,8 @@ import type { TerminalLiveInputSender } from '../../live-input/terminal-live-inp
 import { useOptionalHostProtocolGates } from '../../../components/host-connection/host-protocol-gates-context'
 import { classifyPredictiveInput } from '../../../../../src/shared/terminal/predictive-echo/policy'
 
+const TAB_ACTION_SHEET_KEYBOARD_FALLBACK_MS = 450
+
 export function useMobileSessionTerminalSendActions(scope: MobileSessionTerminalWebviewModel) {
   const {
     client,
@@ -51,11 +53,16 @@ export function useMobileSessionTerminalSendActions(scope: MobileSessionTerminal
     canSend,
     scheduleDelayedAction,
     showToast,
-    terminalScrollOnUserInput
+    terminalScrollOnUserInput,
+    sendTerminalUserInput,
+    messageInputRef,
+    terminalDraft,
+    setTerminalDraft,
+    toggleTerminalMessageMode
   } = scope
   const hostPlatform = useOptionalHostProtocolGates()?.hostPlatform
   const predictiveSeqRef = useRef(0)
-  const TERMINAL_KEYBOARD_DISMISS_ACTION_SHEET_FALLBACK_MS = 450
+  const sendingMessageRef = useRef(false)
 
   const dismissSoftwareKeyboard = useCallback(() => {
     dismissTerminalKeyboard({
@@ -63,6 +70,7 @@ export function useMobileSessionTerminalSendActions(scope: MobileSessionTerminal
       dismissKeyboard: () => Keyboard.dismiss(),
       liveInput: liveInputRef.current
     })
+    messageInputRef.current?.blur()
   }, [])
   const dismissKeyboardAfterAgentSend = useAgentSendKeyboardDismissal(
     dismissSoftwareKeyboard,
@@ -96,6 +104,57 @@ export function useMobileSessionTerminalSendActions(scope: MobileSessionTerminal
     handleLiveInputCompositionEnd,
     () => liveInputHiddenRef?.current === true
   )
+
+  // Message mode: the composed line plus Enter; a refused send keeps the text to retry.
+  async function handleSendTerminalMessage() {
+    const draft = terminalDraft ?? ''
+    if (!client || !activeHandle || !canSend || sendingMessageRef.current || !draft.trim()) {
+      return
+    }
+    sendingMessageRef.current = true
+    const sendOrigin = { tab: activeSessionTab, generation: getSendCompletionGeneration() }
+    try {
+      const response = await sendTerminalUserInput(
+        client,
+        buildTerminalSendParams({
+          terminal: activeHandle,
+          text: normalizeTerminalTextInput(draft),
+          enter: true,
+          deviceToken: deviceTokenRef.current
+        }),
+        TERMINAL_INPUT_SEND_OPTIONS
+      )
+      const accepted = terminalInputSend.interpret(response) === true
+      if (accepted) {
+        if (terminalScrollOnUserInput) {
+          terminalRefs.current.get(activeHandle)?.scrollToBottom()
+        }
+        setTerminalDraft(activeHandle, (current) => (current === draft ? '' : current))
+      } else {
+        triggerError()
+      }
+      dismissKeyboardAfterAgentSend(sendOrigin, accepted)
+    } catch {
+      triggerError()
+    } finally {
+      sendingMessageRef.current = false
+    }
+  }
+
+  const toggleInputMode = useCallback(() => {
+    if (!activeHandle) {
+      return
+    }
+    const keepKeyboard =
+      currentSoftKeyboardHeight() > 0 ||
+      liveInputRef.current?.isFocused() === true ||
+      messageInputRef.current?.isFocused() === true
+    clearTerminalLiveInputFocusTimer(liveInputFocusTimerRef)
+    const message = toggleTerminalMessageMode(activeHandle)
+    if (keepKeyboard) {
+      return (message ? messageInputRef : liveInputRef).current?.focus()
+    }
+  }, [activeHandle, toggleTerminalMessageMode])
 
   async function handleAccessoryKey(
     input: ReturnType<typeof createTerminalLiveAccessoryInput>,
@@ -266,28 +325,25 @@ export function useMobileSessionTerminalSendActions(scope: MobileSessionTerminal
         open()
       }
 
-      clearTerminalLiveInputFocusTimer(liveInputFocusTimerRef)
-
-      if (currentSoftKeyboardHeight() <= 0) {
-        liveInputRef.current?.blur()
-        Keyboard.dismiss()
+      if (currentSoftKeyboardHeight() > 0) {
+        sessionTabActionSheetKeyboardHideSubRef.current = Keyboard.addListener(
+          'keyboardDidHide',
+          openAfterDismiss
+        )
+        dismissSoftwareKeyboard()
+        scheduleDelayedAction(openAfterDismiss, TAB_ACTION_SHEET_KEYBOARD_FALLBACK_MS)
+      } else {
+        dismissSoftwareKeyboard()
         openAfterDismiss()
-        return
       }
-
-      sessionTabActionSheetKeyboardHideSubRef.current = Keyboard.addListener(
-        'keyboardDidHide',
-        openAfterDismiss
-      )
-      liveInputRef.current?.blur()
-      Keyboard.dismiss()
-      scheduleDelayedAction(openAfterDismiss, TERMINAL_KEYBOARD_DISMISS_ACTION_SHEET_FALLBACK_MS)
     },
-    [clearSessionTabActionSheetKeyboardListener, scheduleDelayedAction]
+    [clearSessionTabActionSheetKeyboardListener, dismissSoftwareKeyboard, scheduleDelayedAction]
   )
 
   return {
     handleAccessoryKey,
+    handleSendTerminalMessage,
+    toggleInputMode,
     sendLiveTerminalInput,
     clearSessionTabActionSheetKeyboardListener,
     openAfterKeyboardDismiss,

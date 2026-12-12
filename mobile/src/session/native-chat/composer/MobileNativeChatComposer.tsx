@@ -6,7 +6,6 @@ import {
   pruneMobileNativeChatDraftSkills,
   useMobileComposerFocus
 } from './drafts/mobile-native-chat-draft-inputs'
-import { MobileNativeChatComposerAllocation } from './field/MobileNativeChatComposerAllocation'
 import { useRef } from 'react'
 import { Keyboard, View, type HostInstance, type TextInputInstance } from 'react-native'
 import Animated from 'react-native-reanimated'
@@ -50,6 +49,7 @@ import { tuiAgentDisplayName } from '../../../../../src/shared/agent-launch/cata
 import { useThemedStyles } from '../../../theme/themed-styles'
 import { MobileNativeChatActionGap } from './MobileNativeChatActionGap'
 import { ComposerUsageStrip } from '../../../composer-usage/ComposerUsageMeter'
+import { MobileNativeChatComposerAllocation } from './field/MobileNativeChatComposerAllocation'
 
 const NO_FILE_PATHS: string[] = []
 const NO_ATTACHMENTS: PendingNativeChatImage[] = []
@@ -279,9 +279,7 @@ export function MobileNativeChatComposer({
     <View ref={groupRef} testID="native-chat-composer-group">
       <MobileNativeChatComposerSuggestions
         anchorRef={groupRef}
-        rows={menu.rows}
-        onPick={menu.pick}
-        onOpenBotChats={menu.openBotChats}
+        {...{ rows: menu.rows, onPick: menu.pick, onOpenBotChats: menu.openBotChats }}
         nestedScrollEnabled={editSession ? true : undefined}
       />
       <View style={collapse.inset} testID="native-chat-composer-inset">
@@ -294,10 +292,8 @@ export function MobileNativeChatComposer({
             style={[frame.content, collapsed && styles.barContentPill]}
             onLayout={collapse.onContentLayout}
           >
-            {collapsed || editSession ? null : (
-              <ComposerUsageStrip agent={agent} spanSideStrip />
-            )}
             {collapsed ? null : <MobileNativeChatContextLimitLine {...modes.context} />}
+            {collapsed || editSession ? null : <ComposerUsageStrip agent={agent} spanSideStrip />}
             <MobileNativeChatComposerAttachments
               images={attachments}
               files={files}
@@ -348,23 +344,18 @@ export function MobileNativeChatComposer({
                   onAttachImage={onAttachImage}
                   onAttachFiles={structured?.onAttachFiles}
                   structured={structured !== null}
-                  isAttaching={isAttaching}
-                  disabled={disabled || offline}
-                  menu={menu}
-                  plan={modes.plan}
-                  onGoal={modes.onGoal}
+                  {...{ isAttaching, disabled: disabled || offline, menu }}
+                  {...{ plan: modes.plan, onGoal: modes.onGoal }}
                 />
                 {collapsed ? null : (
                   <MobileNativeChatComposerModeRow
                     fade={collapse.fade}
-                    roomReplies={roomReplies}
-                    sessionOptions={sessionOptions}
+                    {...{ roomReplies, sessionOptions }}
                     title={tuiAgentDisplayName(agent ?? '') ?? undefined}
                     context={modes.context}
                     sendInFlight={sending || isAttaching}
                     picker={pickerState}
-                    focused={focused}
-                    fieldRef={fieldRef}
+                    {...{ focused, fieldRef }}
                     goalChip={goal.chip}
                   />
                 )}
@@ -397,11 +388,9 @@ export function MobileNativeChatComposer({
                     stop,
                     mic
                   }}
-                  micLive={micLive}
+                  {...{ micLive, steerHead: headChord, sendDisabled }}
                   snapshot={options?.snapshot}
-                  steerHead={headChord}
                   pickerOpen={menu.rows.length > 0}
-                  sendDisabled={sendDisabled}
                   attaching={isAttaching || filesUploading || micLive}
                   onSend={(intent, keepFocus) => void handleSend(intent, keepFocus)}
                   onWidth={collapse.onSlotWidth}

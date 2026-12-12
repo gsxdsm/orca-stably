@@ -1,4 +1,9 @@
 import type { MobileNativeChatItemJump } from './use-mobile-native-chat-item-navigation'
+import {
+  isScroller,
+  useMobileNativeChatScrollTouch,
+  type Scroller
+} from './use-mobile-native-chat-scroll-touch'
 import { useMobileNativeChatPageItemJump } from './use-mobile-native-chat-page-item-jump'
 import {
   Fragment,
@@ -32,10 +37,6 @@ import { useMobileNativeChatPreviousAlign } from '../use-mobile-native-chat-prev
 import type { MobileNativeChatScrollRoots } from './mobile-native-chat-scroll-roots'
 import { scrollWritesStopMomentum } from './mobile-native-chat-scroll-motion'
 import {
-  connectMobileNativeChatScrollContact,
-  type MobileNativeChatScrollEventTarget
-} from './mobile-native-chat-scroll-gesture'
-import {
   savedMobileNativeChatDrawn,
   useMobileNativeChatPlaceKeeper,
   type MobileNativeChatDrawn
@@ -51,10 +52,6 @@ import {
 const REST_MS = 300
 
 type Row = { item: NativeChatMessage; index: number }
-type Scroller = MobileNativeChatScrollNode & MobileNativeChatScrollEventTarget
-// RN 0.88 types these handles as native tags; on web they are the DOM nodes this list observes.
-const isScroller = (node: unknown): node is Scroller =>
-  typeof node === 'object' && node !== null && 'addEventListener' in node
 type Held = {
   rows: readonly NativeChatMessage[]
   footer: ReactElement | null
@@ -351,30 +348,13 @@ export function MobileNativeChatPageList({
     )
   }, [scroller, roots, keepPlace, drawAndFetch, redraw, align.aligning, align.finishPendingAlign])
 
-  useEffect(() => {
-    const s = scroller()
-    if (!s) {
-      return
+  const settleOnRelease = useCallback(() => {
+    if (heldRef.current) {
+      clearTimeout(settleTimer.current)
+      settle.current()
     }
-    // A release that hands over to a fling comes right after a scroll, which still counts.
-    const down = () => {
-      align.cancelAlign()
-      touching.current = true
-      hold()
-    }
-    const up = () => {
-      touching.current = false
-      if (heldRef.current) {
-        clearTimeout(settleTimer.current)
-        settle.current()
-      }
-    }
-    const contact = connectMobileNativeChatScrollContact(s, down, up, { capture: true })
-    return () => {
-      contact.dispose()
-      touching.current = false
-    }
-  }, [align.cancelAlign, scroller, hold])
+  }, [])
+  useMobileNativeChatScrollTouch(scroller, touching, align.cancelAlign, hold, settleOnRelease)
 
   const scrolled = useCallback(
     (event: NativeSyntheticEvent<NativeScrollEvent>) => {
