@@ -6,7 +6,11 @@ import { OWNER_ACTS_FOR } from '../../shared/bots/bot-acts-for'
 import { randomUUID } from 'node:crypto'
 import { yieldToEventLoop } from '../../shared/concurrency/event-loop-yield'
 import type { Bot } from '../../shared/bot-types'
-import { botLookAround, lookAroundSupported } from '../../shared/bots/bot-look-around'
+import {
+  botForLookAround,
+  botLookAround,
+  lookAroundSupported
+} from '../../shared/bots/bot-look-around'
 import type { BotTurnEnd } from './bot-run-turn-watch'
 import type { LookUsageLimit } from './bot-background-run-history'
 import type { BotLookAroundRunnerDeps } from './bot-look-around-runner-deps'
@@ -274,7 +278,7 @@ export class BotLookAroundRunner {
           setup: () => this.deps.watchTurns(),
           start: async () => {
             await gate.beforeFirstMessage()
-            const send = await this.deps.sessions.startConversation(bot, {
+            const send = await this.deps.sessions.startConversation(botForLookAround(bot), {
               text,
               title: 'Look around',
               sessionId,
