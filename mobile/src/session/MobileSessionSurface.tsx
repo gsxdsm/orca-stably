@@ -16,6 +16,7 @@ import {
 import { openBotChatTab } from './bot-chat-tab-open'
 import { useResponsiveLayout } from '../layout/responsive-layout'
 import { useReleasedSideInset } from '../layout/released-side-inset'
+import { DuoRailJumpHost, DuoRailJumpOverlay } from './duo-rail-jump-controls'
 import { useKeyboardOcclusion } from '../platform/keyboard/keyboard-occlusion'
 import { DuoRailBackButton } from './DuoRailBackButton'
 import { sideStripPadding } from './session-side-strip-inset'
@@ -30,6 +31,13 @@ import {
 import { useSessionRailBack } from './use-duo-rail-back'
 import { useSessionRouteRequest } from './use-session-route-request'
 import { SessionListLongPressOverride } from '../navigation/session-list-long-press-context'
+
+// Read the keyboard here, so a keyboard change re-renders only these shells and not the whole session.
+function KeyboardDuoRailJumpHost(
+  props: Omit<ComponentProps<typeof DuoRailJumpHost>, 'keyboardInset'>
+) {
+  return <DuoRailJumpHost {...props} keyboardInset={useKeyboardOcclusion()} />
+}
 
 function KeyboardDuoRailBackButton(
   props: Omit<ComponentProps<typeof DuoRailBackButton>, 'keyboardInset'>
@@ -98,53 +106,59 @@ export function MobileSessionSurface({ controller }: { controller: MobileSession
   )
   return (
     <SessionListLongPressOverride action={controller.requestLeaveToSessionList}>
-      <View ref={setMobileSessionRootRef} style={styles.container}>
-        <MobileSessionSidebarStage
-          sidebar={sidebar}
-          cardLabel={controller.activeSessionTab?.title || controller.worktreeName}
-          panel={
-            <MobileSessionSidebar
-              controller={controller}
-              sidebar={sidebar}
-              summaries={summaries}
-              place={controller.terminalSummary}
-              connectionIssue={connectionIssue}
-            />
-          }
-        >
-          <View style={styles.kavInner}>
-            <MobileSessionHeader
-              controller={controller}
-              summaries={summaries}
-              sidebar={sidebar}
-              connectionIssue={connectionIssue}
-            />
-            <View style={sideStripPadding(releasedStrip)}>
-              <MobileWorkerAutoCloseStrip controller={controller} />
+      <KeyboardDuoRailJumpHost chatVisible={controller.showNativeChat}>
+        <View ref={setMobileSessionRootRef} style={styles.container}>
+          <MobileSessionSidebarStage
+            sidebar={sidebar}
+            cardLabel={controller.activeSessionTab?.title || controller.worktreeName}
+            panel={
+              <MobileSessionSidebar
+                controller={controller}
+                sidebar={sidebar}
+                summaries={summaries}
+                place={controller.terminalSummary}
+                connectionIssue={connectionIssue}
+              />
+            }
+          >
+            <View style={styles.kavInner}>
+              <MobileSessionHeader
+                controller={controller}
+                summaries={summaries}
+                sidebar={sidebar}
+                connectionIssue={connectionIssue}
+              />
+              <View style={sideStripPadding(releasedStrip)}>
+                <MobileWorkerAutoCloseStrip controller={controller} />
+              </View>
+              {/* A chat's item chips and `item:<n>` links open the item's page in the bot panel. */}
+              <BotItemOpenContext.Provider value={openItem}>
+                <BotItemNumberOpenContext.Provider value={openItemNumber}>
+                  <BotChatOpenContext.Provider value={openChat}>
+                    <BotPanelOpenContext.Provider value={panelOpener}>
+                      <SidebarPageDragContext.Provider value={sidebar.pageDrag}>
+                        {/* Split pane headings read their agent marks from the bar's summaries. */}
+                        <MobileSessionTabSummariesContext.Provider value={summaries}>
+                          <MobileSessionContentRow
+                            controller={controller}
+                            connectionIssue={connectionIssue}
+                          />
+                        </MobileSessionTabSummariesContext.Provider>
+                      </SidebarPageDragContext.Provider>
+                    </BotPanelOpenContext.Provider>
+                  </BotChatOpenContext.Provider>
+                </BotItemNumberOpenContext.Provider>
+              </BotItemOpenContext.Provider>
             </View>
-            {/* A chat's item chips and `item:<n>` links open the item's page in the bot panel. */}
-            <BotItemOpenContext.Provider value={openItem}>
-              <BotItemNumberOpenContext.Provider value={openItemNumber}>
-                <BotChatOpenContext.Provider value={openChat}>
-                  <BotPanelOpenContext.Provider value={panelOpener}>
-                    <SidebarPageDragContext.Provider value={sidebar.pageDrag}>
-                      {/* Split pane headings read their agent marks from the bar's summaries. */}
-                      <MobileSessionTabSummariesContext.Provider value={summaries}>
-                        <MobileSessionContentRow
-                          controller={controller}
-                          connectionIssue={connectionIssue}
-                        />
-                      </MobileSessionTabSummariesContext.Provider>
-                    </SidebarPageDragContext.Provider>
-                  </BotPanelOpenContext.Provider>
-                </BotChatOpenContext.Provider>
-              </BotItemNumberOpenContext.Provider>
-            </BotItemOpenContext.Provider>
-          </View>
-          <KeyboardDuoRailBackButton chatVisible={controller.showNativeChat} onBack={onRailBack} />
-        </MobileSessionSidebarStage>
-        <MobileSessionSheets controller={controller} />
-      </View>
+            <KeyboardDuoRailBackButton
+              chatVisible={controller.showNativeChat}
+              onBack={onRailBack}
+            />
+            <DuoRailJumpOverlay />
+          </MobileSessionSidebarStage>
+          <MobileSessionSheets controller={controller} />
+        </View>
+      </KeyboardDuoRailJumpHost>
     </SessionListLongPressOverride>
   )
 }
