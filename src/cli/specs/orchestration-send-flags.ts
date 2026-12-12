@@ -25,5 +25,6 @@ export const ORCHESTRATION_SEND_FLAGS = [
   'report-path',
   'phase',
   'interrupt',
-  'delivery'
+  'delivery',
+  'wait-until'
 ] as const

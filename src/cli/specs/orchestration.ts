@@ -50,7 +50,17 @@ export const ORCHESTRATION_COMMAND_SPECS: CommandSpec[] = [
     usage: 'orca orchestration run-show --id <run_id> [--removed] [--cursor <cursor>] [--json]',
     allowedFlags: [...GLOBAL_FLAGS, 'id', 'removed', 'cursor']
   },
-  ORCHESTRATION_SEND_COMMAND_SPEC,
+  {
+    ...ORCHESTRATION_SEND_COMMAND_SPEC,
+    usage: ORCHESTRATION_SEND_COMMAND_SPEC.usage.replace(
+      ' [--retry-request <id>]',
+      ' [--wait-until <iso|duration>] [--retry-request <id>]'
+    ),
+    notes: [
+      ...(ORCHESTRATION_SEND_COMMAND_SPEC.notes ?? []),
+      'An active worker may declare a scheduled wait with --type status --wait-until <ISO timestamp with timezone|30s|5m|4h|1d> --body <reason>; omit --to to reach its coordinator. It suppresses only a clean idle-stop alert until that deadline, does not schedule a wake, and alerts once on expiry without progress. A later turn or status without --wait-until clears it.'
+    ]
+  },
   {
     path: ['orchestration', 'check'],
     summary: "Check this agent's messages",
