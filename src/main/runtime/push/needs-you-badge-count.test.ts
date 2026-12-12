@@ -189,6 +189,23 @@ describe('countNeedsYouForBadge', () => {
     // owner terminal + tab-resolved owner terminal + structured chat; teammate & unplaced skipped.
     expect(result.count).toBe(3)
   })
+
+  it('tracks the earliest agent freshness expiry when no bot item expires sooner', async () => {
+    const source: NeedsYouBadgeSource = {
+      getAgentStatusSnapshotFn: () => [
+        statusRow({
+          paneKey: 'tab-1:a',
+          state: 'waiting',
+          receivedAt: NOW - 10_000,
+          evidenceObservedAt: NOW - 10_000
+        })
+      ]
+    }
+
+    const result = await countNeedsYouForBadge(source, () => NOW)
+    expect(result.count).toBe(1)
+    expect(result.nextExpiryMs).toBe(AGENT_STATUS_STALE_AFTER_MS - 10_000)
+  })
 })
 
 describe('subscribeNeedsYouBadgeChanges', () => {
