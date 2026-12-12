@@ -149,7 +149,7 @@ export class LinkedWorkerStates {
       includeReports
         ? [
             ...used.flatMap(([, k]) => (k.report === undefined ? [k.worker.dispatchId] : [])),
-            ...vals.flatMap((w) => (w?.host === 'local' ? [w.dispatchId] : []))
+            ...vals.flatMap((w) => (w ? [w.dispatchId] : []))
           ]
         : []
     )
