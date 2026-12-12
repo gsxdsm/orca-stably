@@ -6474,9 +6474,16 @@
             "mainWorktree": "worktree principal",
             "detached": "desanexado"
           },
+          "antigravity": {
+            "unknownAccount": "Conta Google",
+            "accounts": "Contas Antigravity salvas",
+            "readAgo": "Lido {{time}}",
+            "notRead": "Uso desconhecido: ainda não consultado"
+          },
           "AccountSwitchList": {
             "used": "Usado",
             "left": "Restante",
+            "reset": "Redefinição",
             "accounts": "Contas"
           },
           "InlineUsageBars": {
@@ -28200,6 +28207,8 @@
       "retry": "Tentar novamente",
       "changed": "A conta nativa mudou. Selecione uma conta salva novamente antes de iniciar o agy.",
       "refresh": "Atualizar contas",
+      "usage": "Atualizar uso",
+      "usageWithReading": "Atualizar uso ({{reading}})",
       "saved": "Conta Google salva",
       "remove": "Remover",
       "searchDescription": "Salve e selecione contas Google nativas do agy no host de execução.",
@@ -28219,6 +28228,8 @@
       "settingsIncomplete": "Escolha um tipo de conta Antigravity e informe seu projeto e local do Google Cloud.",
       "settingsLoadFailed": "O Orca não conseguiu carregar suas configurações de login do Antigravity. Tente novamente.",
       "settingsSaveFailed": "O Orca não conseguiu salvar suas configurações de login do Antigravity. Tente novamente.",
+      "lastReading": "{{reading}} · Lido {{time}}",
+      "noReading": "Uso desconhecido: ainda não consultado",
       "windowsChanged": "A conta padrão do host foi alterada. Selecione uma conta salva para aplicá-la novamente.",
       "switched": "Conta alterada para {{account}}",
       "switchedDescription": "Novos chats já usam essa conta. Os chats com um turno em andamento mudam de conta na próxima mensagem.",
@@ -28262,6 +28273,7 @@
       "expiredOn": "Expirou em {{date}}",
       "signInAgain": "Entrar novamente",
       "saveShort": "Salvar",
+      "readAt": "Lido {{time}}",
       "chatTitle": "Chat do Antigravity",
       "terminalTitle": "agy no terminal",
       "terminalDescription": "Usa as contas salvas do próprio agy. A troca vale para novas sessões do agy.",

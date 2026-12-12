@@ -24,10 +24,9 @@ import { useMobileNativeChatMentionBots } from './menus/use-mobile-native-chat-m
 import { shownDictationPreview } from './menus/mobile-native-chat-bot-mention-display'
 import { useComposerStyles } from './field/mobile-native-chat-composer-styles'
 import { composerInputStylesSheet as inputStylesSheet } from '../../../components/composer-input/composer-input-styles'
-import { MobileNativeChatComposerSendSlot } from './delivery/MobileNativeChatComposerSendSlot'
+import { MobileNativeChatComposerTrailingSlot } from './MobileNativeChatComposerTrailingSlot'
 import { useMobileNativeChatComposerSend } from './delivery/use-mobile-native-chat-composer-send'
 import { useMobileNativeChatHiddenCharacters } from './hidden-characters/use-mobile-native-chat-hidden-characters'
-import { MobileNativeChatEditActions } from './field/MobileNativeChatEditActions'
 import {
   MobileNativeChatContextLimitLine,
   mobileNativeChatContextNearLimit
@@ -47,7 +46,6 @@ import { MobileNativeChatMcpTray } from '../mcp/MobileNativeChatMcpTray'
 import { MobileNativeChatEdgeTabs } from './hidden-characters/MobileNativeChatEdgeTabs'
 import { tuiAgentDisplayName } from '../../../../../src/shared/agent-launch/catalog/tui-agent-display-names'
 import { useThemedStyles } from '../../../theme/themed-styles'
-import { MobileNativeChatActionGap } from './MobileNativeChatActionGap'
 import { ComposerUsageStrip } from '../../../composer-usage/ComposerUsageMeter'
 import { MobileNativeChatComposerAllocation } from './field/MobileNativeChatComposerAllocation'
 
@@ -361,42 +359,16 @@ export function MobileNativeChatComposer({
                   />
                 )}
               </MobileNativeChatDictationLeading>
-              <MobileNativeChatActionGap
-                collapsed={collapsed}
-                agent={editSession ? null : agent}
-                toggle={widthToggle}
+              <MobileNativeChatComposerTrailingSlot
+                {...{ collapsed, editSession, widthToggle, fieldRef, value, draftScopeKey }}
+                {...{ attachmentCount, structured, agent, followUp, canSend, sending, stop }}
+                {...{ mic, micLive, sendDisabled, steerHead: headChord }}
+                snapshot={options?.snapshot}
+                pickerOpen={menu.rows.length > 0}
+                attaching={isAttaching || filesUploading || micLive}
+                onSend={(intent, keepFocus) => void handleSend(intent, keepFocus)}
+                onWidth={collapse.onSlotWidth}
               />
-              {editSession ? mic : null}
-              {editSession ? (
-                <MobileNativeChatEditActions
-                  canSave={canSend}
-                  saving={sending}
-                  onCancel={editSession.cancel}
-                  onSave={() => void handleSend()}
-                />
-              ) : (
-                <MobileNativeChatComposerSendSlot
-                  {...{
-                    fieldRef,
-                    value,
-                    draftScopeKey,
-                    attachmentCount,
-                    structured,
-                    agent,
-                    followUp,
-                    canSend,
-                    sending,
-                    stop,
-                    mic
-                  }}
-                  {...{ micLive, steerHead: headChord, sendDisabled }}
-                  snapshot={options?.snapshot}
-                  pickerOpen={menu.rows.length > 0}
-                  attaching={isAttaching || filesUploading || micLive}
-                  onSend={(intent, keepFocus) => void handleSend(intent, keepFocus)}
-                  onWidth={collapse.onSlotWidth}
-                />
-              )}
             </View>
           </View>
         </Animated.View>

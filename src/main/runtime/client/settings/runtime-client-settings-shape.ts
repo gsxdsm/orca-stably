@@ -51,6 +51,7 @@ export type RuntimeClientSettings = Pick<
   | 'minimaxUsageModels'
   | 'minimaxEndpoint'
   | 'zcodePlanSite'
+  | 'antigravityUsageSource'
   | 'prBotAuthorOverrides'
   | 'worktreeVisibilityDefaults'
   | 'machineName'
@@ -152,6 +153,7 @@ export type RuntimeClientSettingsUpdate = Pick<
   | 'minimaxUsageModels'
   | 'minimaxEndpoint'
   | 'zcodePlanSite'
+  | 'antigravityUsageSource'
   | 'prBotAuthorOverrides'
   | 'worktreeVisibilityDefaults'
   | 'machineName'
@@ -167,6 +169,27 @@ export type RuntimeClientSettingsUpdate = Pick<
   workspaceCleanupPolicy?: WorkspaceCleanupRulesInput
   hostNotifications?: Partial<HostNotificationSettings>
 } & Partial<HostOwnedSettings>
+
+export function projectRuntimeUsageSettings(
+  settings: Partial<
+    Pick<
+      GlobalSettings,
+      | 'minimaxGroupId'
+      | 'minimaxUsageModels'
+      | 'minimaxEndpoint'
+      | 'zcodePlanSite'
+      | 'antigravityUsageSource'
+    >
+  >
+) {
+  return {
+    minimaxGroupId: settings.minimaxGroupId ?? '',
+    minimaxUsageModels: settings.minimaxUsageModels ?? 'general',
+    minimaxEndpoint: settings.minimaxEndpoint ?? 'overseas',
+    zcodePlanSite: settings.zcodePlanSite ?? 'zai',
+    antigravityUsageSource: settings.antigravityUsageSource ?? 'both'
+  }
+}
 
 export function projectHostNotificationSettings(
   settings: NotificationSettings = getDefaultNotificationSettings()

@@ -6794,9 +6794,16 @@
             "mainWorktree": "worktree principal",
             "detached": "desacoplado"
           },
+          "antigravity": {
+            "unknownAccount": "Cuenta de Google",
+            "accounts": "Cuentas de Antigravity guardadas",
+            "readAgo": "Consultado {{time}}",
+            "notRead": "Uso desconocido: aún no consultado"
+          },
           "AccountSwitchList": {
             "used": "Usado",
             "left": "Restante",
+            "reset": "Restablecimiento",
             "accounts": "Cuentas"
           },
           "InlineUsageBars": {
@@ -27193,6 +27200,8 @@
       "chatReadFailed": "No se pudo comprobar el inicio de sesión en {{host}}.",
       "retry": "Reintentar",
       "remove": "Eliminar",
+      "usage": "Actualizar uso",
+      "usageWithReading": "Actualizar uso ({{reading}})",
       "changed": "La cuenta nativa cambió. Selecciona de nuevo una cuenta guardada antes de iniciar agy.",
       "refresh": "Actualizar cuentas",
       "saved": "Cuenta de Google guardada",
@@ -27217,6 +27226,8 @@
       "settingsIncomplete": "Elige un tipo de cuenta de Antigravity e introduce su proyecto y ubicación de Google Cloud.",
       "settingsLoadFailed": "Orca no pudo cargar tus ajustes de inicio de sesión de Antigravity. Inténtalo de nuevo.",
       "settingsSaveFailed": "Orca no pudo guardar tus ajustes de inicio de sesión de Antigravity. Inténtalo de nuevo.",
+      "lastReading": "{{reading}} · Consultado {{time}}",
+      "noReading": "Uso desconocido: aún no consultado",
       "fd47b5a5dd": "Cuentas de Antigravity",
       "personalOption": "Tu plan personal de Google AI",
       "enterpriseOption": "La licencia de tu organización",
@@ -27256,6 +27267,7 @@
       "expiredOn": "Caducó el {{date}}",
       "signInAgain": "Volver a iniciar sesión",
       "saveShort": "Guardar",
+      "readAt": "Consultado {{time}}",
       "chatTitle": "Chat de Antigravity",
       "terminalTitle": "agy en el terminal",
       "terminalDescription": "Usa las cuentas guardadas propias de agy. El cambio se aplica a las sesiones nuevas de agy.",

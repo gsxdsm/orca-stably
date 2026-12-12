@@ -1,6 +1,9 @@
 import type { SettingsSearchEntry } from '../search/settings-search'
 import { translate } from '@/i18n/i18n'
-import { translateSearchKeyword } from '../search/settings-search-keywords'
+import {
+  translateSearchKeyword,
+  translateSearchKeyword as kw
+} from '../search/settings-search-keywords'
 import { createLocalizedCatalog } from '@/i18n/localized-catalog'
 import { getAccountsClaudeSearchEntries } from './accounts-claude-search'
 import { getAccountsGeminiSearchEntries } from './accounts-gemini-search'
@@ -203,8 +206,15 @@ export const getAccountsAntigravitySearchEntries = createLocalizedCatalog(() => 
       ...translateSearchKeyword('accounts.antigravity.keyword.google', 'google'),
       ...translateSearchKeyword('accounts.antigravity.keyword.accounts', 'accounts'),
       ...translateSearchKeyword('auto.components.settings.accounts.search.a9f3d7b5c8', 'login'),
+      ...translateSearchKeyword(
+        'auto.components.settings.accounts.search.cursor.kw.usage',
+        'usage'
+      ),
       ...translateSearchKeyword('accounts.antigravity.chatTitle', 'Antigravity Chat'),
-      ...translateSearchKeyword('accounts.antigravity.terminalTitle', 'agy in the terminal')
+      ...translateSearchKeyword('accounts.antigravity.terminalTitle', 'agy in the terminal'),
+      ...translateSearchKeyword('accounts.antigravity.usageSource.title', 'Usage source'),
+      ...translateSearchKeyword('accounts.antigravity.keyword.statusline', 'statusline'),
+      ...translateSearchKeyword('accounts.antigravity.keyword.acp', 'acp')
     ]
   }
 ])
@@ -259,18 +269,9 @@ export const getAccountsZcodePlanSearchEntries = createLocalizedCatalog(() => [
         'auto.components.settings.accounts.search.zcodePlan.kw.zhipu',
         'zhipu'
       ),
-      ...translateSearchKeyword(
-        'auto.components.settings.accounts.search.zcodePlan.kw.bigmodel',
-        'bigmodel'
-      ),
-      ...translateSearchKeyword(
-        'auto.components.settings.accounts.search.zcodePlan.kw.codingPlan',
-        'coding plan'
-      ),
-      ...translateSearchKeyword(
-        'auto.components.settings.accounts.search.zcodePlan.kw.rateLimit',
-        'rate limit'
-      )
+      ...kw('auto.components.settings.accounts.search.zcodePlan.kw.bigmodel', 'bigmodel'),
+      ...kw('auto.components.settings.accounts.search.zcodePlan.kw.codingPlan', 'coding plan'),
+      ...kw('auto.components.settings.accounts.search.zcodePlan.kw.rateLimit', 'rate limit')
     ]
   }
 ])

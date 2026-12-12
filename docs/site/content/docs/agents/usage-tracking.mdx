@@ -25,6 +25,10 @@ The source depends on the provider. For most providers, Orca fetches your usage 
 - **ZCode**: the **Coding Plan** quota appears alongside the session history it reads from on-disk transcripts.
 - **GLM Coding Plan**: link a plan directly under **Settings → Accounts → GLM Coding Plan** by picking the plan site (Z.AI or Zhipu BigModel) and saving the plan API key. No ZCode CLI sign-in is required, and a saved key takes priority over the ZCode CLI sign-in. The plan appears in the usage roster like any other provider.
 
+### Antigravity usage
+
+Orca reads quota from a running `agy` process on loopback or from an interactive terminal's status line. Choose the source in **Settings → Accounts → Antigravity**. The meter shows the rolling five-hour and weekly windows when available. When `agy` stops, the last reading stays until its window resets.
+
 ### Claude usage polling
 
 **Settings → Accounts → Claude → Claude usage polling** is on by default. Turn it off to stop Orca's requests to `https://api.anthropic.com/api/oauth/usage`, including manual refreshes, account switching, inactive-account previews, and refreshes from mobile or web clients. Turning it off cancels pending usage requests and removes their cached figures while retaining live terminal readings. A request already sent cannot be recalled.

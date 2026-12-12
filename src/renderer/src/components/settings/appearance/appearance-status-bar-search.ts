@@ -2,8 +2,8 @@ import type { StatusBarItem } from '../../../../../shared/ui-chrome/ui-chrome-ty
 import { createLocalizedCatalog } from '@/i18n/localized-catalog'
 import { translate } from '@/i18n/i18n'
 import { translateSearchKeyword } from '../search/settings-search-keywords'
-import { getMiniMaxStatusBarToggleSearchEntry } from './appearance-status-bar-minimax-toggle-search'
 import { getAntigravityStatusBarToggleSearchEntry } from './appearance-status-bar-antigravity-toggle-search'
+import { getMiniMaxStatusBarToggleSearchEntry } from './appearance-status-bar-minimax-toggle-search'
 import { getGrokStatusBarToggleSearchEntry } from './appearance-status-bar-grok-toggle-search'
 import { getCursorStatusBarToggleSearchEntry } from './appearance-status-bar-cursor-toggle-search'
 import { getCopilotStatusBarToggleSearchEntry } from './appearance-status-bar-copilot-toggle-search'
@@ -78,6 +78,7 @@ export const getStatusBarToggles = createLocalizedCatalog(
         'Show Codex token and cost usage for the active workspace.'
       )
     },
+    getAntigravityStatusBarToggleSearchEntry(),
     {
       id: 'gemini',
       title: translate('auto.components.settings.appearance.search.585be839e9', 'Gemini usage'),
@@ -171,7 +172,6 @@ export const getStatusBarToggles = createLocalizedCatalog(
       )
     },
     getMiniMaxStatusBarToggleSearchEntry(),
-    getAntigravityStatusBarToggleSearchEntry(),
     getGrokStatusBarToggleSearchEntry(),
     getCursorStatusBarToggleSearchEntry(),
     getCopilotStatusBarToggleSearchEntry(),

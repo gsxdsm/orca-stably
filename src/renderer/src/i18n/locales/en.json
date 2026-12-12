@@ -7687,9 +7687,16 @@
             "mainWorktree": "main worktree",
             "detached": "detached"
           },
+          "antigravity": {
+            "unknownAccount": "Google account",
+            "accounts": "Saved Antigravity Accounts",
+            "readAgo": "Read {{time}}",
+            "notRead": "Usage unknown: not read yet"
+          },
           "AccountSwitchList": {
             "used": "Used",
             "left": "Left",
+            "reset": "Reset",
             "accounts": "Accounts"
           },
           "InlineUsageBars": {
@@ -27757,6 +27764,8 @@
       "retry": "Retry",
       "changed": "The native account changed. Select a saved account again before launching agy.",
       "refresh": "Refresh accounts",
+      "usage": "Refresh usage",
+      "usageWithReading": "Refresh usage ({{reading}})",
       "saved": "Saved Google account",
       "remove": "Remove",
       "searchDescription": "Save and select native agy Google accounts on the execution host.",
@@ -27765,7 +27774,9 @@
         "antigravity": "antigravity",
         "agy": "agy",
         "google": "google",
-        "accounts": "accounts"
+        "accounts": "accounts",
+        "statusline": "statusline",
+        "acp": "acp"
       },
       "windowsChanged": "The host default account changed. Select a saved account to apply it again.",
       "switched": "Switched to {{account}}",
@@ -27780,6 +27791,8 @@
       "settingsIncomplete": "Choose an Antigravity account type and enter its Google Cloud project and location.",
       "settingsLoadFailed": "Orca couldn't load your Antigravity sign-in settings. Try again.",
       "settingsSaveFailed": "Orca couldn't save your Antigravity sign-in settings. Try again.",
+      "lastReading": "{{reading}} · Read {{time}}",
+      "noReading": "Usage unknown: not read yet",
       "fd47b5a5dd": "Antigravity accounts",
       "personalOption": "Your personal Google AI plan",
       "enterpriseOption": "Your organization's license",
@@ -27819,6 +27832,7 @@
       "expiredOn": "Expired {{date}}",
       "signInAgain": "Sign in again",
       "saveShort": "Save",
+      "readAt": "Read {{time}}",
       "chatTitle": "Antigravity Chat",
       "terminalTitle": "agy in the terminal",
       "terminalDescription": "Uses agy's own saved accounts. Switching applies to new agy sessions.",
@@ -27841,6 +27855,17 @@
       "signedInUnread": "agy is signed in",
       "unreadDetail": "Show the account to see which one. macOS may ask you to allow keychain access.",
       "showAccount": "Show account",
+      "usageSource": {
+        "title": "Usage source",
+        "description": "Choose how Orca reads Antigravity 5-hour and weekly usage quotas.",
+        "both": "Both (ACP + status line)",
+        "acp": "Live ACP session only",
+        "statusline": "Passive status-line only",
+        "bothHelp": "Reads running Antigravity chats (agy acp) and interactive agy terminal status-line updates. Freshest reading wins.",
+        "acpHelp": "Reads running Antigravity chats only. Does not configure or ingest the agy CLI status line.",
+        "statuslineHelp": "Reads interactive agy terminal status-line updates only. Makes no local ACP RPC calls.",
+        "unavailable": "Host setting unavailable"
+      },
       "agyCli": "agy CLI",
       "agyUpdateAvailable": "v{{installed}} · v{{latest}} available",
       "agyNotInstalled": "Not installed on this host.",

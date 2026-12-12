@@ -83,8 +83,11 @@ vi.mock('../../../../antigravity/native-account-host', async (original) => ({
 const { ANTIGRAVITY_ACCOUNT_METHODS } = await import('./antigravity-accounts')
 
 const context: RpcContext = {
-  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: select reaches the runtime only to show the chat backend, which catches a failed read, and to hand it the switch.
-  runtime: { onAntigravityAccountSwitched: async () => ({}) } as unknown as RpcContext['runtime'],
+  runtime: {
+    requireStore: () => ({ getSettings: () => ({}) }),
+    onAntigravityAccountSwitched: async () => ({})
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the switch reads the usage setting and notifies the runtime through these methods.
+  } as unknown as RpcContext['runtime'],
   caller: { kind: 'local-cli' }
 }
 const select = eraseRpcMethods(ANTIGRAVITY_ACCOUNT_METHODS).find(

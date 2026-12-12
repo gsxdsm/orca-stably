@@ -1,4 +1,5 @@
-import type { AntigravityNativeCredential } from './native-credential-codec'
+import type { AntigravityAccountState } from '../../shared/agent-accounts/antigravity/antigravity-account-types'
+import { readAgyCredentialEmail, type AntigravityNativeCredential } from './native-credential-codec'
 import { keychainAccessIsBrief, type AntigravityKeychainRevision } from './native-macos-credentials'
 import { takeOverReplacedSelection } from './native-account-rewritten-login'
 import {
@@ -10,6 +11,11 @@ import {
   sameVerifiedLogin,
   verifiedAntigravityLogin
 } from './native-account-state'
+import {
+  ANTIGRAVITY_USAGE_HOST_TARGET,
+  antigravityAccountSummariesWithUsage,
+  type RateLimitRuntimeTarget
+} from './native-account-usage-reading'
 import type {
   AntigravityAccountStore,
   AntigravityAccountVault,
@@ -351,5 +357,50 @@ export class AntigravityLoginReader {
   /** Which account `current` is, as far as the saved ones tell. */
   view(vault: AntigravityAccountVault, current: AntigravityNativeCredential): AntigravityLoginView {
     return antigravityLoginView(vault, current, this.matches, this.accountSwitchingEnabled())
+  }
+}
+
+/** `unread`: agy is signed in, but which account isn't known without reading its login. */
+export function antigravityAccountState(
+  vault: AntigravityAccountVault,
+  login: AntigravityLoginView | 'unread' | null,
+  restoresSelectionAtLaunch: boolean,
+  now: number,
+  target: RateLimitRuntimeTarget = ANTIGRAVITY_USAGE_HOST_TARGET
+): AntigravityAccountState {
+  const known = login === 'unread' ? null : login
+  const stored = vault.accounts.map(({ signedOutAt: _signedOutAt, ...account }) => account)
+  const accounts = antigravityAccountSummariesWithUsage(stored, target).map((summary, index) => ({
+    ...summary,
+    email: summary.email ?? readAgyCredentialEmail(stored[index].credentials)
+  }))
+  const activeAccount = known?.accountId
+    ? accounts.find((entry) => entry.id === known.accountId)
+    : undefined
+  const activeAccountId = activeAccount?.id ?? null
+  return {
+    accounts,
+    activeAccountId,
+    selectedAccountId: vault.selectedAccountId,
+    ...(restoresSelectionAtLaunch ? { restoresSelectionAtLaunch: true as const } : {}),
+    currentAccount:
+      login === 'unread'
+        ? { email: null, subject: null, authMethod: '', identityKnown: false, unread: true }
+        : known
+          ? {
+              email: known.email ?? activeAccount?.email ?? null,
+              subject: known.subject,
+              authMethod: known.authMethod,
+              identityKnown: known.subject !== null,
+              ...(known.expiresAt === undefined
+                ? {}
+                : known.expiresAt <= now
+                  ? { expiredAt: known.expiresAt }
+                  : { expiresIn: known.expiresAt - now }),
+              ...(known.expiresAt !== undefined && known.cannotRefresh
+                ? { cannotRefresh: true as const }
+                : {})
+            }
+          : null
   }
 }

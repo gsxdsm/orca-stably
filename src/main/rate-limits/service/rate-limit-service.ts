@@ -1,8 +1,9 @@
-import type { BrowserWindow } from 'electron'
+/* eslint-disable max-lines -- Why: the fork's additions sit beside upstream's in this owner after the upstream merge. */
 import {
-  USAGE_PROVIDER_KEYS,
-  type UsageLastGoodStore
-} from '../usage-last-good/usage-last-good-store'
+  localAccountRuntimeTargetKey,
+  type LocalAccountRuntimeTarget
+} from '../../../shared/agent-accounts/local-account-runtime'
+import type { BrowserWindow } from 'electron'
 import { RateLimitServiceTargetUsageRead } from './service-target-usage-read'
 import {
   bindRateLimitWindowListeners,
@@ -25,14 +26,9 @@ import {
   type ZcodePlanRateLimitConfig,
   type DeepSeekRateLimitConfig,
   type GeminiCliOAuthEnabledResolver,
-  type InactiveCodexAccountInfo,
-  type InternalRateLimitState
+  type InactiveCodexAccountInfo
 } from './service-types'
 import { providerDisabledUsageSnapshot } from './disabled-usage-snapshot'
-import {
-  localAccountRuntimeTargetKey,
-  type LocalAccountRuntimeTarget
-} from '../../../shared/agent-accounts/local-account-runtime'
 import {
   type ClaudeAccountSelectionTarget,
   normalizeClaudeAccountSelectionTarget
@@ -42,7 +38,6 @@ import type { RateLimitState } from '../../../shared/agent-usage/rate-limits/rat
 import type { NetworkProxySettings } from '../../../shared/network/network-proxy'
 import type { AccountStreamUsage } from './service-publication'
 import { withCodexUsageRetry } from '../providers/codex/codex-usage-refresh-retry'
-import type { UsageHistoryRecorder } from '../usage-history/usage-history-recorder'
 
 export class RateLimitService extends RateLimitServiceTargetUsageRead {
   /** A person's Codex refresh: a held Codex login it checks may send once more. */
@@ -50,25 +45,6 @@ export class RateLimitService extends RateLimitServiceTargetUsageRead {
     withCodexUsageRetry(() => this.refreshCodexForTarget(target, true))
 
   private lastOwnerReturnAt = Number.NEGATIVE_INFINITY
-  private usageLastGood: UsageLastGoodStore | null = null
-
-  /** Shows each provider's persisted last windows until a poll replaces them. Loads well inside
-   *  the deferred startup poll; a provider already read by then keeps its own reading. */
-  setUsageLastGoodStore(store: UsageLastGoodStore): Promise<void> {
-    this.usageLastGood = store
-    return store.loaded.then((restored) => {
-      const seeded = { ...this.state }
-      for (const key of USAGE_PROVIDER_KEYS) {
-        seeded[key] ??= restored[key] ?? null
-      }
-      this.updateState(seeded)
-    })
-  }
-
-  protected override updateState(next: InternalRateLimitState): void {
-    super.updateState(next)
-    this.usageLastGood?.record(next)
-  }
 
   refreshOnOwnerReturn(): Promise<void> {
     const now = Date.now()
@@ -178,16 +154,16 @@ export class RateLimitService extends RateLimitServiceTargetUsageRead {
   }
 
   setAntigravityFetchTarget(target: LocalAccountRuntimeTarget): void {
-    const changed =
-      localAccountRuntimeTargetKey(this.antigravityFetchTarget) !==
-      localAccountRuntimeTargetKey(target)
-    this.antigravityFetchTarget = target
-    if (!changed) {
+    const key = localAccountRuntimeTargetKey
+    if (key(target) === key(this.antigravityFetchTarget)) {
       return
     }
+    this.antigravityFetchTarget = { ...target }
+    this.antigravityTargetMoved = true
     this.abortAntigravityUsageFetch()
     this.antigravityFetchGeneration += 1
     this.antigravitySnapshotGeneration += 1
+    this.liveAntigravityUsage = null
     this.antigravityAccounts = []
     this.clearSwitchAccountChecks('antigravity:')
     this.activeFailureStreakByProvider.antigravity = 0
@@ -203,17 +179,6 @@ export class RateLimitService extends RateLimitServiceTargetUsageRead {
 
   setNetworkProxySettingsResolver(resolver: () => NetworkProxySettings): void {
     this.networkProxySettingsResolver = resolver
-  }
-
-  setUsageHistoryRecorder(recorder: UsageHistoryRecorder): void {
-    this.usageHistory = recorder
-    recorder.record(this.state)
-    // A client that read state before the saved history loaded gets it without waiting for a poll.
-    void recorder.loaded.then(() => {
-      if (this.usageHistory === recorder) {
-        this.pushToRenderer()
-      }
-    })
   }
 
   setInactiveClaudeAccountsResolver(resolver: () => InactiveClaudeAccount[]): void {
@@ -336,6 +301,7 @@ export class RateLimitService extends RateLimitServiceTargetUsageRead {
     const persisted = await readPersistedCredentialFlags()
     this.pruneInactiveClaudeState()
     this.pruneInactiveCodexState()
+    const omitHistory = this.isProviderUsageEnabled('antigravity') ? undefined : 'antigravity'
     return {
       usageRevision: this.usagePublication.revision,
       rateLimits: {
@@ -358,7 +324,7 @@ export class RateLimitService extends RateLimitServiceTargetUsageRead {
         ),
         antigravityAccounts: this.antigravityAccounts,
         inactiveAntigravityReads: this.publishedInactiveAntigravityReads(),
-        usageHistory: this.usageHistory?.snapshot()
+        usageHistory: this.usageHistory?.snapshot(Date.now(), omitHistory)
       }
     }
   }

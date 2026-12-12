@@ -7659,9 +7659,16 @@
             "mainWorktree": "ana worktree",
             "detached": "ayrık"
           },
+          "antigravity": {
+            "unknownAccount": "Google hesabı",
+            "accounts": "Kayıtlı Antigravity Hesapları",
+            "readAgo": "Okunma zamanı: {{time}}",
+            "notRead": "Kullanım bilinmiyor: henüz okunmadı"
+          },
           "AccountSwitchList": {
             "used": "Kullanılan",
             "left": "Kalan",
+            "reset": "Sıfırlanma",
             "accounts": "Hesaplar"
           },
           "InlineUsageBars": {
@@ -27705,6 +27712,8 @@
       "retry": "Tekrar dene",
       "changed": "agy'nin kendi hesabı değişti. agy'yi başlatmadan önce kayıtlı bir hesabı yeniden seçin.",
       "refresh": "Hesapları yenile",
+      "usage": "Kullanımı yenile",
+      "usageWithReading": "Kullanımı yenile ({{reading}})",
       "windowsChanged": "Ana bilgisayarın varsayılan hesabı değişti. Kayıtlı bir hesabı yeniden kullanmak için seçin.",
       "switched": "Şu hesaba geçildi: {{account}}",
       "switchedDescription": "Yeni sohbetler artık bu hesabı kullanıyor. Yanıtı henüz tamamlanmamış sohbetler, bir sonraki mesajınızda bu hesaba geçer.",
@@ -27728,6 +27737,8 @@
       "settingsIncomplete": "Bir Antigravity hesap türü seçin ve Google Cloud projesini ve konumunu girin.",
       "settingsLoadFailed": "Orca Antigravity oturum açma ayarlarınızı yükleyemedi. Tekrar deneyin.",
       "settingsSaveFailed": "Orca Antigravity oturum açma ayarlarınızı kaydedemedi. Tekrar deneyin.",
+      "lastReading": "{{reading}} · Okunma zamanı: {{time}}",
+      "noReading": "Kullanım bilinmiyor: henüz okunmadı",
       "fd47b5a5dd": "Antigravity Hesapları",
       "personalOption": "Kişisel Google AI planınız",
       "enterpriseOption": "Kuruluşunuzun lisansı",
@@ -27767,6 +27778,7 @@
       "expiredOn": "{{date}} tarihinde süresi doldu",
       "signInAgain": "Yeniden oturum aç",
       "saveShort": "Kaydet",
+      "readAt": "Okunma zamanı: {{time}}",
       "chatTitle": "Antigravity Chat",
       "terminalTitle": "Terminalde agy",
       "terminalDescription": "agy’nin kendi kayıtlı hesaplarını kullanır. Hesap değişikliği yeni agy oturumları için geçerlidir.",

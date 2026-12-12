@@ -336,6 +336,8 @@ export function AccountsPane({
         target={{ runtime: accountRuntime.runtime, wslDistro: accountRuntime.wslDistro }}
         label={accountRuntimeSentenceLabel}
         ownerPlatform={accountOwnerPlatform}
+        usageSettings={usageHostSettings}
+        recordFeatureInteraction={recordFeatureInteraction}
       />
     ) : null,
     // A paired web client can't change its server's setting yet.

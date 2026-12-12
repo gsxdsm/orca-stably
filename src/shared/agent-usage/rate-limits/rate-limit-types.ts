@@ -96,6 +96,12 @@ export type UsageReadingAccount = {
   wslDistro: string | null
 }
 
+export type AntigravityQuotaReading = {
+  pool: 'gemini-weekly'
+  remainingFraction: number
+  resetsAt: number
+}
+
 export type UsageRateLimitMetadata = {
   source?: UsageRateLimitSource
   attemptedSources?: UsageRateLimitSource[]
@@ -109,14 +115,16 @@ export type UsageRateLimitMetadata = {
   unverifiableOwner?: boolean
   /** Renderer-only: set up on this device but not on the remote host that owns usage. Hosts never set it. */
   ownerNotSetUp?: OwnerNotSetUpPlaceholder
+  /** Antigravity: the native login verified before and after the read; id is null for an unsaved login. */
+  account?: { id: string | null; email: string | null }
   /** Claude/Codex: set only on a successful reading of one account slot; older hosts omit it. */
   readingAccount?: UsageReadingAccount
   /** Claude/Codex: the slot this fetch tried, so a failure names its account like a success does. */
   attemptedAccount?: UsageReadingAccount
   /** Codex: the managed login this auth rejection actually came from. */
   authFailureAccount?: UsageReadingAccount & { accountId: string }
-  /** Antigravity: the active login that produced this reading, when known without prompting. */
-  account?: { id: string | null; email: string | null }
+  /** Exact included quota from the native host CLI, before account attribution. */
+  antigravityQuota?: AntigravityQuotaReading
   /** True when signed in with a session whose usage endpoint is not yet supported (e.g. Grok Build 2.0). */
   unsupportedUsage?: boolean
   /** When this login was last seen signed out, kept through later non-sign-in failures; not shown. */
@@ -164,7 +172,7 @@ export type ProviderRateLimits = {
   extraUsage?: ExtraUsageBalance | null
   /** Prepaid monetary account balance for providers without percentage windows (DeepSeek). */
   prepaidBalance?: PrepaidAccountBalance | null
-  /** Named per-model buckets (Gemini models, Cursor plan pools). */
+  /** Named per-model buckets (Gemini models, Antigravity models, Cursor plan pools). */
   buckets?: RateLimitBucket[]
   /** Available earned rate-limit reset credits (Codex) or summary of usable Claude grants. */
   rateLimitResetCredits?: {
@@ -285,9 +293,9 @@ export type RateLimitState = {
   gemini: ProviderRateLimits | null
   opencodeGo: ProviderRateLimits | null
   kimi: ProviderRateLimits | null
+  antigravity: ProviderRateLimits | null
   minimax: ProviderRateLimits | null
   grok: ProviderRateLimits | null
-  antigravity: ProviderRateLimits | null
   cursor: ProviderRateLimits | null
   copilot: ProviderRateLimits | null
   zcode: ProviderRateLimits | null

@@ -35,14 +35,25 @@ export type HomeUsageCard = {
   metered: boolean
 }
 
+export type HomeUsageProviderKey = ProviderKey | 'antigravity'
+
 export type HomeUsageSection = {
-  id: ProviderKey | 'other'
+  id: HomeUsageProviderKey | 'other'
   /** When the active login's usage was last fetched (managed providers); null for 'other' where cards track their own. */
   updatedAt: number | null
   cards: HomeUsageCard[]
 }
 
 const PROVIDERS: readonly ProviderKey[] = ['claude', 'codex']
+
+function readAntigravityEmail(limits: ProviderRateLimits | null): string | null {
+  const metadata = limits?.usageMetadata
+  if (typeof metadata !== 'object' || metadata === null || !('account' in metadata)) {
+    return null
+  }
+  const account = (metadata as { account?: { email?: unknown } | null }).account
+  return typeof account?.email === 'string' && account.email.trim() ? account.email.trim() : null
+}
 
 // Codex picks its active account per runtime target, so read it the way the Accounts screen does.
 function activeAccountId(snapshot: AccountsSnapshot, provider: ProviderKey): string | null {
@@ -119,7 +130,7 @@ export function selectHomeUsageCards(
   return cards.sort((left, right) => Number(right.active) - Number(left.active))
 }
 
-/** Every provider with usage to show on one desktop: Claude, Codex, and every other reported provider. */
+/** Every provider with usage to show on one desktop: Claude, Codex, Antigravity, and every other reported provider. */
 export function selectHomeUsageSections(snapshot: AccountsSnapshot): HomeUsageSection[] {
   const sections: HomeUsageSection[] = PROVIDERS.filter((provider) =>
     hasRenderableUsage(snapshot, provider)
@@ -132,7 +143,33 @@ export function selectHomeUsageSections(snapshot: AccountsSnapshot): HomeUsageSe
     }
   })
 
-  const otherProviders = getOtherUsageProviders(snapshot)
+  const antigravity = snapshot.rateLimits.antigravity ?? null
+  if (hasActiveProviderUsage(antigravity)) {
+    const updatedAt = antigravity?.updatedAt ?? 0
+    sections.push({
+      id: 'antigravity',
+      updatedAt: updatedAt > 0 ? updatedAt : null,
+      cards: [
+        {
+          provider: 'antigravity',
+          key: 'antigravity',
+          accountId: null,
+          email: readAntigravityEmail(antigravity),
+          subtitle: null,
+          managedProvider: true,
+          active: true,
+          limits: antigravity,
+          fetching: antigravity?.status === 'fetching',
+          updatedAt: null,
+          metered: true
+        }
+      ]
+    })
+  }
+
+  const otherProviders = getOtherUsageProviders(snapshot).filter(
+    (limits) => limits.provider !== 'antigravity'
+  )
   if (otherProviders.length > 0) {
     sections.push({
       id: 'other',

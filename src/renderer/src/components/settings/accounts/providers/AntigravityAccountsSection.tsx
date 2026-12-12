@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- Why: the fork's additions sit beside upstream's in this owner after the upstream merge. */
 import { useEffect, useRef, useState } from 'react'
 import { Loader2, RefreshCw } from 'lucide-react'
 import { useTranslate } from '@/i18n/use-translate'
@@ -7,6 +8,7 @@ import {
   reorderAntigravityAccounts,
   selectAntigravityAccount
 } from '@/runtime/provider-accounts/sign-in/runtime-antigravity-accounts-client'
+import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
 import { useDetectedAgents } from '@/lib/agent-session/launch/inventory/useDetectedAgents'
 import { useAppStore } from '@/store/index'
 import { useRuntimeEnvironmentCapability } from '@/runtime/rpc/compatibility/use-runtime-environment-capability'
@@ -18,10 +20,9 @@ import {
 import { antigravityAccountSwitchCopy } from '@/lib/provider-accounts/account-switch-copy'
 import { RunningSessionSwitchSetting } from '../running-session-switch-setting'
 import type { RuntimeClientTarget } from '../../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
-import type {
-  AntigravityAccountSummary,
-  AntigravityAccountTarget
-} from '../../../../../../shared/agent-accounts/antigravity/antigravity-account-types'
+import type * as AgyAccounts from '../../../../../../shared/agent-accounts/antigravity/antigravity-account-types'
+import type * as RateLimits from '../../../../../../shared/agent-usage/rate-limits/rate-limit-types'
+import { localAccountRuntimeTargetKey } from '../../../../../../shared/agent-accounts/local-account-runtime'
 import { Button } from '../../../ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '../../../ui/tooltip'
 import { clearAntigravityChatSignInError } from '@/runtime/provider-accounts/sign-in/antigravity-chat-sign-in-status'
@@ -45,7 +46,32 @@ import {
   type AntigravityAccountAction,
   type AntigravityAccountError
 } from './AntigravityAgyAccountRows'
+import { AntigravityUsageSourceSetting } from './AntigravityUsageSourceSetting'
+import type { UsageHostSettingsModel } from '../usage/use-usage-host-settings'
+import type { FeatureInteractionId } from '../../../../../../shared/feature-education/interactions/feature-interaction-catalog'
 import { AntigravityAgyCliRow } from './AntigravityAgyCliRow'
+
+function usageMatchesTarget(
+  provenance: string,
+  target: AgyAccounts.AntigravityAccountTarget
+): boolean {
+  if (target.runtime === 'host' || target.wslDistro) {
+    return (
+      provenance ===
+      localAccountRuntimeTargetKey({
+        runtime: target.runtime,
+        wslDistro: target.wslDistro ?? null
+      })
+    )
+  }
+  // The host names the default distro; this client does not know it.
+  return provenance.startsWith('wsl:')
+}
+
+// Why a helper: React Compiler cannot compile a throw statement inside try/catch.
+function staleUsageRead(message: string): never {
+  throw new Error(message)
+}
 
 export function AntigravityAccountsSection({
   owner,
@@ -54,15 +80,19 @@ export function AntigravityAccountsSection({
   pausedAccounts,
   target,
   label,
-  ownerPlatform
+  ownerPlatform,
+  usageSettings,
+  recordFeatureInteraction
 }: {
   owner: RuntimeClientTarget
   accountSwitchingEnabled: boolean
   reorderEnabled: boolean
   pausedAccounts?: AccountsPanePaused
-  target: AntigravityAccountTarget
+  target: AgyAccounts.AntigravityAccountTarget
   label: string
   ownerPlatform?: string | null
+  usageSettings?: UsageHostSettingsModel
+  recordFeatureInteraction?: (feature: FeatureInteractionId) => void
 }): React.JSX.Element {
   const t = useTranslate()
   const runningSessionsPolicy = useAppStore(
@@ -70,7 +100,10 @@ export function AntigravityAccountsSection({
   )
   const updateSettings = useAppStore((s) => s.updateSettings)
   const [actionError, setActionError] = useState<AntigravityAccountError | null>(null)
-  const [renameTarget, setRenameTarget] = useState<AntigravityAccountSummary | null>(null)
+  const [usage, setUsage] = useState<RateLimits.ProviderRateLimits | null>(null)
+  const [renameTarget, setRenameTarget] = useState<AgyAccounts.AntigravityAccountSummary | null>(
+    null
+  )
   const [renamingAccountIds, setRenamingAccountIds] = useState<ReadonlySet<string>>(() => new Set())
   const mounted = useRef(true)
   const { busy, run } = useAntigravityAccountRun(perform, mounted)
@@ -98,6 +131,7 @@ export function AntigravityAccountsSection({
       }
     }
   })
+  const usageEnabled = ownerKind === 'local' ? true : state?.usageEnabled !== false
   const error: AntigravityAccountError | null =
     actionError ?? (listError ? { message: listError, accountId: null } : null)
   const remoteCanReorder = useRuntimeEnvironmentCapability(
@@ -135,7 +169,10 @@ export function AntigravityAccountsSection({
     }
   }, [])
 
-  const handleRename = (account: AntigravityAccountSummary, displayName: string): void => {
+  const handleRename = (
+    account: AgyAccounts.AntigravityAccountSummary,
+    displayName: string
+  ): void => {
     void runAntigravityAccountRename({
       owner,
       target,
@@ -147,7 +184,7 @@ export function AntigravityAccountsSection({
     })
   }
 
-  /** `keepShown`: a background re-read, which leaves an error on screen. */
+  /** `keepShown`: a background re-read, which leaves a Usage reading or error on screen. */
   async function perform(
     action: AntigravityAccountAction | 'Reorder',
     argument: string | readonly string[] | undefined,
@@ -156,6 +193,7 @@ export function AntigravityAccountsSection({
     const accountId = typeof argument === 'string' ? argument : undefined
     if (!keepShown) {
       setActionError(null)
+      setUsage(null)
     }
     try {
       if (action === 'List') {
@@ -163,6 +201,41 @@ export function AntigravityAccountsSection({
         return
       }
       const startedAt = captureSequence()
+      if (action === 'Usage') {
+        if (!usageEnabled) {
+          return
+        }
+        const before = await callAntigravityAccounts(owner, target, 'List')
+        const snapshot = await callRuntimeRpc<{ rateLimits: RateLimits.RateLimitState }>(
+          owner,
+          'accounts.list',
+          { refreshUsage: true }
+        )
+        const after = await callAntigravityAccounts(owner, target, 'List')
+        apply(after, startedAt)
+        const account = before.currentAccount
+        // Native credentials may expose no subject, making two unidentified logins indistinguishable.
+        if (
+          !account ||
+          !after.currentAccount ||
+          account.subject !== after.currentAccount.subject ||
+          account.authMethod !== after.currentAccount.authMethod
+        ) {
+          staleUsageRead('The native account changed while reading usage. Refresh usage again.')
+        }
+        const usage = snapshot.rateLimits.antigravity
+        const provenance = usage?.usageMetadata?.authProvenance
+        // Usage follows the Accounts location; a reading from another runtime is another login's.
+        if (provenance && !usageMatchesTarget(provenance, target)) {
+          staleUsageRead(
+            'Antigravity usage was read from a different location. Refresh usage again.'
+          )
+        }
+        if (mounted.current) {
+          setUsage(usage)
+        }
+        return
+      }
       if (action === 'Select' && accountId) {
         const previous = state
         const next = await selectAntigravityAccount(
@@ -224,6 +297,12 @@ export function AntigravityAccountsSection({
   )
   // A pick moves new chats between agy's own home and Orca's, which the description follows.
   const reread = () => void run('List', undefined, true)
+  useOnLaterChange(String(usageEnabled), () => {
+    setUsage(null)
+    if (ownerKind === 'local') {
+      reread()
+    }
+  })
   // Every sign-in that ends changes what the rows show: agy's new login, or, when cancelled or
   // failed, its current one saved before the sign-in began. 'idle' once the status is read is a
   // first value, so the first sign-in after mount re-reads too.
@@ -283,6 +362,8 @@ export function AntigravityAccountsSection({
         {chatsHere ? <AntigravityChatAuthRows owner={owner} onSaved={reread} /> : null}
         <AntigravityAgyAccountRows
           state={state}
+          usage={usage}
+          usageEnabled={usageEnabled}
           error={error}
           busy={busy}
           windowsHost={windowsHost}
@@ -306,6 +387,12 @@ export function AntigravityAccountsSection({
           pause={chats ? pausedAccounts : undefined}
           {...(signInControls ? { signIn: signInControls } : {})}
         />
+        {usageSettings ? (
+          <AntigravityUsageSourceSetting
+            usageSettings={usageSettings}
+            recordFeatureInteraction={recordFeatureInteraction}
+          />
+        ) : null}
         {chats ? (
           <AntigravityAgyCliRow
             owner={owner}
