@@ -12,7 +12,8 @@ export const MOBILE_WEB_PAGE_VERSION = 5
 export const MOBILE_WEB_BUNDLE_ENTRYPOINT = 'index.html'
 
 // Permanent host-memory ceilings, independent of per-phase build budgets in the build verifier.
-export const MOBILE_WEB_BUNDLE_MAX_ASSETS = 256
+// Fork: 384, not 256; the fork tree splits into ~260 assets (upstream alone ~234). Phones on an older native build reject larger manifests.
+export const MOBILE_WEB_BUNDLE_MAX_ASSETS = 384
 export const MOBILE_WEB_BUNDLE_MAX_TOTAL_BYTES = 32 * 1024 * 1024
 export const MOBILE_WEB_BUNDLE_MAX_ASSET_BYTES = 10 * 1024 * 1024
 export const MOBILE_WEB_BUNDLE_MAX_ROUTES = 64
