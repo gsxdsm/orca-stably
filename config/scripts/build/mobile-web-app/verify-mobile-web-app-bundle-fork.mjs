@@ -3,10 +3,12 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 
 // Fork-only headroom over upstream's verify-mobile-web-app-bundle.mjs fence.
 // Keeping upstream's file untouched lets upstream budget bumps merge without conflict.
-// Script margin: the fork tree splits into more chunks (132 vs upstream's 128 ceiling at 23 routes);
-// the fork's shell limit is 384 (manifest-contract.ts), so the derived ceiling has room.
+// Script margin stays 0 above upstream: upstream's 23-route derived ceiling is already 256 (shell limit).
 const FORK_EAGER_ALLOWANCE_BYTES = 512 * 1024
-const FORK_SCRIPT_MARGIN_ALLOWANCE = 32
+const FORK_SCRIPT_MARGIN_ALLOWANCE = 0
+// Installed native shells (MobileWebShellGeneration.swift/.kt maxAssets) reject larger manifests, and phones on
+// older native builds can't be raised, so the served bundle shows "could not be opened" on every phone.
+const INSTALLED_NATIVE_SHELL_MAX_ASSETS = 256
 
 const verifierUrl = pathToFileURL(
   fileURLToPath(new URL('./verify-mobile-web-app-bundle.mjs', import.meta.url))
@@ -57,6 +59,11 @@ const {
 
 try {
   const manifest = await verifyMobileWebAppBundle()
+  if (manifest.assets.length > INSTALLED_NATIVE_SHELL_MAX_ASSETS) {
+    throw new Error(
+      `${String(manifest.assets.length)} assets exceed the ${String(INSTALLED_NATIVE_SHELL_MAX_ASSETS)} installed phones accept`
+    )
+  }
   console.log(
     `[verify-mobile-web-app-bundle] OK — ${String(manifest.assets.length)} asset(s), ` +
       `${String(manifest.totalBytes)} total bytes, ` +
