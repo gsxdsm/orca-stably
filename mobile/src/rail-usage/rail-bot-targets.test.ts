@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { DEFAULT_BOT_SIDEBAR_VIEW } from '../../../src/shared/bots/bot-sidebar-view'
 import { LOCAL_EXECUTION_HOST_ID } from '../../../src/shared/execution-host/execution-host'
 import type { PhoneBot } from '../bots/host-bots-operations'
 import type { HomeBots } from '../home/bots/home-bot-rows'
@@ -60,11 +61,8 @@ describe('homeRailBotsSource', () => {
             bots: [fakeBot('bot-1', 'Coordinator'), fakeBot('bot-2', 'Maintenance')],
             hideBotCreated: false,
             view: {
-              sortBy: 'smart',
-              hidePausedBots: false,
-              hideSleepingBots: false,
-              hideSleepingWorkers: false,
-              hideSharedBots: false
+              ...DEFAULT_BOT_SIDEBAR_VIEW,
+              sortBy: 'smart'
             },
             takesCreate: true,
             takesTemplates: true,
@@ -84,11 +82,8 @@ describe('homeRailBotsSource', () => {
             bots: [fakeBot('bot-3', 'Wifi')],
             hideBotCreated: false,
             view: {
-              sortBy: 'smart',
-              hidePausedBots: false,
-              hideSleepingBots: false,
-              hideSleepingWorkers: false,
-              hideSharedBots: false
+              ...DEFAULT_BOT_SIDEBAR_VIEW,
+              sortBy: 'smart'
             },
             takesCreate: true,
             takesTemplates: true,
@@ -108,11 +103,8 @@ describe('homeRailBotsSource', () => {
             bots: [fakeBot('bot-off', 'Disabled')],
             hideBotCreated: false,
             view: {
-              sortBy: 'smart',
-              hidePausedBots: false,
-              hideSleepingBots: false,
-              hideSleepingWorkers: false,
-              hideSharedBots: false
+              ...DEFAULT_BOT_SIDEBAR_VIEW,
+              sortBy: 'smart'
             },
             takesCreate: false,
             takesTemplates: false,
