@@ -27,6 +27,14 @@ const USER_STATUS_TIMEOUT_MS = 3000
 const USER_STATUS_MAX_BYTES = 4 * 1024 * 1024
 const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '::1', '[::1]'])
 
+// Upstream's inactive-account reads run agy itself, which can start an Antigravity session; usage
+// here comes only from an already running `agy acp`, so every runtime is unsupported for them.
+export function isAntigravityUsageRuntimeUnsupported(_runtimeKey: string): boolean {
+  return true
+}
+
+export function markAntigravityUsageRuntimeUnsupported(_runtimeKey: string): void {}
+
 export type AntigravityUsageDependencies = {
   /** Injected so tests skip the platform port scan. */
   listListeners?: () => Promise<RawListeningPort[]>
