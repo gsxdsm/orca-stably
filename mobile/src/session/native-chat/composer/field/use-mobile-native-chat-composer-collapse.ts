@@ -28,8 +28,8 @@ type Phase = 'rest' | 'start' | 'run'
  */
 export function useMobileNativeChatComposerCollapse(
   collapsed: boolean,
-  fitScreenCorners: boolean,
-  hasWidthToggle: boolean
+  fitScreenCorners = false,
+  hasWidthToggle = false
 ) {
   const styles = useThemedStyles(stylesSheet)
   const reducedMotion = useReducedMotionEnabled() === true
