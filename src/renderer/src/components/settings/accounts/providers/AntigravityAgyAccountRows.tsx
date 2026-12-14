@@ -32,7 +32,7 @@ export type AntigravityAccountError = { message: string; accountId: string | nul
  *  login, then saved accounts. With `signIn`, signing in and adding an account run in Orca. */
 export function AntigravityAgyAccountRows({
   state,
-  usage,
+  usage = null,
   usageEnabled = true,
   error,
   busy,
@@ -44,7 +44,7 @@ export function AntigravityAgyAccountRows({
   signIn
 }: {
   state: AntigravityAccountState | null
-  usage: ProviderRateLimits | null
+  usage?: ProviderRateLimits | null
   usageEnabled?: boolean
   error: AntigravityAccountError | null
   busy: boolean
