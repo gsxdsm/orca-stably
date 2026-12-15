@@ -480,6 +480,7 @@
 1 src/renderer/src/components/terminal/workbench/use-terminal-workspace-store-bindings.ts:layoutByWorktree
 1 src/renderer/src/components/terminal/workspace-files/use-terminal-editor-close-queue.ts:wildcard
 1 src/renderer/src/components/terminal/workspace-mounting/use-terminal-startup-activation.ts:wildcard
+5 src/renderer/src/components/usage-indicators/use-usage-indicator-providers.ts:wildcard
 1 src/renderer/src/components/workspace-cleanup/WorkspaceCleanupDialog.tsx:wildcard
 1 src/renderer/src/components/workspace-space/SpaceWindowStatePublisher.tsx:wildcard
 2 src/renderer/src/components/worktree-creation/PendingNativeChatCreation.tsx:wildcard
