@@ -16,7 +16,6 @@ inline mobile/src/session/native-chat/MobileNativeChatOverlay.tsx
 inline mobile/src/session/native-chat/MobileNativeChatView.tsx
 inline mobile/src/session/native-chat/agent-session/mobile-structured-agent-session-launch.ts
 inline mobile/src/session/native-chat/agent-session/use-mobile-structured-agent-session.ts
-inline mobile/src/session/native-chat/composer/delivery/use-mobile-structured-send-with-outcome.ts
 inline mobile/src/session/native-chat/composer/drafts/use-mobile-native-chat-drafts.ts
 inline mobile/src/session/native-chat/transcript/sending/use-mobile-native-chat-message-send.ts
 inline mobile/src/session/native-chat/transcript/viewport/MobileNativeChatPageList.tsx
