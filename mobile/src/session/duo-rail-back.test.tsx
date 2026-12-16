@@ -29,6 +29,12 @@ type CapturedPanGesture = {
   onFinalize?: (event: unknown, success: boolean) => void
 }
 
+type CapturedTapGesture = {
+  enabledValue: boolean
+  maxDurationMs: number | null
+  onEnd?: (event: unknown, success: boolean) => void
+}
+
 const scene = vi.hoisted(() => ({
   width: 951,
   height: 669,
@@ -38,6 +44,7 @@ const scene = vi.hoisted(() => ({
   keyboardInset: 0,
   pressBack: null as (() => boolean) | null,
   lastPanGesture: null as CapturedPanGesture | null,
+  lastTapGesture: null as CapturedTapGesture | null,
   triggerEdgeBump: vi.fn(),
   triggerSelection: vi.fn()
 }))
@@ -76,7 +83,7 @@ vi.mock('../transport/connection/client-context.web', () => ({
     scene.pressBack === null ? null : { pressBack: scene.pressBack }
 }))
 vi.mock('react-native-gesture-handler', () => {
-  const chain = () => {
+  const panChain = () => {
     const captured: CapturedPanGesture = {
       enabledValue: true,
       longPressMs: null
@@ -109,8 +116,36 @@ vi.mock('react-native-gesture-handler', () => {
     }
     return api
   }
+  const tapChain = () => {
+    const captured: CapturedTapGesture = {
+      enabledValue: true,
+      maxDurationMs: null
+    }
+    scene.lastTapGesture = captured
+    const api = {
+      enabled: (value: boolean) => {
+        captured.enabledValue = value
+        return api
+      },
+      maxDuration: (ms: number) => {
+        captured.maxDurationMs = ms
+        return api
+      },
+      shouldCancelWhenOutside: () => api,
+      runOnJS: () => api,
+      onEnd: (fn: (event: unknown, success: boolean) => void) => {
+        captured.onEnd = fn
+        return api
+      }
+    }
+    return api
+  }
   return {
-    Gesture: { Pan: chain },
+    Gesture: {
+      Pan: panChain,
+      Tap: tapChain,
+      Exclusive: (...gestures: unknown[]) => ({ gestures })
+    },
     GestureDetector: ({ children }: { children: unknown }) => children
   }
 })
@@ -152,6 +187,7 @@ function resetScene(): void {
   scene.keyboardInset = 0
   scene.pressBack = null
   scene.lastPanGesture = null
+  scene.lastTapGesture = null
   scene.triggerEdgeBump.mockReset()
   scene.triggerSelection.mockReset()
   setBackSwitcherHoldDelay('500')
@@ -359,9 +395,10 @@ describe('the Duo rail back button', () => {
     // Default threshold is 500 ms and enabled.
     expect(scene.lastPanGesture?.enabledValue).toBe(true)
     expect(scene.lastPanGesture?.longPressMs).toBe(500)
+    expect(scene.lastTapGesture?.maxDurationMs).toBe(499)
     expect(hasPopover()).toBe(false)
 
-    // Holding shorter than 500 ms (e.g. 450 ms) never activates the gesture; releasing triggers normal back.
+    // Holding shorter than 500 ms (e.g. 450 ms) never activates the gesture; releasing triggers normal back once.
     const simulateHold = (heldMs: number) => {
       const gesture = scene.lastPanGesture
       const threshold = gesture?.longPressMs ?? 0
@@ -371,6 +408,12 @@ describe('the Duo rail back button', () => {
           gesture?.onStart?.({ absoluteX: 900, absoluteY: 160 })
         } else {
           gesture?.onFinalize?.({}, false)
+          if (
+            scene.lastTapGesture?.enabledValue &&
+            heldMs <= (scene.lastTapGesture.maxDurationMs ?? 0)
+          ) {
+            scene.lastTapGesture.onEnd?.({}, true)
+          }
           backs(mounted)[0]?.props.onPress()
         }
       })
