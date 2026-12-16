@@ -1,4 +1,4 @@
-import type { AgentSessionModelOption } from '../../../shared/agent-session/options/model-catalog/agent-session-model-option'
+import type { AgentSessionModelOption as AcpCatalogModelOption } from '../../../shared/agent-session/options/model-catalog/agent-session-model-option'
 import type { AgentSessionHostStatusPresentation } from '../../../shared/agent-session/view/agent-session-host-status-rows'
 import type { AgentSessionAccountKind } from '../../../shared/agent-session/failures/agent-session-availability'
 import type { AgentSessionContextUsage } from '../../../shared/agent-session/conversation-context/agent-session-context-usage'
@@ -316,7 +316,7 @@ export type AcpDialect = {
   /** The agent's own command for /compact. */
   compactCommand?: string
   /** The account's models from a session's listing, adding ones its CLI takes only at launch. */
-  catalogModels?(listed: readonly AgentSessionModelOption[]): AgentSessionModelOption[]
+  catalogModels?(listed: readonly AcpCatalogModelOption[]): AcpCatalogModelOption[]
   /** Orca's catalog ids (the agent CLI's) its chat server names differently, as the server's ids. */
   chatModelIds?: ReadonlyMap<string, string>
   /** The CLI's `model#variant` is `model/variant` on the chat server's model option. */
