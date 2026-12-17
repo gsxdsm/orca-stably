@@ -7,7 +7,9 @@ private let chatKeyboardPolicy = """
     var sink=window.webkit.messageHandlers.orcaChatKeyboard;
     function update(){
       var field=document.activeElement;
-      sink.postMessage(!composing && field instanceof HTMLTextAreaElement &&
+      var editable=field instanceof HTMLTextAreaElement ||
+        (field instanceof HTMLElement && field.isContentEditable);
+      sink.postMessage(!composing && editable &&
         field.getAttribute('data-orca-hardware-enter-to-send')==='true');
     }
     document.addEventListener('focusin',update);
