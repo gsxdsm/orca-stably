@@ -224,16 +224,16 @@ export function piRpcLaunchPart(
     if (deps.managedExtensionsEnabled?.()) {
       piTitlebarExtensionService.installManagedExtensions(accountHome.path, 'pi')
     }
-    const backgroundWork = await (
-      deps.ensureBackgroundWorkBridge ??
-      (() =>
-        ensurePiBackgroundWorkBridge((error) =>
-          deps.logger?.warn('Pi chat starts without its background-work bridge', {
-            scope: 'pi-background-work',
-            error
-          })
-        ))
-    )()
+    const backgroundWork = basis.readOnly
+      ? null
+      : deps.ensureBackgroundWorkBridge
+        ? await deps.ensureBackgroundWorkBridge()
+        : await ensurePiBackgroundWorkBridge((error) =>
+            deps.logger?.warn('Pi chat starts without its background-work bridge', {
+              scope: 'pi-background-work',
+              error
+            })
+          )
     return {
       launch: {
         command,

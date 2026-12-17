@@ -39,9 +39,11 @@ export type AcpRelayedProcess = RelayedProviderProcess & {
 }
 
 export function acpLaunchAppBound(
-  launch: Pick<AcpStructuredLaunch, 'appBoundGrants' | 'toolFree'>
+  launch: Pick<AcpStructuredLaunch, 'appBoundGrants' | 'toolFree' | 'readOnly'>
 ): boolean {
-  return launch.appBoundGrants === true || launch.toolFree !== undefined
+  return (
+    launch.appBoundGrants === true || launch.toolFree !== undefined || launch.readOnly !== undefined
+  )
 }
 
 export function acpKeptLaunchStale(
@@ -49,6 +51,7 @@ export function acpKeptLaunchStale(
     AcpStructuredLaunch,
     | 'appBoundGrants'
     | 'toolFree'
+    | 'readOnly'
     | 'toolsKey'
     | 'resume'
     | 'spec'
@@ -91,6 +94,7 @@ export async function launchRelayedAcpAgent(
     | 'appBoundGrants'
     | 'fullAccess'
     | 'toolFree'
+    | 'readOnly'
     | 'toolsKey'
     | 'spec'
     | 'antigravityChatAuth'
