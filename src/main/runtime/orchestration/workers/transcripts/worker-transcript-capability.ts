@@ -5,11 +5,13 @@ import {
 } from '../../../../../shared/native-chat/native-chat-agent-support'
 
 // Mirrors nativeChatLineDecoderForAgent without loading every provider's decoder at boot.
-const DECODED_TRANSCRIPT_AGENTS: Record<NativeChatTranscriptAgent, boolean> = {
+// 'hermes' comes from mod/hermes-chat; listing it here keeps both trees typing.
+const DECODED_TRANSCRIPT_AGENTS: Record<NativeChatTranscriptAgent | 'hermes', boolean> = {
   claude: true,
   codex: true,
   copilot: true,
   grok: true,
+  hermes: false,
   omp: true,
   opencode: false
 }
