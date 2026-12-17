@@ -21,10 +21,7 @@ import { DictationCopy, FIELD_TEXT_STYLE } from './MobileNativeChatComposerDicta
 import * as promptDoc from './mobile-bot-prompt-document.web'
 import type { MobileNativeChatComposerFieldProps } from './mobile-native-chat-composer-field-skill'
 import { mobileNativeChatComposerFieldKeyAction } from './mobile-native-chat-composer-field-key'
-import {
-  submitMobileChatHardwareReturn,
-  submitMobileChatKeyboardEvent
-} from './mobile-chat-keyboard-submit'
+import * as chatKeyboard from './mobile-chat-keyboard-submit'
 import {
   PromptSuggestionSwipeOverflow,
   promptSuggestionSwipeStyle
@@ -72,7 +69,6 @@ export function MobileNativeChatComposerField(props: MobileNativeChatComposerFie
   const initialValue = useRef(value)
   const enterToSend = useChatHardwareEnterToSend()
   const dictating = props.dictating === true || Boolean(dictationPreview)
-  const hardwareReturnEnabled = enterToSend && props.onKeyboardSubmit !== undefined && !dictating
 
   const endActiveComposition = (view: EditorView): void => {
     const wasFocused = document.activeElement === view.dom
@@ -116,10 +112,10 @@ export function MobileNativeChatComposerField(props: MobileNativeChatComposerFie
     }
   })
   const submit = useEffectEvent((alternate?: boolean) => props.onKeyboardSubmit?.(alternate))
-  const flushThenSubmit = (view: EditorView, alternate?: boolean): void => {
+  const flushThen = useEffectEvent((view: EditorView, alternate?: boolean) => {
     flushSync(() => flushDomObserver(view))
     submit(alternate)
-  }
+  })
   const keyDown = useEffectEvent((view: EditorView, event: KeyboardEvent): void => {
     const action = mobileNativeChatComposerFieldKeyAction(event, {
       composingText: composingText.current,
@@ -127,37 +123,34 @@ export function MobileNativeChatComposerField(props: MobileNativeChatComposerFie
       canSubmit: props.onKeyboardSubmit !== undefined && !dictating,
       canAcceptSuggestion: props.onAcceptSuggestion !== undefined && value === ''
     })
-    if (action === 'pass') {
-      if (props.onKeyboardSubmit) {
-        submitMobileChatKeyboardEvent(event, {
-          enterToSend,
-          requiresNativeHardwareReturn: hostOs() === 'ios',
-          composing: event.isComposing || view.composing || composingText.current !== '',
-          dictating,
-          primaryModifier: primaryModifierKey(),
-          submit: (alternate) => flushThenSubmit(view, alternate)
-        })
+    if (action !== 'pass') {
+      event.preventDefault()
+      if (action === 'submit') {
+        flushThen(view, true)
+      } else if (action === 'accept-suggestion') {
+        props.onAcceptSuggestion?.()
       }
-      return
-    }
-    event.preventDefault()
-    if (action === 'submit') {
-      flushThenSubmit(view, true)
-    } else if (action === 'accept-suggestion') {
-      props.onAcceptSuggestion?.()
+    } else if (props.onKeyboardSubmit) {
+      chatKeyboard.submitMobileChatKeyboardEvent(event, {
+        enterToSend,
+        requiresNativeHardwareReturn: hostOs() === 'ios',
+        composing: event.isComposing || view.composing || composingText.current !== '',
+        dictating,
+        primaryModifier: primaryModifierKey(),
+        submit: (alternate) => flushThen(view, alternate)
+      })
     }
   })
   const hardwareReturn = useEffectEvent(() => {
     const view = editor?.view
-    if (!view || props.onKeyboardSubmit === undefined) {
-      return
+    if (view && props.onKeyboardSubmit !== undefined) {
+      chatKeyboard.submitMobileChatHardwareReturn({
+        enterToSend,
+        composing: view.composing || composingText.current !== '',
+        dictating,
+        submit: (alternate) => flushThen(view, alternate)
+      })
     }
-    submitMobileChatHardwareReturn({
-      enterToSend,
-      composing: view.composing || composingText.current !== '',
-      dictating,
-      submit: (alternate) => flushThenSubmit(view, alternate)
-    })
   })
   const paste = useEffectEvent((view: EditorView, event: ClipboardEvent): boolean => {
     props.onWebPaste?.(event)
@@ -240,11 +233,7 @@ export function MobileNativeChatComposerField(props: MobileNativeChatComposerFie
     // Capture-phase keydown runs ahead of ProseMirror, which skips Android Chrome Enter and composing keys.
     const onKeyDown = (event: KeyboardEvent) =>
       void (!event.defaultPrevented && keyDown(instance.view, event))
-    const onHardwareReturn = () => {
-      if (document.activeElement === dom) {
-        hardwareReturn()
-      }
-    }
+    const onHardwareReturn = () => void (document.activeElement === dom && hardwareReturn())
     dom.addEventListener('keydown', onKeyDown, true)
     dom.addEventListener('orca-chat-hardware-return', onHardwareReturn)
     let size = ''
@@ -276,18 +265,10 @@ export function MobileNativeChatComposerField(props: MobileNativeChatComposerFie
     }
   }, [pills])
 
-  useLayoutEffect(() => {
-    const field = editor?.view.dom
-    if (!field) {
-      return
-    }
-    field.setAttribute('data-orca-hardware-enter-to-send', String(hardwareReturnEnabled))
-    document.dispatchEvent(new Event('orca-chat-keyboard-policy'))
-    return () => {
-      field.removeAttribute('data-orca-hardware-enter-to-send')
-      document.dispatchEvent(new Event('orca-chat-keyboard-policy'))
-    }
-  }, [editor, hardwareReturnEnabled])
+  chatKeyboard.useHardwareEnterPolicy(
+    editor?.view.dom,
+    enterToSend && props.onKeyboardSubmit !== undefined && !dictating
+  )
 
   useLayoutEffect(() => {
     if (!editor || !ref) {

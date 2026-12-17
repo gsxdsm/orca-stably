@@ -1,3 +1,5 @@
+import { useLayoutEffect } from 'react'
+
 type SubmitKey = Pick<
   KeyboardEvent,
   | 'key'
@@ -57,4 +59,18 @@ export function submitMobileChatKeyboardEvent(
   if (!key.repeat) {
     options.submit(alternate)
   }
+}
+
+export function useHardwareEnterPolicy(field: HTMLElement | undefined, enabled: boolean): void {
+  useLayoutEffect(() => {
+    if (!field) {
+      return
+    }
+    field.setAttribute('data-orca-hardware-enter-to-send', String(enabled))
+    document.dispatchEvent(new Event('orca-chat-keyboard-policy'))
+    return () => {
+      field.removeAttribute('data-orca-hardware-enter-to-send')
+      document.dispatchEvent(new Event('orca-chat-keyboard-policy'))
+    }
+  }, [field, enabled])
 }

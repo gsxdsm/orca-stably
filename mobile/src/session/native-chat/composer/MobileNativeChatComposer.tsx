@@ -312,16 +312,13 @@ export function MobileNativeChatComposer({
                 draftScopeKey={draftScopeKey}
                 onChangeText={menu.onFieldChange}
                 dictating={micActive || micStarting || micProcessing}
-                onKeyboardSubmit={(alternate) => {
+                onKeyboardSubmit={(alt) => {
                   if (menu.submit()) {
                     return
                   }
-                  if (editSession || value.trim() !== '' || attachmentCount > 0) {
-                    void handleSend(editSession || !alternate ? undefined : { alternate: true }, true)
-                  } else if (alternate) {
-                    // Nothing of its own to send, so the head card goes; the queue decides whether it may.
-                    headChord?.run(followUp?.action === 'queue' && followUp.offersChoice)
-                  }
+                  void (editSession || value.trim() !== '' || attachmentCount > 0
+                    ? handleSend(!editSession && alt ? { alternate: true } : undefined, true)
+                    : alt && headChord?.run(followUp?.action === 'queue' && followUp.offersChoice))
                 }}
                 {...fieldFocusProps}
                 onWebPaste={onWebPaste}
