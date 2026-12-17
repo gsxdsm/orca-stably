@@ -2,9 +2,15 @@
 // layout.remoteClient.v1 servers fan out from desktop main's single upstream stream, consume terminalHandle directly,
 // scope layout.reportView by windowKey, and keep cached layouts read-only across transient disconnects without handBack().
 
+import { isPairedWebClientWindow } from '@/app-shell/chrome/desktop-window-chrome'
 import { useAppStore } from '@/store/index'
 import type { AppState } from '@/store/types'
 import { lastVerifiedRuntimeStatus } from '../../../../../shared/remote-runtime/host-status/runtime-host-status'
+import { parseRelayedWslHostEnvironmentId } from '../../../../../shared/remote-runtime/relay/relayed-wsl-host-id'
+import {
+  relayedWslHostsSnapshot,
+  subscribeRelayedWslHosts
+} from '../../../../../shared/remote-runtime/relay/relayed-wsl-hosts'
 import { LAYOUT_REOPEN_HELD_PANES_CAPABILITY } from '../../../../../shared/workspace-layout/published-layout/layout-intents-capability'
 import { followServerHandles } from './server-handle-wait'
 import { createServerLayoutFrameTranslator } from './server-layout-frame-ids'
@@ -14,6 +20,7 @@ import {
   createServerLayoutApplyRoute,
   createServerStreamReconciler,
   resyncReturnedServerWorkspaces,
+  serverLayoutStreamEnvironments,
   syncPureClientMirrorGate,
   watchPairedServerOwnershipChanges,
   type ServerLayoutStreamHandle
@@ -158,10 +165,14 @@ function openServerFrames(
   }
 
   const handleWaitTimer = followServerHandles(translator, (frame) => sync.receive(frame))
+  // Orca Web has no local main (windowKey is absent on its paired server), and desktop main's
+  // remoteServerLayouts tracks only directly-paired servers, so both subscribe to the host directly.
+  const directEnvironmentStream =
+    isPairedWebClientWindow() || parseRelayedWslHostEnvironmentId(environmentId) !== null
   const sync = openWorkspaceLayoutFrameSync(frameStore, {
-    target: { kind: 'local' },
+    target: directEnvironmentStream ? { kind: 'environment', environmentId } : { kind: 'local' },
     positionKey: environmentId,
-    subscribeParams: { environmentId },
+    ...(directEnvironmentStream ? {} : { subscribeParams: { environmentId } }),
     owns: () => owns,
     // Only gated workspaces: a handed-back one is the mirror's, whatever the frozen frames still hold.
     draws: (state) => {
@@ -284,19 +295,24 @@ export function installServerLayoutFrames(store: FramesStore): () => void {
   )
   let inputs: unknown[] = []
   const reconcile = (state: AppState, statuses: RuntimeStatuses): void => {
-    const next = [state.runtimeEnvironments, statuses]
+    const relayed = relayedWslHostsSnapshot()
+    const next = [state.runtimeEnvironments, statuses, relayed]
     if (sameValues(next, inputs)) {
       return
     }
     inputs = next
-    streams.reconcile(state.runtimeEnvironments, statuses)
+    streams.reconcile(serverLayoutStreamEnvironments(state.runtimeEnvironments, relayed), statuses)
   }
   reconcile(store.getState(), runtimeStatusSubscriptionsFor(store).readStatuses())
-  const stop = subscribeStoreWithStatuses(store, (state, _previous, statuses) =>
+  const stopStore = subscribeStoreWithStatuses(store, (state, _previous, statuses) =>
     reconcile(state, statuses)
   )
+  const stopRelayed = subscribeRelayedWslHosts(() =>
+    reconcile(store.getState(), runtimeStatusSubscriptionsFor(store).readStatuses())
+  )
   return () => {
-    stop()
+    stopRelayed()
+    stopStore()
     streams.closeAll()
   }
 }
