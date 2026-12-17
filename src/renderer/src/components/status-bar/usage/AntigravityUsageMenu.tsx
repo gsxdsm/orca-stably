@@ -9,7 +9,7 @@ import { AccountSwitchList } from '../accounts/AccountSwitchList'
 import { AccountSwitchRowItem } from '../accounts/AccountSwitchRowItem'
 import { InlineUsageBars } from './InlineProviderUsage'
 import { ProviderDetailsMenu } from './ProviderDetailsMenu'
-import { formatTimeAgo } from './provider-usage-panel'
+import { formatTimeAgo } from './provider-usage-labels'
 
 /** Antigravity details plus each saved account's last verified reading; agy is never switched to read one. */
 export function AntigravityUsageMenu({
