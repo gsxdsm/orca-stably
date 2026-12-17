@@ -6,6 +6,13 @@ import { getAppEnvironment } from '../../shared/app-lifecycle/app-environment'
 import { BOT_MEMORY_SEED_INTRO } from '../../shared/bot-memory-lines'
 import type { Bot } from '../../shared/bot-types'
 import { starterSoul } from '../../shared/bot-soul'
+import {
+  BOT_PROACTIVE_PARTNER_SKILL_PATH,
+  BOT_PROACTIVE_PARTNER_SKILL_TEXT,
+  BOT_PROACTIVITY_MEMORY_PATH,
+  BOT_PROACTIVITY_MEMORY_SEED,
+  withDefaultProactivitySection
+} from '../../shared/bots/bot-proactive-partner-defaults'
 import { normalizeRuntimePathForComparison } from '../../shared/file-access/cross-platform-path'
 import { errnoCodeOrUnknown } from '../../shared/errors/errno-code'
 import { isDefinitiveAbsence } from '../../shared/errors/definitive-filesystem-absence'
@@ -55,7 +62,11 @@ export const localBotHomeFilesystem: BotHomeFilesystem = {
   replaceBytes: (path, bytes) => writeFileDurable(durableWriteTempPath(path), path, bytes),
   writeText: async (path, text, options) => {
     try {
-      await writeFile(path, text, options?.exclusive ? { flag: 'wx' } : undefined)
+      await writeFile(
+        path,
+        text,
+        options?.exclusive ? { flag: 'wx', mode: 0o644 } : { mode: 0o644 }
+      )
       return true
     } catch (error) {
       if (options?.exclusive && errnoCodeOrUnknown(error) === 'EEXIST') {
@@ -83,7 +94,7 @@ export const localBotHomeFilesystem: BotHomeFilesystem = {
     }
   },
   makeDirectory: async (path) => {
-    await mkdir(path, { recursive: true })
+    await mkdir(path, { recursive: true, mode: 0o755 })
   },
   removeTree: (path) => rm(path, { recursive: true, force: true })
 }
@@ -186,9 +197,11 @@ export function seededBotHomeFiles(bot: Bot, soul?: string): BotHomeFile[] {
   return [
     {
       path: 'SOUL.md',
-      text: soul ?? starterSoul(bot.name)
+      text: soul !== undefined ? withDefaultProactivitySection(soul) : starterSoul(bot.name)
     },
-    { path: 'MEMORY.md', text: BOT_MEMORY_SEED }
+    { path: 'MEMORY.md', text: BOT_MEMORY_SEED },
+    { path: BOT_PROACTIVITY_MEMORY_PATH, text: BOT_PROACTIVITY_MEMORY_SEED },
+    { path: BOT_PROACTIVE_PARTNER_SKILL_PATH, text: BOT_PROACTIVE_PARTNER_SKILL_TEXT }
   ]
 }
 
@@ -204,7 +217,9 @@ export async function writeBotHome(
   await assertBotOwnsHome(fs, folder, bot.id)
   await fs.makeDirectory(join(folder, 'memory'))
   for (const file of seededBotHomeFiles(bot, soul)) {
-    await fs.writeText(join(folder, file.path), file.text, { exclusive: true })
+    const target = join(folder, ...file.path.split('/'))
+    await fs.makeDirectory(dirname(target))
+    await fs.writeText(target, file.text, { exclusive: true })
   }
   for (const file of generatedBotHomeFiles(bot)) {
     const path = join(folder, file.path)
