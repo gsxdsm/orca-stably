@@ -366,6 +366,7 @@ function RailBotItemsDrawer({
         }
         onClose={onClose}
         onCommentBoxHeight={setBoxHeight}
+        current={() => showingRef.current.visible && showingRef.current.item === itemUid}
         onOpenWorker={(worker) => {
           const from = itemUid
           openers.openWorker(
