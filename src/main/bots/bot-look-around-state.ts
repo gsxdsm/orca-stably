@@ -6,7 +6,7 @@ import { containsSecretLike } from '../../shared/crash-reporting/crash-report-re
 import type { Bot } from '../../shared/bot-types'
 import {
   botLookAround,
-  lookAroundSupported,
+  lookAroundRuns,
   SUGGESTION_LIMITS,
   type BotUpNext,
   suggestionSource,
@@ -309,7 +309,7 @@ export function lookHistory(state: BotLookState, now: number) {
 }
 
 export function lookAroundOn(bot: Pick<Bot, 'agent' | 'lookAround'>): boolean {
-  return botLookAround(bot).on && lookAroundSupported(bot.agent)
+  return botLookAround(bot).on && lookAroundRuns(bot)
 }
 
 /** The bot's Up next as clients draw it; undefined while Look around is off or can't run. */

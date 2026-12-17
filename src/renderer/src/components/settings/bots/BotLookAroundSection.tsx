@@ -18,11 +18,16 @@ import { translate } from '@/i18n/i18n'
 import { useTranslate } from '@/i18n/use-translate'
 import type { Bot } from '../../../../../shared/bot-types'
 import {
+  botForLookAround,
   botLookAround,
   LOOK_AROUND_EVERY_CHOICES,
   LOOK_AROUND_FOCUS_MAX_LENGTH,
-  lookAroundSupported,
+  lookAroundAgentChoice,
+  lookAroundAgentChoices,
+  lookAroundAgentPatch,
+  lookAroundRuns,
   type BotLookAround,
+  type LookAroundAgentChoice,
   type LookAroundEvery,
   type UpNextState
 } from '../../../../../shared/bots/bot-look-around'
@@ -92,9 +97,14 @@ export function BotLookAroundSection({
   const typedFocus = focus.trim()
   useSaveOnClose(typedFocus !== setting.focus ? () => change({ focus: typedFocus }) : null)
 
-  if (!lookAroundSupported(bot.agent)) {
-    return null
-  }
+  const runs = lookAroundRuns(bot)
+  const agentChoices = lookAroundAgentChoices(bot.agent)
+  const agentLabel = (choice: LookAroundAgentChoice): string =>
+    choice === 'bot'
+      ? t('settings.bots.lookAround.botAgent', 'Same as the bot ({{agent}})', {
+          agent: botAgentLabel(bot.agent)
+        })
+      : botAgentLabel(choice)
   const state = upNext?.state
   return (
     <section className="space-y-4">
@@ -103,13 +113,53 @@ export function BotLookAroundSection({
         description={lookAroundLine(setting, state?.lastLookedAt)}
         action={
           <Switch
-            checked={setting.on}
+            checked={setting.on && runs}
+            disabled={!runs}
             onCheckedChange={() => change({ on: !setting.on })}
             aria-label={t('settings.bots.lookAround.title', 'Look around')}
           />
         }
       />
-      {setting.on ? null : (
+      <SettingsRow
+        label={t('settings.bots.lookAround.agent', 'Agent')}
+        description={
+          runs
+            ? undefined
+            : t(
+                'settings.bots.lookAround.pickAgent',
+                'Look around runs on Claude Code or Codex. Pick one to turn it on.'
+              )
+        }
+        control={
+          <Select
+            value={lookAroundAgentChoice(bot) ?? ''}
+            onValueChange={(value) => {
+              const choice = agentChoices.find((entry) => entry === value)
+              if (choice) {
+                void update({ lookAround: { agentSetup: lookAroundAgentPatch(setting, choice) } })
+              }
+            }}
+          >
+            <SelectTrigger
+              size="sm"
+              className="w-64 max-w-full"
+              aria-label={t('settings.bots.lookAround.agent', 'Agent')}
+            >
+              <SelectValue
+                placeholder={t('settings.bots.lookAround.agentPlaceholder', 'Choose an agent')}
+              />
+            </SelectTrigger>
+            <SelectContent>
+              {agentChoices.map((choice) => (
+                <SelectItem key={choice} value={choice}>
+                  {agentLabel(choice)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        }
+      />
+      {setting.on && runs ? null : (
         <p className="text-xs text-muted-foreground">
           {t(
             'settings.bots.lookAround.onDescription',
@@ -118,14 +168,14 @@ export function BotLookAroundSection({
           )}
         </p>
       )}
-      {setting.on ? (
+      {setting.on && runs ? (
         <>
           <SettingsRow
             label={t('settings.bots.lookAround.every', 'How often')}
             description={t(
               'settings.bots.lookAround.everyDescription',
               'Each look uses your {{agent}} plan, like a short chat.',
-              { agent: botAgentLabel(bot.agent) }
+              { agent: botAgentLabel(botForLookAround(bot).agent) }
             )}
             control={
               <Select
