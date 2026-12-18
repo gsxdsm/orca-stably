@@ -325,15 +325,19 @@ describe('the Duo rail back button', () => {
       width: DUO_RAIL_BACK_SIZE,
       height: DUO_RAIL_BACK_SIZE
     })
-    expect(button[0]?.props.hitSlop).toBe(4)
-    const drawn = [button[0]?.props.style({ pressed: false })].flat()
-    expect(Object.assign({}, ...drawn)).toMatchObject({
+    const target = [button[0]!.props.style({ pressed: false })].flat()
+    expect(Object.assign({}, ...target)).toMatchObject({
+      padding: spacing.xs,
+      margin: -spacing.xs
+    })
+    const circle = button[0]!.find((node) => hostNamed(node.type, 'View'))
+    expect(Object.assign({}, ...circle.props.style)).toMatchObject({
       width: DUO_RAIL_BACK_SIZE,
       height: DUO_RAIL_BACK_SIZE
     })
-    expect([DUO_RAIL_BACK_SIZE / 2, 28]).toContain(
+    expect(
       collapsed.root.findAll((node) => hostNamed(node.type, 'ChevronLeft'))[0]?.props.size
-    )
+    ).toBe(28)
     act(() => {
       button[0]?.props.onPress()
     })
