@@ -26,6 +26,8 @@ export const TERMINAL_SETTINGS_STORAGE_KEYS = [
   'orca:terminalTextScale',
   'orca:terminalFontStyle',
   'orca:terminalAutocompleteEnabled',
+  /** Deduplicated multi-host bots snapshot for the Duo rail Back-button quick-switcher. */
+  'orca:backSwitcherBotsSnapshot',
   'orca:terminalLinkOpenMode',
   /** Chat text size, font and spacing, so an open chat follows Settings too. */
   'orca:nativeChatText',
@@ -43,6 +45,8 @@ export const LIVE_PAGE_STORAGE_KEYS = [
 
 export const PAGE_STORAGE_EXACT_KEYS = [
   'orca:last-visited-worktree',
+  /** Deduplicated multi-host bots snapshot for the Duo rail Back-button quick-switcher. */
+  'orca:backSwitcherBotsSnapshot',
   'orca:hostSidebarWidth',
   'orca:hostDockWidth',
   'orca:terminal-accessory-layout',
@@ -83,6 +87,7 @@ export const PAGE_STORAGE_EXACT_KEYS = [
  */
 export const NEGOTIATED_PAGE_STORAGE_KEYS = [
   'orca:terminalSplitLayout',
+  'orca:backSwitcherBotsSnapshot',
   'orca:composerUsageWindow',
   'orca:composerUsageDisplay',
   'orca:composerUsagePosition',

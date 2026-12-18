@@ -9,6 +9,7 @@ import type { HostWorktreeInfo } from '../../worktree/catalog/home-worktree-info
 import { homeBotRows } from './home-bot-rows'
 import { homeBotsQuery, type HomeComputerBots } from './home-bots-query'
 import type { KeptComputerBots } from '../../bots/kept-computer-bots'
+import { publishBackSwitcherBotsSnapshot } from '../../session/back-switcher/back-switcher-bots-snapshot'
 import {
   foldKeptHomeComputer,
   hydrateKeptHomeComputers,
@@ -96,6 +97,12 @@ export function useHomeBots(args: {
       }),
     [hosts, hostStates, unreachableHosts, reads, fresh, kept, hydrated, worktreeInfo, now]
   )
+  // Mirror Home's deduplicated multi-host bots for embedded session quick-switchers.
+  useEffect(() => {
+    if (bots.rows.length > 0) {
+      publishBackSwitcherBotsSnapshot(bots.rows)
+    }
+  }, [bots.rows])
   // Folds each live read into its computer's record; the record skips a read it already holds. Only a
   // shown Home folds: a hidden one's reads are frozen, and two Homes folding different reads never settle.
   useEffect(() => {
