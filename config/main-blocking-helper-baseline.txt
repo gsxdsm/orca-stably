@@ -1038,7 +1038,7 @@
 2 src/main/qoder/workspace-trust.ts
 3 src/main/qwen-code/workspace-trust.ts # Qwen fresh-launch trust (#43989): sync read-modify-write like qoder/workspace-trust.ts so concurrent launches and the sync Qwen hook install cannot lose entries
 1 src/main/rate-limits/providers/antigravity/antigravity-cli-usage-fallback.ts # fork-only (mod/antigravity-agy-usage-fallback): resolveHiddenProbeCwd
-3 src/main/rate-limits/providers/antigravity/antigravity-usage-fetcher.ts # +1 fetchAntigravityCliUsageFallback (mod/antigravity-agy-usage-fallback); +1 runWslProcess (upstream); +1 scanPlatformListeningPorts (existsSync in port-scan-command-client.ts)
+2 src/main/rate-limits/providers/antigravity/antigravity-usage-fetcher.ts # +1 fetchAntigravityCliUsageFallback (mod/antigravity-agy-usage-fallback); +1 runWslProcess (upstream)
 3 src/main/rate-limits/providers/codex/codex-app-server-spawn.ts # runCodexAppServerProbe moved here unchanged from codex-fetcher.ts, whose row dropped by more
 4 src/main/rate-limits/providers/codex/codex-fetcher.ts # app-server-first consume and System default share existing Codex app-server probe helpers
 3 src/main/rate-limits/providers/codex/codex-rpc-rate-limit-probe.ts
@@ -1292,7 +1292,7 @@
 1 src/main/startup/main-process-ipc-bootstrap.ts
 2 src/main/startup/main-process-observers.ts
 1 src/main/startup/main-process-preflight-failure.ts
-23 src/main/startup/main-process-preflight.ts # +1 registerGpuLifecycleHandlers (mod/studio-dev-identity)
+24 src/main/startup/main-process-preflight.ts # +1 enableMainProcessGpuFeatures (#72963); +1 registerGpuLifecycleHandlers (mod/studio-dev-identity)
 8 src/main/startup/main-process-ready-backend.ts # one-shot startup foundation + linux realtime scheduling guard for backend-owned desktop mode; +1 updateGpuAccelerationAboutPanel (mod/studio-dev-identity)
 14 src/main/startup/main-process-ready-foundation.ts # +1 updateGpuAccelerationAboutPanel (mod/studio-dev-identity)
 2 src/main/startup/main-process-ready-runtime.ts
