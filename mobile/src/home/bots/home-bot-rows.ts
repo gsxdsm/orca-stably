@@ -31,7 +31,10 @@ import {
   type Place
 } from './home-bot-row-views'
 
+import { compareHomeBotRows, dedupeHomeBotRows } from './home-bot-row-sorting'
+
 export type { HomeBotRow } from './home-bot-row-views'
+export { compareHomeBotRows } from './home-bot-row-sorting'
 
 export type HomeBots = {
   rows: readonly HomeBotRow[]
@@ -70,16 +73,6 @@ export type HomeBotRowsInput = {
   worktreeInfo: Readonly<Record<string, HostWorktreeInfo>>
   now: number
   t: Translate
-}
-
-/** Needs you first, then the most recent; name and key keep equal rows in place. */
-export function compareHomeBotRows(a: HomeBotRow, b: HomeBotRow): number {
-  return (
-    Number(b.needsYou > 0) - Number(a.needsYou > 0) ||
-    b.activityAt - a.activityAt ||
-    a.title.localeCompare(b.title) ||
-    (a.key < b.key ? -1 : a.key > b.key ? 1 : 0)
-  )
 }
 
 /** Why a computer lists no bots on Home, for the Bots tab's lines. */
@@ -274,7 +267,13 @@ export function homeBotRows(input: HomeBotRowsInput): HomeBots {
               workers: workersOf?.(home, bot, ownWork?.othersWork?.[bot.id]),
               access,
               ...(ownWork
-                ? { own: { chats: ownWork.chats[bot.id], others: ownWork.othersWork?.[bot.id] } }
+                ? {
+                    own: {
+                      chats: ownWork.chats[bot.id],
+                      others: ownWork.othersWork?.[bot.id],
+                      lastChatActivityAt: ownWork.lastChatActivityAt?.[bot.id]
+                    }
+                  }
                 : {})
             },
             input.t
@@ -314,10 +313,10 @@ export function homeBotRows(input: HomeBotRowsInput): HomeBots {
       }
     }
   }
-  rows.sort(compareHomeBotRows)
+  const dedupedRows = dedupeHomeBotRows(rows).sort(compareHomeBotRows)
   return {
-    rows,
-    needsYou: rows.reduce((sum, row) => sum + row.needsYou, 0),
+    rows: dedupedRows,
+    needsYou: dedupedRows.reduce((sum, row) => sum + row.needsYou, 0),
     computers: entries,
     labels,
     unavailable,
