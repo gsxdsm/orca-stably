@@ -4,11 +4,11 @@ import { Presence } from '../../components/motion/AutoHeight'
 import { useMobileTranslation } from '../../i18n/use-mobile-translation'
 import { MobileHomeSectionHeading } from '../MobileHomeSectionHeading'
 import type { HomeBotFolder } from './home-bot-folders'
-import type { HomeBotRow } from './home-bot-rows'
+import { compareHomeBotRows, type HomeBotRow } from './home-bot-rows'
 import { botFaceState } from './MobileHomeBotFace'
 import { MobileHomeBotFolderRow } from './MobileHomeBotFolderRow'
 import { MobileHomeBotListRow, type HomeBotAskLine } from './MobileHomeBotListRow'
-import { sameNameKeys } from './MobileHomeBotRow'
+import { sameNameKeys, spansComputers } from './MobileHomeBotRow'
 
 type Entry =
   | { kind: 'bot'; at: number; row: HomeBotRow }
@@ -18,7 +18,14 @@ type Entry =
       folder: HomeBotFolder & { rows: HomeBotRow[]; title: string }
     }
 
-const newestFirst = (a: HomeBotRow, b: HomeBotRow) => b.activityAt - a.activityAt
+function compareEntries(a: Entry, b: Entry): number {
+  const rowA = a.kind === 'bot' ? a.row : a.folder.rows[0]
+  const rowB = b.kind === 'bot' ? b.row : b.folder.rows[0]
+  if (rowA && rowB) {
+    return compareHomeBotRows(rowA, rowB)
+  }
+  return b.at - a.at
+}
 
 /**
  * The Bots tab's list, laid out as Sessions: "Needs you" first, one line per asking bot saying what it
@@ -44,7 +51,9 @@ export function MobileHomeBotsList(props: {
   const t = useMobileTranslation()
   const { rows, listedRows, folders, asks, narrowed } = props
   const arranged = useMemo(() => {
-    const asking = [...asks.keys()].flatMap((key) => listedRows.filter((row) => row.key === key))
+    const asking = [...asks.keys()]
+      .flatMap((key) => listedRows.filter((row) => row.key === key))
+      .sort(compareHomeBotRows)
     const rest = listedRows.filter((row) => !asks.has(row.key))
     const { loose, folders: filed } = arrangeByFolders(
       rest,
@@ -59,7 +68,7 @@ export function MobileHomeBotsList(props: {
     const entries: Entry[] = [
       ...loose.map((row): Entry => ({ kind: 'bot', at: row.activityAt, row })),
       ...filed.map((folder): Entry => {
-        const members = [...folder.rows].sort(newestFirst)
+        const members = [...folder.rows].sort(compareHomeBotRows)
         const source = folders.find((each) => each.id === folder.id)
         return {
           kind: 'folder',
@@ -77,11 +86,17 @@ export function MobileHomeBotsList(props: {
           }
         }
       })
-    ].sort((a, b) => b.at - a.at)
+    ].sort(compareEntries)
     return { asking, entries }
   }, [listedRows, folders, asks])
+  // Show computer labels on every non-shared bot when bots span multiple machines.
+  const multiMachine = useMemo(() => spansComputers(listedRows), [listedRows])
   const named = useMemo(() => {
-    const keys = sameNameKeys(narrowed ? rows : listedRows)
+    const activeRows = narrowed ? rows : listedRows
+    if (multiMachine) {
+      return new Set(activeRows.map((row) => row.key))
+    }
+    const keys = sameNameKeys(activeRows)
     const words = props.query.trim().toLowerCase()
     if (narrowed && words) {
       // A row its computer's name found says which computer that is.
@@ -92,7 +107,7 @@ export function MobileHomeBotsList(props: {
       }
     }
     return keys
-  }, [narrowed, rows, listedRows, props.query])
+  }, [multiMachine, narrowed, rows, listedRows, props.query])
   const [folds, setFolds] = useState<ReadonlyMap<string, boolean>>(() => new Map())
   // Seed once per folder so a refresh cannot change the phone's disclosure state.
   let seeded: Map<string, boolean> | undefined
