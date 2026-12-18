@@ -13,6 +13,7 @@ import { openMobileStructuredSession } from '../../session/native-chat/agent-ses
 import { botCardChatOpener } from '../../session/native-chat/transcript/bot-cards/mobile-bot-card-chat-open'
 import { useOpenMobileSession } from '../../session/use-open-mobile-session'
 import { useHostStatusGates } from '../../transport/connection/host-status-gates'
+import { useRpcClientContext } from '../../transport/connection/client-context'
 import { botHomeWorktreeId } from '../host-bots-read'
 import { openBotItemFile } from '../items/bot-item-file-open'
 import { openBotItemWorker } from '../items/bot-item-worker-open'
@@ -54,6 +55,7 @@ export function MobileBotTasksDetailHost({
   const router = useRouter()
   const openMobileSession = useOpenMobileSession()
   const openBotHome = useOpenBotHome()
+  const rpcClients = useRpcClientContext()
   const cancelOpenRef = useRef<(() => void) | null>(null)
   useEffect(() => () => cancelOpenRef.current?.(), [])
 
@@ -116,8 +118,27 @@ export function MobileBotTasksDetailHost({
       openBotItemWorker(worker, {
         client: target.client,
         loaded: [],
-        open: (found) => {
+        hostContext: {
+          hostId: target.pairedHostId,
+          ...(target.executionHost !== LOCAL_EXECUTION_HOST_ID
+            ? { executionHost: target.executionHost }
+            : {}),
+          getAllClients: rpcClients.getAllClients
+        },
+        open: (found, resolvedHost) => {
           if (!found.worktreeId) {
+            return
+          }
+          if (resolvedHost) {
+            openMobileSession({
+              hostId: resolvedHost.hostId,
+              worktreeId: found.worktreeId,
+              ...(found.paneKey ? { paneKey: found.paneKey } : {}),
+              ...(resolvedHost.executionHost &&
+              resolvedHost.executionHost !== LOCAL_EXECUTION_HOST_ID
+                ? { executionHost: resolvedHost.executionHost }
+                : {})
+            })
             return
           }
           const workerHost = parseExecutionHostId(found.hostId)
@@ -136,7 +157,7 @@ export function MobileBotTasksDetailHost({
         showToast
       })
     },
-    [target, openMobileSession, showToast]
+    [target, openMobileSession, rpcClients.getAllClients, showToast]
   )
 
   const openFile = useCallback(
