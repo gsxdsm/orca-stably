@@ -16,14 +16,17 @@ inline mobile/src/session/native-chat/MobileNativeChatOverlay.tsx
 inline mobile/src/session/native-chat/MobileNativeChatView.tsx
 inline mobile/src/session/native-chat/agent-session/mobile-structured-agent-session-launch.ts
 inline mobile/src/session/native-chat/agent-session/use-mobile-structured-agent-session.ts
+inline mobile/src/session/native-chat/composer/MobileNativeChatComposer.tsx
 inline mobile/src/session/native-chat/composer/delivery/use-mobile-structured-send-with-outcome.ts
 inline mobile/src/session/native-chat/composer/drafts/use-mobile-native-chat-drafts.ts
 inline mobile/src/session/native-chat/transcript/sending/use-mobile-native-chat-message-send.ts
+inline mobile/src/session/native-chat/transcript/viewport/mobile-native-chat-reading-place.ts
 inline mobile/src/session/native-chat/transcript/viewport/MobileNativeChatPageList.tsx
 inline mobile/src/session/native-chat/use-mobile-native-chat-controller.ts
 inline mobile/src/session/use-mobile-screen-dictation.ts
 inline mobile/src/terminal/session/streaming/use-mobile-session-terminal-subscription.ts
 inline mobile/src/worktree/row-presentation/WorktreeListRow.tsx
+inline src/main/antigravity/native-account-usage-reading.ts
 inline src/main/acp/timeline/acp-tool-timeline.ts
 inline src/main/native-chat/agent-session-attachments/agent-session-attachment-store.ts
 inline src/main/native-chat/agent-session-wire/host/structured-agent-session-host.ts
@@ -32,6 +35,7 @@ inline src/main/native-chat/agent-session-wire/publication/subscribers/structure
 inline src/main/native-chat/transcript-decoding/transcript-line-decoders-claude.ts
 inline src/main/rate-limits/service/rate-limit-service.ts
 inline src/main/rate-limits/service/service-antigravity-accounts.ts
+inline src/main/rate-limits/service/service-state.ts
 inline src/main/rate-limits/service/service-target-usage-read.ts
 inline src/main/runtime/push/desktop-push-service.ts
 inline src/main/runtime/push/push-dispatcher.ts
