@@ -45,6 +45,8 @@ export type MobileNativeChatListHandle = {
   scrollToEnd: (params: { animated: boolean }) => void
   hasPreviousMessage?: (keys: readonly string[]) => boolean
   revealPreviousMessage?: (keys: readonly string[], animated: boolean) => void
+  /** Puts the drawn row `key`'s start at the top of the view; only the page list draws row keys. */
+  scrollRowToTop?: (key: string) => void
 }
 
 export type MobileNativeChatTailFollow = {

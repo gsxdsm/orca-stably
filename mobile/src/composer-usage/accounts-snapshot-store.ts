@@ -98,7 +98,9 @@ export function subscribeAccountsSnapshot(
 const NO_SUBSCRIPTION = (): (() => void) => () => undefined
 
 /** The host's accounts snapshot, shared by every caller on the same client; null while unknown. */
-export function useAccountsSnapshot(client: RpcClient | null): AccountsSnapshot | null {
+export function useAccountsSnapshot(
+  client: AccountsSnapshotClient | null
+): AccountsSnapshot | null {
   const subscribe = useCallback(
     (listener: () => void) =>
       client ? subscribeAccountsSnapshot(client, listener) : NO_SUBSCRIPTION(),

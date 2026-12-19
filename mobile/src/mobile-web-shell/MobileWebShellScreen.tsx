@@ -1,5 +1,5 @@
 /* eslint-disable max-lines -- Why: the fork's additions sit beside upstream's in this owner after the upstream merge. */
-import { useEffect, useLayoutEffect, useState } from 'react'
+import { useEffect, useLayoutEffect } from 'react'
 import { Alert, Linking, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useNavigation, useNavigationContainerRef, useRouter } from 'expo-router'
@@ -68,6 +68,7 @@ import {
   pageFaultLine,
   pageFaultSummary
 } from './diagnostics/shell-lifecycle-log'
+import { mobileWebShellScreenStylesSheet } from './presentation/mobile-web-shell-screen-styles'
 import { recordShellLifecycleLine } from './diagnostics/shell-lifecycle-line-recorder'
 
 // Do not promise a retry: the shell schedules no second update attempt.
@@ -75,7 +76,6 @@ const UPDATE_NOTICE_MESSAGE: Record<MobileWebShellUpdateNotice, string> = {
   'update-failed':
     "Couldn't download the latest app from this host. Showing the last version that worked."
 }
-
 export type MobileWebShellScreenProps = {
   hostId: string
   // Overlay callers draw waiting/exits; stay transparent until the page paints its drawer.
@@ -145,6 +145,7 @@ export function MobileWebShellScreen({
   })
   // Full screen from the download on, as on a phone; while checking, nobody knows the page owns it.
   useReportedHostAreaServing(ownsHostArea && state.kind !== 'checking')
+  const readySessionId = state.kind === 'ready' ? state.sessionId : null
   // One slot for the failed-update and route notices; the banner and the page's top inset read the same value.
   const [banner, dismissBanner] = useShellBanner(noticeSlot, UPDATE_NOTICE_MESSAGE, notice)
   const noticeShown = banner !== null
@@ -155,7 +156,6 @@ export function MobileWebShellScreen({
     insets: pageFold.safeAreaInsets,
     topCovered: noticeShown
   })
-  const readySessionId = state.kind === 'ready' ? state.sessionId : null
   const keyRail = useShellKeyRail({ sessionId: readySessionId, overlay, routeGrants })
   const connectorReturn = useShellConnectorReturnOwner(!overlay, readySessionId)
   useShellDuoSideRelease(!overlay && routeGrants.includes(BRIDGE_TERMINAL_KEY_RAIL_GRANT))
@@ -441,4 +441,3 @@ export function MobileWebShellScreen({
     </View>
   )
 }
-

@@ -224,6 +224,7 @@ export function measureMobileNativeChatRowHeightsFrom(
   return heights
 }
 
+
 // Tops of the requested rows relative to the viewport. Missing keys are not drawn.
 export function mobileNativeChatRowViewportTops(
   scroller: MobileNativeChatScrollNode,

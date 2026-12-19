@@ -1,4 +1,5 @@
 import type { MobileNativeChatItemJump } from './use-mobile-native-chat-item-navigation'
+import { isScroller, type Scroller } from './use-mobile-native-chat-scroll-touch'
 import { useMobileNativeChatPageItemJump } from './use-mobile-native-chat-page-item-jump'
 import {
   Fragment,
@@ -31,7 +32,6 @@ import type { MobileNativeChatListHandle } from './use-mobile-native-chat-tail-f
 import { useMobileNativeChatPreviousAlign } from '../use-mobile-native-chat-previous-align'
 import type { MobileNativeChatScrollRoots } from './mobile-native-chat-scroll-roots'
 import { scrollWritesStopMomentum } from './mobile-native-chat-scroll-motion'
-import type { MobileNativeChatScrollEventTarget } from './mobile-native-chat-scroll-gesture'
 import {
   savedMobileNativeChatDrawn,
   useMobileNativeChatPlaceKeeper,
@@ -48,10 +48,6 @@ import {
 import { useMobileNativeChatScrollHold } from './use-mobile-native-chat-scroll-hold'
 
 type Row = { item: NativeChatMessage; index: number }
-type Scroller = MobileNativeChatScrollNode & MobileNativeChatScrollEventTarget
-// RN 0.88 types these handles as native tags; on web they are the DOM nodes this list observes.
-const isScroller = (node: unknown): node is Scroller =>
-  typeof node === 'object' && node !== null && 'addEventListener' in node
 // Freeze renderItem too: grouping/turn context changes a row even if its message is unchanged.
 type Held = MobileNativeChatHeldSnap<
   (row: Row) => ReactElement,
@@ -282,8 +278,8 @@ export function MobileNativeChatPageList({
     scroller,
     forgetPlace,
     first,
-    keepDrawn: (at) => setDrawn(chatWindow.drawnStateFor(rowKeys.scope, keys, at, last)),
-    write
+    write,
+    keepDrawn: (at) => setDrawn(chatWindow.drawnStateFor(rowKeys.scope, keys, at, last))
   })
 
   const heldRenderItem = held?.renderItem
@@ -436,12 +432,9 @@ export function MobileNativeChatPageList({
 
   return (
     <MobileNativeChatPageScroll
-      ref={scroll}
-      contentContainerStyle={contentContainerStyle}
-      // Let link/file taps land while the composer keyboard is up
-      // instead of being swallowed by the dismiss gesture.
+      {...{ ref: scroll, contentContainerStyle, onScroll: scrolled }}
+      // Let link/file taps land while the composer keyboard is up instead of being swallowed by dismiss.
       keyboardShouldPersistTaps="handled"
-      onScroll={scrolled}
       scrollEventThrottle={16}
     >
       <MobileNativeChatGrowthHoldContext.Provider value={growth}>

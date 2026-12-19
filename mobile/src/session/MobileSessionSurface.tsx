@@ -51,7 +51,6 @@ export function MobileSessionSurface({ controller }: { controller: MobileSession
   const releasedStrip = useReleasedSideInset()
   const { setMobileSessionRootRef } = controller
   const layout = useResponsiveLayout()
-  const onRailBack = useSessionRailBack(controller.requestLeaveSession)
   const { itemsOnPhone, openBotPanel, openNativeSession, worktreeId, sessionTabs } = controller
   const { switchSessionTab, activeSessionTabId, routeBot, openItemNumber } = controller
   const homeChatId = routeBot?.bot.chatSessionId
@@ -105,6 +104,13 @@ export function MobileSessionSurface({ controller }: { controller: MobileSession
       ),
     [homeChatId, sessionTabs, activeSessionTabId, switchSessionTab, openNativeSession, worktreeId]
   )
+  const onRailBack = useSessionRailBack(() => {
+    if (sidebarOpen && !sidebarDocked) {
+      closeSidebar()
+    } else {
+      controller.requestLeaveSession()
+    }
+  })
   return (
     <KeyboardDuoRailJumpHost chatVisible={controller.showNativeChat}>
       <SessionListLongPressOverride action={controller.requestLeaveToSessionList}>

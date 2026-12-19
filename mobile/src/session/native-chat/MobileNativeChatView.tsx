@@ -313,6 +313,7 @@ export function MobileNativeChatView({
     actionablePromptIds
   })
 
+  const composerHidden = promptOwnsInput || offlineQueue.composerHidden
   const { list } = useMobileBotUpdateList(turns, renderItem, disclosures, {
     workerReceipts,
     workerDock,
@@ -356,7 +357,6 @@ export function MobileNativeChatView({
   )
   const emptyStateView =
     emptyState && !suppressEmptyState ? <MobileNativeChatEmptyStateView copy={emptyState} /> : null
-  const composerHidden = promptOwnsInput || offlineQueue.composerHidden
 
   // The queue sits above a shown prompt card in a closed box, rather than tucking into the composer.
   const lowerContent = (
@@ -379,11 +379,9 @@ export function MobileNativeChatView({
         key={promptKey ?? undefined}
         answering={promptOwnsInput && keyboardInset > 0}
         {...{ askPending, askSendSource, ask, askKey, onDismissAsk, onAnswerAsk }}
-        {...{ onCancelAsk, onCancelPrompt, onCollapseAsk }}
-        requiresTerminal={askRequiresTerminal}
-        {...{ permission, onRespondPermission, question, onAnswerQuestion, onCollapsePrompt }}
-        {...{ questionAttachTo, onAnswerInTerminal, notice }}
-        collapsedPrompt={collapsed}
+        {...{ onCancelAsk, onCancelPrompt, onCollapseAsk, permission, onRespondPermission }}
+        {...{ question, onAnswerQuestion, onCollapsePrompt, questionAttachTo, onAnswerInTerminal }}
+        {...{ notice, requiresTerminal: askRequiresTerminal, collapsedPrompt: collapsed }}
       />
       <DuoRailComposerTop keyboardInset={keyboardInset} hidden={composerHidden}>
         <MobileNativeChatActivityBar
@@ -396,27 +394,21 @@ export function MobileNativeChatView({
         />
         <MobileNativeChatDraftComposer
           {...composerFit}
-          draftScopeKey={composerScopeKey}
-          structured={structuredActivityUi ? structured : null}
-          draftKey={draftKey}
-          onChangeText={onComposerTextChange}
-          onSend={handleSend}
-          sendSurfaceId={sendSurfaceId}
-          {...{ getSendCompletionGeneration, getComposerEditGeneration, inputRef, sendFollowUp }}
-          steerHead={tray.steerHead}
-          {...{ agent, sessionOptions, contextUsage }}
-          {...{ onAttachImage, onPasteImages, attachments, onRemoveAttachment }}
-          {...{ isAttaching, onMicPress, micActive, micStarting, micProcessing }}
-          {...{ dictationMode, onMicPressIn, onMicPressOut }}
           {...offlineQueue.composerLock}
-          sendDisabled={expandedPromptOwnsSend}
-          placeholder={composerPlaceholder}
+          {...{ draftScopeKey: composerScopeKey, draftKey, onChangeText: onComposerTextChange }}
+          {...{ onSend: handleSend, sendSurfaceId, getSendCompletionGeneration }}
+          {...{ getComposerEditGeneration, inputRef, sendFollowUp, steerHead: tray.steerHead }}
+          {...{ agent, sessionOptions, contextUsage, onAttachImage, onPasteImages, attachments }}
+          {...{ onRemoveAttachment, isAttaching, onMicPress, micActive, micStarting }}
+          {...{ micProcessing, dictationMode, onMicPressIn, onMicPressOut }}
+          {...{ filePaths, onNeedFiles, fileReference, skillDiscovery, onNeedSkills }}
+          {...{ sendDisabled: expandedPromptOwnsSend, placeholder: composerPlaceholder }}
+          structured={structuredActivityUi ? structured : null}
           promptSuggestion={
             !promptShown && !promptDeferred && offlineQueue.sends.length === 0
               ? promptSuggestion
               : null
           }
-          {...{ filePaths, onNeedFiles, fileReference, skillDiscovery, onNeedSkills }}
           stop={canStop ? { onStop, held: turnIndicator?.stopRequestInFlight === true } : null}
         />
       </DuoRailComposerTop>

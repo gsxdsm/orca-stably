@@ -126,9 +126,8 @@ export function MessageBox({
             monospace && styles.mono,
             contentHeight !== undefined &&
               fitTextInputHeight(Math.max(minHeight, contentHeight), maxHeight),
-            hideText && { color: 'transparent' },
             !editable && styles.disabled,
-            inputOverlay !== undefined && styles.hiddenText
+            (hideText || inputOverlay !== undefined) && styles.hiddenText
           ]}
           {...inputProps}
         />
@@ -147,7 +146,12 @@ export function MessageBox({
           ) : null}
           {middle}
           {trailing || onSend ? (
-            <View style={[styles.trailingActions, !inline && styles.trailingActionsEnd]}>
+            <View
+              style={[
+                styles.trailingActions,
+                !inline && middle === undefined && styles.trailingActionsEnd
+              ]}
+            >
               {trailing}
               {onSend ? (
                 <ComposerSendButton
