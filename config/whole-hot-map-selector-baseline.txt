@@ -173,6 +173,7 @@
 1 src/renderer/src/components/native-chat/NativeChatResolvedView.tsx:wildcard
 2 src/renderer/src/components/native-chat/NativeChatSignInOffer.tsx:wildcard
 1 src/renderer/src/components/native-chat/automation-run/NativeChatAutomationRunBody.tsx:wildcard
+1 src/renderer/src/components/native-chat/automation-run/automation-saved-target.ts:wildcard
 1 src/renderer/src/components/native-chat/composer/controls/NativeChatComposerWorkspace.tsx:wildcard
 1 src/renderer/src/components/native-chat/composer/pickers/use-native-chat-skills.ts:wildcard
 1 src/renderer/src/components/native-chat/drafts/native-chat-composer-draft-image-check.ts:wildcard
