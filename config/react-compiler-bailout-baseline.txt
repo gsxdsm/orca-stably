@@ -444,6 +444,7 @@
 2 src/renderer/src/components/tab-bar/model/use-tab-bar-item-actions.ts
 1 src/renderer/src/components/tab-bar/strip/TabStripScrollIndicator.tsx
 1 src/renderer/src/components/tab-group/drag/useTabDragSplit.ts
+1 src/renderer/src/components/task-page/bot-tasks/BotHubNeedsYouStrip.tsx
 1 src/renderer/src/components/task-page/bot-tasks/BotTasksCreateDialog.tsx
 2 src/renderer/src/components/task-page/creation/use-task-creation-draft-retention.ts
 1 src/renderer/src/components/task-page/github/cache/use-task-page-github-cache-reconciliation.ts
