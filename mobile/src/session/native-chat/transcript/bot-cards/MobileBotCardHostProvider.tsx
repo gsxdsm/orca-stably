@@ -141,6 +141,7 @@ export function MobileBotCardHostProvider({
       openBotChat: chatOpener.open,
       openBotHome: chatOpener.home,
       client,
+      pairedHostClient,
       hostKey: hostBotsKey(pairedHostId, executionHost),
       pairedHostId,
       ...(executionHost ? { executionHost } : {}),
@@ -152,6 +153,7 @@ export function MobileBotCardHostProvider({
     }),
     [
       client,
+      pairedHostClient,
       pairedHostId,
       executionHost,
       server,
