@@ -2,10 +2,14 @@ import type { WorkspaceIdentity } from '../../../shared/window-ownership/window-
 import { getRepoIdFromWorktreeId } from '../../../shared/worktree/id'
 import { parsePaneKey } from '../../../shared/workspace-layout/stable-pane-id'
 import { chatPaneKeySessionId } from '../../../shared/agent-session/view/chat-pane-address'
+import { botItemUidOfPaneKey } from '../../../shared/bots/bot-notification-pane-keys'
+import {
+  LOCAL_EXECUTION_HOST_ID,
+  parseExecutionHostId
+} from '../../../shared/execution-host/execution-host'
+import type { BotItemNoticeTarget } from '../../../shared/bots/bot-item-notice-target'
 import { workspaceIdentityFor } from '../../runtime/window-ownership/workspace-identity-resolution'
 import { selectWorkspace } from '../../window/ownership/workspace-selection'
-import { botItemUidOfPaneKey } from '../../../shared/bots/bot-notification-pane-keys'
-import { LOCAL_EXECUTION_HOST_ID } from '../../../shared/execution-host/execution-host'
 import type { BotOpenRequest } from '../../../shared/window-ownership/bot-open-request'
 
 export type NotificationClickRoute = {
@@ -45,36 +49,70 @@ export function resolveChatNoticeClickRoute(
     : null
 }
 
-/** An owner-notice click opens its chat, or its bot's item or home through the bot-open path. */
+/** An owner-notice click opens its chat, its bot's item or home through the bot-open path, or a bot item ask in its panel on the host it came from. */
 export type OwnerNoticeClickTarget =
   | { kind: 'route'; route: NotificationClickRoute }
   | { kind: 'bot'; request: BotOpenRequest }
+  | { kind: 'botItem'; target: BotItemNoticeTarget }
 
 export function resolveOwnerNoticeClickTarget(notice: {
   worktreeId?: string
   paneKey?: string
   botId?: string
+  executionHost?: string
 }): OwnerNoticeClickTarget | null {
-  const { worktreeId, paneKey, botId } = notice
-  const chat = resolveChatNoticeClickRoute(worktreeId, paneKey)
-  if (chat) {
-    return { kind: 'route', route: chat }
-  }
-  const itemUid = botItemUidOfPaneKey(paneKey)
-  if (!botId || !worktreeId || (paneKey && !itemUid)) {
+  const { worktreeId, paneKey, botId, executionHost } = notice
+  const host = executionHost === undefined ? null : parseExecutionHostId(executionHost)
+  if (executionHost !== undefined && host?.kind !== 'runtime') {
     return null
   }
-  // Owner notices come from this desktop's own runtime, so the bot is a local one. The bot-open
-  // path opens its home the way the bot's own page does, never as a plain folder with a terminal.
-  return {
-    kind: 'bot',
-    request: {
-      hostId: LOCAL_EXECUTION_HOST_ID,
-      homeWorkspaceKey: worktreeId,
-      botId,
-      target: itemUid ? { kind: 'item', uid: itemUid } : { kind: 'home' }
+  if (executionHost === undefined) {
+    const chat = resolveChatNoticeClickRoute(worktreeId, paneKey)
+    if (chat) {
+      return { kind: 'route', route: chat }
     }
   }
+  const itemUid = botItemUidOfPaneKey(paneKey)
+  if (botId && worktreeId && (!paneKey || itemUid)) {
+    // The bot-open path opens its home the way the bot's own page does, never as a plain folder with a terminal.
+    return {
+      kind: 'bot',
+      request: {
+        hostId: host?.kind === 'runtime' ? host.id : LOCAL_EXECUTION_HOST_ID,
+        homeWorkspaceKey: worktreeId,
+        botId,
+        target: itemUid ? { kind: 'item', uid: itemUid } : { kind: 'home' }
+      }
+    }
+  }
+  const botItem = resolveBotItemNoticeClickRoute(worktreeId, paneKey, executionHost)
+  return botItem ? { kind: 'botItem', target: botItem } : null
+}
+
+/** An item ask's banner: the item in its bot's panel, on the server it lives on. */
+export function resolveBotItemNoticeClickRoute(
+  worktreeId: string | undefined,
+  paneKey: string | undefined,
+  executionHost: string | undefined
+): BotItemNoticeTarget | null {
+  const itemUid = botItemUidOfPaneKey(paneKey)
+  const host = executionHost === undefined ? null : parseExecutionHostId(executionHost)
+  if (!worktreeId || !itemUid || (executionHost !== undefined && host?.kind !== 'runtime')) {
+    return null
+  }
+  return { worktreeId, itemUid, ...(host?.kind === 'runtime' ? { executionHost: host.id } : {}) }
+}
+
+export function openBotItemNoticeClickRoute(target: BotItemNoticeTarget): void {
+  void selectWorkspace(
+    workspaceIdentityFor(target.worktreeId, { executionHost: target.executionHost }),
+    {
+      focus: true,
+      deliver: (win) => {
+        win.webContents.send('ui:openBotItemNotice', target)
+      }
+    }
+  )
 }
 
 export async function openNotificationClickRoute(

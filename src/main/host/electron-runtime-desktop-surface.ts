@@ -15,6 +15,7 @@ import {
 import { retainNotificationUntilRelease } from '../ipc/notifications/native-notification-lifecycle'
 import {
   type OwnerNoticeClickTarget,
+  openBotItemNoticeClickRoute,
   openNotificationClickRoute,
   resolveOwnerNoticeClickTarget
 } from '../ipc/notifications/notification-click-route'
@@ -23,9 +24,13 @@ import { routeBotOpenInMain } from '../window/ownership/bot-open-routing'
 function openOnClick(notification: Notification, target: OwnerNoticeClickTarget): void {
   const click = (): void => {
     release()
-    void (target.kind === 'bot'
-      ? routeBotOpenInMain(target.request)
-      : openNotificationClickRoute(target.route))
+    if (target.kind === 'bot') {
+      void routeBotOpenInMain(target.request)
+    } else if (target.kind === 'botItem') {
+      openBotItemNoticeClickRoute(target.target)
+    } else {
+      void openNotificationClickRoute(target.route)
+    }
   }
   // Retained so the click listener outlives garbage collection until the banner leaves.
   const release = retainNotificationUntilRelease(notification, () => {
@@ -39,11 +44,16 @@ function openOnClick(notification: Notification, target: OwnerNoticeClickTarget)
 export const electronRuntimeDesktopSurface: RuntimeDesktopSurface = {
   translateNotification: translateMain,
   isAwayForMobileNotifications: () => readDesktopAwayState(powerMonitor),
-  showNotification: ({ title, body, sound, worktreeId, paneKey, botId }) => {
+  showNotification: ({ title, body, sound, worktreeId, paneKey, botId, executionHost }) => {
     if (!Notification.isSupported()) {
       return false
     }
-    const clickTarget = resolveOwnerNoticeClickTarget({ worktreeId, paneKey, botId })
+    const clickTarget = resolveOwnerNoticeClickTarget({
+      worktreeId,
+      paneKey,
+      botId,
+      executionHost
+    })
     const show = ({ silent, play }: ChosenNotificationSound): void => {
       const notification = new Notification({ title, body, silent })
       if (clickTarget) {

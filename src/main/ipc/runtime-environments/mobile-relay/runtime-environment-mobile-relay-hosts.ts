@@ -40,6 +40,7 @@ import { runtimeEnvironmentManualDisconnectCount } from '../connectivity/runtime
 import { onRuntimeEnvironmentStatusPublished } from '../status/runtime-environment-status-owner'
 import { watchRuntimeEnvironmentRegistry } from '../catalog/runtime-environment-preference'
 import { watchRuntimeEnvironmentChanges } from './watch-runtime-environment-changes'
+import { watchRuntimeEnvironmentNotices } from './watch-runtime-environment-notices'
 import { getRuntimeEnvironmentRegistryRoot } from '../catalog/runtime-environment-registry-root'
 import { recipeVmServerState } from '../managed-orcad/runtime-environment-recipe-vm-wake'
 import { RECIPE_VM_PHONE_OPEN_HOLD_MS } from '../../../../shared/remote-runtime/recipe-vm-wake'
@@ -243,15 +244,16 @@ export function createRuntimeEnvironmentMobileRelayHosts(): MobileDesktopRelayHo
         environmentId: host.environmentId,
         expected,
         preparation: PHONE_CALL_PREPARATION,
-        findEnvironment: async () => {
-          const entry = await findRelayableEnvironment(userDataPath, host.environmentId)
-          return entry
-            ? {
-                pairingRevision: pairingRevision(entry.environment),
-                runtimeId: entry.environment.runtimeId
-              }
-            : undefined
-        },
+        findEnvironment: () => relayableIdentity(userDataPath, host.environmentId),
+        callbacks
+      }),
+    // A background stream: it never starts a WSL host or wakes a recipe VM.
+    watchNotices: (host, expected, callbacks) =>
+      watchRuntimeEnvironmentNotices({
+        userDataPath,
+        environmentId: host.environmentId,
+        expected,
+        findEnvironment: () => relayableIdentity(userDataPath, host.environmentId),
         callbacks
       })
   }
@@ -264,6 +266,11 @@ function loggedMethod(method: string): string {
   return method.length > LOGGED_METHOD_MAX_LENGTH
     ? `${method.slice(0, LOGGED_METHOD_MAX_LENGTH)}…`
     : method
+}
+
+async function relayableIdentity(userDataPath: string, environmentId: string) {
+  const env = (await findRelayableEnvironment(userDataPath, environmentId))?.environment
+  return env ? { pairingRevision: pairingRevision(env), runtimeId: env.runtimeId } : undefined
 }
 
 function pairingRevision(environment: KnownRuntimeEnvironment): number {

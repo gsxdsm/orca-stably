@@ -32,10 +32,12 @@ export type RuntimeDesktopSurface = {
     title: string
     body: string
     sound?: DesktopNotificationSound
-    /** What a click opens, as on phones: a chat, or with `botId` that bot's item or home. */
+    /** What a click opens, as on phones: a chat, a bot item, or with `botId` that bot's item or home. */
     worktreeId?: string
     paneKey?: string
     botId?: string
+    /** The paired server the target lives on; absent for this computer's own. */
+    executionHost?: `runtime:${string}`
   }): boolean
   /** Sends to every open renderer window. Absent where there is no desktop. */
   sendToRenderers?(channel: string, payload: unknown): void

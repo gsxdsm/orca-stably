@@ -1,5 +1,6 @@
 import { useAppStore } from '../../store'
 import type { BotDeepLinkOutcome } from '../../../../shared/bot-deep-link'
+import type { BotItemNoticeTarget } from '../../../../shared/bots/bot-item-notice-target'
 import { watchAccessRequests } from '@/lib/bot-access-requests'
 import { createLazyEventBridge } from './lazy-event-bridge'
 
@@ -38,6 +39,10 @@ export function registerBotDeepLinkIpcBridge(unsubs: (() => void)[]): void {
   // Links arrive rarely; their openers stay out of the boot graph until one does.
   let disposed = false
   const handlers = createLazyEventBridge(() => import('./bot-deep-link-open'))
+  const notices = createLazyEventBridge(
+    () => import('@/lib/bot-item-notice-open'),
+    'bot-item-notice-open'
+  )
   const deliverConsumed = (outcome: BotDeepLinkOutcome): void => {
     handlers.runConsumed((module) => module.openBotLink(outcome))
   }
@@ -45,8 +50,16 @@ export function registerBotDeepLinkIpcBridge(unsubs: (() => void)[]): void {
   unsubs.push(() => {
     disposed = true
     handlers.dispose()
+    notices.dispose()
   })
   unsubs.push(watchAccessRequests())
   unsubs.push(window.api.ui.onBotLinkPending(() => pullBotLink(deliverConsumed, isDisposed)))
+  unsubs.push(
+    window.api.ui.onOpenBotItemNotice(
+      notices.bind((module, target: BotItemNoticeTarget) => {
+        void module.openBotItemNotice(target)
+      })
+    )
+  )
   pullBotLink(deliverConsumed, isDisposed)
 }
