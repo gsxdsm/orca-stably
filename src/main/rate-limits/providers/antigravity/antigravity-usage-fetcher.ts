@@ -55,6 +55,10 @@ export type FetchAntigravityRateLimitsOptions = AntigravityUsageDependencies & {
   allowCliFallback?: boolean
   /** True on explicit user-triggered refresh; bypasses the 15-minute CLI fallback cadence gate. */
   force?: boolean
+  /** Accepted for upstream test fixtures shared with the agy-spawning fetcher. */
+  checkCredentialPresence?: (...args: never[]) => Promise<unknown>
+  isWslDistroRunning?: (distro: string) => Promise<boolean>
+  runWslCommand?: (spec: { script?: string; args?: readonly string[] }) => Promise<unknown>
 }
 
 function unavailable(
