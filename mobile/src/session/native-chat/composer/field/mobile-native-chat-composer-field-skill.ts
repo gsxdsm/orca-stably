@@ -3,6 +3,10 @@ import type { TextInputProps, TextInputInstance } from 'react-native'
 import { themedStyleSheet } from '../../../../theme/themed-styles'
 import type { MentionBots } from '../menus/use-mobile-native-chat-mention-bots'
 import type { MobileSelectionEvent } from '../../../../dictation/mobile-dictation-text-insertion'
+import type {
+  MobileComposerImagePasteHandler,
+  MobileComposerPastedImage
+} from '../mobile-native-chat-composer-image-paste'
 
 export type MobileNativeChatComposerFieldProps = Omit<
   TextInputProps,
@@ -28,6 +32,8 @@ export type MobileNativeChatComposerFieldProps = Omit<
   /** The host's bots, whose current name and picture a picked bot's pill shows on the page. */
   mentionBots?: MentionBots
   draftScopeKey?: string | null
+  onPasteImages?: MobileComposerImagePasteHandler
+  readClipboardImage?: () => Promise<MobileComposerPastedImage | null>
 }
 
 // Use the field’s exact font so the web overlay and transparent textarea occupy identical space.
