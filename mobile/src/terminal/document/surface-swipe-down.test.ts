@@ -13,7 +13,7 @@ function scopeWithGesture(start: { x: number; y: number }, lastMove: { x: number
   return { scope, postToHost }
 }
 
-const touchAt = (x: number, y: number) => ({ clientX: x, clientY: y }) as Touch
+const touchAt = (x: number, y: number) => ({ clientX: x, clientY: y })
 
 describe('reportSwipeDown', () => {
   it('classifies on the release point, past the last touchmove', () => {

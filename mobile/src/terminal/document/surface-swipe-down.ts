@@ -11,7 +11,7 @@ const SWIPE_BACK_MIN_PX = 80
 // The swipe still scrolls scrollback; the host only learns the gesture happened.
 export function reportSwipeDown(
   scope: TerminalDocumentScope,
-  released: Touch | undefined,
+  released: Pick<Touch, 'clientX' | 'clientY'> | undefined,
   // A zoomed terminal wider than its viewport pans sideways, so a horizontal drag isn't a swipe back there.
   pansHorizontally = false
 ) {
