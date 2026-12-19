@@ -3,7 +3,7 @@ import type { UsageHistorySample } from '../../../src/shared/agent-usage/rate-li
 import { formatResetDuration } from '../../../src/shared/agent-usage/rate-limits/rate-limit-reset-format'
 import { UsageBar } from '../accounts/usage/UsageBar'
 import type { Translate } from '../i18n/mobile-i18n'
-import { getUiIntlLocale, intlLocaleFor } from '../i18n/ui-intl-locale'
+import { intlLocaleFor } from '../i18n/ui-intl-locale'
 import { useMobileTranslation, useMobileUiLocale } from '../i18n/use-mobile-translation'
 import { radii, spacing, typography } from '../theme/mobile-theme'
 import { themedStyleSheet, useThemedStyles } from '../theme/themed-styles'
@@ -36,7 +36,7 @@ function paceCopy(
   pace: UsagePace,
   color: string,
   t: Translate
-):{ text: string; color: string } | null {
+): { text: string; color: string } | null {
   switch (pace.kind) {
     case 'unknown':
       return null
@@ -99,7 +99,7 @@ function paceStatus(
   pace: UsagePace,
   color: string,
   t: Translate
-):{ text: string; color: string } | null {
+): { text: string; color: string } | null {
   switch (pace.kind) {
     case 'unknown':
       return null
@@ -187,7 +187,7 @@ export function ComposerUsageWindowDetail({
   const remaining = display === 'remaining'
   const used = Math.round(Math.max(0, Math.min(100, entry.window.usedPercent)))
   const pace = computeUsagePace(entry.window, now)
-  const fill = usageWindowPaceColor(entry.window, now, thresholds, colors)
+  const fill = usageWindowPaceColor(entry.window, now, colors, thresholds)
   const status = paceStatus(pace, fill, t)
   const runOut =
     pace.kind === 'ahead' && pace.runOutBeforeResetMs !== null ? paceCopy(pace, fill, t) : null
@@ -293,7 +293,7 @@ export function ComposerUsageWindowDetail({
                     '{{window}} usage from the last reset to the next, recorded since {{first}}, with a dashed line for an even pace',
                     {
                       window: title,
-                      first: new Date(chart.firstAt).toLocaleString(getUiIntlLocale(), {
+                      first: new Date(chart.firstAt).toLocaleString(locale, {
                         weekday: 'short',
                         hour: 'numeric',
                         minute: '2-digit'

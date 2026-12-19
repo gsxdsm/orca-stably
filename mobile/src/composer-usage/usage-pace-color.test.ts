@@ -38,12 +38,12 @@ describe('usagePaceColorBand & usagePaceColor boundary conditions', () => {
     expect(usagePaceColorBand(expected + 10, expected)).toBe('yellow')
     expect(usagePaceColorBand(expected + 10.1, expected)).toBe('red')
 
-    expect(usagePaceColor(expected - 20, expected)).toBe(colors.statusGreen)
-    expect(usagePaceColor(expected, expected)).toBe(colors.statusGreen)
-    expect(usagePaceColor(expected + 5, expected)).toBe(colors.statusGreen)
-    expect(usagePaceColor(expected + 5.1, expected)).toBe(colors.statusAmber)
-    expect(usagePaceColor(expected + 10, expected)).toBe(colors.statusAmber)
-    expect(usagePaceColor(expected + 10.1, expected)).toBe(colors.statusRed)
+    expect(usagePaceColor(expected - 20, expected, colors)).toBe(colors.statusGreen)
+    expect(usagePaceColor(expected, expected, colors)).toBe(colors.statusGreen)
+    expect(usagePaceColor(expected + 5, expected, colors)).toBe(colors.statusGreen)
+    expect(usagePaceColor(expected + 5.1, expected, colors)).toBe(colors.statusAmber)
+    expect(usagePaceColor(expected + 10, expected, colors)).toBe(colors.statusAmber)
+    expect(usagePaceColor(expected + 10.1, expected, colors)).toBe(colors.statusRed)
   })
 
   it('handles IEEE-754 subtraction drift cleanly at exact boundaries', () => {
@@ -54,10 +54,10 @@ describe('usagePaceColorBand & usagePaceColor boundary conditions', () => {
 
   it('honors custom configured thresholds (e.g. 3% green / 8% yellow)', () => {
     const custom = { greenMaxOverPacePct: 3, yellowMaxOverPacePct: 8 }
-    expect(usagePaceColor(43, 40, custom)).toBe(colors.statusGreen)
-    expect(usagePaceColor(43.1, 40, custom)).toBe(colors.statusAmber)
-    expect(usagePaceColor(48, 40, custom)).toBe(colors.statusAmber)
-    expect(usagePaceColor(48.1, 40, custom)).toBe(colors.statusRed)
+    expect(usagePaceColor(43, 40, colors, custom)).toBe(colors.statusGreen)
+    expect(usagePaceColor(43.1, 40, colors, custom)).toBe(colors.statusAmber)
+    expect(usagePaceColor(48, 40, colors, custom)).toBe(colors.statusAmber)
+    expect(usagePaceColor(48.1, 40, colors, custom)).toBe(colors.statusRed)
   })
 
   it('supports zero-width yellow band when green equals yellow', () => {
@@ -68,16 +68,16 @@ describe('usagePaceColorBand & usagePaceColor boundary conditions', () => {
 
   it('falls back to consumption band color when expected pace or reset time is unavailable', () => {
     expect(usagePaceColorBand(30, null)).toBeNull()
-    expect(usagePaceColor(30, null)).toBe(usageBandColor(30))
-    expect(usagePaceColor(70, null)).toBe(usageBandColor(70))
-    expect(usagePaceColor(90, null)).toBe(usageBandColor(90))
-    expect(usagePaceColor(null, 40)).toBe(usageBandColor(null))
+    expect(usagePaceColor(30, null, colors)).toBe(usageBandColor(30, colors))
+    expect(usagePaceColor(70, null, colors)).toBe(usageBandColor(70, colors))
+    expect(usagePaceColor(90, null, colors)).toBe(usageBandColor(90, colors))
+    expect(usagePaceColor(null, 40, colors)).toBe(usageBandColor(null, colors))
 
-    expect(usageWindowPaceColor(fiveHourWindow(30, null), NOW)).toBe(colors.statusGreen)
-    expect(usageWindowPaceColor(fiveHourWindow(70, null), NOW)).toBe(colors.statusAmber)
-    expect(usageWindowPaceColor(fiveHourWindow(85, null), NOW)).toBe(colors.statusRed)
+    expect(usageWindowPaceColor(fiveHourWindow(30, null), NOW, colors)).toBe(colors.statusGreen)
+    expect(usageWindowPaceColor(fiveHourWindow(70, null), NOW, colors)).toBe(colors.statusAmber)
+    expect(usageWindowPaceColor(fiveHourWindow(85, null), NOW, colors)).toBe(colors.statusRed)
     // Stale reset in the past also falls back gracefully.
-    expect(usageWindowPaceColor(fiveHourWindow(70, NOW - 1), NOW)).toBe(colors.statusAmber)
+    expect(usageWindowPaceColor(fiveHourWindow(70, NOW - 1), NOW, colors)).toBe(colors.statusAmber)
   })
 })
 
@@ -95,26 +95,32 @@ describe('usageWindowPaceColor across side rail rings and composer meter', () =>
     for (const { used, expectedColor } of cases) {
       const window = fiveHourWindow(used)
       // Side rail ring & composer meter both call usageWindowPaceColor with the raw window.
-      const color = usageWindowPaceColor(window, NOW, thresholds)
+      const color = usageWindowPaceColor(window, NOW, colors, thresholds)
       expect(color).toBe(expectedColor)
       // Display mode ('used' vs 'remaining') changes only shown %, never pace color.
       const usedReadout = composerUsageMeterReadout(window.usedPercent, 'used')
       const remainingReadout = composerUsageMeterReadout(window.usedPercent, 'remaining')
       expect(usedReadout.shown + remainingReadout.shown).toBe(100)
-      expect(usageWindowPaceColor(window, NOW, thresholds)).toBe(expectedColor)
+      expect(usageWindowPaceColor(window, NOW, colors, thresholds)).toBe(expectedColor)
     }
   })
 
   it('recomputes immediately when thresholds change', () => {
     const window = fiveHourWindow(46) // +6% over 40% expected pace
     expect(
-      usageWindowPaceColor(window, NOW, { greenMaxOverPacePct: 5, yellowMaxOverPacePct: 10 })
+      usageWindowPaceColor(window, NOW, colors, {
+        greenMaxOverPacePct: 5,
+        yellowMaxOverPacePct: 10
+      })
     ).toBe(colors.statusAmber)
     expect(
-      usageWindowPaceColor(window, NOW, { greenMaxOverPacePct: 8, yellowMaxOverPacePct: 12 })
+      usageWindowPaceColor(window, NOW, colors, {
+        greenMaxOverPacePct: 8,
+        yellowMaxOverPacePct: 12
+      })
     ).toBe(colors.statusGreen)
     expect(
-      usageWindowPaceColor(window, NOW, { greenMaxOverPacePct: 2, yellowMaxOverPacePct: 5 })
+      usageWindowPaceColor(window, NOW, colors, { greenMaxOverPacePct: 2, yellowMaxOverPacePct: 5 })
     ).toBe(colors.statusRed)
   })
 })

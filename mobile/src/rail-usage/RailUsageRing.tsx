@@ -124,7 +124,7 @@ export function RailUsageRing({
     return null
   }
   const readout = composerUsageMeterReadout(entry.window.usedPercent, display)
-  const fill = usageWindowPaceColor(entry.window, now, thresholds, colors)
+  const fill = usageWindowPaceColor(entry.window, now, colors, thresholds)
   const marker = usagePaceMarkerPercent(entry.window, now, display)
   const provider = USAGE_PROVIDER_NAMES[usage.provider]
   const vars = {

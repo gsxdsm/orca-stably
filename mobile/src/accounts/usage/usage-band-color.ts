@@ -36,13 +36,20 @@ export function usageBarFill(
   }
 }
 
-// Fork meters (composer, server resources) color a percent without drawing a bar.
-export function usageBandColor(
+export function usageBandColorWithPalette(
   usedPercent: number | null,
-  colors: MobilePalette = getMobilePalette()
+  colors: MobilePalette
 ): string {
   if (usedPercent == null || !Number.isFinite(usedPercent)) {
     return colors.textMuted
   }
   return resolveUsageBandColor(usedPercent, false, colors)
+}
+
+// Fork resource meters can color a percent without supplying a palette.
+export function usageBandColor(
+  usedPercent: number | null,
+  colors: MobilePalette = getMobilePalette()
+): string {
+  return usageBandColorWithPalette(usedPercent, colors)
 }
