@@ -165,6 +165,7 @@ export function MobileNativeChatView({
   const colors = useMobileColors()
   const t = useMobileTranslation()
   const { bottomPad, composerFit, transcriptInset } = useChatBottomFit(keyboardInset)
+  const loadingTitle = t('session.nativeChatView.loading', 'Loading conversation…')
   const rootStyle = [styles.root, { paddingBottom: bottomPad }]
   const { fontScale, pinchGesture, pinchAnchor } = useMobileNativeChatPinchGesture()
   const subagent = useMobileNativeChatSubagentTranscript({
@@ -423,7 +424,7 @@ export function MobileNativeChatView({
     status === 'loading' && messages.length === 0 ? (
       <MobileStateView
         loading
-        title={t('session.nativeChatView.loading', 'Loading conversation…')}
+        title={loadingTitle}
       />
     ) : firstScreen ? (
       <MobileBotFirstScreen firstScreen={firstScreen} />

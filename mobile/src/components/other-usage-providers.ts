@@ -5,7 +5,7 @@ import {
   type ProviderRateLimits
 } from '../accounts/accounts-snapshot'
 
-/** Every other provider the host reports usage for, in the host's order. Claude and Codex have their own sections. */
+/** Every other provider the host reports usage for, in the host's order; Claude and Codex have their own sections. */
 export function getOtherUsageProviders(snapshot: AccountsSnapshot): ProviderRateLimits[] {
   const providers: ProviderRateLimits[] = []
   const seen = new Set<string>(['claude', 'codex'])
