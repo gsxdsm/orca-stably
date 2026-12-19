@@ -10,7 +10,8 @@ import {
   Text,
   View,
   type StyleProp,
-  type ViewStyle
+  type ViewStyle,
+  useWindowDimensions
 } from 'react-native'
 import { ChevronLeft, ChevronRight, ImageOff, X } from 'lucide-react-native'
 import { useWindowSafeAreaInsets } from '../../../layout/side-safe-area'
@@ -20,13 +21,25 @@ import { useMobileColors } from '../../../theme/use-mobile-color-scheme'
 import { useMobileTranslation } from '../../../i18n/use-mobile-translation'
 import type { PanZoomSize } from '../../../../../src/shared/document-preview/pan-zoom-view'
 import { MobilePanZoomImage } from './MobilePanZoomImage'
-import { REDUCED_MOTION_FADE_MS, SHEET_CURVE } from '../../../components/motion/sheet-motion-values'
+import {
+  IMAGE_VIEWER_DISMISS_MS,
+  IMAGE_VIEWER_FADE_DISTANCE,
+  imageViewerDismissTarget,
+  shouldDismissImageViewer
+} from '../../../components/image-viewer-swipe'
+import {
+  REDUCED_MOTION_DISMISS_FADE_MS,
+  REDUCED_MOTION_FADE_MS,
+  SHEET_CURVE
+} from '../../../components/motion/sheet-motion-values'
 import { useReduceMotion } from '../../../platform/accessibility/use-reduced-motion'
+import type { MobilePanZoomDismiss } from './use-mobile-pan-zoom'
 import { useBackClaim } from '../../../navigation/use-back-claim'
 
 const VIEWER_EASING = Easing.bezier(...SHEET_CURVE)
 const VIEWER_OPEN_MS = 250
 const VIEWER_CLOSE_MS = 200
+const VIEWER_SETTLE = { stiffness: 280, damping: 34, mass: 1 } as const
 // Page Pressables ignore hitSlop, so each round button is itself the 44pt target.
 const BUTTON_SIZE = 44
 // A cached image loads within a frame or two; only a real wait shows the spinner.
@@ -90,7 +103,12 @@ export function MobileImageViewer({
     }),
     [controlsTop, stepping, insets.right, insets.bottom, insets.left]
   )
-  const { style, stageStyle, close } = useViewerPresence(onClose)
+  const { width, height } = useWindowDimensions()
+  const { backdropStyle, stageStyle, chromeStyle, close, dismiss } = useViewerPresence(
+    onClose,
+    width,
+    height
+  )
   const [settled, setSettled] = useState<{ uri: string; loaded: boolean } | null>(null)
   // Keep pointer capture through a host read, but reset pan and zoom when stepping to another image.
   const selection = occurrence ?? uri
@@ -102,14 +120,14 @@ export function MobileImageViewer({
   const loaded = uri !== null && settled?.uri === uri ? settled.loaded : null
   const state = failed || loaded === false ? 'failed' : loaded ? 'loaded' : 'loading'
   const shownUri = state === 'failed' ? null : uri
-  // In the web shell, system Back reaches the shell's claim stack, not this Modal: without a claim it closes the sheet underneath.
-  useBackClaim(() => {
-    close()
-    return true
-  })
+  // The web shell delivers Back to this claim stack, not the Modal. Keep one for the life of the
+  // viewer so stepping images (which remounts pan-zoom) cannot leave the stack empty and pop the
+  // sheet underneath. False falls through to pan-zoom: zoomed Back returns to fit, fitted Back closes.
+  useBackClaim(() => false)
   return (
     <Modal visible transparent animationType="none" onRequestClose={close}>
-      <Animated.View style={[styles.backdrop, style]}>
+      <Animated.View style={styles.root}>
+        <Animated.View pointerEvents="none" style={[styles.backdrop, backdropStyle]} />
         <Animated.View key={attempt.count} style={[styles.stage, stageStyle]}>
           <MobilePanZoomImage
             uri={shownUri}
@@ -118,6 +136,7 @@ export function MobileImageViewer({
             upscale={upscale}
             insets={contentInsets}
             swipe={stepping ? { onPrevious: onPrevious ?? null, onNext: onNext ?? null } : null}
+            dismiss={dismiss}
             onLoad={() => {
               if (shownUri) {
                 setSettled({ uri: shownUri, loaded: true })
@@ -142,54 +161,58 @@ export function MobileImageViewer({
             </View>
           ) : null}
         </Animated.View>
-        {stepping ? (
-          <>
-            <StepButton
-              icon={ChevronLeft}
-              label={t('chat.nativeChatImageViewer.previousImage', 'Previous image')}
-              onPress={onPrevious ?? null}
-              style={{ top: controlsTop, left: insets.left + spacing.lg }}
-            />
-            <StepButton
-              icon={ChevronRight}
-              label={t('chat.nativeChatImageViewer.nextImage', 'Next image')}
-              onPress={onNext ?? null}
-              style={{
-                top: controlsTop,
-                left: insets.left + spacing.lg + BUTTON_SIZE + spacing.sm
-              }}
-            />
-          </>
-        ) : null}
-        <Pressable
-          style={({ pressed }) => [
-            styles.close,
-            { top: controlsTop, right: insets.right + spacing.lg },
-            pressed && { opacity: feedback.pressedOpacity }
-          ]}
-          onPress={close}
-          accessibilityRole="button"
-          accessibilityLabel={t('chat.nativeChatImageViewer.closeImage', 'Close image')}
-        >
-          <X size={22} color={colors.textPrimary} strokeWidth={2} />
-        </Pressable>
-        {Actions && uri && state === 'loaded' ? (
-          <Actions
-            uri={uri}
-            buttonStyle={[
+        <Animated.View pointerEvents="box-none" style={[styles.chrome, chromeStyle]}>
+          {stepping ? (
+            <>
+              <StepButton
+                icon={ChevronLeft}
+                label={t('chat.nativeChatImageViewer.previousImage', 'Previous image')}
+                onPress={onPrevious ?? null}
+                style={{ top: controlsTop, left: insets.left + spacing.lg }}
+              />
+              <StepButton
+                icon={ChevronRight}
+                label={t('chat.nativeChatImageViewer.nextImage', 'Next image')}
+                onPress={onNext ?? null}
+                style={{
+                  top: controlsTop,
+                  left: insets.left + spacing.lg + BUTTON_SIZE + spacing.sm
+                }}
+              />
+            </>
+          ) : null}
+          <Pressable
+            style={({ pressed }) => [
               styles.close,
-              {
-                top: controlsTop,
-                right: insets.right + spacing.lg + BUTTON_SIZE + spacing.sm
-              }
+              { top: controlsTop, right: insets.right + spacing.lg },
+              pressed && { opacity: feedback.pressedOpacity }
             ]}
-            toastInset={insets.bottom}
-          />
-        ) : null}
+            onPress={close}
+            accessibilityRole="button"
+            accessibilityLabel={t('chat.nativeChatImageViewer.closeImage', 'Close image')}
+          >
+            <X size={22} color={colors.textPrimary} strokeWidth={2} />
+          </Pressable>
+          {Actions && uri && state === 'loaded' ? (
+            <Actions
+              uri={uri}
+              buttonStyle={[
+                styles.close,
+                {
+                  top: controlsTop,
+                  right: insets.right + spacing.lg + BUTTON_SIZE + spacing.sm
+                }
+              ]}
+              toastInset={insets.bottom}
+            />
+          ) : null}
+        </Animated.View>
       </Animated.View>
     </Modal>
   )
 }
+
+const NATIVE_DRIVER = Platform.OS !== 'web'
 
 function StepButton({
   icon: Icon,
@@ -261,43 +284,192 @@ function viewerTiming(value: Animated.Value, toValue: number, ms: number, reduce
     toValue,
     duration: reducedMotion ? REDUCED_MOTION_FADE_MS : ms,
     easing: VIEWER_EASING,
-    useNativeDriver: Platform.OS !== 'web'
+    useNativeDriver: NATIVE_DRIVER
   })
 }
 
 // Grows from the centre while fading in, and shrinks back before the caller unmounts it; a close mid-open turns around from where it is.
-function useViewerPresence(onClose: () => void) {
+// A swipe at the fitted size follows the finger in both axes, then leaves or springs back; Reduce Motion fades from where the finger stopped.
+function useViewerPresence(onClose: () => void, windowWidth: number, windowHeight: number) {
   const reducedMotion = useReduceMotion()
   const shown = useRef(new Animated.Value(0)).current
+  const dragX = useRef(new Animated.Value(0)).current
+  const dragY = useRef(new Animated.Value(0)).current
+  const dragSpan = useRef(new Animated.Value(0)).current
   const closing = useRef(false)
+  const opening = useRef<Animated.CompositeAnimation | null>(null)
+  const dragMotion = useRef<Animated.CompositeAnimation | null>(null)
+  const onCloseRef = useRef(onClose)
+  const widthRef = useRef(windowWidth)
+  const heightRef = useRef(windowHeight)
+  const reducedRef = useRef(reducedMotion)
+  onCloseRef.current = onClose
+  widthRef.current = windowWidth
+  heightRef.current = windowHeight
+  reducedRef.current = reducedMotion
+
   useEffect(() => {
     if (closing.current) {
       return
     }
-    const opening = viewerTiming(shown, 1, VIEWER_OPEN_MS, reducedMotion)
-    opening.start()
-    return () => opening.stop()
+    const fadeIn = viewerTiming(shown, 1, VIEWER_OPEN_MS, reducedMotion)
+    opening.current = fadeIn
+    fadeIn.start()
+    return () => {
+      fadeIn.stop()
+      if (opening.current === fadeIn) {
+        opening.current = null
+      }
+    }
   }, [reducedMotion, shown])
+
+  const stopDrag = () => {
+    dragMotion.current?.stop()
+    dragMotion.current = null
+  }
+
   const close = () => {
     if (closing.current) {
       return
     }
     closing.current = true
-    viewerTiming(shown, 0, VIEWER_CLOSE_MS, reducedMotion).start(({ finished }) => {
+    opening.current?.stop()
+    stopDrag()
+    const timing = viewerTiming(shown, 0, VIEWER_CLOSE_MS, reducedRef.current)
+    dragMotion.current = timing
+    timing.start(({ finished }) => {
       if (finished) {
-        onClose()
+        onCloseRef.current()
       }
     })
   }
+
+  const placeDrag = (x: number, y: number) => {
+    dragX.setValue(x)
+    dragY.setValue(y)
+    dragSpan.setValue(Math.hypot(x, y))
+  }
+
+  const settle = () => {
+    stopDrag()
+    if (reducedRef.current) {
+      placeDrag(0, 0)
+      return
+    }
+    const spring = Animated.parallel([
+      Animated.spring(dragX, { toValue: 0, ...VIEWER_SETTLE, useNativeDriver: NATIVE_DRIVER }),
+      Animated.spring(dragY, { toValue: 0, ...VIEWER_SETTLE, useNativeDriver: NATIVE_DRIVER }),
+      Animated.spring(dragSpan, { toValue: 0, ...VIEWER_SETTLE, useNativeDriver: NATIVE_DRIVER })
+    ])
+    dragMotion.current = spring
+    spring.start()
+  }
+
+  const dismiss: MobilePanZoomDismiss = {
+    onMove: (translationX, translationY) => {
+      if (closing.current) {
+        return
+      }
+      stopDrag()
+      placeDrag(translationX, translationY)
+    },
+    onRelease: (translationX, translationY, velocityX, velocityY) => {
+      if (closing.current) {
+        return
+      }
+      if (!shouldDismissImageViewer(translationX, translationY, velocityX, velocityY)) {
+        settle()
+        return
+      }
+      closing.current = true
+      opening.current?.stop()
+      stopDrag()
+      if (reducedRef.current) {
+        const fade = Animated.timing(shown, {
+          toValue: 0,
+          duration: REDUCED_MOTION_DISMISS_FADE_MS,
+          easing: VIEWER_EASING,
+          useNativeDriver: NATIVE_DRIVER
+        })
+        dragMotion.current = fade
+        fade.start(({ finished }) => {
+          if (finished) {
+            onCloseRef.current()
+          }
+        })
+        return
+      }
+      const target = imageViewerDismissTarget(
+        translationX,
+        translationY,
+        widthRef.current,
+        heightRef.current
+      )
+      const fly = Animated.parallel([
+        Animated.timing(dragX, {
+          toValue: target.x,
+          duration: IMAGE_VIEWER_DISMISS_MS,
+          easing: VIEWER_EASING,
+          useNativeDriver: NATIVE_DRIVER
+        }),
+        Animated.timing(dragY, {
+          toValue: target.y,
+          duration: IMAGE_VIEWER_DISMISS_MS,
+          easing: VIEWER_EASING,
+          useNativeDriver: NATIVE_DRIVER
+        }),
+        Animated.timing(dragSpan, {
+          toValue: Math.hypot(target.x, target.y),
+          duration: IMAGE_VIEWER_DISMISS_MS,
+          easing: VIEWER_EASING,
+          useNativeDriver: NATIVE_DRIVER
+        })
+      ])
+      dragMotion.current = fly
+      fly.start(({ finished }) => {
+        if (finished) {
+          onCloseRef.current()
+        }
+      })
+    },
+    onCancel: () => {
+      if (!closing.current) {
+        settle()
+      }
+    },
+    onBack: () => close()
+  }
+
+  const dragFade = dragSpan.interpolate({
+    inputRange: [0, IMAGE_VIEWER_FADE_DISTANCE],
+    outputRange: [1, 0],
+    extrapolate: 'clamp'
+  })
   const scale = reducedMotion
     ? 1
     : shown.interpolate({ inputRange: [0, 1], outputRange: [0.95, 1] })
-  return { style: { opacity: shown }, stageStyle: { transform: [{ scale }] }, close }
+  return {
+    backdropStyle: { opacity: Animated.multiply(shown, dragFade) },
+    stageStyle: {
+      opacity: shown,
+      transform: [{ translateX: dragX }, { translateY: dragY }, { scale }]
+    },
+    chromeStyle: { opacity: shown },
+    close,
+    dismiss
+  }
 }
 
 const stylesSheet = themedStyleSheet((colors) => ({
+  root: {
+    flex: 1
+  },
   backdrop: {
-    flex: 1,
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
     backgroundColor: colors.bgBase
   },
   stage: {
@@ -313,6 +485,13 @@ const stylesSheet = themedStyleSheet((colors) => ({
   statusText: {
     fontSize: typography.bodySize,
     color: colors.textSecondary
+  },
+  chrome: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0
   },
   close: {
     position: 'absolute',
