@@ -30,6 +30,7 @@ import { wslTranscriptFsRefusal } from './transcript-filesystem/wsl-transcript-f
 import { isZstdTranscriptPath } from './transcript-streaming/transcript-zstd-decompression'
 import { readZstdNativeChatTranscriptTailFile } from './transcript-streaming/transcript-zstd-tail-reader'
 import { HOST_COPY } from '../../shared/host-copy/host-copy'
+import { attachResolvedToolImages } from './tool-result-images'
 
 export const MAX_NATIVE_CHAT_TRANSCRIPT_RECORD_BYTES = 2 * 1024 * 1024
 
@@ -64,7 +65,7 @@ export async function readNativeChatTranscriptTailFile<L = NativeChatTurnLifecyc
 }> {
   signal?.throwIfAborted()
   if (isZstdTranscriptPath(filePath)) {
-    return readZstdNativeChatTranscriptTailFile(filePath, limit, decode, {
+    const result = await readZstdNativeChatTranscriptTailFile(filePath, limit, decode, {
       includeTrailingLine,
       endOffset,
       decodeLifecycle,
@@ -73,6 +74,7 @@ export async function readNativeChatTranscriptTailFile<L = NativeChatTurnLifecyc
       sourceOrder,
       onDecodedLine
     })
+    return { ...result, messages: attachResolvedToolImages(result.messages) }
   }
   const end = Math.min(
     (await transcriptFileStat(filePath, 'exact', signal)).size,
@@ -166,7 +168,7 @@ export async function readNativeChatTranscriptTailFile<L = NativeChatTurnLifecyc
     // slice(-0) returns everything; non-positive limits must explicitly select nothing.
     const selected = limit > 0 ? chronological.slice(Math.max(0, chronological.length - limit)) : []
     return {
-      messages: selected.map((entry) => entry.message),
+      messages: attachResolvedToolImages(selected.map((entry) => entry.message)),
       ...(onDecodedLine ? { messageOffsets: selected.map((entry) => entry.offset) } : {}),
       ...(lifecycle ? { lifecycle } : {}),
       consumedTo,

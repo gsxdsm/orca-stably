@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- Why: the fork's additions sit beside upstream's in this owner after the upstream merge. */
 import type { AgentJournalMcpApp } from '../../native-chat/mcp-apps/native-chat-mcp-app'
 import type { AgentJournalBotMessageFields } from './agent-journal-bot-message-fields'
 import type { AgentJournalTypedBy } from './agent-journal-typed-by'
@@ -119,6 +120,8 @@ export type AgentJournalToolCallItem = NativeChatToolMetadata & {
   output?: AgentJournalBoundedPayload
   /** The MCP App this call rendered, captured once it completed. */
   mcpApp?: AgentJournalMcpApp
+  /** Screenshots a tool showed. Paths and URLs only, so a snapshot stays small. */
+  images?: { path?: string; url?: string; alt?: string }[]
 }
 
 export type AgentJournalDiffItem = {
