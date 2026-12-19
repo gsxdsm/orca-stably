@@ -30,6 +30,8 @@ export const TERMINAL_SETTINGS_STORAGE_KEYS = [
   'orca:terminalTextScale',
   'orca:terminalFontStyle',
   'orca:terminalAutocompleteEnabled',
+  /** Deduplicated multi-host bots snapshot for the Duo rail Back-button quick-switcher. */
+  'orca:backSwitcherBotsSnapshot',
   'orca:terminalLinkOpenMode',
   /** Chat text size, font and spacing, so an open chat follows Settings too. */
   'orca:nativeChatText',
@@ -49,7 +51,9 @@ export const TERMINAL_SETTINGS_STORAGE_KEYS = [
   'orca:composerUsageDisplay',
   'orca:composerUsagePosition',
   /** Pace-based color thresholds for composer meters and the usage sheet. */
-  'orca:usagePaceColorThresholds'
+  'orca:usagePaceColorThresholds',
+  /** Hold delay for the Duo rail Back-button quick-switcher, so open sessions follow Settings. */
+  'orca:duoRailBackHoldMs'
 ] as const
 
 // Native Settings writes Chat UI after the page primes; a later refresh must copy it.
@@ -80,6 +84,8 @@ export const LIVE_PAGE_STORAGE_KEYS = [
 
 export const PAGE_STORAGE_EXACT_KEYS = [
   'orca:last-visited-worktree',
+  /** Deduplicated multi-host bots snapshot for the Duo rail Back-button quick-switcher. */
+  'orca:backSwitcherBotsSnapshot',
   'orca:hostSidebarWidth',
   'orca:hostDockWidth',
   'orca:terminal-accessory-layout',
@@ -125,7 +131,9 @@ export const PAGE_STORAGE_EXACT_KEYS = [
   /** Recently `@`-mentioned bots on this device, shared by chat and item comment boxes. */
   'orca:nativeChat:recentMentions',
   /** Green and yellow over-pace color thresholds for usage meters and rings. */
-  'orca:usagePaceColorThresholds'
+  'orca:usagePaceColorThresholds',
+  /** Hold delay in ms (or 'off') for the Duo rail Back-button quick-switcher. */
+  'orca:duoRailBackHoldMs'
 ] as const
 
 /**
@@ -135,6 +143,7 @@ export const PAGE_STORAGE_EXACT_KEYS = [
  */
 export const NEGOTIATED_PAGE_STORAGE_KEYS = [
   'orca:terminalSplitLayout',
+  'orca:backSwitcherBotsSnapshot',
   'orca:composerUsageWindow',
   'orca:composerUsageDisplay',
   'orca:composerUsagePosition',
@@ -153,7 +162,8 @@ export const NEGOTIATED_PAGE_STORAGE_KEYS = [
   'orca:browserViewModes',
   'orca:nativeChat:recentMentions',
   'orca:usagePaceColorThresholds',
-  CLOSED_BOT_GROUP_THREADS_PREFIX
+  CLOSED_BOT_GROUP_THREADS_PREFIX,
+  'orca:duoRailBackHoldMs'
 ] as const
 
 /** Whether a page that declared `storageKeys` (null: declared nothing) reads this key in `init`. */
