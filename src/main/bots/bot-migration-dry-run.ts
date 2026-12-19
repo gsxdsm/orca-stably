@@ -23,6 +23,15 @@ export function resolveTargetResultsTo(
       })
       return { resultsTo: 'chat', remappedToChat: true }
     }
+    if (automation.resultsTo === 'owner') {
+      skipped.push({
+        kind: 'automation',
+        name: automation.name,
+        reason:
+          'owner DM delivery target requires a paired messaging connector on target; remapped to bot chat'
+      })
+      return { resultsTo: 'chat', remappedToChat: true }
+    }
     return { resultsTo: automation.resultsTo, remappedToChat: false }
   }
   skipped.push({
@@ -37,7 +46,8 @@ export function buildMigrationDryRunReport(
   bundle: BotMigrationBundleV1,
   name: string,
   agent: BotAgent,
-  enableAutomations: boolean
+  enableAutomations: boolean,
+  noHandoff = false
 ): BotMigrationImportReport {
   const skipped: BotMigrationSkippedEntry[] = []
   const allowedFiles = bundle.files.filter((file) => {
@@ -132,6 +142,16 @@ export function buildMigrationDryRunReport(
     }
   }
 
+  const hasTranscript = Boolean(bundle.handoff?.homeChatTranscript?.trim())
+  const hasSummary = Boolean(bundle.handoff?.summary?.trim())
+  const avatarKind: BotMigrationImportReport['migrated']['avatar'] = bundle.bot.avatarImageBase64
+    ? 'upload'
+    : bundle.bot.avatar?.startsWith('mascot:')
+      ? 'mascot'
+      : bundle.bot.avatar
+        ? 'emoji'
+        : undefined
+
   return {
     dryRun: true,
     bot: { id: null, name, agent, folder: null },
@@ -140,6 +160,28 @@ export function buildMigrationDryRunReport(
       skills,
       memoryFiles,
       tools: bundle.tools.map((tool) => tool.name),
+      ...(avatarKind ? { avatar: avatarKind } : {}),
+      ...(bundle.bot.lookAround
+        ? {
+            lookAround: {
+              imported: true,
+              paused: true as const,
+              every: bundle.bot.lookAround.every,
+              weekdaysOnly: bundle.bot.lookAround.weekdaysOnly
+            }
+          }
+        : {}),
+      ...(hasTranscript || hasSummary
+        ? {
+            handoff: {
+              transcriptArchived: hasTranscript,
+              summaryWritten: hasSummary,
+              memoryPointerAppended: true,
+              postedToHomeChat: !noHandoff,
+              ...(noHandoff ? { skippedReason: 'skipped (--no-handoff)' } : {})
+            }
+          }
+        : {}),
       automations: migratedAutomations,
       items: migratedItems
     },
