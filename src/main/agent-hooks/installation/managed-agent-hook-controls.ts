@@ -9,6 +9,7 @@ import {
 import { normalizeDisabledTuiAgents } from '../../../shared/agent-launch/catalog/tui-agent-selection'
 import type { GlobalSettings } from '../../../shared/settings/global-settings-types'
 import type { AgentLaunchProfileSettings } from '../../../shared/agent-launch/choices/tui-agent-launch-defaults'
+import type { AgentModelRouteSettings } from '../../../shared/agent-launch/model-routes/agent-model-routes'
 import {
   isAgentStatusHooksEnabled,
   isAgentStatusHooksEnabledForAgent
@@ -33,7 +34,8 @@ type ManagedHookSettings =
   | (Partial<
       Pick<GlobalSettings, 'agentCmdOverrides' | 'agentStatusHooksEnabled' | 'disabledTuiAgents'>
     > &
-      AgentLaunchProfileSettings)
+      AgentLaunchProfileSettings &
+      AgentModelRouteSettings)
   | null
 
 type InstallOptions = {
@@ -53,7 +55,7 @@ type ApplyOptions = InstallOptions & {
 type RemoveOptions = {
   agents?: readonly AgentHookTarget[]
   /** Removes the copies installs made where these launch settings run an agent, too. */
-  launchSettings?: AgentLaunchProfileSettings
+  launchSettings?: AgentLaunchProfileSettings & AgentModelRouteSettings
 }
 
 export type StartupManagedHookAction = 'install' | 'skip'
