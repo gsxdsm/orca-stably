@@ -18,6 +18,7 @@ import { TextField } from '../../components/composer-input/TextField'
 import { COMPOSER_TEXT_SIZE } from '../../components/composer-input/composer-input-styles'
 import { PullDownMenu } from '../../components/nav-bar/PullDownMenu'
 import type { ActionSheetAction } from '../../components/sheets/ActionSheetModal'
+import { useSessionListLongPressProps } from '../../navigation/session-list-long-press-props'
 import { mobileBrowserAddressLabel } from './browser-url'
 import { MobileBrowserLoadProgress } from './MobileBrowserLoadProgress'
 
@@ -95,7 +96,8 @@ export function MobileBrowserBottomBar(props: Props) {
                 icon: ChevronLeft,
                 accessibilityLabel: t('common.back', 'Back'),
                 onPress: props.goBack,
-                disabled: props.controlsDisabled
+                disabled: props.controlsDisabled,
+                toSessionList: true
               }}
             />
           ) : null}
@@ -240,11 +242,14 @@ type BarButtonSpec = {
   accessibilityLabel: string
   onPress: () => void
   disabled?: boolean
+  toSessionList?: boolean
 }
 
 function BarButton({ button, ref }: { button: BarButtonSpec; ref?: Ref<HostInstance> }) {
   const styles = useThemedStyles(stylesSheet)
   const colors = useMobileColors()
+  const sessionListLongPress = useSessionListLongPressProps()
+  const longPress = button.toSessionList ? sessionListLongPress : undefined
   const { icon: Icon } = button
   return (
     <Pressable
@@ -255,6 +260,7 @@ function BarButton({ button, ref }: { button: BarButtonSpec; ref?: Ref<HostInsta
       accessibilityRole="button"
       accessibilityLabel={button.accessibilityLabel}
       accessibilityState={{ disabled: button.disabled === true }}
+      {...longPress}
       style={({ pressed }) => [
         styles.button,
         pressed && styles.pressed,

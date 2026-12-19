@@ -1,4 +1,4 @@
-import { createElement } from 'react'
+import { createElement, useEffect } from 'react'
 import { act, create, type ReactTestRenderer } from 'react-test-renderer'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { HostStackNavigationState } from './host-stack-navigation'
@@ -44,7 +44,19 @@ vi.mock('../transport/connection/client-context.web', () => ({
             }
           }
         }
-      : null
+      : null,
+  usePageBackClaim: (claim: (() => boolean) | null) => {
+    const claimed = claim !== null && page.client
+    useEffect(() => {
+      if (!claimed || !claim) {
+        return
+      }
+      page.claim = claim
+      return () => {
+        page.claim = null
+      }
+    }, [claimed])
+  }
 }))
 
 import { useSessionPageBackToHostList } from './use-session-page-back-to-host-list.web'

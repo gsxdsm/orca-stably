@@ -4,6 +4,7 @@ import { ChevronLeft } from 'lucide-react-native'
 import { feedback, radii, spacing } from '../../theme/mobile-theme'
 import { themedStyleSheet, useThemedStyles } from '../../theme/themed-styles'
 import { useMobileColors } from '../../theme/use-mobile-color-scheme'
+import { useSessionListLongPressProps } from '../../navigation/session-list-long-press-props'
 
 export const NAV_BAR_BUTTON_SIZE = 36
 /** The icon grid: a 22 pt box with a 2 pt line, as the tab count's square. */
@@ -25,6 +26,8 @@ type NavBarButtonProps = {
   icon: ComponentType<IconProps>
   accessibilityLabel: string
   onPress: () => void
+  /** Replaces the session-list long press. Tap still uses onPress. */
+  onLongPress?: () => void
   size?: number
   /** The screen or panel this button opens is showing. */
   active?: boolean
@@ -42,6 +45,7 @@ export function NavBarButton({
   icon: Icon,
   accessibilityLabel,
   onPress,
+  onLongPress,
   size = NAV_BAR_BUTTON_SIZE,
   active = false,
   disabled = false,
@@ -51,6 +55,8 @@ export function NavBarButton({
   const colors = useMobileColors()
   const styles = useThemedStyles(stylesSheet)
   const iconSize = Icon === ChevronLeft ? BACK_ICON_SIZE : NAV_BAR_ICON_SIZE
+  const sessionListLongPress = useSessionListLongPressProps(onLongPress)
+  const longPress = Icon === ChevronLeft || onLongPress ? sessionListLongPress : undefined
   return (
     <Pressable
       // Keep opacity on Pressable (collapsable={false}) so pressing never reparents children during Android Fabric screen pops.
@@ -64,6 +70,7 @@ export function NavBarButton({
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
       accessibilityState={{ disabled, selected: active, busy }}
+      {...longPress}
     >
       <View
         ref={ref}
