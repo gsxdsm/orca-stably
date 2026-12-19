@@ -20,6 +20,7 @@ export function useMobileSessionTerminalSubscriptionFoundation(
     subscribingHandlesRef,
     explicitOpenHandlesRef,
     leaseOnlyHandlesRef,
+    replacedHandlesRef,
     initializedHandlesRef,
     terminalDiagnosticsRef,
     viewportResubscribeBudgetRef,
@@ -106,6 +107,7 @@ export function useMobileSessionTerminalSubscriptionFoundation(
     subscribingHandlesRef.current.clear()
     explicitOpenHandlesRef.current.clear()
     leaseOnlyHandlesRef.current.clear()
+    replacedHandlesRef.current.clear()
     initializedHandlesRef.current.clear()
     terminalModesRef.current.clear()
     terminalResume.forget()
