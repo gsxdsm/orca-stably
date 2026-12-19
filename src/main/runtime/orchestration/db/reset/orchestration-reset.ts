@@ -62,6 +62,7 @@ export function resetAll(this: OrchestrationDb): void {
     DELETE FROM worker_terminal_resources;
     DELETE FROM attempt_observation_facts;
     DELETE FROM structured_pointer_operations;
+    DELETE FROM worker_scheduled_waits;
     DELETE FROM worker_dispatches;
     DELETE FROM worker_presence;
     DELETE FROM dispatch_contexts;
@@ -101,6 +102,7 @@ export function resetTasks(this: OrchestrationDb): ResetRemovedWork | undefined 
     DELETE FROM worker_terminal_resources;
     DELETE FROM attempt_observation_facts;
     DELETE FROM structured_pointer_operations;
+    DELETE FROM worker_scheduled_waits;
     DELETE FROM worker_dispatches;
     DELETE FROM worker_presence;
     DELETE FROM dispatch_contexts;
