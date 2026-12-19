@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { parse } from 'yaml'
 
 import { HermesHookService } from './hook-service'
+import { hermesLaunchNeedsPlugin } from './hermes-arguments-profile'
 import { HERMES_PLUGIN_MARKER, HERMES_PLUGIN_NAME } from './hermes-managed-plugin-source'
 import { publishHermesSessionToolEnv } from './hermes-session-tool-env'
 
@@ -315,6 +316,93 @@ describe('HermesHookService', () => {
     })
     expect(existsSync(join(processHome, 'plugins', HERMES_PLUGIN_NAME))).toBe(true)
     expect(existsSync(missing)).toBe(false)
+  })
+
+  it('syncs and removes orca-status in routed HERMES_HOME directories from model route sources and routes', async () => {
+    const processHome = makeTempHome()
+    const sourceHome = makeTempHome()
+    const routeHome = makeTempHome()
+    const otherAgentHome = makeTempHome()
+    const missingHome = join(processHome, 'missing-routed-hermes')
+    process.env.HERMES_HOME = processHome
+
+    const sourceActiveProfile = join(sourceHome, 'profiles', 'omni')
+    mkdirSync(sourceActiveProfile, { recursive: true })
+    writeFileSync(join(sourceHome, 'active_profile'), 'omni\n')
+    writeFileSync(join(sourceActiveProfile, 'config.yaml'), 'model: omni\n')
+    writeFileSync(join(routeHome, 'config.yaml'), 'model: local\n')
+
+    const launchSettings = {
+      agentModelRouteSources: [
+        {
+          id: 'omniroute',
+          label: 'OmniRoute',
+          baseUrl: 'http://127.0.0.1:20128/v1',
+          agents: ['hermes' as const],
+          command: 'omniroute-hermes',
+          env: { HERMES_HOME: sourceHome }
+        },
+        {
+          id: 'claude-only',
+          label: 'Claude Only',
+          baseUrl: 'http://127.0.0.1:20129/v1',
+          agents: ['claude' as const],
+          command: 'omniroute-claude',
+          env: { HERMES_HOME: otherAgentHome }
+        },
+        {
+          id: 'missing',
+          label: 'Missing',
+          baseUrl: 'http://127.0.0.1:20130/v1',
+          agents: ['hermes' as const],
+          command: 'missing-hermes',
+          env: { HERMES_HOME: missingHome }
+        }
+      ],
+      agentModelRoutes: {
+        hermes: [
+          {
+            model: 'local/qwen',
+            label: 'Qwen',
+            command: 'local-hermes',
+            env: { HERMES_HOME: routeHome }
+          }
+        ]
+      }
+    }
+
+    expect(hermesLaunchNeedsPlugin({}, { ...launchSettings, agentStatusHooksEnabled: true })).toBe(
+      true
+    )
+    expect(hermesLaunchNeedsPlugin({}, { ...launchSettings, agentStatusHooksEnabled: false })).toBe(
+      false
+    )
+    expect(
+      hermesLaunchNeedsPlugin(launchSettings, { ...launchSettings, agentStatusHooksEnabled: true })
+    ).toBe(false)
+
+    await new HermesHookService().install({ launchSettings })
+
+    for (const home of [processHome, sourceActiveProfile, routeHome]) {
+      expect(parse(readFileSync(join(home, 'config.yaml'), 'utf-8'))).toMatchObject({
+        plugins: { enabled: [HERMES_PLUGIN_NAME] },
+        terminal: { client_env_passthrough: expect.arrayContaining(['ORCA_AGENT_PANE']) }
+      })
+      expect(
+        readFileSync(join(home, 'plugins', HERMES_PLUGIN_NAME, '__init__.py'), 'utf-8')
+      ).toContain(HERMES_PLUGIN_MARKER)
+    }
+    expect(existsSync(join(sourceHome, 'plugins'))).toBe(false)
+    expect(existsSync(join(otherAgentHome, 'plugins'))).toBe(false)
+    expect(existsSync(missingHome)).toBe(false)
+
+    new HermesHookService().remove({ launchSettings })
+    for (const home of [processHome, sourceActiveProfile, routeHome]) {
+      expect(existsSync(join(home, 'plugins', HERMES_PLUGIN_NAME))).toBe(false)
+      expect(
+        parse(readFileSync(join(home, 'config.yaml'), 'utf-8'))?.plugins?.enabled ?? []
+      ).not.toContain(HERMES_PLUGIN_NAME)
+    }
   })
 
   it('installs the plugin files into an active profile that already enables orca-status', async () => {
