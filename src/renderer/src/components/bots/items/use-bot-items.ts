@@ -90,10 +90,10 @@ const itemsRead: BotHostRead<BotItemsRead> = createBotHostRead<BotItemsRead>(
   }
 )
 
-/** The bot's next Closed page, read in turn with its list's other reads; the list as it lands. */
-export function readMoreBotItems(bot: BotRef): Promise<BotItemsRead | null> {
-  return itemsRead.requestMore(bot)
-}
+export const readMoreBotItems = (bot: BotRef): Promise<BotItemsRead | null> =>
+  itemsRead.requestMore(bot)
+export const rereadBotItems = (bot: BotRef, uids?: readonly string[]): void =>
+  itemsRead.request(bot, uids)
 
 export function useBotItems(
   bot: Bot | null,

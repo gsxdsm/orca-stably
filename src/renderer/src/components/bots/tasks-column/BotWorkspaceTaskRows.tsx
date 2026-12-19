@@ -27,6 +27,7 @@ import { BotItemStatusIcon } from '../items/BotItemStatusIcon'
 import { BotItemView } from '../items/BotItemView'
 import { BotItemSnoozeScope } from '../items/BotItemSnooze'
 import { BotItemStatusNoteScope } from '../items/BotItemStatusNoteDialog'
+import { BotTaskRowActionsMenu, type BotTaskQuickActionHandlers } from '../items/BotTaskRowActions'
 
 export function BotWorkspaceTasksHeader({
   bot,
@@ -211,15 +212,21 @@ export function BotWorkspaceTaskDetailPane({
 }
 
 export const BotWorkspaceTaskSection = memo(function BotWorkspaceTaskSection({
+  bot,
   title,
   items,
   now,
-  onSelect
+  offline = false,
+  onSelect,
+  quickActions
 }: {
+  bot: Bot
   title: string
   items: readonly BotItem[]
   now: number
+  offline?: boolean
   onSelect: (item: BotItem) => void
+  quickActions?: BotTaskQuickActionHandlers
 }): React.JSX.Element | null {
   if (items.length === 0) {
     return null
@@ -231,20 +238,34 @@ export const BotWorkspaceTaskSection = memo(function BotWorkspaceTaskSection({
         <span className="text-[11px] tabular-nums text-muted-foreground">{items.length}</span>
       </div>
       {items.map((item) => (
-        <BotWorkspaceTaskRow key={item.uid} item={item} now={now} onSelect={() => onSelect(item)} />
+        <BotWorkspaceTaskRow
+          key={item.uid}
+          bot={bot}
+          item={item}
+          now={now}
+          offline={offline}
+          onSelect={() => onSelect(item)}
+          quickActions={quickActions}
+        />
       ))}
     </section>
   )
 })
 
 export const BotWorkspaceTaskRow = memo(function BotWorkspaceTaskRow({
+  bot,
   item,
   now,
-  onSelect
+  offline = false,
+  onSelect,
+  quickActions
 }: {
+  bot: Bot
   item: BotItem
   now: number
+  offline?: boolean
   onSelect: () => void
+  quickActions?: BotTaskQuickActionHandlers
 }): React.JSX.Element {
   const t = useTranslate()
   const locale = useIntlLocale()
@@ -264,45 +285,54 @@ export const BotWorkspaceTaskRow = memo(function BotWorkspaceTaskRow({
   const age = formatUiShortTimeAgo(botItemActivityAt(item, now), locale, now)
 
   return (
-    <button
-      type="button"
-      onClick={onSelect}
+    <div
       data-testid={`bot-workspace-task-row-${item.number}`}
-      className="group flex w-full items-start gap-2 border-b border-border/40 px-3 py-2 text-left transition hover:bg-accent/50"
+      className="group flex w-full items-start gap-1 border-b border-border/40 px-3 py-2 text-left transition hover:bg-accent/50"
     >
-      <span className="mt-0.5 shrink-0">
-        <BotItemStatusIcon
-          status={item.status}
-          className={isBotItemLive(item) ? 'animate-pulse' : undefined}
-        />
-      </span>
-      <div className="min-w-0 flex-1">
-        <div className="flex items-baseline gap-1.5">
-          <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground">
-            {formatBotItemNumber(item.number)}
-          </span>
-          <span className="min-w-0 flex-1 truncate text-xs font-medium text-foreground">
-            {item.title}
-          </span>
-        </div>
-        <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px] text-muted-foreground">
-          {liveWorkers > 0 ? (
-            <span className="inline-flex items-center gap-0.5 font-medium text-sky-600 dark:text-sky-400">
-              <Cpu className="size-2.5 animate-pulse" aria-hidden />
-              <span className="tabular-nums">
-                {t('botTasks.row.workers', '{{count}} live', { count: liveWorkers })}
+      <button
+        type="button"
+        onClick={onSelect}
+        className="flex min-w-0 flex-1 items-start gap-2 text-left focus-visible:outline-none"
+      >
+        <span className="mt-0.5 shrink-0">
+          <BotItemStatusIcon
+            status={item.status}
+            className={isBotItemLive(item) ? 'animate-pulse' : undefined}
+          />
+        </span>
+        <div className="min-w-0 flex-1">
+          <div className="flex items-baseline gap-1.5">
+            <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground">
+              {formatBotItemNumber(item.number)}
+            </span>
+            <span className="min-w-0 flex-1 truncate text-xs font-medium text-foreground">
+              {item.title}
+            </span>
+          </div>
+          <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px] text-muted-foreground">
+            {liveWorkers > 0 ? (
+              <span className="inline-flex items-center gap-0.5 font-medium text-sky-600 dark:text-sky-400">
+                <Cpu className="size-2.5 animate-pulse" aria-hidden />
+                <span className="tabular-nums">
+                  {t('botTasks.row.workers', '{{count}} live', { count: liveWorkers })}
+                </span>
               </span>
-            </span>
-          ) : null}
-          {prNumber !== null ? (
-            <span className="inline-flex items-center gap-0.5 tabular-nums text-emerald-600 dark:text-emerald-400">
-              <GitPullRequest className="size-2.5" aria-hidden />
-              <span>#{prNumber}</span>
-            </span>
-          ) : null}
-          <span className="ml-auto shrink-0 tabular-nums">{age}</span>
+            ) : null}
+            {prNumber !== null ? (
+              <span className="inline-flex items-center gap-0.5 tabular-nums text-emerald-600 dark:text-emerald-400">
+                <GitPullRequest className="size-2.5" aria-hidden />
+                <span>#{prNumber}</span>
+              </span>
+            ) : null}
+            <span className="ml-auto shrink-0 tabular-nums">{age}</span>
+          </div>
         </div>
-      </div>
-    </button>
+      </button>
+      {quickActions ? (
+        <div className="mt-0.5 shrink-0">
+          <BotTaskRowActionsMenu bot={bot} item={item} actions={quickActions} disabled={offline} />
+        </div>
+      ) : null}
+    </div>
   )
 })
