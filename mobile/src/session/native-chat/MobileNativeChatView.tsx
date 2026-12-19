@@ -166,7 +166,7 @@ export function MobileNativeChatView({
   const t = useMobileTranslation()
   const { bottomPad, composerFit, transcriptInset } = useChatBottomFit(keyboardInset)
   const rootStyle = [styles.root, { paddingBottom: bottomPad }]
-  const { fontScale, pinchGesture } = useMobileNativeChatPinchGesture()
+  const { fontScale, pinchGesture, pinchAnchor } = useMobileNativeChatPinchGesture()
   const subagent = useMobileNativeChatSubagentTranscript({
     messages,
     folded,
@@ -443,7 +443,7 @@ export function MobileNativeChatView({
                       {...{ tail, rowKeys, footer, emptyStateView, onScroll, layoutKey }}
                       {...{ header, hasHeader: historyHasMore === true, onNearTop: loadEarlierNearTop }}
                       {...{ roots: disclosures.roots, contentContainerStyle: styles.listContent }}
-                      {...{ itemJump, pinchGesture, promptCardState }}
+                      {...{ itemJump, pinchGesture, pinchAnchor, promptCardState }}
                     />
                   </MobileWorkerApprovalReceiptsContext>
                 </MobileNativeChatScrollRootsBoundary>
