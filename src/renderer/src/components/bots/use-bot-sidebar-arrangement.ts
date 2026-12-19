@@ -2,7 +2,7 @@ import { useAppStoreWithHostStatuses } from '@/store/slices/runtime-status/views
 import { useMemo, useState } from 'react'
 import { useShallow } from '@/store/shallow'
 import { useAppStore } from '@/store'
-import { useAppStoreKey } from '@/store/use-app-store-keys'
+import { useAppStoreFieldsWhen, useAppStoreKey } from '@/store/use-app-store-keys'
 import type { AppState } from '@/store/types'
 import { createAgentStatusEpochSelector } from '@/lib/agent-status/evidence/agent-status-epoch-selector'
 import {
@@ -61,7 +61,7 @@ import {
   createBotAgentActivitySelector,
   NO_BOT_AGENT_ACTIVITY,
   resolveEffectiveBotSortBy
-} from './bot-sidebar-arrangement-helpers'
+} from './bot-sidebar-agent-activity'
 
 export type BotHomeWorkerInput = { home: FolderWorkspace; bot: BotRef | null }
 
@@ -187,8 +187,11 @@ export function useBotSidebarArrangement(
   const readsActivity =
     entries.length > 0 && effectiveSortBy !== 'manual' && effectiveSortBy !== 'name'
   const [selectAgentActivity] = useState(createBotAgentActivitySelector)
-  const agentActivityByHome = useAppStore((s) =>
-    readsActivity ? selectAgentActivity(s) : NO_BOT_AGENT_ACTIVITY
+  const agentActivityByHome = useAppStoreFieldsWhen(
+    readsActivity,
+    ['agentStatusEpoch', 'agentStatusByPaneKey'],
+    selectAgentActivity,
+    NO_BOT_AGENT_ACTIVITY
   )
   const readsWorktreeActivity =
     readsActivity && homeWorkers.some((entry) => entry.workers.length > 0)
