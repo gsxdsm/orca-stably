@@ -17,6 +17,7 @@ import { UsageLastGoodStore } from '../../rate-limits/usage-last-good/usage-last
 import { resolveKimiHome } from '../../kimi/kimi-runtime-home'
 import { resolveLocalAccountUsageTarget } from '../../../shared/agent-accounts/local-account-runtime'
 import { resolveCodexRateLimitHomeUnlessStopped } from '../../rate-limits/providers/codex/codex-rate-limit-wsl-home-gate'
+import { registerAntigravityUsage } from './provider-antigravity-usage'
 import { createAccountRuntimeTargetSettingsSync } from '../../rate-limits/service/account-runtime-target-sync'
 import { resolveInactiveCodexAccounts } from '../../rate-limits/inactive-codex-accounts'
 import { normalizeClaudeRuntimeSelection } from '../../claude-accounts/selection/runtime-selection'
@@ -55,6 +56,7 @@ export function createProviderAccountServices(
   const agentView = getClaudeAgentViewService()
   void agentView.reconcile(store.getSettings())
   const rateLimits = new RateLimitService()
+  registerAntigravityUsage(store, rateLimits)
   if (options.readingsFilePath) {
     rateLimits.setReadingsStore(new UsageReadingsStore(options.readingsFilePath))
   }

@@ -335,6 +335,8 @@ export function AccountsPane({
           renameHostLabel={usageCredentialHostNamed ? remoteServerLabel : null}
           {...usage.antigravity}
           ownerPlatform={accountOwnerPlatform}
+          usageSettings={usageHostSettings}
+          recordFeatureInteraction={recordFeatureInteraction}
         />
       </SettingsSearchScope>
     ) : null,

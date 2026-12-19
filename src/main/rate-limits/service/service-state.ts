@@ -1,5 +1,6 @@
-import type { BrowserWindow } from 'electron'
+/* eslint-disable max-lines -- Why: the fork's additions sit beside upstream's in this owner after the upstream merge. */
 import type { LocalAccountRuntimeTarget } from '../../../shared/agent-accounts/local-account-runtime'
+import type { BrowserWindow } from 'electron'
 import type {
   AntigravityAccountUsage,
   InactiveAccountUsage,
@@ -18,6 +19,7 @@ import {
   type ClaudeAuthPreparationResolver,
   type OpenCodeGoRateLimitConfig,
   type MiniMaxRateLimitConfig,
+  type AntigravityUsageSourceResolver,
   type ClaudeOAuthUsageEnabledResolver,
   type ZcodePlanRateLimitConfig,
   type DeepSeekRateLimitConfig,
@@ -32,10 +34,10 @@ import type { InactiveClaudeAccount } from '../providers/claude/claude-managed-a
 import type { ClaudeRejectedToken } from '../providers/claude/claude-usage-fetch-options'
 import type { NetworkProxySettings } from '../../../shared/network/network-proxy'
 import { readGrokAuthSession } from '../providers/grok/grok-auth'
+import type { UsageHistoryRecorder } from '../usage-history/usage-history-recorder'
 import { CredentialChangeWatcher } from './credential-change-fingerprint'
 import type { AntigravityQueuedFetch } from './antigravity-reading-fetch'
 import { UsagePollScheduler } from './service-poll-scheduler'
-import type { UsageHistoryRecorder } from '../usage-history/usage-history-recorder'
 
 export abstract class RateLimitServiceState {
   protected state: InternalRateLimitState = {
@@ -44,9 +46,9 @@ export abstract class RateLimitServiceState {
     gemini: null,
     opencodeGo: null,
     kimi: null,
+    antigravity: null,
     minimax: null,
     grok: null,
-    antigravity: null,
     cursor: null,
     copilot: null,
     zcode: null,
@@ -179,6 +181,8 @@ export abstract class RateLimitServiceState {
     | null = null
   protected claudeOAuthUsageEnabledResolver: ClaudeOAuthUsageEnabledResolver | null = null
   protected readonly providerUsageGate = new ProviderUsageGate()
+  protected antigravityUsageSourceResolver: AntigravityUsageSourceResolver | null = null
+  protected liveAntigravityUsage: ProviderRateLimits | null = null
   protected readonly antigravityTargetUsageReads = new AntigravityTargetUsageCoordinator()
   protected antigravityFetchTarget: LocalAccountRuntimeTarget = { runtime: 'host', wslDistro: null }
   protected antigravityAccountUsageRecorder: AntigravityAccountUsageRecorder | null = null
@@ -287,6 +291,17 @@ export abstract class RateLimitServiceState {
     this.state = next
     this.usageHistory?.record(next)
     this.pushToRenderer()
+  }
+
+  setUsageHistoryRecorder(recorder: UsageHistoryRecorder): void {
+    this.usageHistory = recorder
+    recorder.record(this.state)
+    // A client that read state before the saved history loaded gets it without waiting for a poll.
+    void recorder.loaded.then(() => {
+      if (this.usageHistory === recorder) {
+        this.pushToRenderer()
+      }
+    })
   }
 
   protected pruneInactiveMap(

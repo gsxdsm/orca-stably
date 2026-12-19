@@ -171,7 +171,8 @@ describe('selectHomeUsageSections', () => {
           ],
           updatedAt: 7_000,
           error: null,
-          status: 'ok'
+          status: 'ok',
+          usageMetadata: { account: { id: null, email: 'owner@example.com' } }
         },
         kimi: {
           provider: 'kimi',
@@ -228,23 +229,36 @@ describe('selectHomeUsageSections', () => {
     })
 
     const sections = selectHomeUsageSections(snap)
-    expect(sections.map((section) => section.id)).toEqual(['other'])
-    const cards = sections[0]?.cards ?? []
-    expect(cards.map((card) => card.provider)).toEqual([
+    expect(sections.map((section) => section.id)).toEqual(['antigravity', 'other'])
+    expect(sections[0]).toMatchObject({
+      id: 'antigravity',
+      updatedAt: 7_000
+    })
+    expect(sections[0]?.cards).toHaveLength(1)
+    expect(sections[0]?.cards[0]).toMatchObject({
+      provider: 'antigravity',
+      email: 'owner@example.com',
+      managedProvider: true,
+      active: true,
+      metered: true,
+      updatedAt: null
+    })
+
+    const otherCards = sections[1]?.cards ?? []
+    expect(otherCards.map((card) => card.provider)).toEqual([
       'grok',
       'cursor',
-      'antigravity',
       'kimi',
       'future-agent'
     ])
-    expect(cards[0]).toMatchObject({
+    expect(otherCards[0]).toMatchObject({
       provider: 'grok',
       managedProvider: false,
       active: false,
       metered: true,
       updatedAt: 5_000
     })
-    expect(cards[3]).toMatchObject({
+    expect(otherCards[2]).toMatchObject({
       provider: 'kimi',
       metered: false,
       updatedAt: null
@@ -304,9 +318,13 @@ describe('selectHomeUsageSections', () => {
       }
     })
 
-    const cards = selectHomeUsageSections(snap)[0]?.cards ?? []
+    const sections = selectHomeUsageSections(snap)
+    expect(sections.map((section) => section.id)).toEqual(['antigravity', 'other'])
+    const antigravityCard = sections[0]?.cards[0]
+    const otherCards = sections[1]?.cards ?? []
+
     expect(
-      resolveUsageWindowRows(cards[0]?.limits ?? null, identityTranslate).map((r) => ({
+      resolveUsageWindowRows(otherCards[0]?.limits ?? null, identityTranslate).map((r) => ({
         label: r.label,
         usedPercent: r.window?.usedPercent,
         wide: r.wide
@@ -314,11 +332,11 @@ describe('selectHomeUsageSections', () => {
     ).toEqual([{ label: '30d', usedPercent: 52, wide: false }])
 
     expect(
-      resolveUsageWindowRows(cards[1]?.limits ?? null, identityTranslate).map((r) => r.label)
+      resolveUsageWindowRows(otherCards[1]?.limits ?? null, identityTranslate).map((r) => r.label)
     ).toEqual(['5h', '7d', 'MCP'])
 
     expect(
-      resolveUsageWindowRows(cards[2]?.limits ?? null, identityTranslate).map((r) => ({
+      resolveUsageWindowRows(antigravityCard?.limits ?? null, identityTranslate).map((r) => ({
         label: r.label,
         wide: r.wide
       }))

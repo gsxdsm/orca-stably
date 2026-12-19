@@ -32,6 +32,12 @@ import {
   UNRESOLVED_WSL_DEFAULT
 } from '../../../wsl/discovery/wsl-default-distro'
 
+// The Antigravity meter reads the host's agy; a per-runtime meter passes its own target.
+export const ANTIGRAVITY_USAGE_HOST_TARGET: RateLimitRuntimeTarget = {
+  runtime: 'host',
+  wslDistro: null
+}
+
 export type AntigravityRecorderSnapshot = AntigravityUsageSnapshot & {
   readDirect?: (usageTarget?: RateLimitRuntimeTarget) => Promise<{
     login: AntigravityUsageLoginToken | null

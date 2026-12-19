@@ -124,9 +124,9 @@ export function MobileSegmentedControl<Value extends string>(props: Props<Value>
           styles.segment,
           props.fill && !props.scrollWhenCrowded && styles.segmentFill,
           props.scrollWhenCrowded && styles.segmentCrowdable,
+          segment.icon !== undefined && segment.label === '' && styles.segmentIconOnly,
           segmentWidth,
           props.largeTargets && styles.largeTarget,
-          segment.icon !== undefined && segment.label === '' && styles.segmentIconOnly,
           // The sliding thumb draws the selection once it knows where the segment is.
           active && !thumbSpan && activeFill,
           pressed && !active && styles.segmentPressed

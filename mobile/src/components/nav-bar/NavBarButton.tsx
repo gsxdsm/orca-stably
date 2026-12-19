@@ -28,15 +28,16 @@ type NavBarButtonProps = {
   onPress: () => void
   /** Replaces the session-list long press. Tap still uses onPress. */
   onLongPress?: () => void
-  /** Drawn size. The header stays at 36; a Duo rail control passes the 44pt target. */
-  size?: number
   /** The screen or panel this button opens is showing. */
   active?: boolean
   disabled?: boolean
+  /** Drawn size. The header stays at 36; a Duo rail control passes the 44pt target. */
+  size?: number
   /** Work it started is still running, e.g. a refresh; screen readers say so. */
   busy?: boolean
   /** The icon's colour, e.g. a PR state's. */
   iconColor?: string
+  badge?: { count: number; color: string }
 }
 
 // A top-bar button: a bare icon, filled only while what it opens is showing.
@@ -47,11 +48,12 @@ export function NavBarButton({
   accessibilityLabel,
   onPress,
   onLongPress,
-  size = NAV_BAR_BUTTON_SIZE,
   active = false,
   disabled = false,
+  size = NAV_BAR_BUTTON_SIZE,
   busy = false,
-  iconColor
+  iconColor,
+  badge
 }: NavBarButtonProps) {
   const colors = useMobileColors()
   const styles = useThemedStyles(stylesSheet)
@@ -87,6 +89,7 @@ export function NavBarButton({
           color={iconColor ?? colors.textPrimary}
           strokeWidth={(ICON_STROKE * LUCIDE_BOX) / iconSize}
         />
+        {badge ? <NavBarBadge count={badge.count} color={badge.color} /> : null}
       </View>
     </Pressable>
   )

@@ -212,6 +212,7 @@ export function fetchAntigravityReadingForTarget(options: {
   signal: AbortSignal
   target: LocalAccountRuntimeTarget
   targetKey: string
+  previous?: ProviderRateLimits | null
   networkProxySettings?: NetworkProxySettings
   refreshProxy?: boolean
   isStillValid: () => boolean
@@ -228,6 +229,7 @@ export function fetchAntigravityReadingForTarget(options: {
             signal: options.signal,
             beforeUsage: options.beforeUsage,
             target: options.target,
+            previous: options.previous,
             networkProxySettings: options.networkProxySettings,
             refreshProxy: options.refreshProxy,
             ...(reducedDarwinHost

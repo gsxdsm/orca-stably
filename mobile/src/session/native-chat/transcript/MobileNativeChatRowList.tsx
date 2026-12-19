@@ -12,14 +12,6 @@ import { MobileNativeChatPinchZoom } from './viewport/mobile-native-chat-pinch-z
 import type { MobileNativeChatPinchAnchor } from './viewport/mobile-native-chat-pinch-anchor'
 import type { MobileNativeChatRowKeys } from './projection/mobile-native-chat-row-keys'
 import { MobileNativeChatPageList } from './viewport/MobileNativeChatPageList'
-import {
-  createMobileNativeChatRowVisibilityStore,
-  MobileNativeChatRowVisibilityContext
-} from './viewport/mobile-native-chat-row-visibility'
-import {
-  MobileNativeChatPromptCardStateContext,
-  type MobileNativeChatPromptCardState
-} from './messages/mobile-native-chat-prompt-card-state'
 import type { NativeChatMessage } from '../../../../../src/shared/native-chat/native-chat-types'
 import {
   NativeJumpContext,
@@ -34,6 +26,14 @@ import {
   previousMessageTarget,
   tailOffsetBeforeFirstScroll
 } from './mobile-native-chat-previous-message'
+import {
+  createMobileNativeChatRowVisibilityStore,
+  MobileNativeChatRowVisibilityContext
+} from './viewport/mobile-native-chat-row-visibility'
+import {
+  MobileNativeChatPromptCardStateContext,
+  type MobileNativeChatPromptCardState
+} from './messages/mobile-native-chat-prompt-card-state'
 import {
   mobileNativeChatRowAnchor,
   type MobileNativeChatListHandle,
@@ -108,7 +108,6 @@ function MobileNativeChatRows(props: Props): ReactElement {
           {...{ header, footer, emptyStateView, onScroll, onNearTop, itemJump }}
           pinchAnchor={props.pinchAnchor}
         />
-
       </MobileNativeChatPinchZoom>
     )
   }
@@ -330,7 +329,8 @@ function MobileNativeChatNativeRowList({
             onScroll={(event) => {
               const y = event.nativeEvent.contentOffset.y
               jump.contentOffsetY = y
-              jump.viewportHeight = event.nativeEvent.layoutMeasurement?.height || jump.viewportHeight
+              jump.viewportHeight =
+                event.nativeEvent.layoutMeasurement?.height || jump.viewportHeight
               jump.offsetTrusted ||= y > 0
               onScroll(event)
             }}

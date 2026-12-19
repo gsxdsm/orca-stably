@@ -23,7 +23,7 @@ import { sanitizeDriftingAccountIds } from './native-account-drift'
 
 export type { StoredAntigravityUsage }
 
-export type StoredAntigravityAccount = AntigravityAccountSummary & {
+export type StoredAntigravityAccount = Omit<AntigravityAccountSummary, 'usage'> & {
   credentials: string
   /** Last-known successful quota readings cached per runtime target so inactive rows never swap agy's login. */
   usage?: StoredAntigravityUsage[]
