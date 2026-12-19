@@ -75,7 +75,7 @@ export function MobileHomeStats(props: { stats: HomeStatsSummary; first: boolean
               {t('bots.metrics.title', 'Bot Metrics')}
             </Text>
             <Text style={styles.metricsSub} numberOfLines={1}>
-              {t('bots.metrics.entrySub', 'Tasks, workers & activity across bots')}
+              {t('bots.metrics.entrySub', 'Cache hit rate, tokens & activity across bots')}
             </Text>
           </View>
           <ChevronRight size={16} color={colors.textMuted} />

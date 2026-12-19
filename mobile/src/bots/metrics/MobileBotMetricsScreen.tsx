@@ -2,48 +2,30 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Pressable, ScrollView, Text, View } from 'react-native'
 import { useLocalSearchParams, useRouter } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { ChevronDown, ChevronLeft, RefreshCw, Server } from 'lucide-react-native'
 import {
-  Activity,
-  AlertCircle,
-  BarChart3,
-  CheckCircle2,
-  ChevronDown,
-  ChevronLeft,
-  Cpu,
-  RefreshCw,
-  Server
-} from 'lucide-react-native'
-import { MobileStateView } from '../../components/feedback/MobileStateView'
+  BOT_USAGE_METRICS_RANGES,
+  type BotUsageMetricsRange
+} from '../../../../src/shared/bots/bot-usage-metrics'
+import { MobileSegmentedControl } from '../../components/controls/MobileSegmentedControl'
 import { NavBarButton } from '../../components/nav-bar/NavBarButton'
 import { PickerModal } from '../../components/sheets/PickerModal'
 import { useNow } from '../../hooks/use-now'
-import { intlLocaleFor } from '../../i18n/ui-intl-locale'
-import { useMobileTranslation, useMobileUiLocale } from '../../i18n/use-mobile-translation'
+import { useMobileTranslation } from '../../i18n/use-mobile-translation'
 import { useResponsiveLayout } from '../../layout/responsive-layout'
 import { spacing } from '../../theme/mobile-theme'
 import { useThemedStyles } from '../../theme/themed-styles'
 import { useMobileColors } from '../../theme/use-mobile-color-scheme'
 import type { MobileBotTarget } from '../tasks/all-mobile-bot-targets'
-import {
-  BOT_METRICS_RANGES,
-  formatMetricsDuration,
-  formatMetricsPercent,
-  type BotMetricsRange
-} from './bot-metrics-model'
-import {
-  MetricsAgentBreakdownCard,
-  MetricsDailyActivityChart,
-  MetricsStatCard,
-  MetricsStatusMixBar
-} from './MobileBotMetricsCharts'
-import { MobileBotMetricsDetailSheet } from './MobileBotMetricsDetailSheet'
-import {
-  MetricsBotsLeaderboardCard,
-  MetricsMachinesCard,
-  MetricsOrcaTotalsCard
-} from './MobileBotMetricsSections'
+import type { BotMetricsRange } from './bot-metrics-model'
 import { mobileBotMetricsScreenStylesSheet } from './mobile-bot-metrics-screen-styles'
+import { MobileBotTasksTabContent } from './MobileBotTasksTabContent'
+import { MobileBotTokensDetailSheet } from './MobileBotTokensDetailSheet'
+import { MobileBotTokensTabContent } from './MobileBotTokensTabContent'
 import { useMobileBotMetrics } from './use-mobile-bot-metrics'
+import { useMobileBotUsageMetrics } from './use-mobile-bot-usage-metrics'
+
+type MetricsViewTab = 'tokens' | 'tasks'
 
 function singleParam(value: string | string[] | undefined): string | null {
   if (typeof value === 'string' && value.length > 0) {
@@ -57,14 +39,13 @@ function singleParam(value: string | string[] | undefined): string | null {
 
 /**
  * Multi-machine Mobile Bot Metrics screen.
- * Aggregates bot tasks, worker runs, success rates, daily activity, per-bot breakdown,
- * per-agent breakdown, and Orca totals across directly paired hosts and relayed servers.
+ * Defaults to Tokens & Cache (cache hit rate, token mix, per-bot & per-source token breakdown)
+ * with a second tab for Tasks & Workers across all paired and relayed machines.
  */
 export function MobileBotMetricsScreen(): React.JSX.Element {
   const styles = useThemedStyles(mobileBotMetricsScreenStylesSheet)
   const colors = useMobileColors()
   const t = useMobileTranslation()
-  const locale = intlLocaleFor(useMobileUiLocale())
   const router = useRouter()
   const insets = useSafeAreaInsets()
   const { isWideLayout, contentMaxWidth, width } = useResponsiveLayout()
@@ -75,12 +56,14 @@ export function MobileBotMetricsScreen(): React.JSX.Element {
   const initialBotId = singleParam(params.botId)
   const initialHostKey = singleParam(params.hostKey)
 
-  const [range, setRange] = useState<BotMetricsRange>('30d')
+  const [viewTab, setViewTab] = useState<MetricsViewTab>('tokens')
+  const [range, setRange] = useState<BotUsageMetricsRange>('30d')
   const [hostFilterKey, setHostFilterKey] = useState<string | null>(null)
   const [machinePickerOpen, setMachinePickerOpen] = useState(false)
   const [selectedBot, setSelectedBot] = useState<MobileBotTarget | null>(null)
   const openedInitialBotRef = useRef(false)
 
+  const taskRange: BotMetricsRange = range === '90d' ? 'all' : range
   const {
     snapshot,
     entries,
@@ -88,11 +71,19 @@ export function MobileBotMetricsScreen(): React.JSX.Element {
     machines,
     connectedHostCount,
     orcaStats,
-    loading,
+    loading: tasksLoading,
     anyFailed,
     readers,
-    refresh
-  } = useMobileBotMetrics({ range, hostKey: hostFilterKey, now, active: true })
+    refresh: refreshTasks
+  } = useMobileBotMetrics({ range: taskRange, hostKey: hostFilterKey, now, active: true })
+
+  const {
+    merged: usageMerged,
+    loading: usageLoading,
+    unsupportedCount,
+    failedCount,
+    refresh: refreshUsage
+  } = useMobileBotUsageMetrics({ targets, range, hostKey: hostFilterKey, now, active: true })
 
   useEffect(() => {
     if (openedInitialBotRef.current || !initialBotId || targets.length === 0) {
@@ -113,6 +104,13 @@ export function MobileBotMetricsScreen(): React.JSX.Element {
     [machines, hostFilterKey]
   )
 
+  const selectedBotUsage = useMemo(() => {
+    if (!selectedBot) {
+      return null
+    }
+    return usageMerged.byBot.find((row) => row.target.key === selectedBot.key)?.entry ?? null
+  }, [selectedBot, usageMerged.byBot])
+
   const machinePickerOptions = useMemo(
     () => [
       { value: '__all__', label: t('bots.metrics.allMachines', 'All machines') },
@@ -126,7 +124,7 @@ export function MobileBotMetricsScreen(): React.JSX.Element {
     [machines, t]
   )
 
-  const rangeLabel = (value: BotMetricsRange): string => {
+  const rangeLabel = (value: BotUsageMetricsRange): string => {
     switch (value) {
       case '24h':
         return t('bots.metrics.range.24h', '24h')
@@ -134,61 +132,12 @@ export function MobileBotMetricsScreen(): React.JSX.Element {
         return t('bots.metrics.range.7d', '7d')
       case '30d':
         return t('bots.metrics.range.30d', '30d')
+      case '90d':
+        return t('bots.metrics.range.90d', '90d')
       case 'all':
         return t('bots.metrics.range.all', 'All')
     }
   }
-
-  const { summary } = snapshot
-
-  const kpiCards = [
-    {
-      key: 'active',
-      label: t('bots.metrics.kpi.active', 'Active'),
-      value: summary.workingItems.toLocaleString(locale),
-      sublabel: t('bots.metrics.kpi.liveWorkersSub', '{{count}} live workers', {
-        count: summary.workers.active
-      }),
-      icon: <Activity size={14} color={colors.agentWorking} />,
-      accentColor: summary.workingItems > 0 ? colors.agentWorking : undefined
-    },
-    {
-      key: 'completed',
-      label: t('bots.metrics.kpi.completed', 'Completed'),
-      value: summary.doneItems.toLocaleString(locale),
-      sublabel: t('bots.metrics.kpi.completionSub', '{{rate}} rate', {
-        rate: formatMetricsPercent(summary.completionRate)
-      }),
-      icon: <CheckCircle2 size={14} color={colors.agentDone} />,
-      accentColor: summary.doneItems > 0 ? colors.agentDone : undefined
-    },
-    {
-      key: 'needs-you',
-      label: t('bots.metrics.kpi.needsYou', 'Needs you'),
-      value: summary.needsYouItems.toLocaleString(locale),
-      sublabel: t('bots.metrics.kpi.waitingSub', '{{count}} waiting', {
-        count: summary.waitingItems
-      }),
-      icon: <AlertCircle size={14} color={colors.agentQuestion} />,
-      accentColor: summary.needsYouItems > 0 ? colors.agentQuestion : undefined
-    },
-    {
-      key: 'workers',
-      label: t('bots.metrics.kpi.workers', 'Workers'),
-      value: summary.workers.total.toLocaleString(locale),
-      sublabel:
-        summary.prs.total > 0
-          ? t('bots.metrics.kpi.workersPrSub', '{{rate}} ok · {{prs}} PRs', {
-              rate: formatMetricsPercent(summary.workers.successRate),
-              prs: summary.prs.total
-            })
-          : t('bots.metrics.kpi.workersAvgSub', '{{rate}} ok · {{avg}}', {
-              rate: formatMetricsPercent(summary.workers.successRate),
-              avg: formatMetricsDuration(summary.workers.avgDurationMs)
-            }),
-      icon: <Cpu size={14} color={colors.accentBlue} />
-    }
-  ]
 
   return (
     <View testID="mobile-bot-metrics-screen" style={[styles.screen, { paddingTop: insets.top }]}>
@@ -208,9 +157,25 @@ export function MobileBotMetricsScreen(): React.JSX.Element {
           <NavBarButton
             icon={RefreshCw}
             accessibilityLabel={t('bots.metrics.refresh', 'Refresh bot metrics')}
-            onPress={refresh}
+            onPress={() => {
+              refreshUsage()
+              refreshTasks()
+            }}
           />
         </View>
+      </View>
+
+      <View style={styles.tabBarWrap}>
+        <MobileSegmentedControl
+          segments={[
+            { value: 'tokens' as const, label: t('bots.metrics.tab.tokens', 'Tokens & Cache') },
+            { value: 'tasks' as const, label: t('bots.metrics.tab.tasks', 'Tasks & Workers') }
+          ]}
+          selected={viewTab}
+          onSelect={setViewTab}
+          tabs
+          testIDPrefix="bot-metrics-tab-"
+        />
       </View>
 
       <View style={styles.filterBar}>
@@ -219,7 +184,7 @@ export function MobileBotMetricsScreen(): React.JSX.Element {
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.filterBarContent}
         >
-          {BOT_METRICS_RANGES.map((option) => {
+          {BOT_USAGE_METRICS_RANGES.map((option) => {
             const active = range === option
             return (
               <Pressable
@@ -274,88 +239,33 @@ export function MobileBotMetricsScreen(): React.JSX.Element {
           isWideLayout && { maxWidth: contentMaxWidth, width: '100%', alignSelf: 'center' }
         ]}
       >
-        {loading && targets.length === 0 ? (
-          <MobileStateView loading title={t('bots.metrics.loading', 'Loading bot metrics…')} />
-        ) : connectedHostCount === 0 && targets.length === 0 ? (
-          <MobileStateView
-            icon={BarChart3}
-            title={t('bots.metrics.noComputersTitle', 'No connected computers')}
-            message={t(
-              'bots.metrics.noComputersMessage',
-              'Connect a paired computer to see live bot metrics.'
-            )}
-          />
-        ) : !snapshot.hasAnyData && snapshot.hasAnyEntriesOutsideRange ? (
-          <MobileStateView
-            icon={BarChart3}
-            title={t('bots.metrics.emptyRangeTitle', 'No activity in this window')}
-            message={t(
-              'bots.metrics.emptyRangeMessage',
-              'Try a wider time range to see older bot tasks and worker runs.'
-            )}
-            action={{
-              label: t('bots.metrics.showAllTime', 'Show All time'),
-              onPress: () => setRange('all')
-            }}
+        {viewTab === 'tokens' ? (
+          <MobileBotTokensTabContent
+            merged={usageMerged}
+            loading={usageLoading}
+            unsupportedCount={unsupportedCount}
+            failedCount={failedCount}
+            connectedHostCount={connectedHostCount}
+            showMachineBadges={machines.length > 1}
+            isWideLayout={isWideLayout}
+            isCompact={isCompact}
+            onSelectBot={setSelectedBot}
+            onShowAllTime={() => setRange('all')}
           />
         ) : (
-          <>
-            {anyFailed ? (
-              <View style={styles.warningBanner}>
-                <AlertCircle size={14} color={colors.statusAmberText} />
-                <Text style={styles.warningText} numberOfLines={2}>
-                  {t(
-                    'bots.metrics.partialFailure',
-                    'Some bots could not be reached. Showing available metrics.'
-                  )}
-                </Text>
-              </View>
-            ) : null}
-
-            {isWideLayout ? (
-              <View style={styles.kpiRow}>
-                {kpiCards.map(({ key, ...card }) => (
-                  <MetricsStatCard key={key} {...card} />
-                ))}
-              </View>
-            ) : (
-              <View style={styles.kpiGrid}>
-                <View style={styles.kpiRow}>
-                  {kpiCards.slice(0, 2).map(({ key, ...card }) => (
-                    <MetricsStatCard key={key} compact={isCompact} {...card} />
-                  ))}
-                </View>
-                <View style={styles.kpiRow}>
-                  {kpiCards.slice(2, 4).map(({ key, ...card }) => (
-                    <MetricsStatCard key={key} compact={isCompact} {...card} />
-                  ))}
-                </View>
-              </View>
-            )}
-
-            <MetricsDailyActivityChart
-              compact={isCompact}
-              series={snapshot.dailySeries}
-              bestDay={snapshot.bestDay}
-              activeDays={summary.activeDays}
-            />
-
-            <MetricsStatusMixBar summary={summary} />
-
-            <MetricsBotsLeaderboardCard
-              rows={snapshot.byBot}
-              activeBots={summary.activeBots}
-              totalBots={summary.totalBots}
-              showHost={machines.length > 1}
-              onSelectBot={setSelectedBot}
-            />
-
-            <MetricsAgentBreakdownCard rows={snapshot.byAgent} />
-
-            <MetricsMachinesCard rows={snapshot.byHost} />
-
-            {orcaStats ? <MetricsOrcaTotalsCard stats={orcaStats} /> : null}
-          </>
+          <MobileBotTasksTabContent
+            snapshot={snapshot}
+            orcaStats={orcaStats}
+            loading={tasksLoading}
+            anyFailed={anyFailed}
+            targetCount={targets.length}
+            connectedHostCount={connectedHostCount}
+            showMachineBadges={machines.length > 1}
+            isWideLayout={isWideLayout}
+            isCompact={isCompact}
+            onSelectBot={setSelectedBot}
+            onShowAllTime={() => setRange('all')}
+          />
         )}
       </ScrollView>
 
@@ -371,12 +281,14 @@ export function MobileBotMetricsScreen(): React.JSX.Element {
         onClose={() => setMachinePickerOpen(false)}
       />
 
-      <MobileBotMetricsDetailSheet
+      <MobileBotTokensDetailSheet
         target={selectedBot}
+        usageEntry={selectedBotUsage}
         machines={machines}
-        entries={entries}
+        taskEntries={entries}
         range={range}
         now={now}
+        initialTab={viewTab}
         onClose={() => setSelectedBot(null)}
         onOpenTasks={() => {
           setSelectedBot(null)

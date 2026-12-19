@@ -149,5 +149,7 @@ export const MOBILE_BOT_RPC_METHODS = [
   'webhooks.reveal',
   'webhooks.rotate',
   'webhooks.sample',
-  'webhooks.secret'
+  'webhooks.secret',
+  'bots.metrics.usage',
+  'usage.call'
 ] as const

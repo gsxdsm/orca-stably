@@ -33,6 +33,12 @@ export const mobileBotMetricsScreenStylesSheet = themedStyleSheet((colors) => ({
     alignItems: 'center',
     gap: 2
   },
+  tabBarWrap: {
+    paddingHorizontal: spacing.md,
+    paddingTop: 8,
+    paddingBottom: 2,
+    backgroundColor: colors.bgBase
+  },
   filterBar: {
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: colors.separator,
