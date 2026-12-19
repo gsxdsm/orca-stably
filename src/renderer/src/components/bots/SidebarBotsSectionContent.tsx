@@ -38,15 +38,12 @@ import { useBotCollapseAll } from './use-bot-collapse-all'
 import { useBotSidebarSearch } from './use-bot-sidebar-search'
 import { BotsRevealProvider } from './bots-sidebar-reveal-context'
 import { SidebarBotsEmptyState } from './SidebarBotsEmptyState'
+import { PairedServerBotsList, usePairedServerBots } from './PairedServerBotsList'
 import { BotSidebarVirtualRows } from './BotSidebarVirtualRows'
 import { useBotSidebarReorder } from './use-bot-sidebar-reorder'
 import { useBotSidebarSelection } from './use-bot-sidebar-selection'
 import { BotWindowOfflineStrip, BotWindowUnresolvedBotRow } from './BotWindowOfflineRows'
-import {
-  collectUnresolvedBotWindowClaims,
-  useBotWindowScopedLists,
-  useBotWindowShortcutTargetsSync
-} from './bot-window-scope'
+import * as windowScope from './bot-window-scope'
 import { appStoreActions } from '@/store/actions'
 import * as cycle from './bots-keyboard-cycle-publication'
 
@@ -74,6 +71,7 @@ export function SidebarBotsSectionContent({
 }): React.JSX.Element {
   const t = useTranslate()
   const hasRequests = useSharedBotRequests(!windowScoped).length > 0 && !windowScoped
+  const paired = usePairedServerBots()
   const savedCollapsed = useAppStoreKey('collapsedGroups', (s) => s.has(group.BOTS_GROUP_KEY))
   const activeRoomId = useAppStore(selectActiveBotGroupRoomId)
   const cycleOrigin = useAppStoreFields(cycleOriginFields, selectSidebarCycleOrigin)
@@ -81,7 +79,7 @@ export function SidebarBotsSectionContent({
   const botWorkspaceId =
     tabScoped && activeWorkspaceId ? physicalWorkspaceOf(activeWorkspaceId) : activeWorkspaceId
   const { windowClaims, allBots, bots, groups, primaryBotId, primaryHostId, offlineStripDown } =
-    useBotWindowScopedLists(windowScoped, scopedClaims)
+    windowScope.useBotWindowScopedLists(windowScoped, scopedClaims)
   const folderWorkspaces = useBotHomeWorkspaces(bots, groups)
   const activeGroupId = activeRoomId ? findBotGroupRoom(groups, activeRoomId)?.group.id : null
   const deleteGroup = useBotGroupDelete()
@@ -98,7 +96,7 @@ export function SidebarBotsSectionContent({
     [bots, groups, folderWorkspaces]
   )
   const unresolvedClaims = windowScoped
-    ? collectUnresolvedBotWindowClaims(windowClaims, bots, savedEntries)
+    ? windowScope.collectUnresolvedBotWindowClaims(windowClaims, bots, savedEntries)
     : []
   const foldersEnabled = !windowScoped && !tabScoped
   const listRef = useRef<HTMLDivElement>(null)
@@ -132,7 +130,11 @@ export function SidebarBotsSectionContent({
     activeWorkspaceId: botWorkspaceId,
     activeGroupId
   })
-  const onShortcutWorkersChange = useBotWindowShortcutTargetsSync(windowScoped, entries, collapsed)
+  const onShortcutWorkersChange = windowScope.useBotWindowShortcutTargetsSync(
+    windowScoped,
+    entries,
+    collapsed
+  )
   // The + menu unmounts with the folded header's controls; a fold it didn't see must not reopen it on unfold.
   if (collapsed && newMenuOpen) {
     setNewMenuOpen(false)
@@ -187,6 +189,7 @@ export function SidebarBotsSectionContent({
     ? t('bots.section.expand', 'Expand Bots')
     : t('bots.section.collapse', 'Collapse Bots')
 
+  const pad = rows.length > 0 || hasRequests || unresolvedClaims.length > 0 || paired.length > 0
   return (
     // The sidebar's SidebarBotsSplit owns this section's height cap.
     // While searching it fills the held split, so the search area can center an empty result.
@@ -260,7 +263,7 @@ export function SidebarBotsSectionContent({
               className={cn(
                 'bot-sidebar-scrollbar relative flex min-h-0 flex-col overflow-y-auto overscroll-y-contain [overflow-anchor:none]',
                 windowScoped && 'flex-1',
-                (rows.length > 0 || hasRequests || unresolvedClaims.length > 0) && 'pb-1 px-1',
+                pad && 'pb-1 px-1',
                 collapsed && 'hidden'
               )}
             >
@@ -272,7 +275,7 @@ export function SidebarBotsSectionContent({
                   {hasEntries && !arranged.length && (
                     <BotSidebarFilterHint focusRef={search.buttonRef} />
                   )}
-                  {!hasEntries && !hasRequests && !windowScoped && knownNoBot && (
+                  {!hasEntries && !hasRequests && !windowScoped && knownNoBot && paired.length === 0 && (
                     <SidebarBotsEmptyState onNewBot={openNewBot} />
                   )}
                   {rows.length > 0 ? (
@@ -375,6 +378,7 @@ export function SidebarBotsSectionContent({
                   ) : null}
                 </>
               )}
+              {collapsed || searchOpen ? null : <PairedServerBotsList servers={paired} />}
             </div>
           </BotsRevealProvider>
         </BotSidebarSearchHost>
