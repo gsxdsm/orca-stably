@@ -11,6 +11,7 @@ import {
   setUsagePercentageDisplay,
   useUsagePercentageDisplay
 } from '../accounts/usage/usage-percentage-display-preference'
+import { setAlwaysShowAllBots, useAlwaysShowAllBots } from '../bots/always-show-all-bots-preference'
 import {
   setFileExplorerCompactFolders,
   useFileExplorerCompactFolders
@@ -44,6 +45,8 @@ export default function AppearanceSettingsScreen() {
   const usageDisplay = useUsagePercentageDisplay()
   const compactFolders = useFileExplorerCompactFolders()
   const compactFoldersLabel = t('settings.appearance.files.compactFolders', 'Compact folders')
+  const alwaysShowAllBots = useAlwaysShowAllBots()
+  const alwaysShowAllBotsLabel = t('settings.appearance.bots.alwaysShowAll', 'Always show all bots')
 
   return (
     <SettingsScreen
@@ -103,6 +106,25 @@ export default function AppearanceSettingsScreen() {
               accessibilityLabel={compactFoldersLabel}
               value={compactFolders}
               onValueChange={setFileExplorerCompactFolders}
+            />
+          }
+        />
+      </SettingsSection>
+
+      <SettingsSection
+        title={t('settings.appearance.bots.heading', 'Bots')}
+        footer={t(
+          'settings.appearance.bots.alwaysShowAllDescription',
+          'Show every bot across all machines without hiding quiet or folded bots.'
+        )}
+      >
+        <ListRow
+          title={alwaysShowAllBotsLabel}
+          accessory={
+            <MobileSwitch
+              accessibilityLabel={alwaysShowAllBotsLabel}
+              value={alwaysShowAllBots}
+              onValueChange={setAlwaysShowAllBots}
             />
           }
         />

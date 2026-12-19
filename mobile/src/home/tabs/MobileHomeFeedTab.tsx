@@ -47,6 +47,8 @@ import {
   usePreviewLayout
 } from '../feed-preview-layout'
 import { homeListStylesSheet } from '../home-list-styles'
+import { useAlwaysShowAllBots } from '../../bots/always-show-all-bots-preference'
+import { BOT_ROWS_SHOWN, feedBotSlotLimit } from '../bots/home-bots-visibility'
 import { MobileHomeBots } from '../MobileHomeBots'
 import { MobileHomeTasksSection } from '../MobileHomeTasksSection'
 import { HOME_EASE_OUT } from './home-tabs'
@@ -106,7 +108,8 @@ export function MobileHomeFeedTab(
     }
   }, [botsDone, botsTotal])
   const pulse = revealed && props.active
-  const botSlots = Math.min(preview.botsTotal ?? BOT_ROWS_SHOWN, BOT_ROWS_SHOWN)
+  const maxBotSlots = feedBotSlotLimit(preview.botsTotal, useAlwaysShowAllBots())
+  const botSlots = Math.min(preview.botsTotal ?? BOT_ROWS_SHOWN, maxBotSlots)
   const activeHeights = useMemo(() => {
     const last = preview.active
     const fits = last?.width === width && last.fontScale === fontScale
@@ -114,7 +117,7 @@ export function MobileHomeFeedTab(
     const rows = last ? Math.max(1, Math.min(last.count, ACTIVE_ROWS_SHOWN)) : ACTIVE_ROWS_SHOWN
     return heights ?? Array.from({ length: rows }, () => ACTIVE_ROW_HEIGHT)
   }, [preview.active, width, fontScale])
-  const botsShown = Math.min(botsTotal, BOT_ROWS_SHOWN)
+  const botsShown = Math.min(botsTotal, maxBotSlots)
   const botsMissing = botsDone ? 0 : Math.max(0, botSlots - botsShown)
   const botsPlaceholder = useMemo(
     () =>
@@ -317,7 +320,6 @@ function FeedSection({ children, hold = false }: { children: ReactNode; hold?: b
 }
 
 const FEED_PULSE = createPulseLoop({ duration: 1200, minOpacity: 0.55 })
-const BOT_ROWS_SHOWN = 3
 const COMPUTER_ROWS_SHOWN = 2
 const BOT_ROW_HEIGHT = 64
 const COMPUTER_ROW_HEIGHT = 60

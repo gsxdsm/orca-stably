@@ -9,6 +9,7 @@ import { useMobileTranslation } from '../../i18n/use-mobile-translation'
 import { spacing } from '../../theme/mobile-theme'
 import { useThemedStyles } from '../../theme/themed-styles'
 import { useMobileColors } from '../../theme/use-mobile-color-scheme'
+import { useAlwaysShowAllBots } from '../../bots/always-show-all-bots-preference'
 import { MobileHomeBotRows, spansComputers } from '../bots/MobileHomeBotRow'
 import type { HomeSideChatBotRow } from '../bots/use-start-home-bot-side-chat'
 import { homeListStylesSheet } from '../home-list-styles'
@@ -29,6 +30,7 @@ export function HomeFeedStartSheet(props: {
   const t = useMobileTranslation()
   const colors = useMobileColors()
   const homeListStyles = useThemedStyles(homeListStylesSheet)
+  const alwaysShowAllBots = useAlwaysShowAllBots()
   const [allBots, setAllBots] = useState(false)
   // Every close resets the page, including Feed closing it when the last bot goes.
   if (!props.visible && allBots) {
@@ -43,7 +45,8 @@ export function HomeFeedStartSheet(props: {
       pick(() => props.onStartSideChat(row))()
     }
   }
-  const shown = allBots ? props.bots : props.bots.slice(0, QUICK_BOTS)
+  const showAll = allBots || alwaysShowAllBots
+  const shown = showAll ? props.bots : props.bots.slice(0, QUICK_BOTS)
   const named = spansComputers(shown) ? new Set(shown.map((row) => row.key)) : undefined
   const starts = feedStartActions(t, props)
   const sideChatWith = t('home.start.sideChatWith', 'Side chat with')
@@ -83,7 +86,7 @@ export function HomeFeedStartSheet(props: {
             <View style={homeListStyles.group}>
               <MobileHomeBotRows rows={shown} grouped nameComputer={named} onOpen={startByKey} />
             </View>
-            {props.bots.length > QUICK_BOTS ? (
+            {!showAll && props.bots.length > QUICK_BOTS ? (
               <View style={homeListStyles.headinglessGroup}>
                 <ListGroup>
                   <ListRow

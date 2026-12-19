@@ -1,7 +1,11 @@
-import { Bot, Plus, Users } from 'lucide-react-native'
+import { Bot, Eye, Plus, Users } from 'lucide-react-native'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Animated as ScrollAnimated, View } from 'react-native'
 import type { HostInstance } from 'react-native'
+import {
+  setAlwaysShowAllBots,
+  useAlwaysShowAllBots
+} from '../../bots/always-show-all-bots-preference'
 import { BOT_HERO_FACE } from '../../bots/MobileBotAvatar'
 import { MobileBotFaceStack } from '../../bots/MobileBotFaceStack'
 import { MobileBotsListEnd } from '../../bots/MobileBotsSectionHeader'
@@ -40,6 +44,7 @@ import {
 } from './MobileHomeBotsBottomBar'
 import { MobileHomeTabEmpty } from './MobileHomeTabEmpty'
 import { MobileHomeTabHeader, useMobileHomeTabTitle } from './MobileHomeTabHeader'
+import { useWhileActive } from './use-while-active'
 import { useMobileColors } from '../../theme/use-mobile-color-scheme'
 
 /** Every bot on every paired computer and the servers they relay, needs-you first. */
@@ -67,6 +72,13 @@ export function MobileHomeBotsTab(props: {
   const title = t('home.tabs.bots', 'Bots')
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState(DEFAULT_HOME_BOTS_FILTER)
+  const alwaysShowAllBots = useAlwaysShowAllBots()
+  const handleAlwaysShowAllBotsChange = useCallback((next: boolean) => {
+    setAlwaysShowAllBots(next)
+    if (next) {
+      setFilter(DEFAULT_HOME_BOTS_FILTER)
+    }
+  }, [])
   const [barHeight, setBarHeight] = useState(0)
   const [menuOpen, setMenuOpen] = useState(false)
   const newRef = useRef<HostInstance>(null)
@@ -93,11 +105,9 @@ export function MobileHomeBotsTab(props: {
   })
   const hostIds = useMemo(() => data.hostCatalog.map((host) => host.id), [data.hostCatalog])
   const requests = useSharedAgentRequests(hostIds)
-  const listed = requests.length > 0
-  const canCreate = props.onNewBot !== undefined
   const notice = useMemo(
-    () => homeBotsNotice(data.bots, t, listed, canCreate),
-    [data.bots, t, listed, canCreate]
+    () => homeBotsNotice(data.bots, t, requests.length > 0, props.onNewBot !== undefined),
+    [data.bots, t, requests.length, props.onNewBot]
   )
   const newActions: ActionSheetAction[] = [
     ...(props.onNewBot
@@ -124,12 +134,21 @@ export function MobileHomeBotsTab(props: {
       : [])
   ]
   // Home has no manual order, so Reorder… stays on the computer's page.
-  const header = (
-    <MobileHomeTabHeader
-      title={title}
-      tabTitle={tabTitle}
-      trailing={
-        newActions.length > 0 && notice.kind !== 'first' ? (
+  const showAlwaysAllToggle = notice.kind !== 'first' && notice.kind !== 'unavailable'
+  const showNewButton = newActions.length > 0 && notice.kind !== 'first'
+  const trailing =
+    showAlwaysAllToggle || showNewButton ? (
+      <>
+        {showAlwaysAllToggle ? (
+          <NavBarButton
+            icon={Eye}
+            accessibilityLabel={t('home.bots.alwaysShowAll', 'Always show all bots')}
+            active={alwaysShowAllBots}
+            iconColor={alwaysShowAllBots ? colors.accentBlue : undefined}
+            onPress={() => handleAlwaysShowAllBotsChange(!alwaysShowAllBots)}
+          />
+        ) : null}
+        {showNewButton ? (
           <NavBarButton
             ref={newRef}
             icon={Plus}
@@ -137,13 +156,12 @@ export function MobileHomeBotsTab(props: {
               newActions.length === 1 ? newActions[0].label : t('home.bots.new', 'New bot or group')
             }
             active={menuOpen}
-            // With one choice, + opens it straight away instead of a one-row menu.
             onPress={newActions.length === 1 ? newActions[0].onPress : () => setMenuOpen(true)}
           />
-        ) : undefined
-      }
-    />
-  )
+        ) : null}
+      </>
+    ) : undefined
+  const header = <MobileHomeTabHeader title={title} tabTitle={tabTitle} trailing={trailing} />
   const chrome = (
     <>
       <PullDownMenu
@@ -353,21 +371,14 @@ export function MobileHomeBotsTab(props: {
           onQueryChange={setQuery}
           filter={filter}
           onFilterChange={setFilter}
+          alwaysShowAllBots={alwaysShowAllBots}
+          onAlwaysShowAllBotsChange={handleAlwaysShowAllBotsChange}
           onCoveredHeightChange={onBarHeight}
         />
       ) : null}
       {chrome}
     </>
   )
-}
-
-/** `value` while `active`; hidden, the last shown one, so a hidden tab's search and grouping stay idle. */
-function useWhileActive<T>(value: T, active: boolean): T {
-  const [kept, setKept] = useState(value)
-  if (active && kept !== value) {
-    setKept(value)
-  }
-  return active ? value : kept
 }
 
 /** The paired computer, with its Update; a server is named and its computer updates it. */

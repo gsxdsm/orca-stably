@@ -1,13 +1,14 @@
 import { SlidersHorizontal } from 'lucide-react-native'
 import { useState } from 'react'
-import { StyleSheet, View } from 'react-native'
+import { StyleSheet, Text, View } from 'react-native'
 import { BottomDrawer } from '../../components/bottom-drawer/BottomDrawer'
 import { ListGroup, SectionHeader } from '../../components/list/ListGroup'
 import { BottomSearchBar } from '../../components/nav-bar/BottomSearchBar'
 import { SheetHeader } from '../../components/nav-bar/SheetHeader'
 import { SwitchRow } from '../../host-screen/workspace-options/workspace-option-rows'
 import { useMobileTranslation } from '../../i18n/use-mobile-translation'
-import { spacing } from '../../theme/mobile-theme'
+import { spacing, type } from '../../theme/mobile-theme'
+import { themedStyleSheet, useThemedStyles } from '../../theme/themed-styles'
 import type { HomeBotRow } from '../bots/home-bot-rows'
 
 export type HomeBotsFilter = { needsYouOnly: boolean; showPaused: boolean }
@@ -48,9 +49,12 @@ export function MobileHomeBotsBottomBar(props: {
   onQueryChange: (query: string) => void
   filter: HomeBotsFilter
   onFilterChange: (filter: HomeBotsFilter) => void
+  alwaysShowAllBots: boolean
+  onAlwaysShowAllBotsChange: (next: boolean) => void
   onCoveredHeightChange: (height: number) => void
 }) {
   const t = useMobileTranslation()
+  const themedStyles = useThemedStyles(themedStylesSheet)
   const [showFilters, setShowFilters] = useState(false)
   const count = homeBotsFilterCount(props.filter)
   return (
@@ -102,9 +106,32 @@ export function MobileHomeBotsBottomBar(props: {
             onChange={(showPaused) => props.onFilterChange({ ...props.filter, showPaused })}
           />
         </ListGroup>
+        <SectionHeader title={t('home.bots.displayHeading', 'Display')} />
+        <ListGroup>
+          <SwitchRow
+            label={t('home.bots.alwaysShowAll', 'Always show all bots')}
+            value={props.alwaysShowAllBots}
+            onChange={props.onAlwaysShowAllBotsChange}
+          />
+        </ListGroup>
+        <Text style={themedStyles.footer}>
+          {t(
+            'home.bots.alwaysShowAllDescription',
+            'Show every bot across all machines without hiding quiet or folded bots.'
+          )}
+        </Text>
       </BottomDrawer>
     </>
   )
 }
 
 const styles = StyleSheet.create({ header: { marginBottom: spacing.xs } })
+
+const themedStylesSheet = themedStyleSheet((colors) => ({
+  footer: {
+    ...type.footnote,
+    color: colors.textSecondary,
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.xs
+  }
+}))
