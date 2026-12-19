@@ -1,14 +1,22 @@
 // SOUL.md: who a bot is. Seeded with a starter line the owner replaces; its first paragraph describes the bot.
+import {
+  stripDefaultProactivitySection,
+  withDefaultProactivitySection
+} from './bots/bot-proactive-partner-defaults'
 
 export function starterSoul(name: string): string {
-  return `# ${name}\n\nDescribe ${name} here: what it is for, how it talks, and what it must never do.\n`
+  return withDefaultProactivitySection(
+    `# ${name}\n\nDescribe ${name} here: what it is for, how it talks, and what it must never do.\n`
+  )
 }
 
 const STARTER_LINE = /^Describe .+ here: what it is for, how it talks, and what it must never do\.$/
 
 /** SOUL.md is empty, only its heading, or still the starter: its heading and the starter line. */
 export function isStarterSoul(soul: string): boolean {
-  const [heading, line = '', ...rest] = soul.trim().split(/\r?\n\r?\n/, 3)
+  const [heading, line = '', ...rest] = stripDefaultProactivitySection(soul)
+    .trim()
+    .split(/\r?\n\r?\n/, 3)
   return (
     heading === '' ||
     (/^# .+$/.test(heading) && (line === '' || STARTER_LINE.test(line)) && rest.length === 0)
