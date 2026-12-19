@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { View } from 'react-native'
+import { Pressable, View } from 'react-native'
 import { Bot } from 'lucide-react-native'
 import {
   nativeChatSubagentGroupHeader,
@@ -35,6 +35,7 @@ import {
   MobileNativeChatEventName,
   MobileNativeChatEventRow
 } from './MobileNativeChatEventRow'
+import { useMobileNativeChatOpenSubagent } from '../../input/mobile-native-chat-open-subagent'
 
 /** What it is doing or said, then its role, where it runs and its tokens; null when it has none. */
 function subagentDetails(
@@ -157,6 +158,8 @@ export function MobileNativeChatSubagentGroup({
 }): React.JSX.Element | null {
   const colors = useMobileColors()
   const styles = useThemedStyles(stylesSheet)
+  const onOpenSubagent = useMobileNativeChatOpenSubagent()
+  // `t` changes identity with the reader's language, so the words follow it.
   const t = useMobileTranslation()
   const header = useMemo(
     () => nativeChatSubagentGroupHeader(block.agents, mobileNativeChatSubagentGroupSay(t)),
@@ -167,9 +170,25 @@ export function MobileNativeChatSubagentGroup({
   }
   const rows = (
     <View testID="subagent-group" style={styles.group}>
-      {block.agents.map((agent) => (
-        <SubagentRow key={agent.id} agent={agent} groupId={block.groupId} fontScale={fontScale} />
-      ))}
+      {block.agents.map((agent) =>
+        onOpenSubagent ? (
+          <Pressable
+            key={agent.id}
+            testID="native-chat-open-subagent"
+            accessibilityRole="button"
+            accessibilityLabel={t('chat.activity.openSubagent', 'Open {{name}}', {
+              name: agent.label
+            })}
+            hitSlop={6}
+            style={({ pressed }) => pressed && styles.pressed}
+            onPress={() => onOpenSubagent(agent.id)}
+          >
+            <SubagentRow agent={agent} groupId={block.groupId} fontScale={fontScale} />
+          </Pressable>
+        ) : (
+          <SubagentRow key={agent.id} agent={agent} groupId={block.groupId} fontScale={fontScale} />
+        )
+      )}
     </View>
   )
   if (header.total === 1) {
@@ -206,7 +225,8 @@ export function MobileNativeChatSubagentGroup({
 
 // One-line rows stack on their own 32 pt pitch.
 const stylesSheet = themedStyleSheet(() => ({
-  group: {}
+  group: {},
+  pressed: { opacity: 0.6 }
 }))
 
 function sentenceCase(text: string): string {

@@ -27,6 +27,8 @@ import {
   resolveHookTranscriptPath
 } from './transcript-discovery/codex-transcript-path-resolution'
 
+export { readNativeChatTranscriptTail } from './transcript-live-tail'
+
 /** Unresolved files retry; native watch failure still permits reconciliation-only mode. */
 async function attemptInstall(
   args: SubscribeNativeChatTranscriptArgs,

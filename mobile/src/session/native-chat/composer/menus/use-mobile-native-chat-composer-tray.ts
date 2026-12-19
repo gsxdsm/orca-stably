@@ -1,9 +1,9 @@
 import { createElement, Fragment, useMemo, useState, type ReactNode, type RefObject } from 'react'
 import type { TextInputInstance } from 'react-native'
 import { MobileNativeChatLiveRail } from '../../input/live-rail/MobileNativeChatLiveRail'
+import type { NativeChatTaskList } from '../../../../../../src/shared/native-chat/input/task-lists/native-chat-task-list'
 import type { WorkerDockEntry } from '../../../../../../src/shared/orchestration/dock/worker-dock'
 import type { MobileWorkerApproval } from '../../input/prompts/use-mobile-worker-approvals'
-import type { NativeChatTaskList } from '../../../../../../src/shared/native-chat/input/task-lists/native-chat-task-list'
 import {
   MobileNativeChatQueuedMessages,
   mobileNativeChatChordHeadId,

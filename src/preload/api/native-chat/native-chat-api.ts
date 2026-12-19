@@ -5,6 +5,8 @@ import type {
   NativeChatTurnLifecycle
 } from '../../../shared/native-chat/native-chat-types'
 import type { GrokTranscriptLookup } from '../../../shared/native-chat/grok-transcript-lookup'
+import type { NativeChatSubagentActivity } from '../../../shared/native-chat/input/native-chat-activity'
+import type { NativeChatTaskSeedList } from '../../../shared/native-chat/input/native-chat-claude-task-updates'
 
 // notFound marks a not-yet-on-disk miss (retry-worthy) vs a real read/parse error (#8401).
 export type NativeChatReadSessionResult =
@@ -40,6 +42,11 @@ export type NativeChatSubscriptionFrame =
       messages: NativeChatMessage[]
       lifecycle?: NativeChatTurnLifecycle
     }
+  | {
+      type: 'task-list'
+      taskList: NativeChatTaskSeedList | null
+      subagents?: readonly NativeChatSubagentActivity[] | null
+    }
   /** Desktop-only: rows already shown, rewritten in place under the same ids. */
   | { type: 'updated'; messages: NativeChatMessage[] }
 
@@ -59,6 +66,8 @@ export type NativeChatSubscribeArgs = {
   limit?: number
   /** The user opened this chat: may start its stopped local WSL distro (E9). */
   wakeWslDistro?: boolean
+  /** Ask for the whole-file task list after the tail snapshot. */
+  capabilities?: { taskList?: 1 }
 }
 
 export type NativeChatReadSessionOptions = {

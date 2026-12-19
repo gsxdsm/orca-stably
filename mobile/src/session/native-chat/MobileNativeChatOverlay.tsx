@@ -117,7 +117,7 @@ export function MobileNativeChatOverlayContent({
   onOpenAccounts,
   accountSignIn,
   onToast
-}: MobileNativeChatOverlayProps): React.JSX.Element {
+}: MobileNativeChatOverlayProps): React.JSX.Element | null {
   const session = controller.nativeChatSession
   const agent = controller.nativeChatAgent ?? ''
   const fullContent = useMobileNativeChatMessageDetail(
@@ -264,6 +264,9 @@ export function MobileNativeChatOverlayContent({
                       itemNavigation={session.itemNavigation}
                       messages={session.messages}
                       folded={folded}
+                      taskList={session.taskList}
+                      subagentSeed={session.subagentSeed}
+                      readSubagentPage={session.readSubagentPage}
                       status={session.status}
                       error={session.error}
                       readFailedFinally={session.readFailedFinally === true}
@@ -389,6 +392,4 @@ export function MobileNativeChatOverlayContent({
   )
 }
 
-const styles = StyleSheet.create({
-  overlay: StyleSheet.absoluteFill
-})
+const styles = StyleSheet.create({ overlay: StyleSheet.absoluteFill })

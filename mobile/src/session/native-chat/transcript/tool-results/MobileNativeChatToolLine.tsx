@@ -12,6 +12,11 @@ import {
 import { nativeChatToolRowVerbCopy } from './native-chat-tool-row-verb-copy'
 import { nativeChatToolLineView } from '../../../../../../src/shared/native-chat/tools/native-chat-tool-line-view'
 import { nativeChatPlainCommandInput } from '../../../../../../src/shared/native-chat/tools/native-chat-tool-input-text'
+import {
+  nativeChatSpawnedSubagentId,
+  nativeChatSubagentCallTitle
+} from '../../../../../../src/shared/native-chat/input/native-chat-subagent-brief'
+import { useMobileNativeChatOpenSubagent } from '../../input/mobile-native-chat-open-subagent'
 import type {
   NativeChatToolCallBlock,
   NativeChatToolResultBlock
@@ -211,6 +216,9 @@ export const MobileNativeChatToolLine = memo(function MobileNativeChatToolLine({
   const plainCommand = call && label?.command ? nativeChatPlainCommandInput(call.input) : null
   // As written: a trailing escaped space is part of the command.
   const copyCommand = plainCommand?.trim() ? plainCommand : null
+  const onOpenSubagent = useMobileNativeChatOpenSubagent()
+  const spawnId = call ? nativeChatSpawnedSubagentId(call.name, result) : null
+  const opensChild = spawnId != null && onOpenSubagent != null
   const verb = label?.verb ? nativeChatToolRowVerbCopy(t)[label.verb] : null
   const mcp = call ? mcpToolIdentity(call.name, call.mcpIdentity) : null
   const name = call
@@ -270,13 +278,31 @@ export const MobileNativeChatToolLine = memo(function MobileNativeChatToolLine({
       <View style={styles.line}>
         <Pressable
           style={({ pressed }) => [styles.line, styles.cardToggle, pressed && pressedStyle]}
+          testID={opensChild ? 'native-chat-open-subagent' : undefined}
           // A step's command and output open in a sheet: one scroll per gesture, none in the chat.
-          onPress={() => (canOpenDetail ? setSheet('open') : openFile ? openFile() : undefined)}
-          disabled={!canOpenDetail && !openFile}
+          onPress={() => {
+            if (opensChild && spawnId) {
+              onOpenSubagent?.(spawnId)
+              return
+            }
+            if (canOpenDetail) {
+              setSheet('open')
+              return
+            }
+            openFile?.()
+          }}
+          disabled={!canOpenDetail && !openFile && !opensChild}
           accessibilityRole="button"
           accessibilityHint={
-            canOpenDetail
+            !opensChild && canOpenDetail
               ? t('chat.nativeChatToolLine.opensDetails', 'Opens its details')
+              : undefined
+          }
+          accessibilityLabel={
+            opensChild && call
+              ? t('chat.activity.openSubagent', 'Open {{name}}', {
+                  name: nativeChatSubagentCallTitle(call.input, name)
+                })
               : undefined
           }
         >
@@ -325,7 +351,7 @@ export const MobileNativeChatToolLine = memo(function MobileNativeChatToolLine({
             ) : duration ? (
               <Text style={[styles.lineMeta, valueType]}>{duration}</Text>
             ) : null}
-            {canOpenDetail ? (
+            {canOpenDetail && !opensChild ? (
               <ChevronRight size={14 * fontScale} color={colors.textMuted} strokeWidth={2} />
             ) : null}
           </View>

@@ -5,7 +5,6 @@ import {
 } from './terminal/output/tail/terminal-line-ring'
 import { RuntimeTerminalAgentStatusQuery } from './terminal/query/runtime-terminal-agent-status-query'
 import type { RuntimePtyWorktreeRecord } from './terminal/records/runtime-terminal-state-records'
-
 describe('Hermes terminal status', () => {
   it.each([
     ['✓ TURN_ONE_DONE · grok-4.7', 'idle'],

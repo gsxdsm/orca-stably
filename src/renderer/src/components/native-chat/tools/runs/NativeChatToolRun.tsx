@@ -211,8 +211,14 @@ export function NativeChatToolRun({
               </span>
             ) : null}
             {latestCallLabel ? (
-              <span className="min-w-0 truncate font-sans text-xs text-chat-foreground-faint">
-                {latestCallLabel}
+              <span className="flex h-[1lh] min-w-0 items-center">
+                {/* Visible detail only. The run sentence is the button name, so this cannot match a section entry. */}
+                <span
+                  aria-hidden
+                  className="min-w-0 truncate font-sans text-xs text-chat-foreground-faint"
+                >
+                  {latestCallLabel}
+                </span>
               </span>
             ) : null}
           </button>
