@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- Why: the overlay wires the fork activity bar and upstream composer surfaces together. */
 import { MobileNativeChatLiveSheetProvider } from './input/live-rail/mobile-native-chat-live-sheet-context'
 import { MobileNativeChatLaunchedTasksProvider } from './transcript/tool-results/mobile-native-chat-launched-tasks'
 import type { ChatAccountSignIn } from '../../accounts/sign-in/use-chat-account-sign-in'
