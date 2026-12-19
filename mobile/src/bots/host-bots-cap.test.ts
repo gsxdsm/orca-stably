@@ -1,11 +1,19 @@
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_BOT_SIDEBAR_VIEW } from '../../../src/shared/bots/bot-sidebar-view'
+import {
+  DEFAULT_BOT_SIDEBAR_VIEW,
+  type BotSidebarSortBy
+} from '../../../src/shared/bots/bot-sidebar-view'
 import { LOCAL_EXECUTION_HOST_ID } from '../../../src/shared/execution-host/execution-host'
 import type { WorkspaceLineage } from '../../../src/shared/worktree/lineage-types'
 import type { WorkspaceKey } from '../../../src/shared/workspace/identity/workspace-scope'
 import type { Translate } from '../i18n/mobile-i18n'
 import type { Worktree } from '../worktree/workspace-list/workspace-list-types'
-import { buildHostBotSections, type HostBotListing } from './host-bot-sections'
+import {
+  buildHostBotSections,
+  type HostBotListing,
+  type HostBotSectionInputs
+} from './host-bot-sections'
+import { hostBotFoldKey } from './host-bot-fold-key'
 import { drawnHostBotSections } from './host-bots-cap'
 
 const t: Translate = (_key, fallback) => fallback
@@ -39,13 +47,16 @@ function lineage(child: string, parent: WorkspaceKey): WorkspaceLineage {
 }
 
 /** `count` bots in manual order; `working` bots' homes report a working agent. */
-function build(opts: {
-  count: number
-  working?: number[]
-  search?: string
-  /** A worker workspace, working, under this bot (by index), listed only under it. */
-  workingWorkerOf?: number
-}) {
+function build(
+  opts: {
+    count: number
+    working?: number[]
+    search?: string
+    /** A worker workspace, working, under this bot (by index), listed only under it. */
+    workingWorkerOf?: number
+  },
+  overrides?: Partial<HostBotSectionInputs>
+) {
   const bots = Array.from({ length: opts.count }, (_, i) => ({
     id: `bot-${i}`,
     name: `Bot ${i}`,
@@ -92,7 +103,8 @@ function build(opts: {
     chatTrees: new Map(),
     chatFolds: {},
     chatSteps: {},
-    t
+    t,
+    ...overrides
   })
 }
 
@@ -144,5 +156,73 @@ describe('the phone Bots cap', () => {
 
   it('lists every bot in a sidebar or wide layout', () => {
     expect(drawnNames(build({ count: 30 }), false)).toHaveLength(30)
+  })
+})
+
+describe('the phone Bots sort', () => {
+  const bots = [
+    { id: 'atlas', name: 'Atlas', sidebarOrder: 2, createdAt: 100 },
+    { id: 'zulu', name: 'Zulu', sidebarOrder: 1, createdAt: 300 },
+    { id: 'birch', name: 'Birch', sidebarOrder: 0, createdAt: 100 },
+    { id: 'cedar', name: 'Cedar', sidebarOrder: 3, createdAt: 100 },
+    { id: 'elm', name: 'Elm', sidebarOrder: 4, createdAt: 100 }
+  ].map((bot) => ({
+    ...bot,
+    folderWorkspaceId: bot.id,
+    avatar: null,
+    paused: false,
+    chatSessionId: null
+  }))
+  const homes = bots.map((bot) =>
+    row(`folder:${bot.id}`, {
+      displayName: bot.name,
+      workspaceKind: 'folder-workspace',
+      botHome: true,
+      lastActivityAt: bot.id === 'atlas' ? 200 : 0,
+      ...(bot.id === 'cedar' ? { status: 'working' as const } : {})
+    })
+  )
+  const worker = row('worker', { lastActivityAt: 400 })
+  const birchWorker = row('birch-worker')
+  const expected: [BotSidebarSortBy, string[]][] = [
+    ['manual', ['Birch', 'birch-worker', 'Zulu', 'Atlas', 'worker', 'Cedar', 'Elm']],
+    ['name', ['Atlas', 'worker', 'Birch', 'birch-worker', 'Cedar', 'Elm', 'Zulu']],
+    ['recent', ['Elm', 'Atlas', 'worker', 'Zulu', 'Birch', 'birch-worker', 'Cedar']],
+    ['smart', ['Birch', 'birch-worker', 'Cedar', 'Elm', 'Atlas', 'worker', 'Zulu']]
+  ]
+
+  const listing = {
+    kind: 'listed',
+    hostId: LOCAL_EXECUTION_HOST_ID,
+    hostLabel: 'Mac',
+    bots,
+    hideBotCreated: true,
+    view: { ...DEFAULT_BOT_SIDEBAR_VIEW, sortBy: 'name' },
+    needsYou: { birch: 1 },
+    lastChatActivityAt: { elm: 600, birch: 150 },
+    workspaceLineage: {
+      'worktree:worker': lineage('worker', 'folder:atlas'),
+      'worktree:birch-worker': lineage('birch-worker', 'folder:birch')
+    },
+    worktreeLineage: {}
+  } as const satisfies HostBotListing
+  const inputs = { rows: [...homes, worker, birchWorker], listings: [listing] }
+
+  it.each(expected)('keeps each bot and its workers together in %s order', (sortBy, order) => {
+    const result = build({ count: 0 }, { ...inputs, sortBy })
+    expect(drawnNames(result, false)).toEqual(order)
+  })
+
+  it('keeps folded bots in the same order and keeps newer rows ahead of a visible working bot', () => {
+    const result = build(
+      { count: 0 },
+      {
+        ...inputs,
+        sortBy: 'recent',
+        listings: [{ ...listing, needsYou: {} }],
+        collapsedGroups: new Set(bots.map(({ id }) => hostBotFoldKey(LOCAL_EXECUTION_HOST_ID, id)))
+      }
+    )
+    expect(drawnNames(result)).toEqual(['Elm', 'Atlas', 'Zulu', 'Birch', 'Cedar'])
   })
 })
