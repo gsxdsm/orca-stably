@@ -6,6 +6,7 @@ import { useMobileTranslation } from '../i18n/use-mobile-translation'
 import { stylesSheet } from './mobile-session-styles'
 import { useThemedStyles } from '../theme/themed-styles'
 import { SessionShellRequestScope } from './session-shell-request'
+import { useSessionPageBackToHostList } from '../navigation/use-session-page-back-to-host-list'
 
 // Keep the screen importable by the page; native route modules mount the shell.
 export function MobileSessionRouteScreen() {
@@ -20,6 +21,7 @@ function MobileSessionRouteContent() {
   const styles = useThemedStyles(stylesSheet)
   const t = useMobileTranslation()
   const controller = useMobileSessionController()
+  useSessionPageBackToHostList()
   // Readiness stays true on refocus so returning from Settings preserves mounted panes.
   if (
     !controller.terminalPreferencesReady ||
