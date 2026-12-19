@@ -55,10 +55,8 @@ export type MobileStructuredAgentLaunchResult =
   | { kind: 'failed'; message: string; refusal?: AgentSessionRefusalReference }
   | { kind: 'unknown'; message: string }
 
-function agentLabel(agent: string): string {
-  const names: Record<string, string> = TUI_AGENT_DISPLAY_NAMES
-  return names[agent] ?? agent
-}
+const AGENT_NAMES: Record<string, string> = TUI_AGENT_DISPLAY_NAMES
+const agentLabel = (agent: string): string => AGENT_NAMES[agent] ?? agent
 
 /** What `agentSession.create` alone can answer; only the createSupport probe yields `unsupported`. */
 type MobileStructuredAgentCreateResult = Exclude<

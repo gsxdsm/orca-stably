@@ -23,6 +23,7 @@ import { agentSessionProviderHandleChainHead } from '../../../shared/agent-sessi
 import type { AgentSessionAccountHome } from '../../../shared/agent-session/lifecycle/accounts/agent-session-account-home'
 import type { StructuredAgentLaunchPartResolver } from '../../runtime/agent-session/launch/structured-agent-launch-composition'
 import type * as contract from './acp-launch-contract'
+import { acpLaunchLineModel } from './acp-launch-line-model'
 import { acpLaunchSpecForAccount, resolveAcpLaunchCommand } from './acp-launch-command'
 import { keptRunningProviderRelayPid } from '../../provider-relay/app-provider-relays'
 import { homeBeforeFirstTurn } from './acp-launch-home-before-first-turn'
@@ -39,22 +40,23 @@ import { withAcpToolFreeFolder } from '../session/acp-tool-free-run'
 import { assertAcpDependency } from '../../hermes/hermes-acp-preflight'
 export type { AcpToolFreeStore } from '../session/acp-tool-free-run'
 export { acpProcessEnvironment } from './acp-launch-invocation'
-export type {
-  AcpLaunchInvocation,
-  AcpLaunchInvocationDeps,
-  AcpLaunchSettings,
-  AcpStructuredLaunch,
-  AcpStructuredLaunchPartDeps
-} from './acp-launch-invocation'
 import {
   acpLaunchSettingsKey,
   resolveAcpLaunchUserOverrides,
   withOpenCodeBackgroundCompactionEnv,
   type AcpLaunchInvocation,
   type AcpLaunchInvocationDeps,
+  type AcpLaunchSettings,
   type AcpStructuredLaunch,
   type AcpStructuredLaunchPartDeps
 } from './acp-launch-invocation'
+export type {
+  AcpLaunchInvocation,
+  AcpLaunchInvocationDeps,
+  AcpLaunchSettings,
+  AcpStructuredLaunch,
+  AcpStructuredLaunchPartDeps
+}
 
 /** Resolve chats and probes consistently; optionally refresh once after a missing-program lookup. */
 const resolveAcpLaunchInvocation = (
@@ -241,7 +243,7 @@ export function acpStructuredLaunchPart(
     const head = agentSessionProviderHandleChainHead(record.providerHandleChain)
     // A load restores the conversation's own model, and a stale role there would stop the agent
     // before it opens; resumed chats apply their model through the session instead.
-    const model = spec.launchesWithModel && !head ? record.options?.model : undefined
+    const model = acpLaunchLineModel(spec, head ? undefined : record.options?.model)
     const visualsPack = acpVisualsLaunch(spec, instructions, visualsLoaded)
     const { cliDirs: additionalDirs } = visualsPack
     const args = [
