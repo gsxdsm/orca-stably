@@ -48,14 +48,19 @@ import {
   type AcpLaunchInvocation,
   type AcpLaunchInvocationDeps,
   type AcpLaunchSettings,
-  type AcpStructuredLaunch,
+  type AcpStructuredLaunch as AcpStructuredLaunchBase,
   type AcpStructuredLaunchPartDeps
 } from './acp-launch-invocation'
+
+export type AcpStructuredLaunch = AcpStructuredLaunchBase & {
+  /** Set for a read-only Look around or reply-only run. */
+  readOnly?: 'look-around' | 'reply-only'
+}
+
 export type {
   AcpLaunchInvocation,
   AcpLaunchInvocationDeps,
   AcpLaunchSettings,
-  AcpStructuredLaunch,
   AcpStructuredLaunchPartDeps
 }
 
