@@ -56,7 +56,7 @@ export class BotItemsOwner extends BotItemsWrites {
     images: readonly BotItemCommentImage[] = [],
     now = Date.now(),
     requestId?: string,
-    /** The question event a quick reply answers: refused once the agent is asking another. */
+    /** The question event a quick reply answers: it must still be open. */
     questionEventId?: number,
     /** A comment of its own: it answers no question, so a Needs you item keeps waiting on an open ask. */
     plain = false,
@@ -83,6 +83,22 @@ export class BotItemsOwner extends BotItemsWrites {
       // The latest ask waits even when a later Needs you comment asks nothing, or an answer moved the
       // item on with a line still open: replies go to it.
       const waitingAsk = isOpenBotItemStatus(item.status) ? this.waitingAsk(item) : null
+      const asking = question !== null || waitingAsk !== null
+      // A quick reply naming a question this open item no longer has. A closed item, a Slack card
+      // answer, and a different question that is still open are refused just below.
+      if (
+        slackAnswer === undefined &&
+        isOpenBotItemStatus(item.status) &&
+        questionEventId !== undefined &&
+        question?.id !== questionEventId &&
+        waitingAsk !== questionEventId &&
+        !asking
+      ) {
+        throw new BotItemError(
+          'item_changed',
+          `Item ${item.number} no longer has an open question.`
+        )
+      }
       assertBotItemOwnerQuestionTarget(
         this.db,
         item,
@@ -92,7 +108,6 @@ export class BotItemsOwner extends BotItemsWrites {
         questionEventId,
         slackAnswer
       )
-      const asking = question !== null || waitingAsk !== null
       // While the bot asks, a comment not sent as plain is the answer: it names the question (a quick
       // reply's own, else the ask waiting), and the move it makes says so. A plain one answers nothing,
       // and leaves the item waiting while an ask is open.
