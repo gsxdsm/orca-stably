@@ -132,13 +132,18 @@ export function useMobileBotsListParts(
     isReadOnly: boolean
   ): ReactElement | null => {
     if (view.botChat) {
+      const botChat = view.botChat
       return (
         <MobileBotChatRow
           home={item}
-          facts={view.botChat}
+          facts={botChat}
           dimmed={view.dimmed === true}
           isReadOnly={isReadOnly}
-          onOpen={openBotChat}
+          onOpen={(home, paneKey, botId) =>
+            botChat.chat.origin === 'home'
+              ? controller.actions.openBotHomeSession(home, botChat.botId, botChat.chat.chatId)
+              : openBotChat(home, paneKey, botId)
+          }
         />
       )
     }

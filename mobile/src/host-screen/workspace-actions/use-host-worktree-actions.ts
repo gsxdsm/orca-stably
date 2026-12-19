@@ -33,6 +33,7 @@ import type { HostScreenState } from '../use-host-screen-state'
 import { removeHostErrorMessage, useHostWorktreeDelete } from './use-host-worktree-delete'
 import { useHostWorktreeRowWrites } from './use-host-worktree-row-writes'
 import { useHostMutation, type HostMutationPhase } from '../../query/host-mutation'
+import { useSidebarBotHomeOpen } from './sidebar-bot-home-open'
 import { workspaceRename } from './workspace-rename-mutation'
 
 export function useHostWorktreeActions(args: {
@@ -327,6 +328,35 @@ export function useHostWorktreeActions(args: {
     ]
   )
 
+  // The bot-open wrapper forwards item and pane only; a subagent tap's childId rides this ref through it.
+  const openChildIdRef = useRef<string | undefined>(undefined)
+  const openWithChild = useCallback(
+    (item: Pick<Worktree, 'worktreeId' | 'hostId' | 'displayName' | 'repo'>, paneKey?: string) =>
+      openWorktreeSession(item, paneKey, openChildIdRef.current),
+    [openWorktreeSession]
+  )
+  const sessionOpens = useSidebarBotHomeOpen({
+    ...args,
+    clientForRow,
+    openWorktreeSession: openWithChild
+  })
+  const { openWorktreeSession: openSessionCancellingBotOpen } = sessionOpens
+  const openListedWorktreeSession = useCallback(
+    (
+      item: Pick<Worktree, 'worktreeId' | 'hostId' | 'displayName' | 'repo'>,
+      paneKey?: string,
+      childId?: string
+    ) => {
+      openChildIdRef.current = childId
+      try {
+        openSessionCancellingBotOpen(item, paneKey)
+      } finally {
+        openChildIdRef.current = undefined
+      }
+    },
+    [openSessionCancellingBotOpen]
+  )
+
   const openFloatingWorkspace = useCallback(() => {
     // The floating sentinel has no worktree record to activate; tabs.list hydrates its host-owned tabs.
     navigateFromHostList(floatingWorkspaceSessionPath(hostId))
@@ -341,7 +371,8 @@ export function useHostWorktreeActions(args: {
     navigationSeqRef,
     openFloatingWorkspace,
     ...newWorkspace,
-    openWorktreeSession,
+    ...sessionOpens,
+    openWorktreeSession: openListedWorktreeSession,
     putWorktreeToSleep,
     renameWorktree,
     workspaceRenameWrite,
