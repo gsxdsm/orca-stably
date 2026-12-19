@@ -209,7 +209,8 @@ export function claudeStructuredLaunchPart(
         providerSessionId,
         claudeConfigDir,
         cwdBucketOnly: head === null && !active.pendingClear,
-        ephemeral: basis.readOnly !== null
+        ephemeral: basis.readOnly !== null,
+        deathEvidenceDetail: !fork && continuesChain ? record.lease.deathEvidence?.detail : null
       })
     // Fixed homes can be checked before the final account-routing recheck.
     const resumedWithoutRouter =

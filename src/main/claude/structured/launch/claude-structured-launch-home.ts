@@ -35,6 +35,18 @@ async function claudeTranscriptExists(input: {
   return path !== null
 }
 
+/** Claude rejects `--session-id <id>` with "Session ID <id> is already in use" when its
+ *  active config dir (for example a wrapper's CLAUDE_CONFIG_DIR) already holds that transcript. */
+export function claudeDeathEvidenceProvesExistingSession(
+  detail: string | null | undefined,
+  providerSessionId: string
+): boolean {
+  if (!detail || !providerSessionId) {
+    return false
+  }
+  return detail.includes(`Session ID ${providerSessionId} is already in use`)
+}
+
 /** A stored leaf implies resume; refuse known history in another account instead of starting fresh. */
 export async function claudeLaunchResumesTranscript(input: {
   router: ClaudeProfileRouter | undefined
@@ -51,17 +63,22 @@ export async function claudeLaunchResumesTranscript(input: {
   /** Ephemeral runs write no transcript, so a missing file starts fresh even with a saved leaf. */
   ephemeral?: boolean
   followDesktopSelection?: boolean
+  /** Prior startup exit detail; a Session ID already-in-use exit proves the transcript exists. */
+  deathEvidenceDetail?: string | null
   hasTranscript?: typeof claudeTranscriptExists
 }): Promise<boolean> {
   const { router, providerSessionId, claudeConfigDir, cwd, cwdBucketOnly } = input
-  if (!input.ephemeral && !router && !input.followDesktopSelection && input.leafUuid !== null) {
+  const knownExisting =
+    input.leafUuid !== null ||
+    claudeDeathEvidenceProvesExistingSession(input.deathEvidenceDetail, providerSessionId)
+  if (!input.ephemeral && !router && !input.followDesktopSelection && knownExisting) {
     return true
   }
   const hasTranscript = input.hasTranscript ?? claudeTranscriptExists
   if (await hasTranscript({ providerSessionId, claudeConfigDir, cwd, cwdBucketOnly })) {
     return true
   }
-  if (input.leafUuid === null && !input.followDesktopSelection) {
+  if (!knownExisting && !input.followDesktopSelection) {
     return false
   }
   const chatHomes = [input.recordHome, ...(input.launchedHome ? [input.launchedHome] : [])]
@@ -79,5 +96,5 @@ export async function claudeLaunchResumesTranscript(input: {
     }
   }
   // Ephemeral runs write no transcript, so a saved leaf starts fresh when no home holds one.
-  return input.leafUuid !== null && !input.ephemeral
+  return knownExisting && !input.ephemeral
 }
