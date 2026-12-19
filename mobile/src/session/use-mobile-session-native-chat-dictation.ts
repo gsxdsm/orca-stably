@@ -93,7 +93,8 @@ export function useMobileSessionNativeChatDictation(
     nativeChatInputLeaseReady,
     connState,
     agentSessionHostSupport,
-    hostCapabilities: runtimeProbe?.capabilities ?? null,
+    // The sheet reads this list itself. The overlay only sees what is passed here.
+    hostCapabilities: scope.hostCapabilities,
     hostAppVersion: runtimeProbe?.appVersion ?? null,
     clientAppVersion: Constants.expoConfig?.version ?? null,
     onSelectTerminalView: handleSelectTerminalView,

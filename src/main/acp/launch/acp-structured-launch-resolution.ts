@@ -36,6 +36,7 @@ import {
   canLoadAcpVisuals
 } from './acp-visuals-instructions'
 import { withAcpToolFreeFolder } from '../session/acp-tool-free-run'
+import { assertAcpDependency } from '../../hermes/hermes-acp-preflight'
 export type { AcpToolFreeStore } from '../session/acp-tool-free-run'
 export { acpProcessEnvironment } from './acp-launch-invocation'
 export type {
@@ -162,6 +163,7 @@ export function acpStructuredLaunchPart(
     } = invocation
     noteManagedServerUse(spec.agent, spec.managedRuntime, version)
     const cwd = await basis.launchDirectory()
+    await assertAcpDependency(spec.agent, { program: command, prefixArgs, cwd, env })
     const visuals = canLoadAcpVisuals(spec, basis) ? await basis.visuals() : null
     const linked = await basis.linkedSkills()
     // Only a folder with skills: these agents read it once, so a later link reaches them as a list.

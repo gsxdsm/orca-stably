@@ -90,11 +90,13 @@ export function structuredQueueSendGate(
   }
 }
 
-/** Conversion holds are separate from queue pauses, which may cover only older cards. */
-function computePublishedQueuedMessages(
+/** Waiting and returned rows only. `paused` is a per-card conversion hold; queue pauses are
+ *  separate and may cover only older cards. A person's Stop pauses the queue, published once
+ *  beside it. Callers that only have rows (a terminal chat queue) omit pauses. */
+export function computePublishedQueuedMessages(
   rows: readonly QueuedMessageRow[],
-  pauses: readonly DerivedQueuePause[],
-  publishTargetAgent: boolean
+  pauses: readonly DerivedQueuePause[] = [],
+  publishTargetAgent = false
 ): AgentSessionQueuedMessage[] {
   const published: AgentSessionQueuedMessage[] = []
   for (const row of rows) {
