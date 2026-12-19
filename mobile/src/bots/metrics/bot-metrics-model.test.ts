@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import type { BotItem, BotItemLinkView } from '../../../../src/shared/bots/bot-items'
-import { LOCAL_EXECUTION_HOST_ID } from '../../../../src/shared/execution-host/execution-host'
+import {
+  LOCAL_EXECUTION_HOST_ID,
+  toRuntimeExecutionHostId,
+  type ExecutionHostId
+} from '../../../../src/shared/execution-host/execution-host'
 import type { MobileBotMachine, MobileBotTarget } from '../tasks/all-mobile-bot-targets'
 import type { BotTaskRowEntry } from '../tasks/bot-tasks-filter'
 import {
@@ -19,6 +23,7 @@ function makeTarget(overrides: {
   name: string
   agent?: string
   hostKey?: string
+  executionHost?: ExecutionHostId
   hostName?: string
   needsYou?: number
 }): MobileBotTarget {
@@ -27,7 +32,7 @@ function makeTarget(overrides: {
     key: `${hostKey}\n${overrides.id}`,
     hostKey,
     pairedHostId: 'host-1',
-    executionHost: LOCAL_EXECUTION_HOST_ID,
+    executionHost: overrides.executionHost ?? LOCAL_EXECUTION_HOST_ID,
     hostName: overrides.hostName ?? 'Mac Studio',
     bot: {
       id: overrides.id,
@@ -80,6 +85,7 @@ function makeEntry(target: MobileBotTarget, item: BotItem): BotTaskRowEntry {
 }
 
 describe('computeBotMetrics', () => {
+  const haExecutionHost = toRuntimeExecutionHostId('orca-ha')
   const botMac = makeTarget({
     id: 'bot-mac',
     name: 'Studio Bot',
@@ -93,6 +99,7 @@ describe('computeBotMetrics', () => {
     name: 'HA Bot',
     agent: 'codex',
     hostKey: 'h1\norca-ha',
+    executionHost: haExecutionHost,
     hostName: 'orca-ha'
   })
   const machines: MobileBotMachine[] = [
@@ -107,7 +114,7 @@ describe('computeBotMetrics', () => {
     {
       hostKey: 'h1\norca-ha',
       pairedHostId: 'h1',
-      executionHost: 'orca-ha',
+      executionHost: haExecutionHost,
       hostName: 'orca-ha',
       online: true,
       botCount: 1
