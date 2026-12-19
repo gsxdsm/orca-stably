@@ -48,6 +48,7 @@ import {
   pendingAgentSessionRewindFork,
   type AgentSessionRewindFork
 } from '../../../../shared/agent-session/lifecycle/rewind/agent-session-rewind'
+import { readEnvironmentVariable } from '../../../../shared/shell/launch/environment-overlay'
 
 import type {
   ClaudeStructuredInvocation,
@@ -194,10 +195,14 @@ export function claudeStructuredLaunchPart(
     const leafUuid = head && continuesChain ? claudeProviderHandleLeafUuid(head) : null
     const { hasTranscript } = deps
     const launchedHome = claudeLastLaunchedHome(record)
+    const envClaudeConfigDir = sources.overlay
+      ? readEnvironmentVariable(sources.overlay, 'CLAUDE_CONFIG_DIR')?.trim()
+      : undefined
     const resumeCheck = {
       router,
       recordHome: accountHome.path,
       ...(launchedHome ? { launchedHome } : {}),
+      ...(envClaudeConfigDir ? { envClaudeConfigDir } : {}),
       cwd,
       hasTranscript,
       followDesktopSelection

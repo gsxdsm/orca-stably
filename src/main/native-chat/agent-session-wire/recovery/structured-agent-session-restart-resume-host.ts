@@ -197,10 +197,9 @@ export function createStructuredAgentSessionRestartResume(
           },
           resume: async (sessionId) => {
             const marker = markersBySession.get(sessionId)
-            if (marker) {
-              await continueOne(marker, continuationFor(marker))
-            }
-          }
+            return marker ? continueOne(marker, continuationFor(marker)) : undefined
+          },
+          staggerDelayMs: surfaces.staggerDelayMs
         },
         candidates,
         owner

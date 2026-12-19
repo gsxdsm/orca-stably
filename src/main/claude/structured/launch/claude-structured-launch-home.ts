@@ -63,6 +63,8 @@ export async function claudeLaunchResumesTranscript(input: {
   /** Ephemeral runs write no transcript, so a missing file starts fresh even with a saved leaf. */
   ephemeral?: boolean
   followDesktopSelection?: boolean
+  /** Custom CLAUDE_CONFIG_DIR supplied via route/launch env (e.g. omlx-claude-config). */
+  envClaudeConfigDir?: string | null
   /** Prior startup exit detail; a Session ID already-in-use exit proves the transcript exists. */
   deathEvidenceDetail?: string | null
   hasTranscript?: typeof claudeTranscriptExists
@@ -76,6 +78,15 @@ export async function claudeLaunchResumesTranscript(input: {
   }
   const hasTranscript = input.hasTranscript ?? claudeTranscriptExists
   if (await hasTranscript({ providerSessionId, claudeConfigDir, cwd, cwdBucketOnly })) {
+    return true
+  }
+  const envConfigDir = input.envClaudeConfigDir?.trim()
+  if (
+    !router &&
+    envConfigDir &&
+    envConfigDir !== claudeConfigDir &&
+    (await hasTranscript({ providerSessionId, claudeConfigDir: envConfigDir, cwd }))
+  ) {
     return true
   }
   if (!knownExisting && !input.followDesktopSelection) {

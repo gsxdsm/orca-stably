@@ -7,6 +7,7 @@ import type {
 } from '../cli-capabilities/claude-cli-flag-support'
 import type { StructuredAgentSessionLogger } from '../../native-chat/agent-session-wire/host/structured-agent-session-logger'
 import type { StructuredAgentSessionEventSink } from '../../native-chat/agent-session-wire/journal-ingress/structured-agent-session-event-sink'
+import type { ClaudeConfigDirLaunchQueue } from './launch/claude-config-dir-launch-queue'
 import type {
   ClaudeStreamJsonConnection,
   openClaudeStreamJsonConnection
@@ -72,6 +73,8 @@ export type ClaudeStructuredSessionAdapterDeps = {
     producer?: StructuredAgentSessionChildWorkProducer
   ) => void
   openConnection?: typeof openClaudeStreamJsonConnection
+  /** Per-CLAUDE_CONFIG_DIR launch serializer; defaults to the process-wide queue. */
+  launchQueue?: ClaudeConfigDirLaunchQueue
   readProcessStartTime?: (pid: number) => Promise<number | null>
   mintLinkId?: () => string
   mintAcquisitionGeneration?: () => string
