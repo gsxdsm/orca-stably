@@ -17,6 +17,14 @@ import { withStrictMacOSProbeRunner } from '../../antigravity/native-macos-crede
 import { antigravityCredentialSlotOf } from '../../antigravity/native-credential-slot'
 import { runProcessSpecOnPosixWorkerStrict } from '../../git/command-runner/process-capture/strict-posix-worker-run'
 import { hostShellEnvironment } from '../../runtime/agent-session/environment/structured-agent-shell-environment'
+import {
+  antigravityUsageAllowsCliFallback,
+  antigravityUsageReadsStatusLine,
+  pickFresherAntigravityReading,
+  type AntigravityUsageSource
+} from '../../../shared/agent-usage/rate-limits/antigravity-usage-source'
+import { ANTIGRAVITY_CLI_FALLBACK_INTERVAL_MS } from '../providers/antigravity/antigravity-cli-usage-fallback'
+import { hasUsageWindows, withoutResetWindows } from './service-result-policy'
 
 export type AntigravityUsageRefreshOrigin = 'default' | 'usage-menu'
 export type AntigravityQueuedFetch = AntigravityFetchOptions & { force: boolean }
@@ -155,6 +163,45 @@ export async function seedAndReadAntigravitySwitchSnapshot(options: {
   }
 }
 
+export function mergeAntigravityWithLiveReading(
+  source: AntigravityUsageSource,
+  liveUsage: ProviderRateLimits | null,
+  applied: ProviderRateLimits,
+  now: number = Date.now()
+): ProviderRateLimits {
+  const live =
+    antigravityUsageReadsStatusLine(source) && liveUsage
+      ? withoutResetWindows(liveUsage, now)
+      : null
+  return live && hasUsageWindows(live)
+    ? (pickFresherAntigravityReading(live, applied, now) ?? applied)
+    : applied
+}
+
+export function shouldAllowAntigravityCliFallback(options: {
+  source: AntigravityUsageSource
+  liveUsage: ProviderRateLimits | null
+  force: boolean
+  now?: number
+}): boolean {
+  if (!antigravityUsageAllowsCliFallback(options.source)) {
+    return false
+  }
+  if (options.force) {
+    return true
+  }
+  const now = options.now ?? Date.now()
+  const live =
+    antigravityUsageReadsStatusLine(options.source) && options.liveUsage
+      ? withoutResetWindows(options.liveUsage, now)
+      : null
+  const hasFreshStatusLine =
+    live !== null &&
+    hasUsageWindows(live) &&
+    now - live.updatedAt < ANTIGRAVITY_CLI_FALLBACK_INTERVAL_MS
+  return !hasFreshStatusLine
+}
+
 export function sameAntigravityAccountList(
   left: readonly AntigravityAccountUsage[],
   right: readonly AntigravityAccountUsage[]
@@ -215,6 +262,10 @@ export function fetchAntigravityReadingForTarget(options: {
   previous?: ProviderRateLimits | null
   networkProxySettings?: NetworkProxySettings
   refreshProxy?: boolean
+  accountSwitchingEnabled?: () => boolean
+  source?: AntigravityUsageSource
+  liveUsage?: ProviderRateLimits | null
+  force?: boolean
   isStillValid: () => boolean
   origin?: AntigravityUsageRefreshOrigin
 }): Promise<ProviderRateLimits | null> {
@@ -222,6 +273,13 @@ export function fetchAntigravityReadingForTarget(options: {
     options.origin === 'usage-menu' &&
     options.target.runtime === 'host' &&
     process.platform === 'darwin'
+  const allowCliFallback = options.source
+    ? shouldAllowAntigravityCliFallback({
+        source: options.source,
+        liveUsage: options.liveUsage ?? null,
+        force: options.force === true
+      })
+    : false
   return import('../providers/antigravity/antigravity-usage-fetcher')
     .then(({ fetchAntigravityRateLimits }) =>
       options.isStillValid()
@@ -232,6 +290,9 @@ export function fetchAntigravityReadingForTarget(options: {
             previous: options.previous,
             networkProxySettings: options.networkProxySettings,
             refreshProxy: options.refreshProxy,
+            accountSwitchingEnabled: options.accountSwitchingEnabled,
+            allowCliFallback,
+            force: options.force,
             ...(reducedDarwinHost
               ? {
                   resolveEnvironment: () => hostShellEnvironment(true),

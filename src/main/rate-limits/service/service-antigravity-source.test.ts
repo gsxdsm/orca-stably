@@ -127,4 +127,68 @@ describe('RateLimitService Antigravity usage sources', () => {
     service.applyAntigravityUsageSourceChange('acp')
     expect((await service.getState()).antigravity).toBeNull()
   })
+
+  it('enables CLI fallback under both mode only when no fresh status-line reading exists (or on manual refresh) and never in acp-only mode', async () => {
+    class TestRateLimitService extends RateLimitService {
+      fetchAntigravity(options?: { force?: boolean }): Promise<void> {
+        return this.fetchAntigravityOnly(options)
+      }
+    }
+    let mode: AntigravityUsageSource = 'both'
+    const service = new TestRateLimitService()
+    service.setAntigravityUsageSourceResolver(() => mode)
+
+    const seen: { allowCliFallback?: boolean; force?: boolean }[] = []
+    const fetchSpy = vi
+      .spyOn(fetcher, 'fetchAntigravityRateLimits')
+      .mockImplementation(async (options) => {
+        seen.push({ allowCliFallback: options?.allowCliFallback, force: options?.force })
+        return {
+          provider: 'antigravity',
+          session: null,
+          weekly: null,
+          updatedAt: Date.now(),
+          error: 'unavailable',
+          status: 'unavailable',
+          usageMetadata: {
+            source: 'cli',
+            attemptedSources: ['cli'],
+            failureKind: 'cli-unavailable'
+          }
+        }
+      })
+
+    try {
+      // Both mode, no status-line reading: automated fetch allows CLI fallback.
+      await service.fetchAntigravity({ force: false })
+      expect(seen.at(-1)).toEqual({ allowCliFallback: true, force: false })
+
+      // Ingest a fresh status-line reading: automated fetch skips CLI fallback.
+      const freshStatusLine = readAntigravityStatusLineUsage(
+        {
+          quota: {
+            'gemini-5h': { remaining_fraction: 0.8, reset_time: RESET_5H },
+            'gemini-weekly': { remaining_fraction: 0.9, reset_time: RESET_WEEKLY }
+          }
+        },
+        NOW
+      )!
+      service.ingestLiveAntigravityRateLimits(freshStatusLine)
+      vi.setSystemTime(NOW + 5 * 60_000)
+      await service.fetchAntigravity({ force: false })
+      expect(seen.at(-1)).toEqual({ allowCliFallback: false, force: false })
+
+      // Explicit manual refresh still allows CLI fallback in both mode.
+      await service.refreshAntigravity()
+      expect(seen.at(-1)).toEqual({ allowCliFallback: true, force: true })
+
+      // In acp-only mode, CLI fallback is never allowed, even on manual refresh.
+      mode = 'acp'
+      service.applyAntigravityUsageSourceChange('acp')
+      await service.refreshAntigravity()
+      expect(seen.at(-1)).toEqual({ allowCliFallback: false, force: true })
+    } finally {
+      fetchSpy.mockRestore()
+    }
+  })
 })
