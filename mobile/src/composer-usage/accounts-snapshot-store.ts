@@ -1,8 +1,7 @@
 import { useCallback, useSyncExternalStore } from 'react'
 import { decodeAccountsSnapshot, type AccountsSnapshot } from '../accounts/accounts-snapshot'
+import { subscribeAccountsSnapshots } from '../accounts/accounts-snapshot-stream'
 import type { RpcClient } from '../transport/rpc/rpc-client-contract'
-
-type AccountsSnapshotClient = Pick<RpcClient, 'subscribe' | 'sendRequest'>
 
 type Entry = {
   snapshot: AccountsSnapshot | null
@@ -15,9 +14,9 @@ type Entry = {
 const STOP_GRACE_MS = 2_000
 
 // One stream per client however many composers show usage; the last snapshot survives a pause.
-const entries = new WeakMap<AccountsSnapshotClient, Entry>()
+const entries = new WeakMap<RpcClient, Entry>()
 
-function entryFor(client: AccountsSnapshotClient): Entry {
+function entryFor(client: RpcClient): Entry {
   let entry = entries.get(client)
   if (!entry) {
     entry = { snapshot: null, listeners: new Set(), stop: null, stopTimer: null }
@@ -26,53 +25,64 @@ function entryFor(client: AccountsSnapshotClient): Entry {
   return entry
 }
 
-function startStream(client: AccountsSnapshotClient, entry: Entry): () => void {
+function startStream(client: RpcClient, entry: Entry): () => void {
   let stopped = false
   // A retained snapshot must not block a later list. Only a snapshot from this call's stream is newer.
   let sawStream = false
-  const accept = (value: unknown): boolean => {
-    try {
-      entry.snapshot = decodeAccountsSnapshot(value)
-    } catch {
-      return false
-    }
+  const publish = (snapshot: AccountsSnapshot): void => {
+    entry.snapshot = snapshot
     for (const listener of entry.listeners) {
       listener()
     }
+  }
+  const accept = (value: unknown): boolean => {
+    let decoded: AccountsSnapshot
+    try {
+      decoded = decodeAccountsSnapshot(value)
+    } catch {
+      return false
+    }
+    publish(decoded)
     return true
   }
-  const unsubscribe = client.subscribe('accounts.subscribe', null, (payload) => {
-    if (
-      payload &&
-      typeof payload === 'object' &&
-      'type' in payload &&
-      (payload.type === 'ready' || payload.type === 'snapshot') &&
-      'snapshot' in payload
-    ) {
-      if (accept(payload.snapshot)) {
-        sawStream = true
-      }
+  const refreshFromList = (): void => {
+    void client.sendRequest('accounts.list').then(
+      (res) => {
+        if (!stopped && !sawStream && res.ok) {
+          accept(res.result)
+        }
+      },
+      () => undefined
+    )
+  }
+  // Delegate to the shared accounts stream decoder so usageDelta updates (Claude/Codex polls) reach rail rings and the composer meter.
+  const unsubscribe = subscribeAccountsSnapshots(client, {
+    onSnapshot: (snapshot) => {
+      sawStream = true
+      publish(snapshot)
+    },
+    onInvalidSnapshot: () => {
+      sawStream = false
+      refreshFromList()
+    },
+    onStreamError: () => {
+      sawStream = false
+      refreshFromList()
     }
   })
   // Hosts without the stream still answer the one-shot list; a streamed snapshot is never older.
-  void client.sendRequest('accounts.list').then(
-    (res) => {
-      if (!stopped && !sawStream && res.ok) {
-        accept(res.result)
-      }
-    },
-    () => undefined
-  )
+  refreshFromList()
   return () => {
     stopped = true
     unsubscribe()
   }
 }
 
-export function subscribeAccountsSnapshot(
-  client: AccountsSnapshotClient,
-  listener: () => void
-): () => void {
+export function readAccountsSnapshot(client: RpcClient): AccountsSnapshot | null {
+  return entries.get(client)?.snapshot ?? null
+}
+
+export function subscribeAccountsSnapshot(client: RpcClient, listener: () => void): () => void {
   const entry = entryFor(client)
   entry.listeners.add(listener)
   if (entry.stopTimer !== null) {
@@ -98,17 +108,12 @@ export function subscribeAccountsSnapshot(
 const NO_SUBSCRIPTION = (): (() => void) => () => undefined
 
 /** The host's accounts snapshot, shared by every caller on the same client; null while unknown. */
-export function useAccountsSnapshot(
-  client: AccountsSnapshotClient | null
-): AccountsSnapshot | null {
+export function useAccountsSnapshot(client: RpcClient | null): AccountsSnapshot | null {
   const subscribe = useCallback(
     (listener: () => void) =>
       client ? subscribeAccountsSnapshot(client, listener) : NO_SUBSCRIPTION(),
     [client]
   )
-  const read = useCallback(
-    () => (client ? (entries.get(client)?.snapshot ?? null) : null),
-    [client]
-  )
+  const read = useCallback(() => (client ? readAccountsSnapshot(client) : null), [client])
   return useSyncExternalStore(subscribe, read, read)
 }
