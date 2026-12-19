@@ -36,6 +36,7 @@ import type { MobileStructuredSendsOut } from './use-mobile-structured-stop-offe
 import { structuredSessionOperationId } from '../../agent-session/structured-session-operation-id'
 import * as sendCopy from './use-mobile-native-chat-unconfirmed-sends'
 import { timeoutForDeadline } from '../../agent-session/mobile-structured-agent-session-rpc'
+import { projectMobileCrewMentions } from '../../../orchestration-crew/mobile-orchestration-crew'
 import {
   prepareMobileStructuredSendBody,
   type StructuredMobileSendAttachment
@@ -229,7 +230,9 @@ export function useMobileStructuredSendWithOutcome(args: {
       }
       const skills = a.hostSupport?.sendSkills === true ? (pickedSkills ?? []) : []
       const prepared = prepareMobileStructuredSendBody(
-        interactionModePrefix ? interactionModePrefix.prompt : messageText,
+        projectMobileCrewMentions(
+          interactionModePrefix ? interactionModePrefix.prompt : messageText
+        ),
         sendAttachments,
         skills
       )
