@@ -20,6 +20,7 @@ import { MobileNativeChatComposerAttachButton } from './attachments/MobileNative
 import { useMobileNativeChatPickerPresentation } from '../input/session-options/use-mobile-native-chat-picker-presentation'
 import type { PendingNativeChatImage } from './attachments/mobile-native-chat-image-attachment'
 import { mobileNativeChatComposerPasteHandler } from './attachments/mobile-native-chat-composer-paste'
+import { MobileNativeChatComposerSessionPickers } from './MobileNativeChatComposerSessionPickers'
 import { useMobileNativeChatComposerMenu } from './menus/use-mobile-native-chat-composer-menu'
 import { useMobileNativeChatMentionBots } from './menus/use-mobile-native-chat-mention-bots'
 import { shownDictationPreview } from './menus/mobile-native-chat-bot-mention-display'
@@ -49,7 +50,8 @@ import { MobileNativeChatMcpTray } from '../mcp/MobileNativeChatMcpTray'
 import { MobileNativeChatEdgeTabs } from './hidden-characters/MobileNativeChatEdgeTabs'
 import { tuiAgentDisplayName } from '../../../../../src/shared/agent-launch/catalog/tui-agent-display-names'
 import { useThemedStyles } from '../../../theme/themed-styles'
-import { MobileNativeChatWidthToggle } from './MobileNativeChatWidthToggle'
+import { MobileNativeChatActionGap } from './MobileNativeChatActionGap'
+import { ComposerUsageStrip } from '../../../composer-usage/ComposerUsageMeter'
 
 const NO_FILE_PATHS: string[] = []
 const NO_ATTACHMENTS: PendingNativeChatImage[] = []
@@ -308,6 +310,7 @@ export function MobileNativeChatComposer({
             onLayout={collapse.onContentLayout}
           >
             {collapsed ? null : <MobileNativeChatContextLimitLine {...modes.context} />}
+            {editSession || collapsed ? null : <ComposerUsageStrip agent={agent} spanSideStrip />}
             <MobileNativeChatComposerAttachments
               {...{ images: attachments, files, imageSource }}
               onRemoveImage={editSession?.locked ? undefined : onRemoveAttachment}
@@ -385,8 +388,10 @@ export function MobileNativeChatComposer({
                   />
                 )}
               </MobileNativeChatDictationLeading>
-              {/* The pill's field lies over the row's middle, so the toggle waits for the full form. */}
-              {widthToggle && !collapsed ? <MobileNativeChatWidthToggle {...widthToggle} /> : null}
+              {/* The pill's field lies over the row's middle, so the gap and toggle wait for the full form. */}
+              {collapsed ? null : (
+                <MobileNativeChatActionGap agent={editSession ? null : agent} toggle={widthToggle} />
+              )}
               {editSession ? mic : null}
               {editSession ? (
                 <MobileNativeChatEditActions
