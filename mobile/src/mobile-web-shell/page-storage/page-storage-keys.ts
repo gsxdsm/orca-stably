@@ -47,7 +47,9 @@ export const TERMINAL_SETTINGS_STORAGE_KEYS = [
   /** Composer & rail usage meter window, display and position, so open chats follow Settings and the rail sheet. */
   'orca:composerUsageWindow',
   'orca:composerUsageDisplay',
-  'orca:composerUsagePosition'
+  'orca:composerUsagePosition',
+  /** Pace-based color thresholds for composer meters and the usage sheet. */
+  'orca:usagePaceColorThresholds'
 ] as const
 
 // Native Settings writes Chat UI after the page primes; a later refresh must copy it.
@@ -121,7 +123,9 @@ export const PAGE_STORAGE_EXACT_KEYS = [
   /** Explicit per-page Desktop site / Mobile view choices in the browser pane. */
   'orca:browserViewModes',
   /** Recently `@`-mentioned bots on this device, shared by chat and item comment boxes. */
-  'orca:nativeChat:recentMentions'
+  'orca:nativeChat:recentMentions',
+  /** Green and yellow over-pace color thresholds for usage meters and rings. */
+  'orca:usagePaceColorThresholds'
 ] as const
 
 /**
@@ -148,6 +152,7 @@ export const NEGOTIATED_PAGE_STORAGE_KEYS = [
   'orca:terminalPredictiveEchoStyle',
   'orca:browserViewModes',
   'orca:nativeChat:recentMentions',
+  'orca:usagePaceColorThresholds',
   CLOSED_BOT_GROUP_THREADS_PREFIX
 ] as const
 
