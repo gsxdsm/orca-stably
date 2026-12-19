@@ -1,4 +1,8 @@
 import type { BrowserWindow } from 'electron'
+import {
+  USAGE_PROVIDER_KEYS,
+  type UsageLastGoodStore
+} from '../usage-last-good/usage-last-good-store'
 import { RateLimitServiceTargetUsageRead } from './service-target-usage-read'
 import {
   bindRateLimitWindowListeners,
@@ -21,7 +25,8 @@ import {
   type ZcodePlanRateLimitConfig,
   type DeepSeekRateLimitConfig,
   type GeminiCliOAuthEnabledResolver,
-  type InactiveCodexAccountInfo
+  type InactiveCodexAccountInfo,
+  type InternalRateLimitState
 } from './service-types'
 import { providerDisabledUsageSnapshot } from './disabled-usage-snapshot'
 import {
@@ -45,6 +50,25 @@ export class RateLimitService extends RateLimitServiceTargetUsageRead {
     withCodexUsageRetry(() => this.refreshCodexForTarget(target, true))
 
   private lastOwnerReturnAt = Number.NEGATIVE_INFINITY
+  private usageLastGood: UsageLastGoodStore | null = null
+
+  /** Shows each provider's persisted last windows until a poll replaces them. Loads well inside
+   *  the deferred startup poll; a provider already read by then keeps its own reading. */
+  setUsageLastGoodStore(store: UsageLastGoodStore): Promise<void> {
+    this.usageLastGood = store
+    return store.loaded.then((restored) => {
+      const seeded = { ...this.state }
+      for (const key of USAGE_PROVIDER_KEYS) {
+        seeded[key] ??= restored[key] ?? null
+      }
+      this.updateState(seeded)
+    })
+  }
+
+  protected override updateState(next: InternalRateLimitState): void {
+    super.updateState(next)
+    this.usageLastGood?.record(next)
+  }
 
   refreshOnOwnerReturn(): Promise<void> {
     const now = Date.now()
