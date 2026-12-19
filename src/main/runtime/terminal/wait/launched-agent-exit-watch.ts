@@ -5,6 +5,7 @@ import { sliceTailAtCodeUnitLimit } from '../../../../shared/text/surrogate-safe
 import type { TuiAgent } from '../../../../shared/agent-launch/catalog/tui-agent'
 import type { OrcaRuntimeService } from '../../orca-runtime'
 import { applyTerminalLineControls } from '../output/tail/terminal-tail-line-controls'
+import { replaceDispatchCapabilities } from '../../orchestration/terminal-authority/views/worker-terminal-redaction'
 
 const COMMAND_STARTED_MARK = '\x1b]133;C'
 const COMMAND_FINISHED_MARK = '\x1b]133;D'
@@ -47,7 +48,11 @@ export function readLaunchCommandOutput(
     .map((line) => terminalSafe(applyTerminalLineControls(line).text).trim())
     .filter(Boolean)
     .join('\n')
-  return sliceTailAtCodeUnitLimit(output, LAUNCH_OUTPUT_MAX_CHARS)
+  // Redact before the cut: truncation can strip a token's dcap_ prefix and defeat the pattern.
+  return sliceTailAtCodeUnitLimit(
+    replaceDispatchCapabilities(output).value,
+    LAUNCH_OUTPUT_MAX_CHARS
+  )
 }
 
 export function launchedAgentExitMessage(output: string): string {
