@@ -45,6 +45,7 @@ import { MobileBotItemPage } from './items/MobileBotItemPage'
 import { MobileBotItemSheets, type BotItemSheet } from './items/MobileBotItemSheets'
 import { MobileBotItemSelectionBar } from './items/MobileBotItemRow'
 import { MobileBotItemsTab } from './items/MobileBotItemsTab'
+import { useOpenBotMetrics } from './metrics/use-open-bot-metrics'
 import { MobileBotPanelHeader, type PanelTab } from './MobileBotPanelHeader'
 import { useBotItemMoves } from './items/use-bot-item-moves'
 import { usePhoneBotItems } from './items/use-phone-bot-items'
@@ -93,6 +94,7 @@ export function MobileBotPanel(props: {
 }) {
   const styles = useThemedStyles(stylesSheet)
   const t = useMobileTranslation()
+  const openMetrics = useOpenBotMetrics()
   const insets = useSafeAreaInsets()
   const keyboardLift = useMobileSessionKeyboardLift(insets.bottom)
   const { bot } = props.routeBot
@@ -316,6 +318,7 @@ export function MobileBotPanel(props: {
         needsYou={needsYou}
         needsYouOnly={filter.needsYou}
         onNeedsYouOnly={() => changeFilter({ ...filter, needsYou: !filter.needsYou })}
+        onMetrics={() => openMetrics(bot.id, props.hostKey, props.onClose)}
         onSettings={() => showSettings(undefined)}
         dividerOpacity={scrollDivider.dividerOpacity}
       />
