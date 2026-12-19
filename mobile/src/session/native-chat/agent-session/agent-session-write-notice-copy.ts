@@ -233,6 +233,11 @@ function baseWriteNoticeSentences(
       t('session.writeNotice.shortenMessage', 'Shorten or split it, then send it again.'),
     optionRejected: () =>
       t('session.writeNotice.optionRejected', "The agent didn't accept this setting."),
+    modelRouteCrossed: () =>
+      t(
+        'session.writeNotice.modelRouteCrossed',
+        'This model runs on another server than this chat. Start a new chat to use it.'
+      ),
     pickDropsApprovals: () =>
       t(
         'session.writeNotice.pickDropsApprovals',

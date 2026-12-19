@@ -103,6 +103,7 @@ export async function recordStructuredAgentSessionOptionIntent(
   }
   if (
     input.key === 'model' &&
+    record.providerHandleChain.length > 0 &&
     crossesAgentModelRoute(
       agentModelRouteSettings(),
       record.provider,
@@ -114,7 +115,7 @@ export async function recordStructuredAgentSessionOptionIntent(
       ok: false,
       refusal: refuse(
         'agent_session_operation_invalid',
-        { reason: 'optionRejected' },
+        { reason: 'modelRouteCrossed' },
         'This model runs on another server than this chat. Start a new chat to use it.'
       )
     }

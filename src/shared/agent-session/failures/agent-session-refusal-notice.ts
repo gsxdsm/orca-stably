@@ -85,7 +85,8 @@ function causeParts(
     (write === 'read-history' && AGENT_SESSION_HISTORY_UNREAD_CAUSES.has(cause)) ||
     (cause === 'questionChanged' && write === 'answer') ||
     (cause === 'cancelNotSaved' && write === 'stop') ||
-    (cause === 'goalsDisabled' && write === 'goal')
+    (cause === 'goalsDisabled' && write === 'goal') ||
+    (cause === 'modelRouteCrossed' && write === 'option')
   return saysNotDone ? [cause] : [cause, NOT_DONE[write]]
 }
 

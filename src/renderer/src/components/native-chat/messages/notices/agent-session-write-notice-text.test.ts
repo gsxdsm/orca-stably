@@ -36,4 +36,18 @@ describe('agentSessionWriteFailureText pickUnavailable', () => {
       "That agent isn't available on the computer running this chat, so this chat stays on its agent. Install it there or pick another agent. Your message was not sent."
     )
   })
+
+  it('surfaces the server/route-crossing refusal text instead of generic optionRejected', () => {
+    const details = readAgentSessionRefusalDetails('agent_session_operation_invalid', {
+      reason: 'modelRouteCrossed'
+    })
+    expect(details).toEqual({ reason: 'modelRouteCrossed' })
+    const failure = agentSessionRefusalFailure({
+      code: 'agent_session_operation_invalid',
+      details
+    })
+    expect(agentSessionWriteFailureText(failure, 'option')).toBe(
+      'This model runs on another server than this chat. Start a new chat to use it.'
+    )
+  })
 })
