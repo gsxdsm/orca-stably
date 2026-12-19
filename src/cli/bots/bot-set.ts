@@ -1,23 +1,34 @@
 import { BOT_AGENTS, BOT_HELD_BACK_AGENTS, isBotAgent, type Bot } from '../../shared/bot-types'
 import { readInjectedBotToken } from '../../shared/agent-session/lifecycle/launch/agent-session-caller-env'
 import { BotSetupEditSchema, type BotSetupEdit } from '../../shared/rpc-contract/bots-params'
-import { getPresentNonBlankStringFlag, getRequiredStringFlag } from '../arguments/flags'
+import {
+  getOptionalStringFlag,
+  getPresentNonBlankStringFlag,
+  getRequiredStringFlag
+} from '../arguments/flags'
 import type { CommandHandler } from '../dispatch/dispatch'
 import { printResult } from '../output/command-result-output'
 import { RuntimeClientError } from '../runtime/connection/types'
 import { callBots, findBot } from './bot'
+import { botAvatarUploadPng, readBotAvatarFile, uploadBotAvatarPng } from './bot-avatar-file'
+
+function setupNote(updated: Bot): string {
+  const model = updated.launch?.model ?? 'the default model'
+  const effort = updated.launch?.options?.effort
+  return `Updated ${updated.name}'s default for future chats and automations to ${updated.agent} with ${model}${effort ? ` (effort ${effort})` : ''}. On hosts that sync bot settings to open chats, chats using its defaults switch on their next turn.`
+}
 
 const defaultToNull = (value: string) => (value.toLowerCase() === 'default' ? null : value)
 function invalid(message: string): never {
   throw new RuntimeClientError('invalid_argument', message)
 }
 
-function parseBotSetSetupEdit(flags: Map<string, string | boolean>): BotSetupEdit {
+function parseBotSetSetupEdit(flags: Map<string, string | boolean>): BotSetupEdit | undefined {
   const rawAgent = getPresentNonBlankStringFlag(flags, 'agent')
   const rawModel = getPresentNonBlankStringFlag(flags, 'model')
   const rawEffort = getPresentNonBlankStringFlag(flags, 'effort')
   if (rawAgent === undefined && rawModel === undefined && rawEffort === undefined) {
-    invalid('Pass --agent, --model, --effort, or a combination.')
+    return undefined
   }
   if (rawAgent === 'bot') {
     invalid(`--agent bot is only for bot automations; pass one of: ${BOT_AGENTS.join(', ')}.`)
@@ -46,29 +57,46 @@ const isUnsupportedSetupEditError = (error: unknown) =>
 
 export const BOT_SET_HANDLERS: Record<string, CommandHandler> = {
   'bot set': async ({ flags, client, json }) => {
+    const selector = getRequiredStringFlag(flags, 'bot')
     const setupEdit = parseBotSetSetupEdit(flags)
-    const bot = await findBot(client, getRequiredStringFlag(flags, 'bot'))
-    const botToken = !client.isRemote ? readInjectedBotToken() : undefined
-    let result: Awaited<ReturnType<typeof callBots<{ bot: Bot }>>>
-    try {
-      result = await callBots<{ bot: Bot }>(client, 'bots.update', {
-        botId: bot.id,
-        ...(botToken ? { botToken } : {}),
-        updates: { setupEdit }
-      })
-    } catch (error) {
-      if (isUnsupportedSetupEditError(error)) {
-        throw new RuntimeClientError(
-          'incompatible_runtime',
-          'The host running this bot is on an older Orca build that does not support validated bot setup edits yet. Update Orca on that host and try again.'
-        )
-      }
-      throw error
+    const avatarPath = flags.has('avatar') ? getOptionalStringFlag(flags, 'avatar') : undefined
+    if (flags.has('avatar') && !avatarPath) {
+      invalid('Missing --avatar <path-to-png>.')
     }
-    printResult(result, json, ({ bot: updated }) => {
-      const model = updated.launch?.model ?? 'the default model'
-      const effort = updated.launch?.options?.effort
-      return `Updated ${updated.name}'s default for future chats and automations to ${updated.agent} with ${model}${effort ? ` (effort ${effort})` : ''}. On hosts that sync bot settings to open chats, chats using its defaults switch on their next turn.`
-    })
+    if (setupEdit === undefined && avatarPath === undefined) {
+      invalid('Pass --agent, --model, --effort, --avatar, or a combination.')
+    }
+    // The picture is read and checked here, before anything is written.
+    const png = avatarPath ? botAvatarUploadPng(await readBotAvatarFile(avatarPath)) : undefined
+
+    const bot = await findBot(client, selector)
+    const botToken = !client.isRemote ? readInjectedBotToken() : undefined
+    let setupResult: Awaited<ReturnType<typeof callBots<{ bot: Bot }>>> | undefined
+    if (setupEdit) {
+      try {
+        setupResult = await callBots<{ bot: Bot }>(client, 'bots.update', {
+          botId: bot.id,
+          ...(botToken ? { botToken } : {}),
+          updates: { setupEdit }
+        })
+      } catch (error) {
+        if (isUnsupportedSetupEditError(error)) {
+          throw new RuntimeClientError(
+            'incompatible_runtime',
+            'The host running this bot is on an older Orca build that does not support validated bot setup edits yet. Update Orca on that host and try again.'
+          )
+        }
+        throw error
+      }
+    }
+    // A setup write leaves the picture's revision alone, so the one read above still guards it.
+    const avatarResult = png ? await uploadBotAvatarPng(client, bot, png) : undefined
+    const result = avatarResult ?? setupResult!
+    printResult(result, json, ({ bot: updated }) =>
+      [
+        ...(setupResult ? [setupNote(setupResult.result.bot)] : []),
+        ...(avatarResult ? [`Set ${updated.name}'s picture.`] : [])
+      ].join('\n')
+    )
   }
 }
