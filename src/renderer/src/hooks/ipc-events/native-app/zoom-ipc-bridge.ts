@@ -1,5 +1,6 @@
 import { nativeChatOwnsFontZoom } from '@/components/native-chat/appearance/native-chat-font-size'
 import { writeNativeChatFontSize } from '@/components/native-chat/appearance/native-chat-font-size-write'
+import { chatWheelPinchOwnsZoom } from '@/components/native-chat/native-chat-wheel-pinch'
 import { applyUIZoom } from '@/app-shell/chrome/ui-zoom'
 import { shortcutPlatform } from '@/app-shell/chrome/app-window-chrome'
 import { dispatchTerminalZoom, subscribeTerminalZoom } from '@/app-shell/chrome/zoom-dispatch'
@@ -38,6 +39,10 @@ import {
 export function registerZoomIpcBridge(unsubs: (() => void)[]): void {
   unsubs.push(
     subscribeTerminalZoom((direction) => {
+      // The chat under the pinch already stepped its text size. A second apply would zoom the app or double-step.
+      if (chatWheelPinchOwnsZoom()) {
+        return
+      }
       const store = useAppStore.getState()
       const { activeView, activeTabType, editorFontZoomLevel, setEditorFontZoomLevel, settings } =
         store
