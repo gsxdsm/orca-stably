@@ -55,6 +55,16 @@ export type FetchAntigravityRateLimitsOptions = AntigravityUsageDependencies & {
   /** Returned as-is while no agy runs, so the last reading stays until its window resets. */
   previous?: ProviderRateLimits | null
   accountSwitchingEnabled?: () => boolean
+  // Accepted for compatibility with upstream callers and tests; loopback reads ignore them.
+  beforeUsage?: unknown
+  refreshProxy?: boolean
+  resolveEnvironment?: unknown
+  runCommand?: unknown
+  runWslCommand?: unknown
+  resolveCommand?: unknown
+  isWslDistroRunning?: unknown
+  checkCredentialPresence?: unknown
+  platform?: NodeJS.Platform
 }
 
 function unavailable(

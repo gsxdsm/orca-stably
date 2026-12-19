@@ -46,6 +46,7 @@ import { useMobileAccountsSnapshot } from './use-mobile-accounts-snapshot'
 import { ProviderAccountSections } from './provider-account-sections'
 import { AntigravityUsageSection } from './antigravity-account-section'
 import { DedicatedProviderUsageSections, withoutDedicatedUsage } from './provider-usage-section'
+import { requestProviderAccountSelect } from './provider-account-select'
 import {
   getManagedAccountInlineLabel,
   getManagedAccountPrimaryLabel
@@ -173,25 +174,11 @@ export function MobileAccountsScreen() {
         return
       }
       setBusyAccountId(accountId ?? `${provider}:default`)
-      const isWslCodex = codexTarget?.runtime === 'wsl'
-      const method =
-        provider === 'claude'
-          ? 'accounts.selectClaude'
-          : isWslCodex
-            ? 'accounts.selectCodexForTarget'
-            : 'accounts.selectCodex'
       const title = t('accounts.screen.switchFailed', 'Could not switch account')
       try {
-        // Use distinct WSL-targeted RPC: older hosts silently strip unknown fields, so version skew must fail before mutation.
-        const params = isWslCodex ? { accountId, target: codexTarget } : { accountId }
-        const res = await client.sendRequest(method, params)
-        if (!res.ok) {
-          triggerError()
-          setNotice({ title, message: res.error.message })
-        } else {
-          // Refresh optimistically so disconnected subscription cannot delay feedback.
-          await refresh()
-        }
+        await requestProviderAccountSelect(client, snapshot, provider, accountId)
+        // Refresh optimistically so disconnected subscription cannot delay feedback.
+        await refresh()
       } catch (e) {
         triggerError()
         setNotice({ title, message: e instanceof Error ? e.message : String(e) })

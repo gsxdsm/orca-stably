@@ -32,6 +32,7 @@ function signInControls(
   return {
     ownFlow: false,
     alert: null,
+    verification: null,
     pending: false,
     signInDisabled: false,
     url: null,
@@ -40,7 +41,9 @@ function signInControls(
     copyLabel: 'Copy sign-in link',
     start: () => {},
     addAccount: () => {},
+    startForAccount: () => {},
     cancel: () => {},
+    dismissError: () => {},
     send: () => {},
     ...overrides
   } as unknown as AntigravityChatSignInControls
@@ -59,7 +62,6 @@ function rows(
       <SettingsGroup title="Antigravity">
         <AntigravityAgyAccountRows
           state={state}
-          usage={null}
           error={
             typeof options.error === 'string'
               ? { message: options.error, accountId: null }
@@ -368,5 +370,49 @@ export const savedLoginExpired = defineFixture({
         currentAccount: { ...loggedIn(saved), expiredAt, cannotRefresh: true }
       },
       { signIn: signInControls() }
+    )
+})
+
+export const verificationRequired = defineFixture({
+  width,
+  render: () =>
+    rows(
+      {
+        accounts: [saved, personal],
+        activeAccountId: saved.id,
+        selectedAccountId: saved.id,
+        currentAccount: loggedIn(saved)
+      },
+      {
+        signIn: signInControls({
+          verification: {
+            kind: 'verify',
+            href: 'https://accounts.google.com/v3/signin/continue?plt=example&continue=https://developers.google.com/gemini-code-assist/auth/auth_success_gemini&sarp=1&scc=1&flowName=GlifWebSignIn&authuser',
+            host: 'accounts.google.com'
+          }
+        })
+      }
+    )
+})
+
+export const verificationRequiredHelp = defineFixture({
+  width,
+  render: () =>
+    rows(
+      {
+        accounts: [saved],
+        activeAccountId: saved.id,
+        selectedAccountId: saved.id,
+        currentAccount: loggedIn(saved)
+      },
+      {
+        signIn: signInControls({
+          verification: {
+            kind: 'help',
+            href: 'https://support.google.com/accounts/answer/15437069',
+            host: 'support.google.com'
+          }
+        })
+      }
     )
 })

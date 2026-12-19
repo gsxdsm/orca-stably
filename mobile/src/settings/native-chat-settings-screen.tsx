@@ -19,7 +19,6 @@ import { PickerModal, type PickerOption } from '../components/sheets/PickerModal
 import type { Translate } from '../i18n/mobile-i18n'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
 import {
-  nativeChatFontScale,
   resetNativeChatTextSettings,
   updateNativeChatTextSettings,
   useNativeChatTextSettingsSnapshot,
@@ -37,7 +36,6 @@ import {
   nativeChatTextSizeLabel,
   StackedRow
 } from './native-chat-text-controls'
-import { NativeChatTextPreview } from './native-chat-text-preview'
 import { SettingsScreen, SettingsSection, settingsScreenStylesSheet } from './settings-screen-frame'
 import { useThemedStyles } from '../theme/themed-styles'
 
@@ -111,7 +109,6 @@ export default function NativeChatSettingsScreen({ onBack }: { onBack?: () => vo
           />
         }
       >
-        <NativeChatTextPreview fontScale={nativeChatFontScale(size)} />
         <SettingsSection
           first
           title={t('settings.nativeChatText.heading', 'Text')}

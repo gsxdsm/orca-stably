@@ -10,12 +10,14 @@ export function MobileNativeChatComposerTrailingSlot({
   collapsed,
   editSession,
   widthToggle,
+  agent,
   mic,
   ...sendSlotProps
 }: SendSlotProps & {
   collapsed: boolean
   editSession: MobileNativeChatComposerProps['editSession']
   widthToggle: MobileNativeChatComposerProps['widthToggle']
+  agent: MobileNativeChatComposerProps['agent']
   mic: ReactNode
 }): React.JSX.Element {
   return (
@@ -23,7 +25,7 @@ export function MobileNativeChatComposerTrailingSlot({
       {/* The pill's field lies over the row's middle, so the meter waits for the full form. */}
       <MobileNativeChatActionGap
         collapsed={collapsed}
-        agent={editSession ? null : sendSlotProps.agent}
+        agent={editSession ? null : (agent ?? null)}
         toggle={widthToggle ?? null}
       />
       {editSession ? (

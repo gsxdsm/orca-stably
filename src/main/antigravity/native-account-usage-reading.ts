@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- Why: the fork's additions sit beside upstream's in this owner after the upstream merge. */
 import type { AntigravityAccountSummary } from '../../shared/agent-accounts/antigravity/antigravity-account-types'
 import type {
   AntigravityAccountUsage,
@@ -10,14 +11,20 @@ import type {
   AntigravityAccountVault,
   StoredAntigravityAccount
 } from './native-account-store'
-import type { AntigravityNativeCredential } from './native-credential-codec'
+import {
+  resolveAntigravityLoginEmail,
+  resolveStoredAntigravityEmail,
+  type AntigravityNativeCredential
+} from './native-credential-codec'
 import { readingNeedsSignIn } from '../../shared/agent-usage/rate-limits/usage-sign-out'
+import type { AntigravityLoginResolver } from './native-account-state'
 import type { AntigravityLoginReader, AntigravityQuietRead } from './native-account-login-view'
 import {
   antigravityCredentialLoginKey,
   antigravityOAuthGrant,
   buildAntigravityAccountUsageList,
   isSameAntigravityLogin,
+  resolveRecordedAntigravityAccount,
   storedAntigravityReading,
   withStoredAntigravityReading
 } from './native-account-usage-schema'
@@ -36,8 +43,17 @@ export function antigravityAccountSummariesWithUsage(
   target: RateLimitRuntimeTarget
 ): AntigravityAccountSummary[] {
   return accounts.map((account) => {
-    const { credentials: _credentials, usage: _usage, ...summary } = account
-    return { ...summary, usage: storedAntigravityReading(account, target) }
+    const {
+      credentials: _credentials,
+      usage: _usage,
+      signedOutAt: _signedOutAt,
+      ...summary
+    } = account
+    return {
+      ...summary,
+      email: resolveStoredAntigravityEmail(account),
+      usage: storedAntigravityReading(account, target)
+    }
   })
 }
 
@@ -45,6 +61,8 @@ export type AntigravityUsageLoginToken = (
   | {
       kind: 'keychain'
       fingerprint: string
+      /** `AntigravityLoginReader.rewrites` when read. */
+      rewrites: number
       accountId: string | null
       email: string | null
     }
@@ -73,30 +91,39 @@ export type AntigravityUsageReadDeps = {
   withVaultWrite?: <T>(operation: () => Promise<T>) => Promise<T>
   backend: {
     read(signal?: AbortSignal): Promise<AntigravityNativeCredential | null>
+    readForUsage?(signal?: AbortSignal): Promise<AntigravityNativeCredential | null>
     readWithoutPrompt?(): Promise<AntigravityQuietRead>
   }
   logins: AntigravityLoginReader
   accountSwitchingEnabled: () => boolean
   parseCredential: (contents: string) => AntigravityNativeCredential
-  matches: (account: StoredAntigravityAccount, current: AntigravityNativeCredential) => boolean
+  resolveLogin: AntigravityLoginResolver
+}
+
+type PromptFreeLoginResult = {
+  login: AntigravityUsageLoginToken | null
+  activeAccountId: string | null
+  subjectKnown?: boolean
 }
 
 export async function resolvePromptFreeLogin(
   deps: AntigravityUsageReadDeps,
   vault: AntigravityAccountVault,
   persistVerified: boolean,
-  signal?: AbortSignal
-): Promise<{ login: AntigravityUsageLoginToken | null; activeAccountId: string | null }> {
+  signal?: AbortSignal,
+  rewrites = deps.logins.rewrites
+): Promise<PromptFreeLoginResult> {
   if (signal?.aborted) {
     return { login: null, activeAccountId: null }
   }
   const credentialLogin = (
     credential: AntigravityNativeCredential | null
-  ): { login: AntigravityUsageLoginToken | null; activeAccountId: string | null } => {
+  ): PromptFreeLoginResult => {
     if (!credential) {
       return { login: null, activeAccountId: null }
     }
-    const matched = vault.accounts.find((account) => deps.matches(account, credential))
+    const resolved = deps.resolveLogin(vault.accounts, credential)
+    const matched = resolved.status === 'match' ? resolved.account : undefined
     return {
       login: {
         kind: 'credential',
@@ -104,9 +131,10 @@ export async function resolvePromptFreeLogin(
         oauthGrant: deps.accountSwitchingEnabled() ? antigravityOAuthGrant(credential) : undefined,
         key: antigravityCredentialLoginKey(matched, credential),
         accountId: matched?.id ?? null,
-        email: credential.identity?.email ?? matched?.email ?? null
+        email: resolveAntigravityLoginEmail(credential, matched)
       },
-      activeAccountId: matched?.id ?? null
+      activeAccountId: matched?.id ?? null,
+      subjectKnown: credential.identity !== null
     }
   }
   // Never call backend.read() when readWithoutPrompt exists (macOS Keychain would prompt).
@@ -118,7 +146,12 @@ export async function resolvePromptFreeLogin(
     if ('credential' in quiet) {
       return credentialLogin(quiet.credential)
     }
-    const known = await deps.logins.known(vault, quiet.fingerprint, persistVerified)
+    const known = await deps.logins.known(
+      vault,
+      quiet.fingerprint,
+      persistVerified,
+      quiet.createdAt
+    )
     const activeAccountId =
       known?.accountId && vault.accounts.some((account) => account.id === known.accountId)
         ? known.accountId
@@ -130,35 +163,56 @@ export async function resolvePromptFreeLogin(
       login: {
         kind: 'keychain',
         fingerprint: quiet.fingerprint,
+        rewrites,
         oauthGrant: deps.accountSwitchingEnabled() && quiet.settled ? known?.oauthGrant : undefined,
         accountId: activeAccountId,
-        email: known?.email ?? matched?.email ?? null
+        email:
+          known?.email ??
+          (matched && known?.subject
+            ? matched.email
+            : matched
+              ? resolveStoredAntigravityEmail(matched)
+              : null)
       },
-      activeAccountId
+      activeAccountId,
+      subjectKnown: Boolean(known?.subject)
     }
   }
-  const credential = await deps.backend.read(signal).catch(() => null)
+  const readCredential = deps.backend.readForUsage ?? deps.backend.read
+  const credential = await readCredential.call(deps.backend, signal).catch(() => null)
   return credentialLogin(credential)
 }
 
+/** Removals keep the vault file, so an empty vault gives no more reason to read agy's login than a missing one. */
+export const hasSavedAntigravityAccounts = (vault: AntigravityAccountVault): boolean =>
+  vault.accounts.length > 0
+
+/** `savedOnly`: null, without reading agy's login, when the vault holds no saved accounts. */
 export async function readAntigravityUsageSnapshot(
   deps: AntigravityUsageReadDeps,
   target: RateLimitRuntimeTarget,
   persistVerified = false,
-  signal?: AbortSignal
-): Promise<AntigravityUsageSnapshot> {
+  signal?: AbortSignal,
+  savedOnly = false
+): Promise<AntigravityUsageSnapshot | null> {
   if (signal?.aborted) {
     return { accounts: [], login: null }
   }
+  // Sample rewrites before reading the vault so a concurrent switch's forget() invalidates this read.
+  const rewrites = deps.logins.rewrites
   const vault = await deps.store.read()
   if (signal?.aborted) {
     return { accounts: [], login: null }
+  }
+  if (savedOnly && !hasSavedAntigravityAccounts(vault)) {
+    return null
   }
   const { login, activeAccountId } = await resolvePromptFreeLogin(
     deps,
     vault,
     persistVerified,
-    signal
+    signal,
+    rewrites
   )
   return {
     accounts: buildAntigravityAccountUsageList(vault, target, activeAccountId),
@@ -203,24 +257,18 @@ export async function recordAntigravityUsageReading(
         accounts: buildAntigravityAccountUsageList(vault, target, after.activeAccountId)
       }
     }
-    const accountId =
-      after.activeAccountId ??
-      (before.accountId && vault.accounts.some((entry) => entry.id === before.accountId)
-        ? before.accountId
-        : null)
-    account = { id: accountId, email: after.login.email ?? before.email }
+    account = resolveRecordedAntigravityAccount(vault, before, { ...after, login: after.login })
   } else if (after.login.kind === 'keychain') {
-    if (after.login.fingerprint === before.fingerprint) {
-      const accountId =
-        after.activeAccountId ??
-        (before.accountId && vault.accounts.some((entry) => entry.id === before.accountId)
-          ? before.accountId
-          : null)
-      account = { id: accountId, email: after.login.email ?? before.email }
+    // A token agy refreshed in place during the read keeps the account, unless Orca rewrote it.
+    if (
+      after.login.rewrites === before.rewrites &&
+      (after.login.fingerprint === before.fingerprint ||
+        (after.activeAccountId !== null && after.activeAccountId === before.accountId))
+    ) {
+      account = resolveRecordedAntigravityAccount(vault, before, { ...after, login: after.login })
     } else if (
-      after.activeAccountId &&
-      before.accountId &&
-      after.activeAccountId !== before.accountId
+      after.login.rewrites !== before.rewrites ||
+      (after.activeAccountId && before.accountId && after.activeAccountId !== before.accountId)
     ) {
       return {
         switched: true,
@@ -235,24 +283,28 @@ export async function recordAntigravityUsageReading(
   if (account?.id && (limits.status === 'ok' || signedOut)) {
     const accountId = account.id
     const stampedAccount = account
+    const afterLogin = after.login
     const runWrite = deps.withVaultWrite ?? ((op: () => Promise<AntigravityAccountVault>) => op())
     finalVault = await runWrite(async () => {
       const latest = await deps.store.read()
       const saved = latest.accounts.find((entry) => entry.id === accountId)
       if (saved && signedOut) {
-        // Only the credential this read used is signed out; a newer saved sign-in is not.
+        // Only the exact credential this read used is signed out; a newer saved sign-in or refreshed keychain item is not.
         const sameCredential =
-          before.kind !== 'credential' || saved.credentials === before.credential.contents
+          before.kind === 'credential'
+            ? saved.credentials === before.credential.contents
+            : afterLogin.kind === 'keychain' && afterLogin.fingerprint === before.fingerprint
         if (sameCredential && !(saved.updatedAt <= (saved.signedOutAt ?? -1))) {
           saved.signedOutAt = limits.updatedAt
           await deps.store.write(latest)
         }
       } else if (saved) {
         delete saved.signedOutAt
-        saved.usage = withStoredAntigravityReading(saved, target, {
+        const stamped = {
           ...limits,
           usageMetadata: { ...limits.usageMetadata, account: stampedAccount }
-        })
+        }
+        saved.usage = withStoredAntigravityReading(saved, target, stamped, 'active')
         await deps.store.write(latest)
       }
       return latest
@@ -278,13 +330,9 @@ export async function seedAntigravityCachedUsage(
       const saved = latest.accounts.find((entry) => entry.id === accountId)
       const existing = saved ? storedAntigravityReading(saved, target) : null
       if (saved && (!existing || existing.updatedAt < limits.updatedAt)) {
-        saved.usage = withStoredAntigravityReading(saved, target, {
-          ...limits,
-          usageMetadata: {
-            ...limits.usageMetadata,
-            account: { id: saved.id, email: saved.email }
-          }
-        })
+        const account = { id: saved.id, email: resolveStoredAntigravityEmail(saved) }
+        const stamped = { ...limits, usageMetadata: { ...limits.usageMetadata, account } }
+        saved.usage = withStoredAntigravityReading(saved, target, stamped, 'active')
         await deps.store.write(latest)
       }
     }
