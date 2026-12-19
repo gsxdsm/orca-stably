@@ -287,6 +287,7 @@ import {
   BotTidyUpUndo,
   BotUpNextSeen
 } from './bots-look-around-params'
+import { BotMigrationExportParams, BotMigrationImportParams } from './bots-migration-params'
 import {
   BotActivityRead,
   BotAsks,
@@ -1546,6 +1547,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'bots.discord.setDefaultBot': BotDiscordDefaultBot,
   'bots.discord.state': null,
   'bots.discord.unlink': BotDiscordUnlink,
+  'bots.export': BotMigrationExportParams,
   'bots.github.setDefaultBot': BotGitHubDefaultBot,
   'bots.github.state': null,
   'bots.github.unlink': BotGitHubUnlink,
@@ -1567,6 +1569,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'bots.groups.turnRows': BotGroupTurnRows,
   'bots.groups.update': BotGroupUpdate,
   'bots.imessage.setup': BotIMessageSetup,
+  'bots.import': BotMigrationImportParams,
   'bots.import.done': BotImportDoneCard,
   'bots.import.plan': BotImportPlanCard,
   'bots.import.sources': BotImportSources,
