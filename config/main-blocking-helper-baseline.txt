@@ -749,7 +749,6 @@
 2 src/main/native-chat/conversation-adoption/codex-adoption-preparation.ts
 1 src/main/native-chat/conversation-adoption/structured-agent-cli-conversations.ts
 3 src/main/native-chat/conversation-files/native-chat-media-path.ts
-1 src/main/native-chat/conversation-files/native-chat-visual-image-read.ts # the chat-image rule chat Markdown images use (file-reads.ts); its statSync runs only for Unicode-equivalent root spellings
 1 src/main/native-chat/native-chat-transcript-task-scan.ts # fork-only (gsxdsm/orca), not for upstream
 2 src/main/native-chat/session-file-resolver.ts
 5 src/main/native-chat/tool-result-images.ts # fork-only (gsxdsm/orca), not for upstream
