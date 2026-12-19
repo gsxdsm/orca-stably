@@ -26,6 +26,7 @@ import {
 } from '../../../../../shared/work-items/task-providers'
 import { localPreflightContextKey } from '../../../runtime/hosts/preflight/local-preflight-context-key'
 import { appStoreActions } from '@/store/actions'
+import { useTotalBotNeedsYouCount } from '@/components/app-rail/TasksRailBadge'
 
 function HideTaskSidebarMenu({ onHide }: { onHide: () => void }): React.JSX.Element {
   const t = useTranslate()
@@ -74,10 +75,7 @@ export function SidebarTaskNavButton(): React.JSX.Element | null {
   const activeView = useAppStoreKey('activeView')
   const repos = useAppStoreKey('repos')
   const repoMap = useRepoMap()
-  const showTasksButton = useAppStoreKey(
-    'settings',
-    (settings) => settings?.showTasksButton !== false
-  )
+  const needsYouCount = useTotalBotNeedsYouCount()
   const rawVisibleTaskProviders = useAppStoreKey(
     'settings',
     (settings) => settings?.visibleTaskProviders
@@ -160,10 +158,6 @@ export function SidebarTaskNavButton(): React.JSX.Element | null {
     void updateSettings({ showTasksButton: false })
   }, [updateSettings])
 
-  if (!showTasksButton) {
-    return null
-  }
-
   const tasksActive = activeView === 'tasks'
 
   return (
@@ -192,6 +186,14 @@ export function SidebarTaskNavButton(): React.JSX.Element | null {
             <span className="flex-1">
               {t('auto.components.sidebar.SidebarNav.fee535205b', 'Tasks')}
             </span>
+            {needsYouCount > 0 ? (
+              <span
+                data-testid="sidebar-tasks-needs-you-badge"
+                className="shrink-0 rounded-full bg-amber-500 px-1.5 py-px text-[10px] font-semibold leading-none tabular-nums text-white can-hover:group-hover:opacity-0"
+              >
+                {needsYouCount > 99 ? '99+' : needsYouCount}
+              </span>
+            ) : null}
           </button>
           <span className="absolute right-2 top-1/2 flex -translate-y-1/2 items-center gap-1 can-hover:pointer-events-none can-hover:opacity-0 can-hover:group-hover:pointer-events-auto can-hover:group-hover:opacity-100 can-hover:group-focus-within:pointer-events-auto can-hover:group-focus-within:opacity-100">
             {visibleTaskProviders.includes('github') ? (
