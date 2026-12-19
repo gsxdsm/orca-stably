@@ -23,6 +23,10 @@ import {
   useRailRingsDuringChats
 } from '../rail-usage/rail-rings-during-chats-preference'
 import {
+  setChatHardwareEnterToSend,
+  useChatHardwareEnterToSend
+} from '../session/native-chat/preferences/mobile-chat-keyboard-settings'
+import {
   nativeChatLineSpacingSegments,
   NativeChatTextSizeSlider,
   nativeChatTextSizeLabel,
@@ -62,6 +66,11 @@ export default function NativeChatSettingsScreen({ onBack }: { onBack?: () => vo
   const [draggedSize, setDraggedSize] = useState<number | null>(null)
   const size = draggedSize ?? settings.size
   const fonts = fontOptions(t)
+  const enterToSend = useChatHardwareEnterToSend()
+  const enterLabel = t(
+    'settings.nativeChatSettingsScreen.hardwareEnterToSend',
+    'Enter to send (hardware keyboard)'
+  )
 
   // Only a window with a side rail (the iPhone Duo's status column) has rings to show.
   const hasSideRail = useSideRailStrip() !== null
@@ -159,6 +168,26 @@ export default function NativeChatSettingsScreen({ onBack }: { onBack?: () => vo
               }
             />
           ) : null}
+        </SettingsSection>
+
+        <SettingsSection
+          title={t('settings.nativeChatSettingsScreen.composerHeading', 'COMPOSER')}
+          footer={t(
+            'settings.nativeChatSettingsScreen.hardwareEnterDescription',
+            'Return sends a chat message; Shift+Return adds a new line. The on-screen keyboard always adds a new line. Terminal keys are unchanged.'
+          )}
+        >
+          <ListRow
+            key="hardwareEnter"
+            title={enterLabel}
+            accessory={
+              <MobileSwitch
+                accessibilityLabel={enterLabel}
+                value={enterToSend}
+                onValueChange={(next) => void setChatHardwareEnterToSend(next)}
+              />
+            }
+          />
         </SettingsSection>
 
         {stored ? (
