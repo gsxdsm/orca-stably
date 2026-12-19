@@ -19,7 +19,9 @@ const TokenUsage = lazyZodSchema(() =>
     inputTokens: TokenCount,
     cacheCreationInputTokens: TokenCount,
     cacheReadInputTokens: TokenCount,
-    outputTokens: TokenCount
+    outputTokens: TokenCount,
+    thoughtTokens: TokenCount.optional(),
+    totalTokens: TokenCount.optional()
   })
 )
 

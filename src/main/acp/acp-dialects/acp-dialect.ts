@@ -33,6 +33,7 @@ import type {
   CompactionUpdate,
   InitializeResponse,
   ModelInfo,
+  PromptResponse,
   SessionConfigOption,
   SessionNotification,
   SessionUpdate,
@@ -211,6 +212,7 @@ export type AcpTurnEnding = {
   cancel?: AcpPromptCancel
   /** The concurrent steer opening synchronously after this turn yields, keeping live tasks in the dock. */
   nextTurn?: string
+  usage?: PromptResponse['usage']
 }
 
 type AcpReportedFailure = Omit<
