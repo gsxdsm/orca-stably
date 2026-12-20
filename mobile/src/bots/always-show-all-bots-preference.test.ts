@@ -14,7 +14,9 @@ import { BOT_ROWS_SHOWN, visibleHomeBotRows } from '../home/bots/home-bots-visib
 import type { Worktree } from '../worktree/workspace-list/workspace-list-types'
 import {
   ALWAYS_SHOW_ALL_BOTS_KEY,
+  DEFAULT_ALWAYS_SHOW_ALL_BOTS,
   getAlwaysShowAllBots,
+  parseAlwaysShowAllBots,
   reloadAlwaysShowAllBots,
   setAlwaysShowAllBots
 } from './always-show-all-bots-preference'
@@ -98,11 +100,23 @@ function makeWorktree(id: string, displayName: string, extra: Partial<Worktree> 
 describe('alwaysShowAllBots preference', () => {
   beforeEach(async () => {
     storage.clear()
-    setAlwaysShowAllBots(false)
+    setAlwaysShowAllBots(DEFAULT_ALWAYS_SHOW_ALL_BOTS)
+    storage.clear()
     await reloadAlwaysShowAllBots()
   })
 
-  it('defaults to false and persists true/false round-trips in AsyncStorage', async () => {
+  it('defaults to true when unset and persists false/true round-trips in AsyncStorage', async () => {
+    expect(DEFAULT_ALWAYS_SHOW_ALL_BOTS).toBe(true)
+    expect(getAlwaysShowAllBots()).toBe(true)
+    expect(parseAlwaysShowAllBots(null)).toBe(true)
+    expect(parseAlwaysShowAllBots(undefined)).toBe(true)
+    expect(parseAlwaysShowAllBots('true')).toBe(true)
+    expect(parseAlwaysShowAllBots('false')).toBe(false)
+
+    setAlwaysShowAllBots(false)
+    expect(getAlwaysShowAllBots()).toBe(false)
+    await reloadAlwaysShowAllBots()
+    expect(storage.get(ALWAYS_SHOW_ALL_BOTS_KEY)).toBe('false')
     expect(getAlwaysShowAllBots()).toBe(false)
 
     setAlwaysShowAllBots(true)
@@ -110,16 +124,14 @@ describe('alwaysShowAllBots preference', () => {
     await reloadAlwaysShowAllBots()
     expect(storage.get(ALWAYS_SHOW_ALL_BOTS_KEY)).toBe('true')
     expect(getAlwaysShowAllBots()).toBe(true)
-
-    setAlwaysShowAllBots(false)
-    expect(getAlwaysShowAllBots()).toBe(false)
-    await reloadAlwaysShowAllBots()
-    expect(storage.get(ALWAYS_SHOW_ALL_BOTS_KEY)).toBe('false')
-    expect(getAlwaysShowAllBots()).toBe(false)
   })
 
-  it('hydrates true from AsyncStorage on reload', async () => {
-    storage.set(ALWAYS_SHOW_ALL_BOTS_KEY, 'true')
+  it('hydrates false from AsyncStorage on reload and defaults back to true when cleared', async () => {
+    storage.set(ALWAYS_SHOW_ALL_BOTS_KEY, 'false')
+    await reloadAlwaysShowAllBots()
+    expect(getAlwaysShowAllBots()).toBe(false)
+
+    storage.delete(ALWAYS_SHOW_ALL_BOTS_KEY)
     await reloadAlwaysShowAllBots()
     expect(getAlwaysShowAllBots()).toBe(true)
   })
@@ -132,17 +144,13 @@ describe('alwaysShowAllBots preference', () => {
   })
 })
 
-describe('alwaysShowAllBots list behavior (OFF vs ON)', () => {
-  it('Feed Bots section caps to BOT_ROWS_SHOWN when OFF and shows all bots when ON', () => {
+describe('alwaysShowAllBots list behavior (default ON vs explicit OFF)', () => {
+  it('Feed Bots section shows the full uncollapsed bot list by default and caps to BOT_ROWS_SHOWN only when OFF', () => {
     const rows = Array.from({ length: 6 }, (_, i) => makeHomeBotRow(i, i % 2 === 0 ? 'Mac' : 'HA'))
 
-    const offRows = visibleHomeBotRows(rows, false)
-    expect(offRows).toHaveLength(BOT_ROWS_SHOWN)
-    expect(offRows.map((row) => row.title)).toEqual(['Bot 0', 'Bot 1', 'Bot 2'])
-
-    const onRows = visibleHomeBotRows(rows, true)
-    expect(onRows).toHaveLength(6)
-    expect(onRows.map((row) => row.title)).toEqual([
+    const defaultRows = visibleHomeBotRows(rows, DEFAULT_ALWAYS_SHOW_ALL_BOTS)
+    expect(defaultRows).toHaveLength(6)
+    expect(defaultRows.map((row) => row.title)).toEqual([
       'Bot 0',
       'Bot 1',
       'Bot 2',
@@ -150,6 +158,10 @@ describe('alwaysShowAllBots list behavior (OFF vs ON)', () => {
       'Bot 4',
       'Bot 5'
     ])
+
+    const offRows = visibleHomeBotRows(rows, false)
+    expect(offRows).toHaveLength(BOT_ROWS_SHOWN)
+    expect(offRows.map((row) => row.title)).toEqual(['Bot 0', 'Bot 1', 'Bot 2'])
   })
 
   it('Host Bots section caps idle bots and folds paused bots when OFF, and shows every bot when ON', () => {

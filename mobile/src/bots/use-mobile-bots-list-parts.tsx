@@ -15,6 +15,7 @@ import {
   MobileBotsSectionHeader,
   MobileBotsShowMore
 } from './MobileBotsSectionHeader'
+import { useAlwaysShowAllBots } from './always-show-all-bots-preference'
 import { HOST_BOTS_PAUSED_OPEN_KEY, toggleHostBotListOpen } from './host-bot-list-opens-store'
 import { ensureBotHomeChat } from './host-bots-read'
 import { setHostBotsShownAll } from './host-bots-shown-all-store'
@@ -42,6 +43,7 @@ export function useMobileBotsListParts(
   controller: HostScreenController,
   groupEditor: MobileBotGroupEditor
 ) {
+  const alwaysShowAllBots = useAlwaysShowAllBots()
   const {
     newBot,
     hostId,
@@ -105,15 +107,19 @@ export function useMobileBotsListParts(
     return (
       <MobileBotsSectionHeader
         section={section}
-        collapsed={collapsedKeys.has(collapseKey)}
+        collapsed={!alwaysShowAllBots && collapsedKeys.has(collapseKey)}
         pending={pendingKeys.has(collapseKey)}
-        onToggle={() => {
-          toggle(collapseKey)
-          // Folding is the way back to the first bots: it opens again capped.
-          if (hostId) {
-            setHostBotsShownAll(hostId, false)
-          }
-        }}
+        onToggle={
+          alwaysShowAllBots
+            ? undefined
+            : () => {
+                toggle(collapseKey)
+                // Folding is the way back to the first bots: it opens again capped.
+                if (hostId) {
+                  setHostBotsShownAll(hostId, false)
+                }
+              }
+        }
         onNew={newBotHostId ? onNew : null}
       />
     )
@@ -122,7 +128,11 @@ export function useMobileBotsListParts(
    *  every other section. */
   const footer = (section: Section, collapsedKeys: ReadonlySet<string>): ReactElement | null =>
     section.endLines &&
-    !((section.count ?? 0) > 0 && collapsedKeys.has(section.collapseKey ?? section.key)) ? (
+    !(
+      !alwaysShowAllBots &&
+      (section.count ?? 0) > 0 &&
+      collapsedKeys.has(section.collapseKey ?? section.key)
+    ) ? (
       <MobileBotsListEnd lines={section.endLines} underRows={section.data.length > 0} />
     ) : null
   /** A bot group's row, or a bot's chat or paging row; null for every other row. */
