@@ -73,7 +73,7 @@ export function useHostBotSections(args: {
     () =>
       alwaysShowAllBots
         ? listings.map((listing) =>
-            listing.kind === 'listed' && listing.view.hidePausedBots
+            listing.kind === 'listed' && listing.view?.hidePausedBots
               ? { ...listing, view: { ...listing.view, hidePausedBots: false } }
               : listing
           )
