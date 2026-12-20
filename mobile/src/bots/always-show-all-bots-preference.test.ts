@@ -20,6 +20,7 @@ import {
 } from './always-show-all-bots-preference'
 import { buildHostBotSections, type HostBotListing } from './host-bot-sections'
 import { drawnHostBotSections } from './host-bots-cap'
+import { phoneBotSchema } from './host-bots-operations'
 
 const storage = new Map<string, string>()
 
@@ -55,21 +56,29 @@ function makeHomeBotRow(index: number, hostLabel = 'Mac Studio'): HomeBotRow {
     unread: false,
     needsYou: 0,
     activityAt: 1_000 - index,
-    bot: {
+    bot: phoneBotSchema.parse({
       id: `bot-${index}`,
       name: `Bot ${index}`,
+      folder: `bot-${index}`,
       folderWorkspaceId: `home-${index}`,
       avatar: null,
       paused: false,
+      agent: 'claude',
+      notifications: { needsPermission: false, taskComplete: false, couldNotFinish: false },
+      members: [],
+      slack: null,
+      linear: null,
+      github: null,
+      google: false,
       chatSessionId: null
-    },
+    }),
     dot: null,
     line: null,
     asking: false
   }
 }
 
-function makeWorktree(id: string, displayName: string): Worktree {
+function makeWorktree(id: string, displayName: string, extra: Partial<Worktree> = {}): Worktree {
   return {
     worktreeId: id,
     repoId: 'repo',
@@ -81,7 +90,8 @@ function makeWorktree(id: string, displayName: string): Worktree {
     hasAttachedPty: false,
     unread: false,
     isPinned: false,
-    linkedPR: null
+    linkedPR: null,
+    ...extra
   }
 }
 
@@ -151,9 +161,12 @@ describe('alwaysShowAllBots list behavior (OFF vs ON)', () => {
       paused: i === 5,
       chatSessionId: null
     }))
-    const homes = bots
-      .map((bot) => makeWorktree(`folder:${bot.folderWorkspaceId}`, bot.name))
-      .map((row) => ({ ...row, workspaceKind: 'folder-workspace' as const, botHome: true }))
+    const homes: Worktree[] = bots.map((bot) =>
+      makeWorktree(`folder:${bot.folderWorkspaceId}`, bot.name, {
+        workspaceKind: 'folder-workspace',
+        botHome: true
+      })
+    )
 
     const baseListing: HostBotListing = {
       kind: 'listed',
