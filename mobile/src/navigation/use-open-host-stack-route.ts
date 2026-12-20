@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react'
-import { useNavigation, useNavigationContainerRef, useRouter } from 'expo-router'
+import { useNavigation, useNavigationContainerRef } from 'expo-router'
 import {
   coordinateHostStackNavigation,
   type HostStackRootNavigation,
   type HostStackRouteTarget,
   type PendingHostStackNavigation
 } from './host-stack-navigation'
+import { useRouteHandoff } from './route-handoff'
 
 // One root navigator needs one pending transition so Resume and Tasks pushes can cancel each other.
 let pendingNavigation: PendingHostStackNavigation | null = null
@@ -25,7 +26,7 @@ export function useOpenHostStackRoute(
     }),
     [container, screenNavigation]
   )
-  const router = useRouter()
+  const router = useRouteHandoff()
   // Unmount may cancel only its own transition, never another screen’s notification push.
   const armedRef = useRef<PendingHostStackNavigation | null>(null)
 
