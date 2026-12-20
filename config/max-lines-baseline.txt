@@ -9,8 +9,8 @@ inline mobile/src/files/MobileFilePreviewScreen.tsx
 inline mobile/src/files/session-documents/use-mobile-session-markdown-actions.ts
 inline mobile/src/host-screen/workspace-actions/use-host-worktree-actions.ts
 inline mobile/src/host-screen/workspace-list/host-workspace-list.tsx
+inline mobile/src/home/MobileHomeScreen.tsx
 inline mobile/src/mobile-web-shell/MobileWebShellScreen.tsx
-inline mobile/src/mobile-web-shell/bridge/bridge-rpc-client.ts
 inline mobile/src/session/MobileSessionSheets.tsx
 inline mobile/src/session/native-chat/MobileNativeChatOverlay.tsx
 inline mobile/src/session/native-chat/MobileNativeChatView.tsx
