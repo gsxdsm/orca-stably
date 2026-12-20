@@ -32,7 +32,7 @@ import { boundWatchThreadPage, readWatchThreadHistory } from './watch-thread-his
 import { sendWatchItemReply } from './watch-item-reply'
 import { controlWatchAgent } from './watch-agent-control'
 
-export type WatchLiveHost = WatchHost & { client: RpcClient }
+export type WatchLiveHost = WatchHost & { client?: RpcClient }
 
 const FEED_MEMORY = 40
 
@@ -185,7 +185,7 @@ export function startWatchGateway(options: {
     controller.publish()
   }
 
-  async function refreshHost(host: WatchLiveHost) {
+  async function refreshHost(host: WatchHost & { client: RpcClient }) {
     const [nextRows, nextPrompts] = await Promise.all([
       readWatchWorktrees(host.client),
       readWatchPrompts(host.client, host.hostId)
@@ -198,7 +198,7 @@ export function startWatchGateway(options: {
     controller.publish()
   }
 
-  function watchHost(host: WatchLiveHost): () => void {
+  function watchHost(host: WatchHost & { client: RpcClient }): () => void {
     let stopped = false
     let refreshQueued = false
     let refreshing = false
@@ -267,6 +267,13 @@ export function startWatchGateway(options: {
     )
   })
 
+  function clearHostState(hostId: string) {
+    stops.get(hostId)?.()
+    for (const store of [stops, rows, prompts, usage]) {
+      store.delete(hostId)
+    }
+  }
+
   return {
     setHosts(next) {
       const seen = new Set<string>()
@@ -275,33 +282,26 @@ export function startWatchGateway(options: {
         const previous = hosts.get(host.hostId)
         hosts.set(host.hostId, host)
         if (previous?.client !== host.client) {
-          stops.get(host.hostId)?.()
-          rows.delete(host.hostId)
-          prompts.delete(host.hostId)
-          usage.delete(host.hostId)
-          stops.set(host.hostId, watchHost(host))
-        } else if (previous.connection !== host.connection || previous.name !== host.name) {
+          clearHostState(host.hostId)
+          if (host.client) {
+            stops.set(host.hostId, watchHost({ ...host, client: host.client }))
+          }
+        } else if (previous?.connection !== host.connection || previous?.name !== host.name) {
           controller.publish()
         }
       }
       for (const hostId of hosts.keys()) {
         if (!seen.has(hostId)) {
-          stops.get(hostId)?.()
-          stops.delete(hostId)
+          clearHostState(hostId)
           hosts.delete(hostId)
-          rows.delete(hostId)
-          prompts.delete(hostId)
           activity.delete(hostId)
-          usage.delete(hostId)
         }
       }
       controller.publish()
     },
     stop() {
       stopCommands()
-      for (const stop of stops.values()) {
-        stop()
-      }
+      stops.forEach((stop) => stop())
       stops.clear()
       controller.stop()
     }

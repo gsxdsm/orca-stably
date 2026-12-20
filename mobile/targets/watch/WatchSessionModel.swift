@@ -124,24 +124,28 @@ final class WatchSessionModel: ObservableObject {
   var lists: WatchLists { WatchLists(snapshot) }
 
   var updatedLabel: String {
-    guard let generatedAt = snapshot?.generatedAt else {
-      return "Updated just now"
-    }
-    return WatchAge.updatedLabel(generatedAt: generatedAt, now: now)
+    WatchStatusCopy.statusLabel(snapshot: snapshot, now: now)
   }
 
-  var phoneStatusLabel: String? { phase ?? phoneStatus.label }
+  var phoneStatusLabel: String? {
+    phase ?? phoneStatus.label ?? WatchStatusCopy.availabilityNote(snapshot: snapshot, reachable: reachable)
+  }
+
+  var emptyState: WatchEmptyCopy? {
+    WatchStatusCopy.emptyState(snapshot: snapshot)
+  }
 
   func needsInputCount() -> Int {
     snapshot.map(WatchSnapshotCache.count) ?? 0
   }
 
   func replace(_ snapshot: WatchSnapshot) {
-    self.snapshot = snapshot
+    let merged = WatchSnapshotMerge.merge(current: self.snapshot, incoming: snapshot)
+    self.snapshot = merged
     if !screenshot {
       now = Date()
     }
-    persist(snapshot)
+    persist(merged)
   }
 
   private func persist(_ snapshot: WatchSnapshot) {
