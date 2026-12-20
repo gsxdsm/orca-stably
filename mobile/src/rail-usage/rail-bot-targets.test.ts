@@ -121,7 +121,8 @@ describe('homeRailBotsSource', () => {
       unavailable: [],
       listable: true,
       awaiting: false,
-      activityByHost: new Map()
+      activityByHost: new Map(),
+      folderSource: { routes: [], rows: [], hostNames: new Map() }
     }
 
     const source = homeRailBotsSource({

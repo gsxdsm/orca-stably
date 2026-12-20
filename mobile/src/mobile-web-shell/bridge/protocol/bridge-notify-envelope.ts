@@ -1,10 +1,12 @@
 import * as z from 'zod'
 import { BridgeErrorCaptureSchema } from './bridge-error-capture'
+import { pageFaultStackSchema } from './bridge-page-fault-stacks'
 import { BRIDGE_HAPTICS_NOTIFY_FIELDS } from '../native-capabilities/bridge-haptics-notify'
 import { BRIDGE_LIVENESS_PROBE_NOTIFY_FIELDS } from '../native-capabilities/bridge-liveness-probe-notify'
 import { BRIDGE_BACK_CLAIM_NOTIFY } from '../page-lifecycle/bridge-page-back'
 import { BRIDGE_PAGE_LOCATION } from '../page-lifecycle/bridge-page-location'
 import { BRIDGE_SWAP_SAFE_NOTIFY } from '../page-lifecycle/bridge-app-resumed'
+import { BRIDGE_CONNECTOR_RETURN_CLAIM_NOTIFY_FIELDS } from '../page-lifecycle/bridge-connector-return'
 import { BRIDGE_PAGE_PAINTED } from '../page-lifecycle/bridge-page-painted'
 import {
   BRIDGE_SIDE_STRIP_COVER_NOTIFY,
@@ -89,7 +91,10 @@ export const BridgeNotifySchema = z.discriminatedUnion('name', [
     type: z.literal('notify'),
     name: z.literal(BRIDGE_FAULT_GRANT),
     // Share error capture bounds in both directions; this fault report owes no reply.
-    error: BridgeErrorCaptureSchema
+    error: BridgeErrorCaptureSchema,
+    // For the crash report the shell offers; shells from before it drop these keys, and a bad one costs only itself.
+    stack: pageFaultStackSchema,
+    componentStack: pageFaultStackSchema
   }),
   z.object({ v: versionSchema, ...BRIDGE_HAPTICS_NOTIFY_FIELDS }),
   z.object({ v: versionSchema, ...BRIDGE_LIVENESS_PROBE_NOTIFY_FIELDS }),
@@ -147,7 +152,9 @@ export const BridgeNotifySchema = z.discriminatedUnion('name', [
     covered: z.boolean(),
     // Optional, so older shells read it as a plain cover.
     free: BridgeSideStripFreeSchema.optional()
-  })
+  }),
+  // Whole-state claim of connector sources this page awaits, behind the `connectorReturn` grant.
+  z.object({ v: versionSchema, ...BRIDGE_CONNECTOR_RETURN_CLAIM_NOTIFY_FIELDS })
 ])
 
 export type BridgeNotifyMessage = z.infer<typeof BridgeNotifySchema>

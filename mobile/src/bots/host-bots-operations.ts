@@ -6,6 +6,7 @@ import { salvagedOptional, salvagingArray } from '../../../src/shared/validation
 import { workspaceKeyOfRow } from '../../../src/shared/workspace/identity/workspace-scope'
 import { bindDeferredRpcOperation, defineRpcOperation } from '../transport/rpc/rpc-operation'
 import { rpcResultVariant } from '../transport/rpc/rpc-operation-result-reader'
+import { normalizeBotFolderMirror } from '../../../src/shared/bots/bot-folder-mirror'
 import { normalizeBotSidebarView } from '../../../src/shared/bots/bot-sidebar-view'
 import { CONNECTOR_SOURCES } from '../../../src/shared/connectors/external-conversation-link'
 import { CONNECTOR_CLOUD_STATUSES } from '../../../src/shared/bots/connector-cloud-status'
@@ -40,12 +41,17 @@ export const phoneBotSchema = z.looseObject({
   tidyUp: BotSchema.shape.tidyUp,
   // The projects whose skills it loads, for Settings › Skills.
   skillProjects: salvagedOptional('skillProjects', z.array(z.string())),
-  // When its items go stale, so Needs you counts and Stale group as the desktop's do.
+  // When eligible items go stale, so the Stale group matches the desktop's.
   itemsStale: BotSchema.shape.itemsStale,
+  // What Activity cleared of its items, on any device.
+  itemActivityMarks: BotSchema.shape.itemActivityMarks,
+  itemsCleared: BotSchema.shape.itemsCleared,
   // So a wait's row in its chats says it was cancelled.
   cancelledWaits: BotSchema.shape.cancelledWaits,
   // The Home Chat, where Up next's Start puts its request.
   chatSessionId: BotSchema.shape.chatSessionId,
+  // When that Home began, so its row line leaves out what finished before.
+  chatStartedAt: BotSchema.shape.chatStartedAt,
   // Its offer cards' answers and the bots made from them, so a card reads how it ended.
   offerAnswers: BotSchema.shape.offerAnswers,
   acceptedOffers: BotSchema.shape.acceptedOffers,
@@ -64,7 +70,7 @@ export type ListedBot = Pick<
   PhoneBot,
   'id' | 'name' | 'folderWorkspaceId' | 'avatar' | 'paused' | 'chatSessionId'
 > &
-  Partial<Pick<PhoneBot, 'avatarColor' | 'sharedFrom' | 'createdAt'>>
+  Partial<Pick<PhoneBot, 'avatarColor' | 'sharedFrom' | 'createdAt' | 'chatStartedAt'>>
 
 /** The bot's saved state as a phone edit returns it. */
 export const phoneBotReply = z.looseObject({ bot: phoneBotSchema })
@@ -92,11 +98,12 @@ export const botsListRead = bindDeferredRpcOperation(
           hideBotCreatedWorkspaces: z.boolean(),
           // The host's Bot options; a host from before them lists in its saved order.
           botSidebarView: z.unknown().optional(),
+          botSidebarFolders: z.unknown().optional(),
           // Each bot's waits still waiting, for its row's line; older hosts send none.
           waits: z.unknown().optional(),
-          // Each bot's Needs you items that aren't stale; hosts before items on phones send none.
+          // Each bot's visible Needs you count; hosts before items on phones send none.
           needsYou: z.unknown().optional(),
-          // When those counts next change (an item goes stale or a snoozed one comes back).
+          // When to refresh the counts, including when a snoozed item comes back.
           needsYouStaleInMs: z.number().optional().catch(undefined),
           // The host's Orca Cloud link; absent from an older host, and a newer value reads as absent.
           connectorStatus: z.enum(CONNECTOR_CLOUD_STATUSES).optional().catch(undefined),
@@ -109,6 +116,7 @@ export const botsListRead = bindDeferredRpcOperation(
           bots: listing.botsEnabled ? listing.bots : [],
           hideBotCreated: listing.hideBotCreatedWorkspaces,
           view: normalizeBotSidebarView(listing.botSidebarView),
+          folders: normalizeBotFolderMirror(listing.botSidebarFolders),
           waits: botWaitsSchema.catch({}).parse(listing.waits ?? {}),
           needsYou: botNeedsYouSchema.catch({}).parse(listing.needsYou ?? {}),
           connectorStatus: listing.connectorStatus,

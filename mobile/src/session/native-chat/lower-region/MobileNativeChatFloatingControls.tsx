@@ -2,19 +2,18 @@ import { useEffect, useRef, type ReactNode } from 'react'
 import { Animated, Easing, Platform, Pressable, View, StyleSheet } from 'react-native'
 import { ArrowDown, ArrowUp } from 'lucide-react-native'
 import { SHEET_CURVE } from '../../../components/motion/sheet-motion-values'
-import { useReducedMotionEnabled } from '../../../platform/accessibility/use-reduced-motion'
+import { useReduceMotion } from '../../../platform/accessibility/use-reduced-motion'
 import { feedback, radii } from '../../../theme/mobile-theme'
 import { useMobileColors } from '../../../theme/use-mobile-color-scheme'
 import {
-  stylesSheet,
   NATIVE_CHAT_FAB_GAP,
-  NATIVE_CHAT_FAB_SIZE
+  NATIVE_CHAT_FAB_SIZE,
+  stylesSheet
 } from '../mobile-native-chat-view-styles'
 import { useMobileTranslation } from '../../../i18n/use-mobile-translation'
-import type { DuoRailControlFrame, DuoRailJumpFrames } from '../../../layout/duo-status-row'
-
 import { MobileEdgeFade } from '../../../components/list/MobileEdgeFade'
 import { useThemedStyles } from '../../../theme/themed-styles'
+import type { DuoRailControlFrame, DuoRailJumpFrames } from '../../../layout/duo-status-row'
 
 const FAB_LIFT = NATIVE_CHAT_FAB_SIZE + NATIVE_CHAT_FAB_GAP
 const RAIL_ICON_STROKE = 2.1
@@ -31,7 +30,7 @@ const railButton = {
 
 function useShown(shown: boolean): Animated.Value {
   const value = useRef(new Animated.Value(shown ? 1 : 0)).current
-  const reducedMotion = useReducedMotionEnabled() === true
+  const reducedMotion = useReduceMotion()
   useEffect(() => {
     if (reducedMotion) {
       value.setValue(shown ? 1 : 0)
@@ -70,9 +69,9 @@ function ChatJumpButton({
   onPress: () => void
   icon: ReactNode
 }): React.JSX.Element {
-  const reducedMotion = useReducedMotionEnabled() === true
-  const colors = useMobileColors()
   const styles = useThemedStyles(stylesSheet)
+  const colors = useMobileColors()
+  const reducedMotion = useReduceMotion()
   const scale = reducedMotion
     ? 1
     : shownValue.interpolate({ inputRange: [0, 1], outputRange: [0.9, 1] })
@@ -99,8 +98,10 @@ function ChatJumpButton({
           disabled={!shown}
           focusable={shown}
           style={({ pressed }) => [
-            frame ? [railButton, { backgroundColor: colors.bgRaised }] : styles.fab,
-            frame ? { width: frame.size, height: frame.size } : null,
+            frame ? railButton : styles.fab,
+            frame
+              ? { width: frame.size, height: frame.size, backgroundColor: colors.bgRaised }
+              : null,
             pressed && { opacity: feedback.pressedOpacity }
           ]}
           hitSlop={frame ? undefined : 3}
@@ -123,25 +124,28 @@ function railFrame(
   return { top, left: slot.left, size: slot.size }
 }
 
+/** What floats over the transcript: its edge fades and the jump to the latest message. */
 export function MobileNativeChatFloatingControls({
   showJumpToTail,
   onJumpToTail,
   showPreviousMessage = false,
   onJumpToPrevious,
-  rail,
-  canvasFades = false
+  canvasFades = false,
+  rail
 }: {
   showJumpToTail: boolean
   onJumpToTail: () => void
   showPreviousMessage?: boolean
   onJumpToPrevious?: (animated: boolean) => void
-  rail?: DuoRailJumpFrames | null
+  /** A chat on the chat canvas; bot screens on other grounds draw none. */
   canvasFades?: boolean
+  rail?: DuoRailJumpFrames | null
 }): React.JSX.Element {
-  const colors = useMobileColors()
   const styles = useThemedStyles(stylesSheet)
+  const colors = useMobileColors()
   const t = useMobileTranslation()
-  const reducedMotion = useReducedMotionEnabled() === true
+  const reducedMotion = useReduceMotion()
+  // Stays mounted so a scroll that flips it mid-fade turns the fade around instead of popping.
   const tailShown = useShown(showJumpToTail)
   const previousShown = useShown(showPreviousMessage)
   // Separate from the native-driver fade: `bottom` cannot run on the native driver.
@@ -176,6 +180,7 @@ export function MobileNativeChatFloatingControls({
         })
   return (
     <>
+      {/* Rows fade into the canvas under the tabs and above the composer, not at a hard edge. */}
       {canvasFades ? <MobileNativeChatCanvasFades /> : null}
       <View
         pointerEvents="box-none"
