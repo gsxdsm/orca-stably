@@ -21,7 +21,8 @@ const PROVIDER_BY_KEY: Record<ProviderKey, ProviderRateLimits['provider']> = {
   copilot: 'copilot',
   zcode: 'zcode',
   muse: 'muse',
-  deepseek: 'deepseek'
+  deepseek: 'deepseek',
+  mistralVibe: 'mistral-vibe'
 }
 
 export const USAGE_PROVIDER_KEYS: readonly ProviderKey[] = [
@@ -37,7 +38,8 @@ export const USAGE_PROVIDER_KEYS: readonly ProviderKey[] = [
   'copilot',
   'zcode',
   'muse',
-  'deepseek'
+  'deepseek',
+  'mistralVibe'
 ]
 
 const WindowSchema = z.looseObject({
