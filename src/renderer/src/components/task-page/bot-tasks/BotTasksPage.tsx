@@ -30,6 +30,7 @@ import { BotTasksCreateDialog } from './BotTasksCreateDialog'
 import { BotTasksFilterBar } from './BotTasksFilterBar'
 import { BotTasksHeader } from './BotTasksHeader'
 import { BotTasksListRow } from './BotTasksListRow'
+import { BotTasksSplitPane } from './BotTasksSplitPane'
 import { useAllBotTasks } from './use-all-bot-tasks'
 
 function sectionTitle(id: BotTaskSectionId, t: ReturnType<typeof useTranslate>): string {
@@ -182,89 +183,92 @@ export function BotTasksPage({
         searchRef={searchRef}
       />
 
-      <div className="flex min-h-0 flex-1 overflow-hidden">
-        <div className="flex min-h-0 w-full flex-col border-r border-border/60 md:w-[420px] md:shrink-0 lg:w-[460px]">
-          {anyFailed ? (
-            <div className="flex items-center justify-between gap-2 border-b border-border/60 bg-destructive/10 px-4 py-1.5 text-xs text-destructive">
-              <span>{t('botTasks.partialLoadFailed', 'Some machines could not be reached.')}</span>
-              <Button variant="ghost" size="xs" className="h-6 gap-1" onClick={retryFailed}>
-                <RefreshCw className="size-3" aria-hidden />
-                {t('common.retry', 'Retry')}
-              </Button>
-            </div>
-          ) : null}
-
-          <div className="scrollbar-sleek min-h-0 flex-1 overflow-y-auto">
-            {loading ? (
-              <div className="flex flex-col items-center justify-center gap-2 px-6 py-16 text-xs text-muted-foreground">
-                {t('bots.items.loading', 'Loading items…')}
-              </div>
-            ) : bots.length === 0 ? (
-              <div className="flex flex-col items-center justify-center gap-2 px-6 py-16 text-center">
-                <ListChecks className="size-6 text-muted-foreground" aria-hidden />
-                <p className="text-sm font-medium text-foreground">
-                  {t('botTasks.empty.noBotsTitle', 'No bots yet')}
-                </p>
-                <p className="max-w-[260px] text-xs text-muted-foreground">
-                  {t(
-                    'botTasks.empty.noBotsBody',
-                    'Create a bot on this machine or pair a server to manage bot tasks here.'
-                  )}
-                </p>
-              </div>
-            ) : filtered.length === 0 ? (
-              <div className="flex flex-col items-center justify-center gap-3 px-6 py-16 text-center">
-                <ListChecks className="size-6 text-muted-foreground" aria-hidden />
-                <p className="text-sm font-medium text-foreground">
-                  {t('botTasks.empty.noMatchTitle', 'No matching tasks')}
-                </p>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  className="gap-1.5 text-xs"
-                  onClick={() => setCreateOpen(true)}
-                >
-                  <Plus className="size-3.5" aria-hidden />
-                  {t('botTasks.newTask', 'New task')}
+      <BotTasksSplitPane
+        list={
+          <>
+            {anyFailed ? (
+              <div className="flex items-center justify-between gap-2 border-b border-border/60 bg-destructive/10 px-4 py-1.5 text-xs text-destructive">
+                <span>
+                  {t('botTasks.partialLoadFailed', 'Some machines could not be reached.')}
+                </span>
+                <Button variant="ghost" size="xs" className="h-6 gap-1" onClick={retryFailed}>
+                  <RefreshCw className="size-3" aria-hidden />
+                  {t('common.retry', 'Retry')}
                 </Button>
               </div>
-            ) : (
-              BOT_TASK_SECTION_ORDER.map((sectionId) => {
-                const sectionItems = grouped[sectionId]
-                if (sectionItems.length === 0) {
-                  return null
-                }
-                return (
-                  <section key={sectionId} aria-label={sectionTitle(sectionId, t)}>
-                    <div className="sticky top-0 z-10 flex items-center justify-between border-b border-border/50 bg-muted/40 px-4 py-1.5 backdrop-blur-xs">
-                      <span className="text-[11px] font-medium text-muted-foreground">
-                        {sectionTitle(sectionId, t)}
-                      </span>
-                      <span className="text-[11px] tabular-nums text-muted-foreground">
-                        {sectionItems.length}
-                      </span>
-                    </div>
-                    {sectionItems.map((entry) => (
-                      <BotTasksListRow
-                        key={entry.key}
-                        entry={entry}
-                        selected={selectedEntry?.key === entry.key}
-                        showHostBadge={multiMachine || entry.hostLabel !== null}
-                        offline={offlineHostIds.has(entry.bot.hostId)}
-                        now={now}
-                        onSelect={(picked) => setSelectedKey(picked.key)}
-                        quickActions={quickActions.actions}
-                      />
-                    ))}
-                  </section>
-                )
-              })
-            )}
-          </div>
-        </div>
+            ) : null}
 
-        <div className="hidden min-h-0 flex-1 flex-col bg-background md:flex">
-          {selectedEntry ? (
+            <div className="scrollbar-sleek min-h-0 flex-1 overflow-y-auto">
+              {loading ? (
+                <div className="flex flex-col items-center justify-center gap-2 px-6 py-16 text-xs text-muted-foreground">
+                  {t('bots.items.loading', 'Loading items…')}
+                </div>
+              ) : bots.length === 0 ? (
+                <div className="flex flex-col items-center justify-center gap-2 px-6 py-16 text-center">
+                  <ListChecks className="size-6 text-muted-foreground" aria-hidden />
+                  <p className="text-sm font-medium text-foreground">
+                    {t('botTasks.empty.noBotsTitle', 'No bots yet')}
+                  </p>
+                  <p className="max-w-[260px] text-xs text-muted-foreground">
+                    {t(
+                      'botTasks.empty.noBotsBody',
+                      'Create a bot on this machine or pair a server to manage bot tasks here.'
+                    )}
+                  </p>
+                </div>
+              ) : filtered.length === 0 ? (
+                <div className="flex flex-col items-center justify-center gap-3 px-6 py-16 text-center">
+                  <ListChecks className="size-6 text-muted-foreground" aria-hidden />
+                  <p className="text-sm font-medium text-foreground">
+                    {t('botTasks.empty.noMatchTitle', 'No matching tasks')}
+                  </p>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="gap-1.5 text-xs"
+                    onClick={() => setCreateOpen(true)}
+                  >
+                    <Plus className="size-3.5" aria-hidden />
+                    {t('botTasks.newTask', 'New task')}
+                  </Button>
+                </div>
+              ) : (
+                BOT_TASK_SECTION_ORDER.map((sectionId) => {
+                  const sectionItems = grouped[sectionId]
+                  if (sectionItems.length === 0) {
+                    return null
+                  }
+                  return (
+                    <section key={sectionId} aria-label={sectionTitle(sectionId, t)}>
+                      <div className="sticky top-0 z-10 flex items-center justify-between border-b border-border/50 bg-muted/40 px-4 py-1.5 backdrop-blur-xs">
+                        <span className="text-[11px] font-medium text-muted-foreground">
+                          {sectionTitle(sectionId, t)}
+                        </span>
+                        <span className="text-[11px] tabular-nums text-muted-foreground">
+                          {sectionItems.length}
+                        </span>
+                      </div>
+                      {sectionItems.map((entry) => (
+                        <BotTasksListRow
+                          key={entry.key}
+                          entry={entry}
+                          selected={selectedEntry?.key === entry.key}
+                          showHostBadge={multiMachine || entry.hostLabel !== null}
+                          offline={offlineHostIds.has(entry.bot.hostId)}
+                          now={now}
+                          onSelect={(picked) => setSelectedKey(picked.key)}
+                          quickActions={quickActions.actions}
+                        />
+                      ))}
+                    </section>
+                  )
+                })
+              )}
+            </div>
+          </>
+        }
+        detail={
+          selectedEntry ? (
             <BotTaskDetailInspector entry={selectedEntry} />
           ) : (
             <div className="flex flex-1 flex-col items-center justify-center gap-2 p-8 text-center text-xs text-muted-foreground">
@@ -276,9 +280,9 @@ export function BotTasksPage({
                 )}
               </span>
             </div>
-          )}
-        </div>
-      </div>
+          )
+        }
+      />
 
       <BotTasksCreateDialog
         open={createOpen}
