@@ -79,6 +79,7 @@ async function persistThenRestart(
   before.record({
     claude: readings.claude ?? null,
     codex: null,
+    gemini: null,
     opencodeGo: null,
     kimi: readings.kimi ?? null,
     antigravity: null,
@@ -88,7 +89,8 @@ async function persistThenRestart(
     copilot: null,
     zcode: null,
     muse: null,
-    deepseek: null
+    deepseek: null,
+    mistralVibe: null
   })
   await before.whenSaved()
 
