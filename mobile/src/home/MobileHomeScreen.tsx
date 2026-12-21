@@ -327,6 +327,7 @@ export function MobileHomeScreen() {
               agentsBadge={data.agentsNeedingYou.length}
               botsBadge={data.bots.needsYou}
               activityBadge={data.activityNeedsYou}
+              tasksBadge={data.bots.needsYou}
               connectedHosts={data.connectedHosts}
               onSelect={selectTab}
             />

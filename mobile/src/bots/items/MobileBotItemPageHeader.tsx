@@ -17,6 +17,7 @@ export function MobileBotItemPageHeader({
   item,
   stepper,
   titleScrolledAway = false,
+  hideBack = false,
   onBack,
   onTitlePress,
   trailingButtons
@@ -26,6 +27,8 @@ export function MobileBotItemPageHeader({
   /** Only while the step row is hidden, so the place isn't shown twice. */
   stepper: PhoneBotItemStepper | null
   titleScrolledAway?: boolean
+  /** Hide the Back button when rendered beside the list in wide/unfolded split layout. */
+  hideBack?: boolean
   onBack: () => void
   onTitlePress?: () => void
   trailingButtons?: ReactNode
@@ -59,10 +62,16 @@ export function MobileBotItemPageHeader({
         ) : undefined
       }
       onTitlePress={onTitlePress}
-      onBack={{
-        label: t('bots.panel.backTo', 'Back to {{name}}', { name: t('bots.items.tab', 'Items') }),
-        onPress: onBack
-      }}
+      onBack={
+        hideBack
+          ? undefined
+          : {
+              label: t('bots.panel.backTo', 'Back to {{name}}', {
+                name: t('bots.items.tab', 'Items')
+              }),
+              onPress: onBack
+            }
+      }
       trailingButtons={trailingButtons}
     />
   )

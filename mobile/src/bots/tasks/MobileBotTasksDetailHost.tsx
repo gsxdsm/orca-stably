@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useRouter } from 'expo-router'
 import { chatPaneKey } from '../../../../src/shared/agent-session/view/structured-agent-session-projection'
 import type { BotChatTreeWorker } from '../../../../src/shared/bots/bot-chat-tree'
-import type { BotItem } from '../../../../src/shared/bots/bot-items'
+import type { BotItem, BotItemStatus } from '../../../../src/shared/bots/bot-items'
 import {
   LOCAL_EXECUTION_HOST_ID,
   parseExecutionHostId
@@ -14,6 +14,7 @@ import { botCardChatOpener } from '../../session/native-chat/transcript/bot-card
 import { useOpenMobileSession } from '../../session/use-open-mobile-session'
 import { useHostStatusGates } from '../../transport/connection/host-status-gates'
 import { botHomeWorktreeId } from '../host-bots-read'
+import { countActiveBotItemWork } from '../items/bot-item-active-work'
 import { openBotItemFile } from '../items/bot-item-file-open'
 import { openBotItemWorker } from '../items/bot-item-worker-open'
 import { itemChatTarget } from '../items/item-chat-target'
@@ -33,6 +34,7 @@ export function MobileBotTasksDetailHost({
   allBotTargets,
   showMachineBadge,
   reads,
+  hideBack = false,
   onBack,
   onItemMutated,
   onItemMovedAcrossHosts,
@@ -42,6 +44,7 @@ export function MobileBotTasksDetailHost({
   allBotTargets: readonly MobileBotTarget[]
   showMachineBadge: boolean
   reads: number
+  hideBack?: boolean
   onBack: () => void
   onItemMutated: () => void
   onItemMovedAcrossHosts: (createdItem: BotItem, target: MobileBotTarget) => void
@@ -169,6 +172,7 @@ export function MobileBotTasksDetailHost({
         allBotTargets={allBotTargets}
         showMachineBadge={showMachineBadge}
         reads={reads}
+        hideBack={hideBack}
         sheet={sheet}
         setSheet={setSheet}
         onBack={onBack}
@@ -190,6 +194,7 @@ function TargetDetailInner({
   allBotTargets,
   showMachineBadge,
   reads,
+  hideBack,
   sheet,
   setSheet,
   onBack,
@@ -206,6 +211,7 @@ function TargetDetailInner({
   allBotTargets: readonly MobileBotTarget[]
   showMachineBadge: boolean
   reads: number
+  hideBack: boolean
   sheet: BotItemSheet | null
   setSheet: (next: BotItemSheet | null) => void
   onBack: () => void
@@ -222,6 +228,17 @@ function TargetDetailInner({
     hostName: target.hostName,
     showToast
   })
+  const handleQuickMove = (item: BotItem, to: BotItemStatus) => {
+    if ((to === 'done' || to === 'canceled') && countActiveBotItemWork(item).total > 0) {
+      setSheet({ kind: 'confirm-close', items: [item], to })
+      return
+    }
+    void moves.move([item], to).then((ok) => {
+      if (ok) {
+        onItemMutated()
+      }
+    })
+  }
   return (
     <>
       <MobileBotItemPage
@@ -234,7 +251,9 @@ function TargetDetailInner({
         reads={reads}
         online={target.online}
         hostName={target.hostName}
+        hideBack={hideBack}
         onBack={onBack}
+        onQuickMove={handleQuickMove}
         setSheet={setSheet}
         onOpenChat={onOpenChat}
         onOpenWorker={onOpenWorker}

@@ -9,6 +9,7 @@ import {
   House,
   ListChecks,
   MessageSquare,
+  RotateCcw,
   Shuffle,
   WifiOff
 } from 'lucide-react-native'
@@ -36,6 +37,7 @@ import {
   snoozeAction,
   type BotItemSnoozeSheet
 } from './MobileBotItemSnoozeSheets'
+import { aggregateActiveBotItemWork, formatActiveBotItemWorkMessage } from './bot-item-active-work'
 
 export type BotItemSheet =
   | { kind: 'row'; item: BotItem; anchor: RefObject<HostInstance | null> }
@@ -43,6 +45,7 @@ export type BotItemSheet =
   | { kind: 'move'; items: readonly BotItem[] }
   | { kind: 'wait'; items: readonly BotItem[] }
   | { kind: 'stale'; items: readonly BotItem[]; reason: string }
+  | { kind: 'confirm-close'; items: readonly BotItem[]; to: 'done' | 'canceled' }
   | BotItemSnoozeSheet
 
 export function botItemChatName(item: BotItem, t: Translate): string {
@@ -99,8 +102,15 @@ export function MobileBotItemSheets({
   const t = useMobileTranslation()
   const waiting = useRouteCapability(BOTS_ITEM_WAITING_CAPABILITY)
   const close = () => setSheet(null)
+  const requestCloseOrMove = (items: readonly BotItem[], to: BotItemStatus) => {
+    if ((to === 'done' || to === 'canceled') && aggregateActiveBotItemWork(items).total > 0) {
+      setSheet({ kind: 'confirm-close', items, to })
+      return
+    }
+    void move(items, to)
+  }
   const toStatus = (items: readonly BotItem[]) => (status: BotItemStatus) =>
-    status === 'waiting' ? setSheet({ kind: 'wait', items }) : void move(items, status)
+    status === 'waiting' ? setSheet({ kind: 'wait', items }) : requestCloseOrMove(items, status)
 
   // The menu keeps its row while it fades out after the sheet moved on.
   const [menu, setMenu] = useState<Extract<BotItemSheet, { kind: 'row' }> | null>(null)
@@ -126,10 +136,17 @@ export function MobileBotItemSheets({
                 id: 'done',
                 label: t('bots.items.menu.done', 'Done'),
                 icon: CircleCheck,
-                onPress: () => void move([row], 'done')
+                onPress: () => requestCloseOrMove([row], 'done')
               }
             ]
-          : []),
+          : [
+              {
+                id: 'reopen',
+                label: t('bots.items.menu.reopen', 'Reopen'),
+                icon: RotateCcw,
+                onPress: () => void move([row], 'planned')
+              }
+            ]),
         {
           id: 'status',
           label: t('bots.items.menu.changeStatus', 'Change status'),
@@ -154,7 +171,7 @@ export function MobileBotItemSheets({
             id: 'cancel',
             label: t('bots.items.menu.cancelShort', 'Cancel'),
             icon: CircleSlash,
-            onPress: () => void move([row], 'canceled')
+            onPress: () => requestCloseOrMove([row], 'canceled')
           }
         ]
       : []
@@ -162,6 +179,8 @@ export function MobileBotItemSheets({
   const status = sheet?.kind === 'status' ? sheet.item : null
   const moving = sheet?.kind === 'move' ? sheet.items : null
   const stale = sheet?.kind === 'stale' ? sheet : null
+  const confirmClose = sheet?.kind === 'confirm-close' ? sheet : null
+  const confirmCloseWork = confirmClose ? aggregateActiveBotItemWork(confirmClose.items) : null
   return (
     <>
       {menu ? (
@@ -241,6 +260,34 @@ export function MobileBotItemSheets({
         onConfirm={() => {
           if (stale) {
             void move(stale.items, 'canceled', stale.reason)
+          }
+        }}
+        onCancel={close}
+      />
+      <ConfirmModal
+        visible={confirmClose !== null}
+        title={
+          confirmClose?.to === 'done'
+            ? t('bots.items.closeConfirm.doneTitle', 'Mark done with active work?')
+            : t('bots.items.closeConfirm.cancelTitle', 'Cancel task with active work?')
+        }
+        message={
+          confirmClose && confirmCloseWork
+            ? formatActiveBotItemWorkMessage(confirmClose.to, confirmCloseWork, t)
+            : ''
+        }
+        cancelLabel={t('bots.items.closeConfirm.keepOpen', 'Keep open')}
+        confirmLabel={
+          confirmClose?.to === 'done'
+            ? t('bots.items.menu.markDone', 'Mark done')
+            : t('bots.items.menu.cancelTask', 'Cancel task')
+        }
+        destructive={confirmClose?.to === 'canceled'}
+        onConfirm={() => {
+          if (confirmClose) {
+            const { items: targetItems, to } = confirmClose
+            close()
+            void move(targetItems, to)
           }
         }}
         onCancel={close}

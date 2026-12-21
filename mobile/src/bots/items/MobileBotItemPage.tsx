@@ -29,6 +29,7 @@ import { MobileBotTextButton } from '../MobileBotTextButton'
 import { NavBarButton } from '../../components/nav-bar/NavBarButton'
 import {
   MobileBotItemAssigneeRow,
+  MobileBotItemOwnerActionBar,
   MobileBotItemOwnerSheets,
   type MobileBotItemPageProps
 } from './MobileBotItemOwnerControls'
@@ -70,7 +71,7 @@ export function MobileBotItemPage(props: MobileBotItemPageProps) {
   const { client, hostKey, hostId, executionHost, bot, uid, reads, online, hostName } = props
   const { onBack, setSheet, onOpenChat, onOpenWorker, onOpenFile, onCommentBoxHeight } = props
   const { stepper, showToast, showMachineBadge = false, allBotTargets } = props
-  const { onItemMutated, onItemMovedAcrossHosts } = props
+  const { onItemMutated, onItemMovedAcrossHosts, hideBack = false, onQuickMove } = props
   const colors = useMobileColors()
   const styles = useThemedStyles(mobileBotItemPageStylesSheet)
   const t = useMobileTranslation()
@@ -148,6 +149,7 @@ export function MobileBotItemPage(props: MobileBotItemPageProps) {
       item={item}
       stepper={stepRow ? null : stepper}
       titleScrolledAway={titleScroll.away}
+      hideBack={hideBack}
       onBack={onBack}
       onTitlePress={item ? titleScroll.scrollToTop : undefined}
       trailingButtons={
@@ -306,6 +308,17 @@ export function MobileBotItemPage(props: MobileBotItemPageProps) {
                   onPress={() => onOpenChat(item)}
                 />
               </ListGroup>
+              {onQuickMove ? (
+                <MobileBotItemOwnerActionBar
+                  item={item}
+                  canEdit={canEdit}
+                  disabled={!online || view.failed}
+                  onMarkDone={() => onQuickMove(item, 'done')}
+                  onCancel={() => onQuickMove(item, 'canceled')}
+                  onReopen={() => onQuickMove(item, 'planned')}
+                  onEdit={() => setEditOpen(true)}
+                />
+              ) : null}
               {item.doneMeans ? (
                 <View style={[styles.note, styles.doneMeans]}>
                   <Text style={styles.doneMeansLabel}>
