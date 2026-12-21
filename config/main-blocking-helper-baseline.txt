@@ -1071,7 +1071,7 @@
 2 src/main/runtime/agent-session/records/agent-session-store-transactions.ts
 1 src/main/runtime/agent-session/records/local-agent-session-record-store-startup-open.ts
 1 src/main/runtime/browser/commands/browser-profiles.ts
-1 src/main/runtime/client/settings/runtime-client-settings-hook-reconcile.ts # runManagedAgentHookReconcile calls isWslHostOrcadProcess (moved from runtime-client-settings.ts)
+2 src/main/runtime/client/settings/runtime-client-settings-hook-reconcile.ts # runManagedAgentHookReconcile calls isWslHostOrcadProcess + mod/look-around-local-and-antigravity route sync
 1 src/main/runtime/client/settings/runtime-client-settings.ts
 3 src/main/runtime/construction/desktop-workspace-services.ts
 1 src/main/runtime/files/file-reads.ts
