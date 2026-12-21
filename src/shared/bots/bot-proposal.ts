@@ -94,6 +94,8 @@ export function templateProposal(
     does: template.does,
     reports: template.reports,
     templateId: template.id,
+    ...(template.defaultAgent ? { agent: template.defaultAgent } : {}),
+    ...(template.defaultLaunch ? { launch: template.defaultLaunch } : {}),
     ...overrides
   }
 }

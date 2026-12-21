@@ -7,6 +7,7 @@ import { BOT_SHARED_SETUP_FILE } from '../../shared/bots/bot-shared-from'
 import type { BotPackageConnector } from '../../shared/bots/bot-package'
 import type { BotController } from './bot-controller'
 import { botHomeFolder, type BotHomeFilesystem } from './bot-home'
+import { writeTemplateSeedFiles } from './bot-template-seed-files'
 import { changeBotToolServers } from './bot-tools-file'
 
 export type BotPackageSchedule = { name: string; prompt: string; rrule: string; timezone?: string }
@@ -52,11 +53,7 @@ export async function applyBotPackage(
 ): Promise<Bot> {
   try {
     const home = botHomeFolder(bot, deps.botsRoot())
-    for (const file of pkg.files) {
-      const target = join(home, ...file.to.split('/'))
-      await deps.filesystem.makeDirectory(join(target, '..'))
-      await deps.filesystem.writeText(target, file.text)
-    }
+    await writeTemplateSeedFiles(deps.filesystem, home, pkg.files, { overwrite: true })
     await deps.filesystem.makeDirectory(join(home, 'import'))
     await deps.filesystem.writeText(
       join(home, ...BOT_SHARED_SETUP_FILE.split('/')),

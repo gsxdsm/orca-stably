@@ -176,6 +176,10 @@ async function offer({ flags, client, json }: Parameters<CommandHandler>[0]): Pr
   const watches = field('watches')
   const does = field('does')
   const reports = field('reports')
+  const resolvedAgent = agent ?? template?.defaultAgent
+  const resolvedLaunch =
+    launch ??
+    (resolvedAgent === (template?.defaultAgent ?? 'claude') ? template?.defaultLaunch : undefined)
   const result = await createOffer(client, {
     callerSessionId,
     name:
@@ -188,8 +192,8 @@ async function offer({ flags, client, json }: Parameters<CommandHandler>[0]): Pr
     ...(reports ? { reports } : {}),
     ...(template ? { templateId: template.id } : {}),
     ...(worktrees.length ? { worktrees } : {}),
-    ...(agent ? { agent } : {}),
-    ...(launch ? { launch } : {}),
+    ...(resolvedAgent ? { agent: resolvedAgent } : {}),
+    ...(resolvedLaunch ? { launch: resolvedLaunch } : {}),
     ...(on !== undefined ? { on } : {})
   })
   printResult(result, json, (value) => value.message)
