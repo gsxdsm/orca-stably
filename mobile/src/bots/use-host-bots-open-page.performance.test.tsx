@@ -36,6 +36,12 @@ vi.mock('../i18n/use-mobile-translation', () => ({
   useMobileTranslation: () => (_key: string, fallback?: string) => fallback ?? ''
 }))
 
+vi.mock('../transport/connection/client-context', () => ({
+  useRpcClientContext: () => ({
+    getAllClients: () => []
+  })
+}))
+
 const CAPABILITIES = [
   BOTS_MOBILE_RUNTIME_CAPABILITY,
   BOTS_CREATE_RUNTIME_CAPABILITY,
