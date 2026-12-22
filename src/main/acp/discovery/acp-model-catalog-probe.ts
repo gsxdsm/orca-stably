@@ -3,6 +3,7 @@ import {
   type AgentCliVersionReader
 } from '../../agent-launch/preflight/agent-cli-version-probe'
 import { observeAcpForkSupport } from '../capabilities/acp-fork-support'
+import { prepareAcpListingConnection } from '../launch/acp-prepared-connection'
 import {
   assertStructuredAgentResolutionCurrent,
   type StructuredAgentResolutionOperation
@@ -187,6 +188,7 @@ export function createAcpModelCatalogProbe(
               const sessionCwd = inPrivateFolder && folder ? folder.path : workspace
               const started: string[] = []
               let listingProcess: ProviderAcquisitionConnection | undefined
+              const prepared = await prepareAcpListingConnection(spec.prepareConnection, env)
               try {
                 assertStructuredAgentResolutionCurrent(operation)
                 const base = spec.args({ fullAccess: false, pluginDirs: [], model })
@@ -195,13 +197,11 @@ export function createAcpModelCatalogProbe(
                 const args = [...prefixArgs, ...listed]
                 assertStructuredAgentResolutionCurrent(operation)
                 const launchedAtMs = Date.now()
+                const connectListing = deps.connectSession ?? createAcpAgentConnection
                 return await runAgentModelCatalogSession(
                   () =>
                     (listingProcess = gate.retain(
-                      (deps.connectSession ?? createAcpAgentConnection)(
-                        { ...launch, args },
-                        connectionOptions
-                      )
+                      prepared.wrap(connectListing({ ...launch, args }, connectionOptions))
                     )),
                   (connection, ready) => {
                     const hooks = discoveryPolicy.acpSessionPublishHooks(publish)
@@ -228,6 +228,7 @@ export function createAcpModelCatalogProbe(
                   run
                 )
               } finally {
+                await prepared.close()
                 await cleanupAcpListingSession({
                   agent: spec.agent,
                   listing,
