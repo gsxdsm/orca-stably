@@ -45,7 +45,7 @@ enum WatchHostAvailability: Equatable, Sendable {
   case connecting
   case unreachable
 
-  static func of(_ snapshot: WatchSnapshot?) -> WatchHostAvailability {
+  static func of(_ snapshot: WatchSnapshot?, now: Date? = nil) -> WatchHostAvailability {
     guard let snapshot else {
       return .noSnapshot
     }
@@ -53,9 +53,20 @@ enum WatchHostAvailability: Equatable, Sendable {
       return .connected
     }
     if snapshot.hosts.contains(where: { $0.connection == .connecting }) {
+      if let now, isConnectingStale(snapshot: snapshot, now: now) {
+        return .unreachable
+      }
       return .connecting
     }
     return .unreachable
+  }
+
+  /// A `.connecting` snapshot older than this means the phone stopped trying or went away.
+  static let connectingStaleAfterSeconds: TimeInterval = 45
+
+  private static func isConnectingStale(snapshot: WatchSnapshot, now: Date) -> Bool {
+    let age = now.timeIntervalSince1970 - Double(snapshot.generatedAt) / 1000
+    return age >= connectingStaleAfterSeconds
   }
 }
 
@@ -66,7 +77,7 @@ struct WatchEmptyCopy: Equatable, Sendable {
 
 enum WatchStatusCopy {
   static func statusLabel(snapshot: WatchSnapshot?, now: Date) -> String {
-    switch WatchHostAvailability.of(snapshot) {
+    switch WatchHostAvailability.of(snapshot, now: now) {
     case .noSnapshot:
       return "Open Orca on iPhone"
     case .connected:
@@ -87,14 +98,14 @@ enum WatchStatusCopy {
     }
   }
 
-  static func availabilityNote(snapshot: WatchSnapshot?, reachable: Bool) -> String? {
+  static func availabilityNote(snapshot: WatchSnapshot?, reachable: Bool, now: Date? = nil) -> String? {
     if !reachable {
       return "iPhone not reachable"
     }
     guard let snapshot, !snapshot.sessions.isEmpty else {
       return nil
     }
-    switch WatchHostAvailability.of(snapshot) {
+    switch WatchHostAvailability.of(snapshot, now: now) {
     case .unreachable:
       return "Couldn't reach any computer"
     case .connecting:
@@ -104,8 +115,8 @@ enum WatchStatusCopy {
     }
   }
 
-  static func emptyState(snapshot: WatchSnapshot?) -> WatchEmptyCopy? {
-    switch WatchHostAvailability.of(snapshot) {
+  static func emptyState(snapshot: WatchSnapshot?, now: Date? = nil) -> WatchEmptyCopy? {
+    switch WatchHostAvailability.of(snapshot, now: now) {
     case .noSnapshot:
       return WatchEmptyCopy(title: "Open Orca on iPhone", detail: nil)
     case .unreachable:
