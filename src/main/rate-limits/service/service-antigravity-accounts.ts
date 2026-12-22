@@ -1,5 +1,6 @@
 /* eslint-disable max-lines -- Why: the fork's additions sit beside upstream's in this owner after the upstream merge. */
 import { localAccountRuntimeTargetKey } from '../../../shared/agent-accounts/local-account-runtime'
+import { hasUsageData } from '../../../shared/agent-usage/display/usage-provider-windows'
 import { AntigravityDisplayNameTracker } from '../../../shared/agent-usage/rate-limits/antigravity-account-usage-name'
 import type {
   AntigravityAccountUsage,
@@ -17,11 +18,7 @@ import type { AntigravityAccountUsageRecorder } from '../providers/antigravity/a
 import * as readingFetch from './antigravity-reading-fetch'
 import { providerDisabledUsageSnapshot } from './disabled-usage-snapshot'
 import { RateLimitServiceAntigravitySource } from './service-antigravity-source'
-import {
-  hasKnownProvenanceChange,
-  hasUsageWindows,
-  withoutResetWindows
-} from './service-result-policy'
+import { hasKnownProvenanceChange, withoutResetWindows } from './service-result-policy'
 
 const withOrigin = readingFetch.runWithAntigravityOriginProbeMode
 type Origin = readingFetch.AntigravityUsageRefreshOrigin
@@ -254,9 +251,7 @@ export abstract class RateLimitServiceAntigravityAccounts extends RateLimitServi
       return
     }
     const antigravity =
-      raw === previousAntigravity
-        ? raw
-        : await this.attributeAntigravityReading(read, raw, options)
+      raw === previousAntigravity ? raw : await this.attributeAntigravityReading(read, raw, options)
     if (!antigravity || !isStillValid()) {
       return
     }
@@ -270,7 +265,7 @@ export abstract class RateLimitServiceAntigravityAccounts extends RateLimitServi
         ? withoutResetWindows(this.liveAntigravityUsage, now)
         : null
     const next =
-      live && hasUsageWindows(live)
+      live && hasUsageData(live)
         ? (pickFresherAntigravityReading(live, applied, now) ?? applied)
         : applied
     this.updateState({ ...this.state, antigravity: next })

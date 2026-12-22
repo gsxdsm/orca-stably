@@ -8,8 +8,9 @@ import type {
   ProviderRateLimits,
   UsageRateLimitFailureKind
 } from '../../../../shared/agent-usage/rate-limits/rate-limit-types'
+import { hasUsageData } from '../../../../shared/agent-usage/display/usage-provider-windows'
 import { antigravityNoUsageYetReading } from '../../../../shared/agent-usage/rate-limits/antigravity-statusline-usage'
-import { hasUsageWindows, withoutResetWindows } from '../../service/service-result-policy'
+import { withoutResetWindows } from '../../service/service-result-policy'
 import { scanPlatformListeningPorts } from '../../../ports/local-workspace-platform-port-scanner'
 import type { RawListeningPort } from '../../../ports/local-workspace-port-scan-state'
 import {
@@ -180,7 +181,7 @@ export async function fetchAntigravityRateLimits(
   const result = await readAntigravityUsage(options, target)
   if (result.usageMetadata?.failureKind === 'cli-unavailable' && options.previous) {
     const now = (options.now ?? Date.now)()
-    if (hasUsageWindows(withoutResetWindows(options.previous, now))) {
+    if (hasUsageData(withoutResetWindows(options.previous, now))) {
       return options.previous
     }
   }
