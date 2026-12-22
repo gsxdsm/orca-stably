@@ -1,4 +1,4 @@
-import { hasUsageData } from '../../../src/shared/agent-usage/display/usage-provider-windows'
+import { hasWindowsOrPrepaidBalance } from '../../../src/shared/agent-usage/display/usage-provider-windows'
 import {
   ProviderRateLimitsSchema,
   type AccountsSnapshot,
@@ -14,7 +14,10 @@ export function getOtherUsageProviders(snapshot: AccountsSnapshot): ProviderRate
     }
     const parsed = ProviderRateLimitsSchema.safeParse(value)
     // Hidden or signed-out providers come back idle or unavailable with no windows.
-    if (parsed.success && (hasUsageData(parsed.data) || parsed.data.status === 'error')) {
+    if (
+      parsed.success &&
+      (hasWindowsOrPrepaidBalance(parsed.data) || parsed.data.status === 'error')
+    ) {
       providers.push(parsed.data)
     }
   }

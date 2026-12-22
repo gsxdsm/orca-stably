@@ -1,219 +1,222 @@
-import { useEffect, useState } from 'react'
-import { ActivityIndicator, Pressable, Text, View } from 'react-native'
-import { Check } from 'lucide-react-native'
-import { ANTIGRAVITY_ACCOUNTS_RUNTIME_CAPABILITY } from '../../../src/shared/remote-runtime/protocol/account-runtime-capabilities'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { ActivityIndicator, Text, View } from 'react-native'
 import {
-  collectProviderUsageMeters,
-  hasRenderableProviderUsage,
-  providerUsagePlaceholder,
-  type AccountsSnapshot
-} from './usage/usage-selectors'
+  ANTIGRAVITY_ACCOUNTS_RUNTIME_CAPABILITY,
+  PHONE_PROVIDER_ACCOUNT_SWITCH_RUNTIME_CAPABILITY
+} from '../../../src/shared/remote-runtime/protocol/account-runtime-capabilities'
+import { TUI_AGENT_DISPLAY_NAMES } from '../../../src/shared/agent-launch/catalog/tui-agent-display-names'
+import {
+  getOptionalEmailAccountInlineLabel,
+  getOptionalEmailAccountPrimaryLabel
+} from '../../../src/shared/agent-accounts/managed-account-display-names'
 import { MobileAgentIcon } from '../components/icons/MobileAgentIcon'
+import { ListGroup, ListRow, SectionHeader } from '../components/list/ListGroup'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
-import { colors } from '../theme/mobile-theme'
-import { useMobileColorScheme } from '../theme/use-mobile-color-scheme'
+import { useMobileColors } from '../theme/use-mobile-color-scheme'
 import type { RpcClient } from '../transport/rpc/rpc-client-contract'
 import { startRuntimeCapabilityProbe } from '../transport/connection/runtime-capability-probe'
 import {
-  decodeAntigravityAccountState,
+  ANTIGRAVITY_HOST_TARGET,
+  listAntigravityAccounts,
   type AntigravityAccountState
-} from './antigravity-account-state'
-import { styles } from './mobile-accounts-screen-styles'
-import { UsageMeterList } from './provider-usage-section'
+} from './provider-account-operations'
+import { useThemedStyles } from '../theme/themed-styles'
+import { stylesSheet } from './mobile-accounts-screen-styles'
+import { hasWindowsOrPrepaidBalance } from '../../../src/shared/agent-usage/display/usage-provider-windows'
+import type {
+  AntigravityAccountRowUsage,
+  AntigravityAccountSectionView,
+  PendingAntigravityMobileSwitch
+} from './antigravity-account-usage-view'
+import { ProviderUsageWindows } from './ProviderUsageWindows'
+import { UsageStatusNote } from './usage/UsageStatusNote'
 
-const HOST_TARGET = { runtime: 'host' as const }
+export type ProviderAccountSwitch = {
+  /** The host takes a phone's OpenCode, Devin and Antigravity switches. */
+  supported: boolean
+  /** Saved agy accounts on the host, or null where the phone can't switch them. */
+  antigravity: AntigravityAccountState | null
+  pendingSwitch: PendingAntigravityMobileSwitch | null
+  replaceAntigravity: (next: AntigravityAccountState, priorStreamActiveId: string | null) => void
+  clearPendingSwitch: () => void
+  reloadAntigravity: () => void
+}
 
-// Saved agy accounts are a separate RPC. Probe the capability first so older hosts are left alone.
-export function AntigravityAccountSection({
-  snapshot,
-  now,
-  client,
-  connected,
-  reloadKey,
-  busyAccountId,
-  disabled,
-  onNotice,
-  onChanged
-}: {
-  snapshot: AccountsSnapshot
-  now: number
-  client: RpcClient | null
-  connected: boolean
+export function useProviderAccountSwitch(
+  client: RpcClient | null,
+  live: boolean,
   reloadKey: number
-  busyAccountId: string | null
-  disabled: boolean
-  onNotice: (notice: { title: string; message: string }) => void
-  onChanged: () => Promise<void>
-}) {
-  useMobileColorScheme()
-  const t = useMobileTranslation()
+): ProviderAccountSwitch {
   const [supported, setSupported] = useState(false)
-  const [accounts, setAccounts] = useState<AntigravityAccountState | null>(null)
-  const [selectingId, setSelectingId] = useState<string | null>(null)
+  const [antigravity, setAntigravity] = useState<AntigravityAccountState | null>(null)
+  const [pendingSwitch, setPendingSwitch] = useState<PendingAntigravityMobileSwitch | null>(null)
+  const [antigravityReloadKey, setAntigravityReloadKey] = useState(0)
+  // A select replaces the list. A list that started earlier must not write back over it.
+  const generation = useRef(0)
+  const replaceAntigravity = useCallback(
+    (next: AntigravityAccountState, priorStreamActiveId: string | null): void => {
+      generation.current += 1
+      setAntigravity(next)
+      setPendingSwitch(
+        priorStreamActiveId !== next.activeAccountId
+          ? { targetId: next.activeAccountId, priorStreamActiveId }
+          : null
+      )
+    },
+    []
+  )
+  const clearPendingSwitch = useCallback((): void => {
+    setPendingSwitch(null)
+  }, [])
+  const reloadAntigravity = useCallback((): void => {
+    setAntigravityReloadKey((value) => value + 1)
+  }, [])
 
   useEffect(() => {
-    setSupported(false)
-    setAccounts(null)
-    setSelectingId(null)
-  }, [client, connected])
-
-  useEffect(() => {
-    if (!client || !connected) {
+    if (!client || !live) {
+      setPendingSwitch(null)
       return
     }
     let cancelled = false
+    // Older hosts list these accounts but refuse a phone's switch, so they get no section.
     const stop = startRuntimeCapabilityProbe(client, (capabilities) => {
       if (cancelled) {
         return
       }
-      const enabled = capabilities.includes(ANTIGRAVITY_ACCOUNTS_RUNTIME_CAPABILITY)
-      setSupported(enabled)
-      if (!enabled) {
-        setAccounts(null)
+      const switchable = capabilities.includes(PHONE_PROVIDER_ACCOUNT_SWITCH_RUNTIME_CAPABILITY)
+      setSupported(switchable)
+      if (!switchable || !capabilities.includes(ANTIGRAVITY_ACCOUNTS_RUNTIME_CAPABILITY)) {
+        setAntigravity(null)
+        setPendingSwitch(null)
         return
       }
-      // A disconnect or an older host that advertised the capability must not reject over the screen.
-      void client
-        .sendRequest('accounts.antigravityList', HOST_TARGET)
+      const listedAt = generation.current
+      void listAntigravityAccounts
+        .request(client, ANTIGRAVITY_HOST_TARGET)
         .then((response) => {
-          if (cancelled || !response.ok) {
-            return
+          if (!cancelled && generation.current === listedAt) {
+            const next = listAntigravityAccounts.interpret(response)
+            setAntigravity(next)
+            setPendingSwitch((current) =>
+              current && next.activeAccountId !== current.targetId ? null : current
+            )
           }
-          setAccounts(decodeAntigravityAccountState(response.result))
         })
+        // A failed read keeps the last list.
         .catch(() => {})
     })
     return () => {
       cancelled = true
       stop()
     }
-  }, [client, connected, reloadKey])
+  }, [client, live, reloadKey, antigravityReloadKey])
+  return {
+    supported,
+    antigravity,
+    pendingSwitch,
+    replaceAntigravity,
+    clearPendingSwitch,
+    reloadAntigravity
+  }
+}
 
-  const limits = snapshot.rateLimits.antigravity ?? null
-  const showUsage = hasRenderableProviderUsage(snapshot, 'antigravity')
-  const saved = accounts?.accounts ?? []
-  const currentEmail = accounts?.currentAccount?.email?.trim() || null
-  const showCurrent = saved.length === 0 && currentEmail != null
-  if (!showUsage && saved.length === 0 && !showCurrent) {
+export function antigravityBusyId(accountId: string): string {
+  return `antigravity:${accountId}`
+}
+
+export function AntigravityAccountSection({
+  view,
+  now,
+  busyAccountId,
+  switchBlocked,
+  onSelect
+}: {
+  view: AntigravityAccountSectionView
+  now: number
+  busyAccountId: string | null
+  switchBlocked: boolean
+  onSelect: (accountId: string) => void
+}) {
+  const t = useMobileTranslation()
+  const colors = useMobileColors()
+  const styles = useThemedStyles(stylesSheet)
+  if (view.rows.length === 0) {
     return null
   }
-  const collected = showUsage ? collectProviderUsageMeters('antigravity', limits) : []
-  const meters =
-    showUsage && collected.length === 0
-      ? [providerUsagePlaceholder('antigravity', limits)]
-      : collected
-  const changed =
-    accounts?.selectedAccountId != null && accounts.activeAccountId !== accounts.selectedAccountId
-
-  const selectAccount = (accountId: string) => {
-    if (!client || selectingId) {
-      return
+  const renderUsageDetail = (usage: AntigravityAccountRowUsage) => {
+    if (usage.kind === 'none') {
+      return undefined
     }
-    setSelectingId(accountId)
-    void (async () => {
-      const title = t('accounts.screen.switchFailed', 'Could not switch account')
-      try {
-        const response = await client.sendRequest('accounts.antigravitySelect', {
-          target: HOST_TARGET,
-          accountId
-        })
-        if (!response.ok) {
-          onNotice({ title, message: response.error.message })
-          return
-        }
-        setAccounts(decodeAntigravityAccountState(response.result) ?? accounts)
-        await onChanged()
-      } catch (error) {
-        onNotice({ title, message: error instanceof Error ? error.message : String(error) })
-      } finally {
-        setSelectingId(null)
-      }
-    })()
+    if (usage.kind === 'fetching') {
+      return (
+        <View style={styles.fetchingDetail}>
+          <ActivityIndicator size="small" color={colors.textSecondary} />
+        </View>
+      )
+    }
+    if (usage.kind === 'cached') {
+      return <ProviderUsageWindows limits={usage.limits} now={now} />
+    }
+    return (
+      <>
+        {hasWindowsOrPrepaidBalance(usage.limits) ? (
+          <ProviderUsageWindows
+            limits={usage.limits}
+            now={now}
+            isFetching={usage.limits.status === 'fetching'}
+          />
+        ) : null}
+        <UsageStatusNote limits={usage.limits} />
+      </>
+    )
   }
-
   return (
-    <View style={styles.section}>
-      <View style={styles.sectionHeader}>
-        <MobileAgentIcon agentId="antigravity" size={14} />
-        <Text style={styles.sectionHeading}>{t('accounts.screen.antigravity', 'Antigravity')}</Text>
-      </View>
-      <View style={styles.card}>
-        {showUsage ? (
-          <View style={styles.row}>
-            <View style={styles.rowMain}>
-              <UsageMeterList meters={meters} now={now} />
-              {limits?.error ? (
-                <Text style={styles.errorText} numberOfLines={3}>
-                  {limits.error}
-                </Text>
-              ) : null}
-            </View>
-          </View>
-        ) : null}
-        {changed ? (
-          <Text style={[styles.errorText, styles.row]}>
-            {t(
-              'accounts.screen.antigravityChanged',
-              'The native account changed. Select a saved account again before launching.'
-            )}
-          </Text>
-        ) : null}
-        {showCurrent ? (
-          <>
-            {showUsage || changed ? <View style={styles.separator} /> : null}
-            <View style={styles.row}>
-              <View style={styles.rowMain}>
-                <Text style={styles.rowTitle} numberOfLines={1}>
-                  {currentEmail}
-                </Text>
-                <Text style={styles.rowSubtitle}>
-                  {t('accounts.screen.signedIn', 'Signed in on this host')}
-                </Text>
-              </View>
-            </View>
-          </>
-        ) : null}
-        {saved.map((account, index) => {
-          const selected =
-            accounts?.selectedAccountId === account.id && accounts.activeAccountId === account.id
-          const showSeparator = showUsage || changed || index > 0
+    <View>
+      <SectionHeader
+        title={TUI_AGENT_DISPLAY_NAMES.antigravity}
+        icon={<MobileAgentIcon agentId="antigravity" size={14} />}
+      />
+      <ListGroup>
+        {view.rows.map((row) => {
+          const savedLabel = t('accounts.screen.antigravitySaved', 'Saved Google account')
+          const title = getOptionalEmailAccountPrimaryLabel(row, savedLabel)
+          const noteText =
+            row.note === 'launchesUse'
+              ? t('accounts.screen.antigravityLaunchesUse', 'New agy launches use this account')
+              : row.note === 'loginNow'
+                ? t('accounts.screen.antigravityLoginNow', "agy's login right now")
+                : null
+          const subtitle =
+            [row.email && title !== row.email ? row.email : null, noteText]
+              .filter(Boolean)
+              .join(' · ') || undefined
           return (
-            <View key={account.id}>
-              {showSeparator ? <View style={styles.separator} /> : null}
-              <Pressable
-                style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
-                onPress={() => selectAccount(account.id)}
-                disabled={
-                  disabled ||
-                  !supported ||
-                  selected ||
-                  busyAccountId !== null ||
-                  selectingId !== null
-                }
-              >
-                <View style={styles.rowMain}>
-                  <Text style={styles.rowTitle} numberOfLines={1}>
-                    {account.email ?? t('accounts.screen.antigravitySaved', 'Saved Google account')}
-                  </Text>
-                  {accounts?.activeAccountId === account.id &&
-                  accounts.selectedAccountId !== account.id ? (
-                    <Text style={styles.rowSubtitle}>
-                      {t('accounts.screen.antigravityNative', 'Native account')}
-                    </Text>
-                  ) : null}
-                </View>
-                <View style={styles.rowTrailing}>
-                  {selected ? (
-                    <Check size={16} color={colors.accentBlue} />
-                  ) : selectingId === account.id ? (
-                    <ActivityIndicator size="small" color={colors.textSecondary} />
-                  ) : null}
-                </View>
-              </Pressable>
-            </View>
+            <ListRow
+              key={row.id}
+              title={title}
+              titleEllipsis="email"
+              subtitle={subtitle}
+              accessibilityLabel={getOptionalEmailAccountInlineLabel(row, savedLabel)}
+              detail={renderUsageDetail(row.usage)}
+              accessory={
+                busyAccountId === antigravityBusyId(row.id) ? (
+                  <ActivityIndicator size="small" color={colors.textSecondary} />
+                ) : undefined
+              }
+              selected={row.active}
+              onPress={switchBlocked || row.current ? undefined : () => onSelect(row.id)}
+            />
           )
         })}
-      </View>
+      </ListGroup>
+      {view.changed ? (
+        <Text style={styles.groupNote}>
+          {t(
+            'accounts.screen.antigravityChanged',
+            'The native account changed. Select a saved account again before launching agy.'
+          )}
+        </Text>
+      ) : null}
     </View>
   )
 }
