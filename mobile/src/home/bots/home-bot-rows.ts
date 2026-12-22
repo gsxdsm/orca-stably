@@ -7,6 +7,7 @@ import { botHomeWorktreeId, hostBotsKey } from '../../bots/host-bots-read'
 import type { Translate } from '../../i18n/mobile-i18n'
 import { pairedNewBotComputers, type NewBotComputer } from '../../bots/new-bot-computers'
 import type { KeptComputerBots } from '../../bots/kept-computer-bots'
+import type { HomeBotFolderSource } from './home-bot-folders'
 import type { HomeBotOwnWork } from './home-bot-own-work-query'
 import {
   bestHomeRoutes,
@@ -41,8 +42,7 @@ export { compareHomeBotRows } from './home-bot-row-sorting'
 
 export type HomeBots = {
   rows: readonly HomeBotRow[]
-  /** The Bots tab's badge. */
-  needsYou: number
+  folderSource: HomeBotFolderSource
   /** Every computer Home knows, a server two computers relay once, in Home's order, with how its
    *  answer is held: Runs on lists each, and only a live one takes a new bot. */
   computers: readonly HomeComputerEntry[]
@@ -306,7 +306,7 @@ export function homeBotRows(input: HomeBotRowsInput): HomeBots {
   const dedupedRows = dedupeHomeBotRows(rows).sort(compareHomeBotRows)
   return {
     rows: dedupedRows,
-    needsYou: dedupedRows.reduce((sum, row) => sum + row.needsYou, 0),
+    folderSource: { routes: eligible, rows: dedupedRows, hostNames: names },
     computers: entries,
     labels,
     unavailable,
