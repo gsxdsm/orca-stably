@@ -1,4 +1,5 @@
 import { localAccountRuntimeTargetKey } from '../../../shared/agent-accounts/local-account-runtime'
+import { hasUsageData } from '../../../shared/agent-usage/display/usage-provider-windows'
 import type { ProviderRateLimits } from '../../../shared/agent-usage/rate-limits/rate-limit-types'
 import {
   antigravityUsageReadsStatusLine,
@@ -7,13 +8,19 @@ import {
   type AntigravityUsageSource
 } from '../../../shared/agent-usage/rate-limits/antigravity-usage-source'
 import { stampAttributedAntigravityReading } from './antigravity-reading-fetch'
-import { RateLimitServiceAntigravityQuotaEvidence } from './service-antigravity-quota-evidence'
+import { RateLimitServiceFetchPolicy } from './service-fetch-policy'
 import type { AntigravityUsageSourceResolver } from './service-types'
-import { hasUsageWindows, withoutResetWindows } from './service-result-policy'
+import { withoutResetWindows } from './service-result-policy'
 
-export abstract class RateLimitServiceAntigravitySource extends RateLimitServiceAntigravityQuotaEvidence {
+export abstract class RateLimitServiceAntigravitySource extends RateLimitServiceFetchPolicy {
   setAntigravityUsageSourceResolver(resolver: AntigravityUsageSourceResolver): void {
     this.antigravityUsageSourceResolver = resolver
+  }
+
+  invalidateAntigravityCredentialState(): void {
+    this.antigravityFetchGeneration += 1
+    this.liveAntigravityUsage = null
+    this.updateState({ ...this.state, antigravity: null })
   }
 
   applyAntigravityUsageSourceChange(source: AntigravityUsageSource): void {
@@ -37,7 +44,7 @@ export abstract class RateLimitServiceAntigravitySource extends RateLimitService
     const live = this.liveAntigravityUsage
       ? withoutResetWindows(this.liveAntigravityUsage, now)
       : null
-    if (live && hasUsageWindows(live)) {
+    if (live && hasUsageData(live)) {
       const current = this.state.antigravity
         ? withoutResetWindows(this.state.antigravity, now)
         : null
@@ -45,7 +52,7 @@ export abstract class RateLimitServiceAntigravitySource extends RateLimitService
         ...this.state,
         antigravity:
           pickFresherAntigravityReading(
-            current && hasUsageWindows(current) ? current : null,
+            current && hasUsageData(current) ? current : null,
             live,
             now
           ) ?? live
@@ -64,7 +71,7 @@ export abstract class RateLimitServiceAntigravitySource extends RateLimitService
         ? this.state.antigravity
         : null)
     const current = candidate ? withoutResetWindows(candidate, now) : null
-    if (current && hasUsageWindows(current)) {
+    if (current && hasUsageData(current)) {
       return current
     }
     return {
@@ -93,7 +100,7 @@ export abstract class RateLimitServiceAntigravitySource extends RateLimitService
       : null
     const nextLive =
       pickFresherAntigravityReading(
-        priorLive && hasUsageWindows(priorLive) ? priorLive : null,
+        priorLive && hasUsageData(priorLive) ? priorLive : null,
         reading,
         now
       ) ?? reading
@@ -104,7 +111,7 @@ export abstract class RateLimitServiceAntigravitySource extends RateLimitService
       source === 'statusline'
         ? nextLive
         : (pickFresherAntigravityReading(
-            previousCurrent && hasUsageWindows(previousCurrent) ? previousCurrent : null,
+            previousCurrent && hasUsageData(previousCurrent) ? previousCurrent : null,
             nextLive,
             now
           ) ?? nextLive)

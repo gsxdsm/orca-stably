@@ -83,6 +83,7 @@ async function persistThenRestart(
   before.record({
     claude: readings.claude ?? null,
     codex: null,
+    gemini: null,
     opencodeGo: null,
     kimi: readings.kimi ?? null,
     antigravity: readings.antigravity ?? null,
@@ -92,7 +93,8 @@ async function persistThenRestart(
     copilot: null,
     zcode: null,
     muse: null,
-    deepseek: null
+    deepseek: null,
+    mistralVibe: null
   })
   await before.whenSaved()
 
@@ -120,6 +122,7 @@ it('does not restore an Antigravity reading saved for a different runtime target
   const empty = {
     claude: null,
     codex: null,
+    gemini: null,
     opencodeGo: null,
     kimi: null,
     antigravity: reading,
@@ -129,7 +132,8 @@ it('does not restore an Antigravity reading saved for a different runtime target
     copilot: null,
     zcode: null,
     muse: null,
-    deepseek: null
+    deepseek: null,
+    mistralVibe: null
   }
   const before = new UsageLastGoodStore(file)
   await before.loaded

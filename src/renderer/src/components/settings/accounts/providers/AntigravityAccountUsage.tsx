@@ -1,7 +1,7 @@
 import { RefreshCw } from 'lucide-react'
 import { useTranslate, type Translate } from '@/i18n/use-translate'
 import type { ProviderRateLimits } from '../../../../../../shared/agent-usage/rate-limits/rate-limit-types'
-import { formatTimeAgo } from '../../../status-bar/usage/provider-usage-panel'
+import { formatTimeAgo } from '../../../status-bar/usage/provider-usage-labels'
 import { Tooltip, TooltipContent, TooltipTrigger } from '../../../ui/tooltip'
 import { Button } from '../../../ui/button'
 

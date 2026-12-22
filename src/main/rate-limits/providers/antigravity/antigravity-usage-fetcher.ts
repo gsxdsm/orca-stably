@@ -8,8 +8,9 @@ import type {
   ProviderRateLimits,
   UsageRateLimitFailureKind
 } from '../../../../shared/agent-usage/rate-limits/rate-limit-types'
+import { hasUsageData } from '../../../../shared/agent-usage/display/usage-provider-windows'
 import { antigravityNoUsageYetReading } from '../../../../shared/agent-usage/rate-limits/antigravity-statusline-usage'
-import { hasUsageWindows, withoutResetWindows } from '../../service/service-result-policy'
+import { withoutResetWindows } from '../../service/service-result-policy'
 import { scanPlatformListeningPorts } from '../../../ports/local-workspace-platform-port-scanner'
 import type { RawListeningPort } from '../../../ports/local-workspace-port-scan-state'
 import {
@@ -31,6 +32,14 @@ const USER_STATUS_TIMEOUT_MS = 3000
 const USER_STATUS_MAX_BYTES = 4 * 1024 * 1024
 const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '::1', '[::1]'])
 
+// Upstream's inactive-account reads run agy itself, which can start an Antigravity session; usage
+// here comes only from an already running `agy acp`, so every runtime is unsupported for them.
+export function isAntigravityUsageRuntimeUnsupported(_runtimeKey: string): boolean {
+  return true
+}
+
+export function markAntigravityUsageRuntimeUnsupported(_runtimeKey: string): void {}
+
 export type AntigravityUsageDependencies = AntigravityCliFallbackDependencies & {
   /** Injected so tests skip the platform port scan. */
   listListeners?: () => Promise<RawListeningPort[]>
@@ -44,7 +53,6 @@ export type AntigravityUsageDependencies = AntigravityCliFallbackDependencies & 
 }
 
 export type FetchAntigravityRateLimitsOptions = AntigravityUsageDependencies & {
-  accountSwitchingEnabled?: () => boolean
   signal?: AbortSignal
   /** Accepted for callers shared with network providers. Loopback reads are direct. */
   networkProxySettings?: NetworkProxySettings
@@ -55,10 +63,13 @@ export type FetchAntigravityRateLimitsOptions = AntigravityUsageDependencies & {
   allowCliFallback?: boolean
   /** True on explicit user-triggered refresh; bypasses the 15-minute CLI fallback cadence gate. */
   force?: boolean
-  /** Accepted for upstream test fixtures shared with the agy-spawning fetcher. */
-  checkCredentialPresence?: (...args: never[]) => Promise<unknown>
-  isWslDistroRunning?: (distro: string) => Promise<boolean>
-  runWslCommand?: (spec: { script?: string; args?: readonly string[] }) => Promise<unknown>
+  accountSwitchingEnabled?: () => boolean
+  // Accepted for compatibility with upstream callers and tests; loopback reads ignore them.
+  beforeUsage?: unknown
+  refreshProxy?: boolean
+  runWslCommand?: unknown
+  isWslDistroRunning?: unknown
+  checkCredentialPresence?: unknown
 }
 
 function unavailable(
@@ -174,7 +185,7 @@ export async function fetchAntigravityRateLimits(
   const result = await readAntigravityUsage(options, target)
   if (result.usageMetadata?.failureKind === 'cli-unavailable' && options.previous) {
     const now = (options.now ?? Date.now)()
-    if (hasUsageWindows(withoutResetWindows(options.previous, now))) {
+    if (hasUsageData(withoutResetWindows(options.previous, now))) {
       return options.previous
     }
   }

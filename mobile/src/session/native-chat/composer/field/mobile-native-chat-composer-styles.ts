@@ -25,7 +25,7 @@ const composerInset = {
   paddingBottom: spacing.sm
 }
 
-export const mobileNativeChatComposerStylesSheet = themedStyleSheet((_colors, scheme) => ({
+export const mobileNativeChatComposerStylesSheet = themedStyleSheet((colors, scheme) => ({
   composerInset,
   // Bottom margin matches the sides, so the box sits evenly in the screen's corners.
   composerInsetCornerFit: { ...composerInset, paddingBottom: 10 },
@@ -55,6 +55,14 @@ export const mobileNativeChatComposerStylesSheet = themedStyleSheet((_colors, sc
     top: PILL_FIELD_TOP,
     // Over the action row, whose leading side would otherwise take the field's taps.
     zIndex: 1
+  },
+  pillPlaceholder: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    color: colors.textMuted,
+    // Taps pass through to the field.
+    pointerEvents: 'none'
   },
   pillActionRow: { marginTop: 0 },
   leadingExtras: { flex: 1, minWidth: 0 },

@@ -3,14 +3,17 @@ import {
   QUEUED_MESSAGE_PAUSED_SEND_FAILED,
   type AgentSessionQueueBatchBlock,
   type AgentSessionQueuedMessage,
-  type AgentSessionQueuedMessagePausedReason,
   type AgentSessionQueuePause
 } from '../../../../shared/agent-session/requests/agent-session-queued-message-wire'
 import type { AgentSessionRecordStore } from '../../../runtime/agent-session/records/agent-session-record-store'
 import type { SqlAgentSessionJournal as AgentSessionJournal } from '../../agent-session-journal/journal-sql-store'
-import type { QueuedMessageRow } from '../../agent-session-journal/queued-messages/queued-message-table'
+import {
+  journalDomainAdmittedPersonal,
+  type QueuedMessageRow
+} from '../../agent-session-journal/queued-messages/queued-message-table'
 import {
   queueBatchRevision,
+  queuePauseHolding,
   queuePauseLiftOnItsWay,
   visibleResumableQueuePause,
   type DerivedQueuePause
@@ -22,10 +25,11 @@ import { captureHostStructuredAgentSessionWork } from '../observations/structure
 import { StructuredAgentSessionObservedWork } from '../observations/structured-agent-session-observed-work'
 import { journalSubmissionIsPersonal } from '../../agent-session-journal/submissions/journal-submission-fold'
 import { readJournalSqlWorkAnswerOnce } from '../../agent-session-journal/journal-sql-work-answer'
+import { isAgentSessionProviderSwitchReleased } from '../../../../shared/agent-session/lifecycle/provider-switch/agent-session-provider-switch-release'
 import { queueBatchCompatibility } from '../../../../shared/agent-session/view/structured-agent-session-queue-batch'
 import { queuedMessageShowsAsCard } from '../../../../shared/agent-session/view/structured-agent-session-queued-cards'
 import { queuedMessageIsWaitingAgentMail } from '../../../../shared/agent-session/view/structured-agent-session-waiting-agent-mail'
-import type { AgentSessionJournalPosition } from '../../../../shared/agent-session/lifecycle/provider-switch/agent-session-provider-switch'
+import type { AgentSessionRecord } from '../../../../shared/agent-session/lifecycle/agent-session-record'
 import { isBotGroupMemberSession } from '../../../../shared/bots/bot-group'
 
 export type QueuePublication = {
@@ -86,10 +90,11 @@ export function structuredQueueSendGate(
   }
 }
 
-/** Waiting and returned rows only. `paused` is a per-card hold (a failed conversion); a person's
- *  Stop pauses the queue, published once beside it. */
+/** Conversion holds are separate from queue pauses, which may cover only older cards. */
 function computePublishedQueuedMessages(
-  rows: readonly QueuedMessageRow[]
+  rows: readonly QueuedMessageRow[],
+  pauses: readonly DerivedQueuePause[],
+  publishTargetAgent: boolean
 ): AgentSessionQueuedMessage[] {
   const published: AgentSessionQueuedMessage[] = []
   for (const row of rows) {
@@ -103,11 +108,11 @@ function computePublishedQueuedMessages(
       row.deliveryMode === 'steer' &&
       row.unattended === false &&
       row.body.command === undefined
+    const { itemOwner } = row.body
+    const returnedRejection = row.state === 'returned' ? row.returnedRejection : null
     let body = row.body
-    let itemOwner = row.body.itemOwner
     if (itemOwner !== undefined) {
-      const { itemOwner: extracted, ...wireBody } = row.body
-      itemOwner = extracted
+      const { itemOwner: _owner, ...wireBody } = body
       body = wireBody
     }
     published.push({
@@ -115,24 +120,23 @@ function computePublishedQueuedMessages(
       position: row.position,
       body,
       state: row.state,
+      queuePaused: queuePauseHolding(pauses, row) !== undefined,
+      ...(!journalDomainAdmittedPersonal(row) ? { unattended: true as const } : {}),
       ...(itemOwner ? { itemOwner } : {}),
       ...(held ? { paused: true as const } : {}),
       // Unknown stored reasons remain plain holds.
-      ...(held && isPublishedPausedReason(row.holdReason) ? { pausedReason: row.holdReason } : {}),
-      ...(row.state === 'returned' ? { returnedReason: row.returnedReason } : {}),
-      ...(row.state === 'returned' && row.returnedRejection
-        ? { returnedRejection: row.returnedRejection }
+      ...(held && row.holdReason === QUEUED_MESSAGE_PAUSED_SEND_FAILED
+        ? { pausedReason: row.holdReason }
         : {}),
-      ...(steers ? { steers: true as const } : {})
+      ...(row.state === 'returned' ? { returnedReason: row.returnedReason } : {}),
+      ...(returnedRejection ? { returnedRejection } : {}),
+      ...(steers ? { steers: true as const } : {}),
+      ...(publishTargetAgent && row.targetSelection
+        ? { targetAgent: row.targetSelection.agent }
+        : {})
     })
   }
   return published
-}
-
-function isPublishedPausedReason(
-  reason: string | null
-): reason is AgentSessionQueuedMessagePausedReason {
-  return reason === QUEUED_MESSAGE_PAUSED_SEND_FAILED
 }
 
 type ListMemo = {
@@ -155,8 +159,7 @@ export function queueBatchSourceList(cards: AgentSessionQueuedMessage[]) {
 const batchMemos = new WeakMap<
   AgentSessionQueuedMessage[],
   {
-    paused: boolean
-    switchedAt: AgentSessionJournalPosition | undefined
+    key: string
     compatibility: AgentSessionQueueBatchBlock | undefined
     block: AgentSessionQueueBatchBlock | undefined
     list: AgentSessionQueuedMessage[]
@@ -166,19 +169,19 @@ const batchMemos = new WeakMap<
 function publishBatchBlock(
   { list, rows }: ListMemo,
   paused: boolean,
-  switchedAt: AgentSessionJournalPosition | undefined,
+  record: Pick<AgentSessionRecord, 'provider' | 'providerSwitchedAtFence'> | null,
   currentBlock: AgentSessionQueueBatchBlock | undefined
 ): AgentSessionQueuedMessage[] {
   const first = list[0]
   if (!first?.batchRevision) {
     return list
   }
+  const currentAgent = record?.provider
+  const picksApply = isAgentSessionProviderSwitchReleased()
+  const switchedAtFence = record?.providerSwitchedAtFence
+  const key = `${Number(paused)}:${currentAgent ?? ''}:${Number(picksApply)}:${switchedAtFence ?? ''}`
   const prior = batchMemos.get(list)
-  const same =
-    prior &&
-    prior.paused === paused &&
-    prior.switchedAt?.epoch === switchedAt?.epoch &&
-    prior.switchedAt?.sequence === switchedAt?.sequence
+  const same = prior?.key === key
   let compatibility = prior?.compatibility
   if (!same) {
     const shown = new Set(
@@ -190,7 +193,9 @@ function publishBatchBlock(
     )
     compatibility = queueBatchCompatibility(
       rows.filter((row) => shown.has(row.messageId)),
-      switchedAt
+      currentAgent,
+      picksApply,
+      switchedAtFence
     ).block
   }
   const block = currentBlock ?? compatibility
@@ -205,12 +210,13 @@ function publishBatchBlock(
   if (next !== list) {
     batchSourceLists.set(next, list)
   }
-  batchMemos.set(list, { paused, switchedAt, compatibility, block, list: next })
+  batchMemos.set(list, { key, compatibility, block, list: next })
   return next
 }
 
 async function publishedQueueRows(journal: AgentSessionJournal): Promise<ListMemo> {
-  const key = journal.queuedMessages.revision()
+  const picksApply = isAgentSessionProviderSwitchReleased()
+  const key = `${journal.queuedMessages.revision()}:${Number(picksApply)}`
   const floor = JSON.stringify(journal.reopenFloor())
   const memo = listMemos.get(journal)
   if (memo && memo.key === key && memo.floor === floor) {
@@ -218,7 +224,7 @@ async function publishedQueueRows(journal: AgentSessionJournal): Promise<ListMem
   }
   const rows = await journal.queuedMessages.list()
   const pauses = await structuredQueuePauses(journal)
-  const list = computePublishedQueuedMessages(rows)
+  const list = computePublishedQueuedMessages(rows, pauses, picksApply)
   if (list.length >= 2) {
     list[0]!.batchRevision = queueBatchRevision(journal.physicalCursor().epoch, rows, pauses)
   }
@@ -267,32 +273,27 @@ export async function readQueuePublication(
       !queuePauseLiftOnItsWay(
         resumable,
         sending,
+        // Only the person's send lifts a Stop or restart hold; pending mail cannot hide the bar.
         (submission) =>
-          resumable.reason !== 'stopped' || journalSubmissionIsPersonal(personal, submission)
+          resumable.reason === 'failed' || journalSubmissionIsPersonal(personal, submission)
       )
         ? resumable
         : null
     const working = input.work.activeTurnId() !== null || state.owedEnteredSubmissions.length > 0
     const queuePause =
-      pause?.reason === 'stopped' || (pause?.reason === 'failed' && !working)
+      pause && pause.reason !== 'cleared' && (pause.reason !== 'failed' || !working)
         ? { reason: pause.reason }
         : null
     const nextQueuedMessageId = input.selected?.messageId ?? null
     const record = input.record
-    const batchBlock =
-      !record || record.pendingProviderSwitch
-        ? 'unavailable'
-        : isBotGroupMemberSession(record.sessionId)
-          ? 'separate'
-          : journal.queuedMessages.editLeases.hasActiveLease()
-            ? 'editing'
-            : undefined
-    const queuedMessages = publishBatchBlock(
-      memo,
-      resumable !== null,
-      record?.providerSwitchedAt,
-      batchBlock
-    )
+    const batchBlock = !record
+      ? 'unavailable'
+      : isBotGroupMemberSession(record.sessionId)
+        ? 'separate'
+        : journal.queuedMessages.editLeases.hasActiveLease()
+          ? 'editing'
+          : undefined
+    const queuedMessages = publishBatchBlock(memo, resumable !== null, record, batchBlock)
     const previous = publications.get(journal)
     if (
       previous &&

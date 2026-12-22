@@ -80,5 +80,9 @@ export const stylesSheet = themedStyleSheet((colors) => ({
     fontSize: typography.metaSize,
     color: colors.textMuted,
     lineHeight: 18
+  },
+  fetchingDetail: {
+    alignItems: 'flex-start',
+    marginTop: spacing.xs
   }
 }))

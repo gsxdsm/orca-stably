@@ -1,9 +1,6 @@
 import { useContext, useEffect, useState } from 'react'
 import { Pressable, Text, View } from 'react-native'
-import {
-  composerInputStylesSheet,
-  MESSAGE_TEXT_INSET
-} from '../components/composer-input/composer-input-styles'
+import { MESSAGE_TEXT_INSET } from '../components/composer-input/composer-input-styles'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
 import { radii, spacing, typography } from '../theme/mobile-theme'
 import { themedStyleSheet, useThemedStyles } from '../theme/themed-styles'
@@ -116,21 +113,16 @@ function useComposerUsageReading(agent: string | null | undefined): Reading | nu
 /** The composer action row's flexible gap, with the compact usage meter centered in it unless it sits above. */
 export function ComposerUsageSlot({ agent }: Props): React.JSX.Element {
   const styles = useThemedStyles(stylesSheet)
-  const composerInputStyles = useThemedStyles(composerInputStylesSheet)
   const position = useComposerUsagePosition()
   const [room, setRoom] = useState<number | null>(null)
   // The full meter's width, whatever part of it shows, so the row never re-splits as parts drop.
   const [basis, setBasis] = useState<number | null>(null)
   if (position === 'above') {
-    return <View style={[composerInputStyles.actionSpacer, styles.emptySlot]} />
+    return <View style={[{ flex: 1 }, styles.emptySlot]} />
   }
   return (
     <View
-      style={[
-        composerInputStyles.actionSpacer,
-        styles.slot,
-        basis !== null && { flexBasis: basis }
-      ]}
+      style={[{ flex: 1 }, styles.slot, basis !== null && { flexBasis: basis }]}
       onLayout={(event) => setRoom(event.nativeEvent.layout.width)}
     >
       <ComposerUsageMeter agent={agent} room={room} onFullWidth={setBasis} />
@@ -255,7 +247,6 @@ export function ComposerUsageMeter({
 /** The meter as one full-width line over the composer text, when the owner moves it out of the controls row. */
 export function ComposerUsageStrip({ agent }: Props): React.JSX.Element | null {
   const styles = useThemedStyles(stylesSheet)
-  const composerInputStyles = useThemedStyles(composerInputStylesSheet)
   const position = useComposerUsagePosition()
   const reading = useComposerUsageReading(agent)
   const [open, setOpen] = useState(false)
