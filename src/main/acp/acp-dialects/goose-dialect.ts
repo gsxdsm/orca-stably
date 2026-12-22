@@ -77,6 +77,8 @@ function approvalRequest(method: string, params: unknown): AcpRequestPresentatio
 }
 
 export const GOOSE_ACP_DIALECT: AcpDialect = {
+  // Goose 1.64+ bridges MCP server elicitation/create over ACP when form elicitation is advertised.
+  clientCapabilities: { elicitation: { form: {} } },
   // Goose reports thought_level only for the running model; probe the others when picked.
   probesModelEfforts: 'on-demand',
   normalizeToolUpdate,
