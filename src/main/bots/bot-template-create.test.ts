@@ -141,22 +141,29 @@ describe('local-coding-bot built-in template', () => {
     expect(createdSchedules).toHaveLength(0)
 
     const home = botHomeFolder(bot, root)
+    const HARDCODED_BACKING_MODEL_PATTERN = /Qwen3\.8|Qwen4|omlx\//i
+    const templateMetadataText = JSON.stringify(template)
+    expect(templateMetadataText).not.toMatch(HARDCODED_BACKING_MODEL_PATTERN)
+
     for (const relPath of EXPECTED_SEEDED_FILES) {
       const content = await readFile(join(home, ...relPath.split('/')), 'utf8')
       expect(content.trim().length).toBeGreaterThan(0)
       expect(containsSecretLike(content)).toBe(false)
+      expect(content).not.toMatch(HARDCODED_BACKING_MODEL_PATTERN)
     }
 
     const soul = await readFile(join(home, 'SOUL.md'), 'utf8')
     expect(soul).toContain('# My Local Coder')
     expect(soul).toContain('{{PROJECT_NAME}}')
     expect(soul).toContain('local-smart')
+    expect(soul).toContain('local-ultra-fast')
     expect(soul).toContain('--agent claude --model local-fast')
 
     const memory = await readFile(join(home, 'MEMORY.md'), 'utf8')
     expect(memory).toContain('{{PROJECT_NAME}}')
     expect(memory).toContain('local-smart')
     expect(memory).toContain('local-fast')
+    expect(memory).toContain('local-ultra-fast')
 
     const proactivity = await readFile(join(home, 'memory', 'proactivity.md'), 'utf8')
     expect(proactivity).toContain('Bot: My Local Coder')
@@ -164,7 +171,9 @@ describe('local-coding-bot built-in template', () => {
 
     const devLoop = await readFile(join(home, 'skills', 'local-dev-loop', 'SKILL.md'), 'utf8')
     expect(devLoop).toContain('name: local-dev-loop')
+    expect(devLoop).toContain('local-smart')
     expect(devLoop).toContain('--model local-fast')
+    expect(devLoop).toContain('local-ultra-fast')
 
     const proactivePartner = await readFile(
       join(home, 'skills', 'proactive-partner', 'SKILL.md'),

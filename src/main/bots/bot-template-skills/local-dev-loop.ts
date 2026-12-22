@@ -1,23 +1,23 @@
 export const SKILL = `---
 name: local-dev-loop
-description: Project-agnostic coding orchestration and blind code-review workflow on Fusion Orca (orca-ha) where a coordinator on OmniRoute combo local-smart (backed by omlx/Qwen3.8-Flash-Next-UD-Q6_K_XL) orchestrates parallel OmniRoute combo local-fast (backed by omlx/Qwen4-35B-A3B-oQ4e-mtp) child-worktree coding workers and independent local-fast blind reviews before delivery.
+description: Project-agnostic coding orchestration and blind code-review workflow on Fusion Orca (orca-ha) where a coordinator on OmniRoute combo local-smart orchestrates parallel OmniRoute combo local-fast child-worktree coding workers and independent local-fast blind reviews before delivery.
 ---
 
-# Local Dev Loop (Qwen3.8 Orchestrator + Qwen4-35B Coders/Reviewers)
+# Local Dev Loop (\`local-smart\` Orchestrator + \`local-fast\` Coders/Reviewers)
 
 Use this workflow for any non-trivial coding task, feature build, refactor, or bug fix on \`{{PROJECT_NAME}}\` (\`{{REPO_PATH}}\`).
 
-## Model Roster (Mac Studio oMLX via OmniRoute)
+## Model Roster (via OmniRoute)
 
-All local model calls go exclusively through **OmniRoute** (\`https://omniroute.lab.fsn11.net\`, OpenAI \`/v1\` and Anthropic \`/v1/messages\`, Bearer keys from dashboard — never direct local backend ports):
+All local model calls go exclusively through **OmniRoute** (\`https://omniroute.lab.fsn11.net\`, OpenAI \`/v1\` and Anthropic \`/v1/messages\`, Bearer keys from dashboard — never direct local backend ports or raw backing model IDs):
 
-- **Coordinator / Final Reviewer:** OmniRoute combo **\`local-smart\`** (backed by \`omlx/Qwen3.8-Flash-Next-UD-Q6_K_XL\`, \`model_type: "vlm"\`, long context). **Keep \`local-smart\` concurrency to 1** — reserved for orchestration, slice specs, review verdict reading, security spot-checks, final screenshot inspection, and owner communication. Do NOT spawn extra \`local-smart\` workers or run blind reviews here.
-- **Coding, Blind Review, Vision & Utility Workers:** OmniRoute combo **\`local-fast\`** (backed by \`omlx/Qwen4-35B-A3B-oQ4e-mtp\`, \`--agent claude --model local-fast\`, native Vision + Lightning MTP). **Blind reviews run here** in a fresh, read-only context for independence.
-- **Routing combos (for app integrations or fallback config):** \`local-smart\`, \`local-fast\`, \`free-only\`, \`cost-optimized\`, \`fast-cloud\`, \`frontier\`. Keep in-app AI traffic on \`local-fast\` or a combo — never on the coordinator's concurrency-1 \`local-smart\` lane.
+- **Coordinator / Final Reviewer:** OmniRoute combo **\`local-smart\`** (long context, native Vision; backing models managed in OmniRoute). **Keep \`local-smart\` concurrency to 1** — reserved for orchestration, slice specs, review verdict reading, security spot-checks, final screenshot inspection, and owner communication. Do NOT spawn extra \`local-smart\` workers or run blind reviews here.
+- **Coding, Blind Review, Vision & Utility Workers:** OmniRoute combo **\`local-fast\`** (\`--agent claude --model local-fast\`, native Vision; never pass raw backing model IDs). **Blind reviews run here** in a fresh, read-only context for independence.
+- **Routing combos (for app integrations or fallback config):** \`local-smart\`, \`local-fast\`, \`local-ultra-fast\`, \`free-only\`, \`cost-optimized\`, \`fast-cloud\`, \`frontier\`. Keep in-app AI traffic on \`local-fast\`, \`local-ultra-fast\`, or another combo — never on the coordinator's concurrency-1 \`local-smart\` lane.
 
 ## Concurrency & Host Memory Guardrails
 
-- **Max 3 concurrent heavy \`Qwen4-35B\` workers.** Queue additional reviews/fixes for the next freed slot rather than tripping host memory guards.
+- **Max 3 concurrent heavy \`local-fast\` workers.** Queue additional reviews/fixes for the next freed slot rather than tripping host memory guards.
 - **Every worker spec includes:**
   - Checkpoint-first: commit WIP on the child branch before deep or risky work.
   - One-browser / kill-immediately: never leave headless browsers or dev servers orphaned.
@@ -36,7 +36,7 @@ All local model calls go exclusively through **OmniRoute** (\`https://omniroute.
   \`\`\`
 - Break larger requests into **1–3 independent vertical slices** with clear file/module ownership boundaries so parallel workers do not collide (respecting the max-3-worker fleet cap).
 
-### 2. Implement in Isolated Child Worktrees (\`Qwen4-35B\`)
+### 2. Implement in Isolated Child Worktrees (\`local-fast\`)
 - Spawn each coding slice in its own isolated child worktree:
   \`\`\`bash
   "\${ORCA_CLI_COMMAND:-orca}" orchestration worker-start \\
@@ -55,9 +55,9 @@ All local model calls go exclusively through **OmniRoute** (\`https://omniroute.
   5. For any slice crossing a wire/process boundary (client↔server, app↔external gateway): a **pipeline-level contract test** running the real producer and asserting on the payload the consumer actually receives.
   6. Returning a concise summary of files modified, tests run, edge cases, and trade-offs.
 
-### 3. Independent Blind Code Review (\`Qwen4-35B\`, fresh context)
+### 3. Independent Blind Code Review (\`local-fast\`, fresh context)
 - When a coder finishes, **never rubber-stamp its self-report**.
-- Spawn a fresh, **read-only** \`Qwen4-35B\` reviewer pointed at the coder's worktree (\`--worktree <coder-worktree-selector>\`, omitting \`--repo\`):
+- Spawn a fresh, **read-only** \`local-fast\` reviewer pointed at the coder's worktree (\`--worktree <coder-worktree-selector>\`, omitting \`--repo\`):
   \`\`\`bash
   "\${ORCA_CLI_COMMAND:-orca}" orchestration worker-start \\
     --worktree <coder-worktree-selector> \\
@@ -70,14 +70,14 @@ All local model calls go exclusively through **OmniRoute** (\`https://omniroute.
 
 ### 4. Fix Loop (Max 2 Rounds)
 - **If \`CHANGES REQUESTED\` (Round 1 or 2):**
-  - Continue the **same** \`Qwen4-35B\` coding worker (do not spawn a brand-new coder):
+  - Continue the **same** \`local-fast\` coding worker (do not spawn a brand-new coder):
     \`\`\`bash
     "\${ORCA_CLI_COMMAND:-orca}" orchestration send \\
       --to dispatch:<coder-dispatch-id> \\
       --subject 'Code review fixes (round <k>/2)' \\
       --body '<exact file:line blocking findings from the review; fix, re-run tests/build, and report back>'
     \`\`\`
-  - When the coding worker reports fixes complete, spawn a fresh \`Qwen4-35B\` reviewer on the updated diff.
+  - When the coding worker reports fixes complete, spawn a fresh \`local-fast\` reviewer on the updated diff.
 - **If still failing after Round 2:**
   - Stop looping. Record the remaining blockers on the Item and pause with \`Needs you\` so the owner can decide how to proceed.
 
@@ -88,7 +88,7 @@ All local model calls go exclusively through **OmniRoute** (\`https://omniroute.
   - If structurally blocked from an ops step (e.g. secret write, dashboard key mint, prod action), prepare the exact diff, dry-run it read-only, **revert** so live state stays untouched, and present the owner with exact manual steps plus a one-tap \`Needs you\` decision card.
 
 ### 6. Context Hygiene — Utility Delegation
-Keep the \`Qwen3.8\` orchestration lane free for judgment. Spawn short-lived \`Qwen4-35B\` utility workers (compact spec; report back and exit) for bulk or side-quest work:
+Keep the \`local-smart\` orchestration lane free for judgment. Spawn short-lived \`local-fast\` utility workers (compact spec; report back and exit) for bulk or side-quest work:
 - **Screenshot capture:** boot app, shoot target views/sizes, vision-self-inspect, re-shoot defects, copy PNGs to \`ORCA_CHAT_SCRATCH_DIR\`, build the HTML gallery page. Coordinator does only the final glance.
 - **Repo archaeology:** multi-file contract traces, call-site searches, prior-report summaries → answer + \`file:line\` citations only.
 - **Ops sweeps:** single digest covering listeners/health, dev-stack smoke, worktree cleanliness, and orphan processes.
