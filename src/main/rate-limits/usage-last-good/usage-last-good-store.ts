@@ -1,8 +1,9 @@
 import { readFile } from 'node:fs/promises'
 import * as z from 'zod'
 import { writePluginFileAtomically } from '../../plugins/installation/plugin-atomic-file-write'
+import { hasUsageData } from '../../../shared/agent-usage/display/usage-provider-windows'
 import type { ProviderRateLimits } from '../../../shared/agent-usage/rate-limits/rate-limit-types'
-import { hasUsageWindows, withoutResetWindows } from '../service/service-result-policy'
+import { withoutResetWindows } from '../service/service-result-policy'
 import { LONG_STALE_THRESHOLD_MS, type InternalRateLimitState } from '../service/service-types'
 
 type ProviderKey = keyof InternalRateLimitState
@@ -71,7 +72,7 @@ export function restorableLastGood(
     return null
   }
   const current = withoutResetWindows(limits, now)
-  return hasUsageWindows(current) ? current : null
+  return hasUsageData(current) ? current : null
 }
 
 /** Seed missing provider windows from a loaded last-good snapshot, skipping Antigravity if its target changed. */
@@ -152,7 +153,7 @@ export class UsageLastGoodStore {
     for (const key of USAGE_PROVIDER_KEYS) {
       const limits = state[key]
       const keep =
-        limits && (limits.status === 'ok' || limits.status === 'error') && hasUsageWindows(limits)
+        limits && (limits.status === 'ok' || limits.status === 'error') && hasUsageData(limits)
           ? limits
           : undefined
       // A null Antigravity slot after a target change must not erase the other target's reading.
