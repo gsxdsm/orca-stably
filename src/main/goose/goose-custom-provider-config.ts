@@ -1,12 +1,15 @@
-import { readFile } from 'node:fs/promises'
+import { readdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { resolveAbsoluteDirOverride } from '../../shared/file-access/absolute-dir-override'
 import { readEnvironmentVariable } from '../../shared/shell/launch/environment-overlay'
 
-export type GooseCustomModelMetadata = {
-  readonly name: string
+export type GooseCustomModelLabel = {
   readonly displayName?: string
   readonly description?: string
+}
+
+export type GooseCustomModelMetadata = GooseCustomModelLabel & {
+  readonly name: string
   readonly reasoning: boolean
 }
 
@@ -53,6 +56,13 @@ export function gooseConfigDir(env: NodeJS.ProcessEnv, homePath: string): string
   const pathRoot = resolveAbsoluteDirOverride(readEnvironmentVariable(env, 'GOOSE_PATH_ROOT'), '')
   if (pathRoot) {
     return join(pathRoot, 'config')
+  }
+  const explicitConfigDir = resolveAbsoluteDirOverride(
+    readEnvironmentVariable(env, 'GOOSE_CONFIG_DIR'),
+    ''
+  )
+  if (explicitConfigDir) {
+    return explicitConfigDir
   }
   if (process.platform === 'win32') {
     const appData = resolveAbsoluteDirOverride(
@@ -203,4 +213,84 @@ export async function loadGooseCustomProviderConfig(
     hasModelLabels,
     defaultEffort
   }
+}
+
+function collectCustomModelLabelsFromJson(
+  parsed: unknown,
+  target: Map<string, GooseCustomModelLabel>
+): void {
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    return
+  }
+  const raw = parsed as Record<string, unknown>
+  if (!Array.isArray(raw.models)) {
+    return
+  }
+  for (const item of raw.models) {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) {
+      continue
+    }
+    const entry = item as Record<string, unknown>
+    const name = typeof entry.name === 'string' ? entry.name.trim() : ''
+    if (!name || target.has(name)) {
+      continue
+    }
+    const displayName =
+      typeof entry.display_name === 'string' && entry.display_name.trim()
+        ? entry.display_name.trim()
+        : undefined
+    const description =
+      typeof entry.description === 'string' && entry.description.trim()
+        ? entry.description.trim()
+        : undefined
+    if (displayName || description) {
+      target.set(name, {
+        ...(displayName ? { displayName } : {}),
+        ...(description ? { description } : {})
+      })
+    }
+  }
+}
+
+/** Reads `display_name` and `description` across `custom_providers/*.json`, active provider first. */
+export async function loadGooseCustomProviderModelLabels(
+  env: NodeJS.ProcessEnv,
+  homePath: string,
+  activeProvider?: GooseCustomProviderConfig | null
+): Promise<ReadonlyMap<string, GooseCustomModelLabel>> {
+  const labels = new Map<string, GooseCustomModelLabel>()
+  const resolvedActive =
+    activeProvider === undefined
+      ? await loadGooseCustomProviderConfig(env as Readonly<Record<string, string>>, homePath)
+      : activeProvider
+  if (resolvedActive) {
+    for (const [name, meta] of resolvedActive.modelsByName) {
+      if (meta.displayName || meta.description) {
+        labels.set(name, {
+          ...(meta.displayName ? { displayName: meta.displayName } : {}),
+          ...(meta.description ? { description: meta.description } : {})
+        })
+      }
+    }
+  }
+  const customDir = join(gooseConfigDir(env, homePath), 'custom_providers')
+  let fileNames: string[]
+  try {
+    fileNames = (await readdir(customDir)).filter((name) => name.endsWith('.json')).sort()
+  } catch {
+    return labels
+  }
+  const activeFileName = resolvedActive ? `${resolvedActive.providerName}.json` : undefined
+  for (const fileName of fileNames) {
+    if (fileName === activeFileName) {
+      continue
+    }
+    try {
+      const parsed: unknown = JSON.parse(await readFile(join(customDir, fileName), 'utf8'))
+      collectCustomModelLabelsFromJson(parsed, labels)
+    } catch {
+      // Ignore unreadable or malformed custom provider files.
+    }
+  }
+  return labels
 }

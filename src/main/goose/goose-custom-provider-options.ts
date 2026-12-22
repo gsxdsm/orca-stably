@@ -9,6 +9,15 @@ import {
   type GooseCustomProviderConfig,
   type GooseProxyEffort
 } from './goose-custom-provider-config'
+import {
+  createGooseModelLabelResolver,
+  enrichGooseAvailableModels,
+  hasGooseModelLabelSources,
+  mergeGooseModelLabelSources,
+  type GooseModelLabelSources
+} from './goose-model-labels'
+
+export { enrichGooseAvailableModels }
 
 export const GOOSE_PROXY_EFFORT_CHOICES: readonly SessionConfigSelectOption[] = [
   { value: 'off', name: 'Off' },
@@ -58,13 +67,14 @@ function activeGooseProviderFromConfigOptions(
   return providerOption?.currentValue
 }
 
+function isGooseModelConfigOption(option: SessionConfigOption): option is SelectConfigOption {
+  return option.type === 'select' && (option.category === 'model' || option.id === 'model')
+}
+
 function activeGooseModelFromConfigOptions(
   configOptions: readonly SessionConfigOption[]
 ): string | undefined {
-  const modelOption = configOptions.find(
-    (option): option is SelectConfigOption =>
-      option.category === 'model' && option.type === 'select'
-  )
+  const modelOption = configOptions.find(isGooseModelConfigOption)
   return modelOption?.currentValue
 }
 
@@ -85,22 +95,22 @@ export function shouldProxyGooseEffort(
 
 function enrichModelChoice(
   choice: SessionConfigSelectOption,
-  provider: GooseCustomProviderConfig
+  resolveLabel: ReturnType<typeof createGooseModelLabelResolver>
 ): SessionConfigSelectOption {
-  const meta = provider.modelsByName.get(choice.value)
-  if (!meta) {
+  const enrichment = resolveLabel(choice.value, choice.name, choice.description ?? undefined)
+  if (!enrichment.name && !enrichment.description) {
     return choice
   }
   return {
     ...choice,
-    ...(meta.displayName ? { name: meta.displayName } : {}),
-    ...(meta.description ? { description: meta.description } : {})
+    ...(enrichment.name ? { name: enrichment.name } : {}),
+    ...(enrichment.description ? { description: enrichment.description } : {})
   }
 }
 
 function enrichSelectOptions(
   options: SelectConfigOption['options'],
-  provider: GooseCustomProviderConfig
+  resolveLabel: ReturnType<typeof createGooseModelLabelResolver>
 ): SelectConfigOption['options'] {
   if (options.length === 0) {
     return options
@@ -110,30 +120,44 @@ function enrichSelectOptions(
     return (options as Extract<SelectOptionEntry, { options: SessionConfigSelectOption[] }>[]).map(
       (group) => ({
         ...group,
-        options: group.options.map((choice) => enrichModelChoice(choice, provider))
+        options: group.options.map((choice) => enrichModelChoice(choice, resolveLabel))
       })
     )
   }
   return (options as SessionConfigSelectOption[]).map((choice) =>
-    enrichModelChoice(choice, provider)
+    enrichModelChoice(choice, resolveLabel)
   )
 }
 
 export function enrichGooseConfigOptions(
   configOptions: readonly SessionConfigOption[],
-  provider: GooseCustomProviderConfig,
-  proxyEffort: GooseProxyEffort | undefined
+  provider: GooseCustomProviderConfig | null,
+  proxyEffort: GooseProxyEffort | undefined,
+  labelSources?: GooseModelLabelSources
 ): SessionConfigOption[] {
   const activeProvider = activeGooseProviderFromConfigOptions(configOptions)
-  if (activeProvider && activeProvider !== provider.providerName) {
-    return [...configOptions]
-  }
-  const expandThoughtLevel = shouldProxyGooseEffort(configOptions, provider)
+  const providerMatches = Boolean(
+    provider && (!activeProvider || activeProvider === provider.providerName)
+  )
+  const merged = mergeGooseModelLabelSources(
+    providerMatches ? provider?.modelsByName : undefined,
+    labelSources
+  )
+  const resolveLabel = hasGooseModelLabelSources(merged)
+    ? createGooseModelLabelResolver(merged)
+    : null
+  const expandThoughtLevel =
+    provider !== null && providerMatches && shouldProxyGooseEffort(configOptions, provider)
   return configOptions.map((option) => {
-    if (option.category === 'model' && option.type === 'select' && provider.hasModelLabels) {
-      return { ...option, options: enrichSelectOptions(option.options, provider) }
+    if (isGooseModelConfigOption(option) && resolveLabel) {
+      return { ...option, options: enrichSelectOptions(option.options, resolveLabel) }
     }
-    if (option.category === 'thought_level' && option.type === 'select' && expandThoughtLevel) {
+    if (
+      option.category === 'thought_level' &&
+      option.type === 'select' &&
+      expandThoughtLevel &&
+      provider
+    ) {
       return {
         ...option,
         currentValue: proxyEffort ?? provider.defaultEffort ?? 'off',
@@ -154,8 +178,9 @@ export type GooseEffortState = {
 
 export function wrapGooseAcpConnection<C extends GooseWrappableConnection>(
   connection: C,
-  provider: GooseCustomProviderConfig,
-  proxy?: GooseEffortState
+  provider: GooseCustomProviderConfig | null,
+  proxy?: GooseEffortState,
+  labelSources?: GooseModelLabelSources
 ): C {
   let lastRawConfigOptions: readonly SessionConfigOption[] = []
 
@@ -166,7 +191,7 @@ export function wrapGooseAcpConnection<C extends GooseWrappableConnection>(
       return options
     }
     lastRawConfigOptions = options
-    return enrichGooseConfigOptions(options, provider, proxy?.getEffort())
+    return enrichGooseConfigOptions(options, provider, proxy?.getEffort(), labelSources)
   }
 
   return new Proxy(connection, {
@@ -180,9 +205,22 @@ export function wrapGooseAcpConnection<C extends GooseWrappableConnection>(
             started: T
           ): T => {
             const configOptions = enrich(started.response.configOptions)
-            return configOptions
-              ? ({ ...started, response: { ...started.response, configOptions } } as T)
-              : started
+            const models = enrichGooseAvailableModels(
+              started.response.models,
+              provider,
+              labelSources
+            )
+            if (!configOptions && models === started.response.models) {
+              return started
+            }
+            return {
+              ...started,
+              response: {
+                ...started.response,
+                ...(configOptions ? { configOptions } : {}),
+                ...(models !== started.response.models ? { models } : {})
+              }
+            } as T
           }
           const started = await target.start(
             options,
@@ -201,6 +239,7 @@ export function wrapGooseAcpConnection<C extends GooseWrappableConnection>(
         ) => {
           const singleThought = isGooseSingleChoiceThoughtLevel(lastRawConfigOptions)
           if (
+            provider &&
             singleThought &&
             configId === singleThought.id &&
             typeof value === 'string' &&
@@ -210,7 +249,12 @@ export function wrapGooseAcpConnection<C extends GooseWrappableConnection>(
             if (normalized) {
               proxy?.setEffort(normalized)
               return {
-                configOptions: enrichGooseConfigOptions(lastRawConfigOptions, provider, normalized)
+                configOptions: enrichGooseConfigOptions(
+                  lastRawConfigOptions,
+                  provider,
+                  normalized,
+                  labelSources
+                )
               }
             }
           }
