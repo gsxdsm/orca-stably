@@ -32,6 +32,7 @@ inline src/main/native-chat/agent-session-wire/host/structured-agent-session-hos
 inline src/main/native-chat/agent-session-wire/observations/structured-agent-session-status-feed.ts
 inline src/main/native-chat/agent-session-wire/publication/subscribers/structured-agent-session-client-delivery.ts
 inline src/main/native-chat/transcript-decoding/transcript-line-decoders-claude.ts
+inline src/main/rate-limits/service/antigravity-reading-fetch.ts
 inline src/main/rate-limits/service/rate-limit-service.ts
 inline src/main/rate-limits/service/service-antigravity-accounts.ts
 inline src/main/rate-limits/service/service-state.ts
