@@ -10,15 +10,22 @@ import { areStructurallyEqual } from '../../worktree/catalog/structural-equality
 import type { HomeBotRow } from './home-bot-rows'
 import { MobileHomeBotFace } from './MobileHomeBotFace'
 import { BOT_LANE, type BotFaceState } from '../../bots/BotFace'
-import { useHomeBotRowLimit, type HomeBotAskLine } from './MobileHomeBotRow'
+import { useHomeBotRowLimit } from './MobileHomeBotRow'
 import { LineageRail } from '../list-style/LineageRail'
-
-export type { HomeBotAskLine }
 
 /** Where a folder's line runs down its tile's middle. */
 export const BOT_RAIL_CENTER = spacing.lg + BOT_LANE / 2
 // A folder's bot starts where the folder's name does.
 const NESTED_INSET = spacing.lg + BOT_LANE + spacing.md
+
+/** What a bot asks, as Feed's Needs you says it, and how many more asks it has. */
+export type HomeBotAskLine = {
+  text: string
+  more: number
+  /** How long its newest ask has waited. */
+  age: string
+  onPress: () => void
+}
 
 /**
  * A bot or room in the Bots tab, shaped like the Sessions rows: its face with the Feed strip's state,

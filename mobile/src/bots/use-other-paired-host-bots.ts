@@ -26,24 +26,29 @@ export function useOtherPairedHostBotListings(args: {
     () => new Map((peekHosts() ?? []).map((host) => [host.id, host.name]))
   )
 
-  useEffect(() => {
-    let active = true
-    void loadHosts().then((hosts) => {
-      if (active) {
-        setHostNames(new Map(hosts.map((host) => [host.id, host.name])))
-      }
-    })
-    return () => {
-      active = false
-    }
-  }, [currentPairedHostId])
-
   const otherClients = useMemo(() => {
     if (!currentPairedHostId || paused) {
       return []
     }
     return clients.getAllClients().filter((entry) => entry.hostId !== currentPairedHostId)
   }, [clients, currentPairedHostId, paused])
+
+  useEffect(() => {
+    if (otherClients.length === 0) {
+      return
+    }
+    let active = true
+    void loadHosts()
+      .then((hosts) => {
+        if (active) {
+          setHostNames(new Map(hosts.map((host) => [host.id, host.name])))
+        }
+      })
+      .catch(() => {})
+    return () => {
+      active = false
+    }
+  }, [currentPairedHostId, otherClients.length])
 
   const targets: { pairedHostId: string; target: ListingTarget }[] = useMemo(
     () =>

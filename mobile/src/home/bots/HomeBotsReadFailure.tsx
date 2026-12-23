@@ -6,6 +6,7 @@ import { pairedHostIdOfBotsKey } from '../../bots/host-bots-read'
 import { MobileBotTextButton } from '../../bots/MobileBotTextButton'
 import { MobileStateView } from '../../components/feedback/MobileStateView'
 import { ListGroup, ListRow } from '../../components/list/ListGroup'
+import { HostUpdateNotice } from '../../host-update-notice/HostUpdateNotice'
 import type { Translate } from '../../i18n/mobile-i18n'
 import { intlLocaleFor } from '../../i18n/ui-intl-locale'
 import { useMobileTranslation, useMobileUiLocale } from '../../i18n/use-mobile-translation'
@@ -85,5 +86,29 @@ export function HomeBotsReadFailure(props: {
       action={{ label, onPress: retry }}
       bottomInset={props.bottomInset}
     />
+  )
+}
+
+/** The paired computer, with its Update; a server is named and its computer updates it. */
+export function homeBotsUpdateTarget(entry: HomeBotsUnavailable) {
+  const hostId = pairedHostIdOfBotsKey(entry.key)
+  return entry.desktopLabel === undefined && hostId
+    ? { hostId, hostName: entry.label }
+    : { serverName: entry.label }
+}
+
+export function HomeBotsUpdateRows(props: { entries: readonly HomeBotsUnavailable[] }) {
+  const t = useMobileTranslation()
+  return (
+    <ListGroup>
+      {props.entries.map((entry) => (
+        <HostUpdateNotice
+          key={entry.key}
+          variant="row"
+          feature={t('home.bots.needsNewerOrca', 'Bots need a newer version.')}
+          {...homeBotsUpdateTarget(entry)}
+        />
+      ))}
+    </ListGroup>
   )
 }

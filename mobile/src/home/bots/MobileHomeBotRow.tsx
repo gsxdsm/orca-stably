@@ -3,7 +3,6 @@ import { Users } from 'lucide-react-native'
 import { botHomeWorktreeId } from '../../bots/host-bots-read'
 import { mobileBotRowLimitAndPane } from '../../bots/mobile-bot-row-line'
 import { useMobileBotUsageLimitStop } from '../../bots/use-mobile-bot-usage-limit-stop'
-import { useSharedNowSnapshot } from '../../hooks/use-now'
 import { LOCAL_EXECUTION_HOST_ID } from '../../../../src/shared/execution-host/execution-host'
 import { MobileBotRowView } from '../../bots/MobileBotRowView'
 import { HostContextPill } from '../../worktree/row-presentation/HostContextPill'
@@ -16,9 +15,6 @@ import { botFaceState, MobileHomeBotFace } from './MobileHomeBotFace'
 
 const NO_ASKS: ReadonlySet<string> = new Set()
 
-const keepNow = (now: number): number => now
-const noClock = (): number => 0
-
 /** A live bot's usage-limit stop, which takes its line's place, and the pane its line opens. */
 export function useHomeBotRowLimit(row: HomeBotRow): {
   limitText: string | null
@@ -29,31 +25,20 @@ export function useHomeBotRowLimit(row: HomeBotRow): {
   // A kept row (no dot) isn't live, and a server's sessions aren't on its paired computer's feed.
   const live =
     row.kind === 'bot' && row.dot !== null && row.executionHost === LOCAL_EXECUTION_HOST_ID
-  // Only a live row's stop can end, so only it redraws on the clock.
-  const now = useSharedNowSnapshot(60_000, live ? keepNow : noClock)
   const homeId = row.kind === 'bot' ? botHomeWorktreeId(row.bot) : null
   const workspaceIds = useMemo(() => (homeId ? [homeId] : []), [homeId])
-  const stop = useMobileBotUsageLimitStop(live ? row.pairedHostId : null, workspaceIds, now)
+  const stop = useMobileBotUsageLimitStop(live ? row.pairedHostId : null, workspaceIds, 60_000)
   return row.kind === 'bot'
     ? mobileBotRowLimitAndPane(
         stop,
         row.line,
         { dot: row.dot, chatSessionId: row.bot.chatSessionId },
-        now,
+        stop?.now ?? 0,
         t,
         // Both of Home's rows say this line, never a count, so a tap opens the chat it comes from.
         intlLocale
       )
     : { limitText: null, previewPaneKey: undefined }
-}
-
-/** What a bot asks, as Feed's Needs you says it, and how many more asks it has. */
-export type HomeBotAskLine = {
-  text: string
-  more: number
-  /** How long its newest ask has waited. */
-  age: string
-  onPress: () => void
 }
 
 /** A bot or room on Home: the computer's Bots row. */
@@ -64,26 +49,16 @@ function HomeBotRowComponent(props: {
   grouped?: boolean
   /** Another row in its list has the same name on another computer, so its line names its own. */
   nameComputer?: boolean
-  ask?: HomeBotAskLine
-  askingBotIds?: ReadonlySet<string>
   onOpen: (row: HomeBotRow, paneKey?: string) => void
 }) {
   const colors = useMobileColors()
-  const { row, ask } = props
+  const { row } = props
   const surface = props.grouped ? colors.sheetGroup : undefined
   const { limitText, previewPaneKey } = useHomeBotRowLimit(row)
-  const state = botFaceState(
-    row,
-    props.askingBotIds ?? NO_ASKS,
-    ask !== undefined || row.needsYou > 0
-  )
+  const state = botFaceState(row, NO_ASKS, row.needsYou > 0)
   // Counted asks stay off the line, as in the Bots tab: the ring says it asks.
   const said =
-    ask?.text ??
-    limitText ??
-    (row.kind === 'bot' && row.lineText !== undefined ? row.lineText : row.preview)
-  const more = ask && ask.more > 0 ? `+${ask.more}` : null
-  const age = ask?.age ?? row.age
+    limitText ?? (row.kind === 'bot' && row.lineText !== undefined ? row.lineText : row.preview)
   return (
     <MobileBotRowView
       avatar={
@@ -99,6 +74,7 @@ function HomeBotRowComponent(props: {
       strong={state === 'ask' || row.unread}
       unread={row.unread}
       previewLeading={
+        // A shared agent's row names no computer: it runs on its owner's.
         (props.nameComputer || row.offline) && row.kind !== 'shared' && row.hostLabel ? (
           <HostContextPill
             hostId={row.executionHost}
@@ -108,11 +84,10 @@ function HomeBotRowComponent(props: {
         ) : null
       }
       preview={said}
-      more={more}
-      age={age}
+      age={row.age}
       dimmed={state === 'asleep'}
       divider={props.divider}
-      onPress={ask ? ask.onPress : () => props.onOpen(row, previewPaneKey)}
+      onPress={() => props.onOpen(row, previewPaneKey)}
       titleMark={
         row.kind === 'shared' ? (
           <Users size={14} color={colors.textSecondary} accessibilityLabel={row.preview} />
@@ -133,8 +108,6 @@ export const MobileHomeBotRows = memo(function MobileHomeBotRows(props: {
   plain?: boolean
   /** Keys of the rows whose line names their computer. */
   nameComputer?: ReadonlySet<string>
-  asks?: ReadonlyMap<string, HomeBotAskLine>
-  askingBotIds?: ReadonlySet<string>
   onOpen: (row: HomeBotRow, paneKey?: string) => void
 }) {
   return props.rows.map((row, index) => (
@@ -144,25 +117,9 @@ export const MobileHomeBotRows = memo(function MobileHomeBotRows(props: {
       divider={!props.plain && index > 0}
       grouped={props.grouped}
       nameComputer={props.nameComputer?.has(row.key)}
-      ask={props.asks?.get(row.key)}
-      askingBotIds={props.askingBotIds}
       onOpen={props.onOpen}
     />
   ))
 })
 
-/** More than one computer's rows: stops at the second computer it meets. */
-export function spansComputers(rows: readonly HomeBotRow[]): boolean {
-  const first = rows[0]?.placeKey
-  return rows.some((row) => row.placeKey !== first)
-}
-
-/** Keys of rows whose title another computer's row also has. */
-export function sameNameKeys(rows: readonly HomeBotRow[]): Set<string> {
-  const placeOf = new Map<string, string | null>()
-  for (const { title, placeKey } of rows) {
-    const place = placeOf.get(title)
-    placeOf.set(title, place === undefined || place === placeKey ? placeKey : null)
-  }
-  return new Set(rows.filter((row) => placeOf.get(row.title) === null).map((row) => row.key))
-}
+export { sameNameKeys, spansComputers } from './home-bot-duplicate-names'
