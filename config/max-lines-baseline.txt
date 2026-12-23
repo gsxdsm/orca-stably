@@ -55,3 +55,4 @@ inline mobile/src/bots/items/MobileBotItemPage.tsx
 inline mobile/src/mobile-web-shell/bridge/client-state/bridge-client-shell-session.ts
 inline mobile/src/session/native-chat/transcript/viewport/use-mobile-native-chat-tail-follow.ts
 inline src/main/providers/accounts/provider-account-services.ts
+inline mobile/src/mobile-web-shell/bridge/bridge-rpc-client.ts
