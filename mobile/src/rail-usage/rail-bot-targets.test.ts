@@ -47,7 +47,6 @@ describe('homeRailBotsSource', () => {
     const clientB = { id: 'b' } as unknown as RpcClient
     const bots: HomeBots = {
       rows: [],
-      needsYou: 3,
       computers: [
         {
           key: 'host-a\nlocal',
@@ -122,7 +121,8 @@ describe('homeRailBotsSource', () => {
       listable: true,
       awaiting: false,
       activityByHost: new Map(),
-      folderSource: { routes: [], rows: [], hostNames: new Map() }
+      folderSource: { routes: [], rows: [], hostNames: new Map() },
+      nextTimeChangeAt: Number.POSITIVE_INFINITY
     }
 
     const source = homeRailBotsSource({
