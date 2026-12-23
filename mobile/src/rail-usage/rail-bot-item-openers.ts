@@ -3,11 +3,14 @@ import { chatPaneKey } from '../../../src/shared/agent-session/view/structured-a
 import type { BotChatTreeWorker } from '../../../src/shared/bots/bot-chat-tree'
 import {
   LOCAL_EXECUTION_HOST_ID,
-  parseExecutionHostId
+  parseExecutionHostId,
+  type ExecutionHostId
 } from '../../../src/shared/execution-host/execution-host'
+import { botGroupRouteHref } from '../bots/bot-group-room-host'
 import { botHomeWorktreeId } from '../bots/host-bots-read'
 import { openBotItemWorker } from '../bots/items/bot-item-worker-open'
 import { useOpenBotHome } from '../bots/use-open-bot-home'
+import { useRouteHandoff } from '../navigation/route-handoff'
 import { openMobileStructuredSession } from '../session/native-chat/agent-session/open-mobile-structured-session'
 import { botCardChatOpener } from '../session/native-chat/transcript/bot-cards/mobile-bot-card-chat-open'
 import { useOpenMobileSession } from '../session/use-open-mobile-session'
@@ -24,6 +27,7 @@ export function useRailBotItemOpeners({
 }) {
   const openMobileSession = useOpenMobileSession()
   const openBotHome = useOpenBotHome()
+  const router = useRouteHandoff()
   const rpcClients = useRpcClientContext()
   const cancelRef = useRef<(() => void) | null>(null)
   useEffect(() => () => cancelRef.current?.(), [])
@@ -65,6 +69,10 @@ export function useRailBotItemOpeners({
             ? {}
             : { executionHost: target.executionHost })
         }),
+      room: ({ groupId, threadId }: { groupId: string; threadId?: string }) => {
+        onClose()
+        router.push(botGroupRouteHref(target.pairedHostId, groupId, target.executionHost, threadId))
+      },
       home: (bot, current) => openBotHome(place, bot, { current })
     })
     cancelRef.current = opener.cancel
@@ -117,6 +125,20 @@ export function useRailBotItemOpeners({
           ...(found.paneKey ? { paneKey: found.paneKey } : {}),
           ...(executionHost !== LOCAL_EXECUTION_HOST_ID ? { executionHost } : {})
         })
+      },
+      room: (
+        { groupId, threadId }: { groupId: string; threadId?: string },
+        resolvedHost?: { hostId: string; executionHost?: ExecutionHostId }
+      ) => {
+        onClose()
+        router.push(
+          botGroupRouteHref(
+            resolvedHost?.hostId ?? target.pairedHostId,
+            groupId,
+            resolvedHost ? resolvedHost.executionHost : target.executionHost,
+            threadId
+          )
+        )
       },
       current,
       showToast
