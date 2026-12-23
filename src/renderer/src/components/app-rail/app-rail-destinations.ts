@@ -70,6 +70,9 @@ export function isRailDestinationShown(
   if (id === 'tasks') {
     return true
   }
+  if (id === 'skills' && !s.settings?.skillsPageAvailable) {
+    return false
+  }
   return (
     s.appRailPreview?.preferences[DESTINATION_SETTING[id]] ?? DESTINATION_VISIBLE[id](s.settings)
   )

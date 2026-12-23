@@ -54,6 +54,7 @@ function TaskProviderShortcut({
       <TooltipTrigger asChild>
         <button
           type="button"
+          data-workspace-board-dismiss=""
           onClick={onOpen}
           className="rounded p-0.5 text-muted-foreground/70 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-worktree-sidebar-ring"
           aria-label={label}
@@ -167,6 +168,7 @@ export function SidebarTaskNavButton(): React.JSX.Element | null {
         <div className="group relative">
           <button
             type="button"
+            data-workspace-board-dismiss=""
             onClick={() => openTaskPage()}
             onPointerEnter={handlePrefetch}
             onFocus={handlePrefetch}
