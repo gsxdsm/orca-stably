@@ -4,28 +4,48 @@ import {
   LOCAL_EXECUTION_HOST_ID,
   type ExecutionHostId
 } from '../../../../src/shared/execution-host/execution-host'
+import type { RuntimeWorktreeAgentRow } from '../../../../src/shared/worktree/catalog/runtime-worktree-contracts'
 import type { WorktreeStatus } from '../../../../src/shared/worktree/row-display/worktree-status-rollup'
 import { agentStatusGroup } from '../../agents/agent-list-rows'
 import type { PhoneBot } from '../../bots/host-bots-operations'
 import { hostBotWorkerCounts, lazyHostBotLineage } from '../../bots/host-bot-worker-lines'
 import { agentDotState } from '../../worktree/agent-lineage/agent-row-display'
-import type { HomeAgentEntry, HostWorktreeInfo } from '../../worktree/catalog/home-worktree-info'
+import type { HostWorktreeInfo } from '../../worktree/catalog/home-worktree-info'
 import { resolveWorktreeHostId } from '../../worktree/row-presentation/worktree-host-context-labels'
 import type { Worktree } from '../../worktree/workspace-list/workspace-list-types'
 import type { HomeBotRow } from './home-bot-row-views'
 
 const NO_REPO_HOSTS: ReadonlyMap<string, ExecutionHostId> = new Map()
 
+export type WorkersByHomeComputer = {
+  installationId?: string
+  executionHost?: ExecutionHostId
+  botCount?: number
+  answer?: { bots: readonly unknown[] }
+}
+
 /** One computer's bots' own workers' counts by home worktree id (local or relayed), from Home's worktree read. */
 export function workersByHome(
   info: HostWorktreeInfo | undefined,
-  computer?: { installationId?: string; executionHost?: ExecutionHostId } | string
+  computerOrBotCount?: WorkersByHomeComputer | string | number,
+  countedInstallationId?: string
 ) {
-  const ownInstallationId = typeof computer === 'string' ? computer : computer?.installationId
+  const ownInstallationId =
+    typeof computerOrBotCount === 'number'
+      ? countedInstallationId
+      : typeof computerOrBotCount === 'string'
+        ? computerOrBotCount
+        : computerOrBotCount?.installationId
   const executionHost =
-    typeof computer === 'string'
-      ? LOCAL_EXECUTION_HOST_ID
-      : (computer?.executionHost ?? LOCAL_EXECUTION_HOST_ID)
+    typeof computerOrBotCount === 'object' && computerOrBotCount !== null
+      ? (computerOrBotCount.executionHost ?? LOCAL_EXECUTION_HOST_ID)
+      : LOCAL_EXECUTION_HOST_ID
+  const botCount =
+    typeof computerOrBotCount === 'number'
+      ? computerOrBotCount
+      : typeof computerOrBotCount === 'object' && computerOrBotCount !== null
+        ? (computerOrBotCount.botCount ?? computerOrBotCount.answer?.bots.length ?? 0)
+        : 0
   const hostOf = (row: Worktree) => resolveWorktreeHostId(row, NO_REPO_HOSTS)
   const relayedRows =
     executionHost === LOCAL_EXECUTION_HOST_ID
@@ -57,7 +77,8 @@ export function workersByHome(
       executionHost === LOCAL_EXECUTION_HOST_ID
         ? [[LOCAL_EXECUTION_HOST_ID, info?.workspaceLineage ?? {}]]
         : []
-    )
+    ),
+    botCount
   )
   return (homeWorktreeId: string, bot: PhoneBot, others?: BotOthersWork) => {
     const home = homes.get(homeWorktreeId)
@@ -67,12 +88,12 @@ export function workersByHome(
 
 /** The bot's own turn, folded as on its computer's Bots list: needs you, working, else available or paused. */
 export function homeBotDot(
-  agents: readonly HomeAgentEntry[],
+  rows: readonly RuntimeWorktreeAgentRow[],
   paused: boolean,
   now: number
 ): BotRowStatus {
   let status: WorktreeStatus = 'inactive'
-  for (const { agent } of agents) {
+  for (const agent of rows) {
     const group = agentStatusGroup(agentDotState(agent, now))
     if (group === 'needs-you') {
       return 'permission'
