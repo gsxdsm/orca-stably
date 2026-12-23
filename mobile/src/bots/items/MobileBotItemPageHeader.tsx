@@ -1,6 +1,6 @@
 // The item page's header: the item's number as its title until the page's own title scrolls away, then
-// that title; its status under it, and "4 of 6" too while the step row under the box is hidden. Back
-// returns to the list; tapping the title goes back to the top.
+// that title; its status under it, and "4 of 6" too while the step row under the box is hidden. Tapping
+// the title goes back to the top.
 import type { ReactNode } from 'react'
 import {
   formatBotItemNumber,
@@ -17,6 +17,7 @@ export function MobileBotItemPageHeader({
   item,
   stepper,
   titleScrolledAway = false,
+  direct = false,
   hideBack = false,
   onBack,
   onTitlePress,
@@ -27,6 +28,8 @@ export function MobileBotItemPageHeader({
   /** Only while the step row is hidden, so the place isn't shown twice. */
   stepper: PhoneBotItemStepper | null
   titleScrolledAway?: boolean
+  /** Opened with no list behind it, so Back names none. */
+  direct?: boolean
   /** Hide the Back button when rendered beside the list in wide/unfolded split layout. */
   hideBack?: boolean
   onBack: () => void
@@ -66,9 +69,11 @@ export function MobileBotItemPageHeader({
         hideBack
           ? undefined
           : {
-              label: t('bots.panel.backTo', 'Back to {{name}}', {
-                name: t('bots.items.tab', 'Items')
-              }),
+              label: direct
+                ? t('common.back', 'Back')
+                : t('bots.panel.backTo', 'Back to {{name}}', {
+                    name: t('bots.items.tab', 'Items')
+                  }),
               onPress: onBack
             }
       }

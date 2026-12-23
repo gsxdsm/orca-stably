@@ -21,6 +21,7 @@ import type { PhoneBot } from '../host-bots-operations'
 import type { MobileBotTarget } from '../tasks/all-mobile-bot-targets'
 import { MobileBotItemEditSheet } from './MobileBotItemEditSheet'
 import { MobileBotItemReassignSheet } from './MobileBotItemReassignSheet'
+import type { OpenBotItemFileOptions } from './bot-item-file-open'
 import type { BotItemSheet } from './MobileBotItemSheets'
 import type { PhoneBotItemStepper } from './use-phone-bot-item-walk'
 
@@ -43,11 +44,13 @@ export type MobileBotItemPageProps = {
   reads: number
   online: boolean
   hostName: string
+  /** Opened with no list behind it, so Back names none. */
+  direct?: boolean
   onBack: () => void
   setSheet: (sheet: BotItemSheet) => void
   onOpenChat: (item: BotItem, chatId?: string) => void
   onOpenWorker: (worker: BotChatTreeWorker) => void
-  onOpenFile: (path: string) => void
+  onOpenFile: (path: string, options?: OpenBotItemFileOptions) => void
   /** The docked box's height, so a toast sits just above it. */
   onCommentBoxHeight: (height: number) => void
   /** Show the machine name beside the assigned bot (multi-machine Tasks view). */

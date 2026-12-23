@@ -1,8 +1,9 @@
+/* eslint-disable max-lines -- Why: the fork's additions sit beside upstream's in this owner after the upstream merge. */
 // One item's page inside the bot panel, in the desktop's order: title, description (three lines, Show
 // more), the close note, Status (what it waits on under it) and Snoozed while it is, Chat, Done means,
 // Links, Activity, and the comment box docked at the bottom. The agent's question docks chat's answer
-// card in the box's place. Back returns to the list; up and down under the box step through it, "4 of 6".
-import { useRef, useState } from 'react'
+// card in the box's place. Up and down under the box step through the list it opened from, "4 of 6".
+import { useCallback, useRef, useState } from 'react'
 import { ScrollView, Text, View, type TextInputInstance } from 'react-native'
 import { House, MessageSquare, Pencil } from 'lucide-react-native'
 import {
@@ -71,7 +72,13 @@ export function MobileBotItemPage(props: MobileBotItemPageProps) {
   const { client, hostKey, hostId, executionHost, bot, uid, reads, online, hostName } = props
   const { onBack, setSheet, onOpenChat, onOpenWorker, onOpenFile, onCommentBoxHeight } = props
   const { stepper, showToast, showMachineBadge = false, allBotTargets } = props
-  const { onItemMutated, onItemMovedAcrossHosts, hideBack = false, onQuickMove } = props
+  const {
+    onItemMutated,
+    onItemMovedAcrossHosts,
+    direct = false,
+    hideBack = false,
+    onQuickMove
+  } = props
   const colors = useMobileColors()
   const styles = useThemedStyles(mobileBotItemPageStylesSheet)
   const t = useMobileTranslation()
@@ -137,7 +144,23 @@ export function MobileBotItemPage(props: MobileBotItemPageProps) {
     hasDraft: !boxEmpty
   })
   const commentField = useRef<TextInputInstance>(null)
-  const links = useMobileBotItemLinks({ bot, links: view.item?.links, onOpenWorker, onOpenFile })
+  const allowHostFiles = !bot.shareViewer
+  // Links stay confined, attachment cards use the store route, and owner comments open host files.
+  const openLinkFile = useCallback((path: string) => onOpenFile(path), [onOpenFile])
+  const openAttachmentFile = useCallback(
+    (path: string) => onOpenFile(path, { attachment: true }),
+    [onOpenFile]
+  )
+  const openCommentFile = useCallback(
+    (path: string) => onOpenFile(path, { allowHostFiles }),
+    [onOpenFile, allowHostFiles]
+  )
+  const links = useMobileBotItemLinks({
+    bot,
+    links: view.item?.links,
+    onOpenWorker,
+    onOpenFile: openLinkFile
+  })
   const item = view.item
   const titleScroll = useBotItemPageTitleScroll(jump)
   // The row under the box hides while the keyboard is up; the header then names the place itself.
@@ -149,6 +172,7 @@ export function MobileBotItemPage(props: MobileBotItemPageProps) {
       item={item}
       stepper={stepRow ? null : stepper}
       titleScrolledAway={titleScroll.away}
+      direct={direct}
       hideBack={hideBack}
       onBack={onBack}
       onTitlePress={item ? titleScroll.scrollToTop : undefined}
@@ -200,8 +224,8 @@ export function MobileBotItemPage(props: MobileBotItemPageProps) {
       ? { ...waitingLine, asker: item.owner.name ?? bot.name }
       : null
   return links.around(
-    // Paths in the item's text open as the item's file links do, as chat's do in chat.
-    <MobileNativeChatOpenFileContext value={onOpenFile}>
+    // Owner comments and description open host paths like chat; shared-bot teammates stay confined.
+    <MobileNativeChatOpenFileContext value={openCommentFile}>
       <View style={styles.page}>
         {back}
         <MobileNativeChatComposerMenuHost style={styles.scroll}>
@@ -335,7 +359,7 @@ export function MobileBotItemPage(props: MobileBotItemPageProps) {
                   item={item}
                   events={view.events}
                   botName={item.owner.name ?? bot.name}
-                  attachments={{ client, onOpenFile }}
+                  attachments={{ client, onOpenFile: openAttachmentFile }}
                   botAvatar={mobileBotAvatarSource(bot)}
                   pending={pending}
                   onReveal={jump.center}
@@ -364,6 +388,7 @@ export function MobileBotItemPage(props: MobileBotItemPageProps) {
             {/* Kept mounted under the card, so its draft and photos stay put. */}
             <View style={askShown ? styles.hidden : undefined}>
               <MobileBotItemCommentBox
+                hidden={askShown}
                 {...{
                   client,
                   item,
