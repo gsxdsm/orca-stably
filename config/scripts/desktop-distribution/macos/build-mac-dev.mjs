@@ -15,6 +15,7 @@ import { createInterface } from 'node:readline'
 import { prepareMacDevSources } from './prepare-mac-dev-sources.mjs'
 
 const FORK_TEAM_ID = '6A5DP22787'
+const MAC_DEV_BUNDLE_ID = 'com.gsxdsm.orca.dev'
 
 function formatUtcMinuteStamp(date = new Date()) {
   const pad = (n) => String(n).padStart(2, '0')
@@ -76,6 +77,12 @@ function adhocSignMacApp(appPath, entitlementsPath) {
         )
       }
     }
+  }
+  const notificationStatusHelper = join(appPath, 'Contents', 'MacOS', 'orca-notification-status')
+  if (existsSync(notificationStatusHelper)) {
+    execFileSync('codesign', ['--force', '--sign', '-', notificationStatusHelper], {
+      stdio: 'inherit'
+    })
   }
   execFileSync(
     'codesign',
@@ -149,8 +156,21 @@ if (process.argv[1] && resolve(process.argv[1]) === resolve(import.meta.filename
   const pnpm = process.platform === 'win32' ? 'pnpm.cmd' : 'pnpm'
   await buildDesktopAssets(pnpm)
   for (const script of ['build:native', 'ensure:electron-runtime']) {
-    execFileSync(pnpm, ['run', script], { stdio: 'inherit' })
+    execFileSync(pnpm, ['run', script], {
+      env: { ...process.env, ORCA_MACOS_BUNDLE_ID: MAC_DEV_BUNDLE_ID },
+      stdio: 'inherit'
+    })
   }
+  // Always embed Orca Dev's bundle ID in orca-notification-status (even if native helpers were reused).
+  execFileSync(
+    process.execPath,
+    [
+      resolve('config/scripts/native-build/macos/build-notification-status-macos.mjs'),
+      '--bundle-id',
+      MAC_DEV_BUNDLE_ID
+    ],
+    { stdio: 'inherit' }
+  )
   const builderArgs = [
     'exec',
     'electron-builder',
