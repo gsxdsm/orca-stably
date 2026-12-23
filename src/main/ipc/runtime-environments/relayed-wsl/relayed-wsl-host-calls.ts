@@ -34,6 +34,7 @@ import type {
 } from '../../../../shared/remote-runtime/control/remote-runtime-shared-control-types'
 import { remoteRuntimeClientCapabilities } from '../../../../shared/remote-runtime/remote-runtime-client-capabilities'
 import { desktopRuntimeClientCapabilities } from '../connections/runtime-environment-shared-control-policy'
+import { rendererOrchestrationEnvelope } from '../connections/runtime-environment-shared-control-envelope'
 import {
   runtimeEnvironmentChangedFailure,
   runtimeEnvironmentRevisionFailure
@@ -116,6 +117,7 @@ type RelayedCall = {
   wake?: boolean
   /** False for a person's follow-up to a call that already waited through the host's wake. */
   wakeBudget?: false
+  orchestrationContractVersion?: number
   orchestrationRequestId?: string
   signal?: AbortSignal
   /** Called once the request is on the machine's socket. */
@@ -173,6 +175,10 @@ export async function callRelayedWslHost<TResult = unknown>(
     return changed
   }
   const { orchestrationRequestId } = call
+  const orchestrationContractVersion =
+    call.orchestrationContractVersion ??
+    rendererOrchestrationEnvelope(method, call.params, orchestrationRequestId)
+      ?.orchestrationContractVersion
   const connection = relayedWslHostConnection(
     environment.id,
     getPreferredPairedRuntimeConnection(environment)
@@ -195,6 +201,7 @@ export async function callRelayedWslHost<TResult = unknown>(
       budgets.timeoutMs,
       {
         executionHost: relayedWslExecutionHost(target),
+        ...(orchestrationContractVersion !== undefined ? { orchestrationContractVersion } : {}),
         ...(orchestrationRequestId ? { orchestrationRequestId } : {})
       },
       call.signal,

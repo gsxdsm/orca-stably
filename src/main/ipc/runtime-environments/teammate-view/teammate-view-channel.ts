@@ -4,6 +4,7 @@
 // server routes a socket's.
 import { randomUUID } from 'node:crypto'
 import { BrowserWindow, type IpcMainInvokeEvent } from 'electron'
+import { rendererOrchestrationEnvelope } from '../connections/runtime-environment-shared-control-envelope'
 import type { RuntimeRpcResponse } from '../../../../shared/remote-runtime/rpc/runtime-rpc-envelope'
 import type { RuntimeStatus } from '../../../../shared/remote-runtime/session-graph/runtime-session-contracts'
 import { ELECTRON_REMOTE_RUNTIME_CLIENT_CAPABILITIES } from '../../../../shared/remote-runtime/protocol/electron-remote-runtime-client-capabilities'
@@ -187,7 +188,7 @@ function toWindow(view: ViewCall, method: string, response: RpcResponse): RpcRes
 
 /** A window's call on a view (`isTeammateViewSelector`). */
 export async function answerTeammateViewCall(
-  args: { selector: string; method: string; params?: unknown },
+  args: { selector: string; method: string; params?: unknown; orchestrationRequestId?: string },
   fromWindow: boolean
 ): Promise<RuntimeRpcResponse<unknown>> {
   const id = `teammate-view:${randomUUID()}`
@@ -195,13 +196,10 @@ export async function answerTeammateViewCall(
   if (!view) {
     return refusal(id)
   }
+  const params = viewCallParamsToHome(args.method, args.params, view.key)
+  const envelope = rendererOrchestrationEnvelope(args.method, params, args.orchestrationRequestId)
   const response = await view.current.dispatcher.dispatch(
-    {
-      id,
-      authToken: '',
-      method: args.method,
-      params: viewCallParamsToHome(args.method, args.params, view.key)
-    },
+    { id, authToken: '', method: args.method, params, ...envelope },
     callOptions(view, args.method, view.caller.pairedDeviceId)
   )
   return toWindow(view, args.method, response)

@@ -165,10 +165,13 @@ describe('callRuntimeEnvironment for a relayed WSL host', () => {
     expect(onDispatched).toHaveBeenCalledTimes(1)
   })
 
-  it('keeps an orchestration receipt key, and refuses a fenced envelope before sending', async () => {
-    await call(undefined, { envelope: { orchestrationRequestId: 'op-1' } })
+  it('keeps orchestration contract version and receipt key, and refuses a fenced envelope before sending', async () => {
+    await call(undefined, {
+      envelope: { orchestrationContractVersion: 1, orchestrationRequestId: 'op-1' }
+    })
     expect(sent[0].envelope).toEqual({
       executionHost: 'runtime:wsl%3AUbuntu',
+      orchestrationContractVersion: 1,
       orchestrationRequestId: 'op-1'
     })
     sent.length = 0
