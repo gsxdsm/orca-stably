@@ -50,3 +50,8 @@ inline src/shared/agent-session/journal/agent-session-journal-schemas.ts
 inline src/shared/agent-session/journal/agent-session-journal-types.ts
 inline src/shared/agent-session/view/live-read/structured-agent-session-reducer.ts
 inline src/shared/native-chat/native-chat-types.ts
+inline mobile/src/bots/MobileBotPanel.tsx
+inline mobile/src/bots/items/MobileBotItemPage.tsx
+inline mobile/src/mobile-web-shell/bridge/client-state/bridge-client-shell-session.ts
+inline mobile/src/session/native-chat/transcript/viewport/use-mobile-native-chat-tail-follow.ts
+inline src/main/providers/accounts/provider-account-services.ts
