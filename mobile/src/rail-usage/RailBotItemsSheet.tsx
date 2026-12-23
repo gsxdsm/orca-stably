@@ -13,6 +13,7 @@ import {
 } from '../bots/items/MobileBotItemsAllClear'
 import { ItemGroup, ReadFailed } from '../bots/items/MobileBotItemsTab'
 import { MobileBotNeedsYouGroup } from '../bots/items/MobileBotNeedsYouGroup'
+import { HeldWorkerApprovalStreams } from '../bots/items/MobileBotWorkerApprovalAnswers'
 import { useNeedsYouAnswersOwner } from '../bots/items/needs-you-held-answers'
 import { openPhoneAsk } from '../bots/items/phone-needs-you-asks'
 import { usePhoneBotItemWalk } from '../bots/items/use-phone-bot-item-walk'
@@ -41,6 +42,7 @@ import {
   type RailBotsSource
 } from './rail-bot-targets'
 import { useRailBotItems } from './use-rail-bot-items'
+import { useRailWorkerApprovals } from './use-rail-worker-approvals'
 
 type SheetPage = 'filter' | `item:${string}`
 
@@ -76,11 +78,7 @@ function RailBotItemsDrawer({
   const targetKeyByUid = useRef(new Map<string, string>())
   const openers = useRailBotItemOpeners({ onClose, showToast })
 
-  useEffect(() => {
-    if (visible) {
-      forget()
-    }
-  }, [visible, forget])
+  useEffect(() => void (visible && forget()), [visible, forget])
 
   const read = useRailBotItems({ visible, targets: bots.targets, now })
   const {
@@ -121,6 +119,15 @@ function RailBotItemsDrawer({
     const target = rememberedRailTarget(item.uid, ownerOf, targets, targetKeyByUid.current)
     openers.openChat(target ?? undefined, item.chat.id, item.chat.kind === 'home')
   }
+
+  const workerApprovals = useRailWorkerApprovals({
+    targets,
+    shownTargets,
+    asks,
+    online: bots.online,
+    failed,
+    targetFailed
+  })
 
   const showOwners = targets.length > 1
   const askTargets = new Map(asks.map(({ ask, target }) => [ask.key, target]))
@@ -191,14 +198,12 @@ function RailBotItemsDrawer({
           onPress={() => {
             const section = botItemWalkOf(groups, groups.closed.length, item.uid)
             // Next can land on a neighbor a refresh has already dropped from the loaded page.
-            if (section) {
-              for (const uid of section.uids) {
-                const walkOwner = ownerOf.get(uid)
-                if (walkOwner) {
-                  targetKeyByUid.current.set(uid, walkOwner.key)
-                }
+            section?.uids.forEach((uid) => {
+              const walkOwner = ownerOf.get(uid)
+              if (walkOwner) {
+                targetKeyByUid.current.set(uid, walkOwner.key)
               }
-            }
+            })
             walk.open(item, section)
           }}
           onLongPress={(anchor) => setSheet({ kind: 'row', item, anchor })}
@@ -224,13 +229,11 @@ function RailBotItemsDrawer({
           id === 'needs_you' ? (
             <MobileBotNeedsYouGroup
               key={id}
+              workerApprovals={workerApprovals.scope}
               botName={shownTargets.length === 1 ? shownTargets[0]!.bot.name : ''}
               asks={asks.map(({ ask }) => ask)}
               ownerOf={(ask) => {
-                if (!showOwners) {
-                  return undefined
-                }
-                const target = askTargets.get(ask.key)
+                const target = showOwners ? askTargets.get(ask.key) : undefined
                 return target
                   ? { name: target.bot.name, avatar: mobileBotAvatarSource(target.bot) }
                   : undefined
@@ -328,14 +331,10 @@ function RailBotItemsDrawer({
   const shownItem = page?.startsWith('item:') ? walk.shown(page.slice('item:'.length)) : null
   const itemUid = shownItem?.uid ?? null
   const itemTarget = rememberedRailTarget(itemUid, ownerOf, targets, targetKeyByUid.current)
-
-  useEffect(() => {
-    showingRef.current = { visible, item: itemUid }
-  }, [visible, itemUid])
+  useEffect(() => void (showingRef.current = { visible, item: itemUid }), [visible, itemUid])
 
   const sheetItemUid =
     sheet === null ? null : 'item' in sheet ? sheet.item.uid : (sheet.items[0]?.uid ?? null)
-  // A sheet item stays on its owner. Another target's client would move or snooze it on the wrong host.
   const sheetTarget = sheetItemUid
     ? (ownerOf.get(sheetItemUid) ?? null)
     : (itemTarget ?? targets[0] ?? null)
@@ -382,6 +381,7 @@ function RailBotItemsDrawer({
     <>
       {/* Outside the drawer and its modal host, which remount their children: the last reads stay. */}
       {readers}
+      {visible ? <HeldWorkerApprovalStreams {...workerApprovals} /> : null}
       <BottomDrawerModalHost>
         <BottomDrawer
           visible={visible}

@@ -1,5 +1,5 @@
 /* eslint-disable max-lines -- Why: the fork's additions sit beside upstream's in this owner after the upstream merge. */
-import { useEffect, useState, useCallback } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useState } from 'react'
 import { Alert, Linking, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useFocusEffect, useNavigation, useNavigationContainerRef, useRouter } from 'expo-router'
@@ -34,9 +34,10 @@ import { serveDeviceStoreVerb } from './native-capabilities/device-store-verb-se
 import { keepPairConfirmServerName } from '../pairing/pair-confirm-server-name'
 import { BRIDGE_STORE_VERB } from './bridge/native-capabilities/bridge-store-verb'
 import { useShellPageBack } from './routing/use-shell-page-back'
+import { useShellConnectorReturnOwner } from './session/shell-connector-returns'
 import { useShellStackPop } from './routing/use-shell-stack-pop'
 import { usePageLocationOnFold } from './page-geometry/page-location-on-fold'
-import { usePageOpenTarget } from './routing/page-open-target'
+import { stripOpenIntentParam, usePageOpenTarget } from './routing/page-open-target'
 import { useMobileWebShellSession } from './session/use-mobile-web-shell-session'
 import { useShellBanner } from './session/use-shell-update-check'
 import { useShellPageStorageRefresh } from './page-storage/use-shell-page-storage-refresh'
@@ -44,6 +45,11 @@ import { useDuoChatWidthPublish } from './use-duo-chat-width-publish'
 import { usePageHostSnapshot } from './host-gates/use-page-host-snapshot'
 import { useReportedHostAreaServing } from './host-gates/host-area-serving'
 import { isHostRouteOf } from './routing/page-route-policy'
+import {
+  recordShellPageFault,
+  useOfferPageCrashOnFailure
+} from './diagnostics/shell-page-fault-record'
+import { usePeerBoundPageRoute } from './routing/use-peer-bound-page-route'
 import { isStandaloneSessionHref } from '../navigation/host-stack-navigation'
 import { nativeSessionReturn, nativeStackReturn } from './routing/native-stack-return'
 import { useResponsiveLayout } from '../layout/responsive-layout'
@@ -52,7 +58,7 @@ import {
   storageReadParamsSchema,
   type BridgeNativeVerb
 } from './bridge/native-capabilities/bridge-native-verbs'
-import { ShellPageCover } from './presentation/ShellWaitingFrame'
+import { ShellPageCover, shellOpeningLabel } from './presentation/ShellWaitingFrame'
 import { ShellStateScreen } from './presentation/ShellStateScreen'
 import {
   useReportedShellOverlayLoad,
@@ -69,13 +75,8 @@ import { TabletUsageRail, useTabletUsageRail } from '../rail-usage/TabletUsageRa
 import { pageSideStripRoom } from '../rail-usage/side-strip-holder'
 import { useRailRingsDuringChats } from '../rail-usage/rail-rings-during-chats-preference'
 import type { BridgeSideStripFree } from './bridge/page-geometry/bridge-side-strip-cover'
-import {
-  hostProfileUnreadableLine,
-  pageFaultLine,
-  pageFaultSummary
-} from './diagnostics/shell-lifecycle-log'
+import { hostProfileUnreadableLine, pageFaultSummary } from './diagnostics/shell-lifecycle-log'
 import { recordShellLifecycleLine } from './diagnostics/shell-lifecycle-line-recorder'
-import { leaveHostRoute } from '../host-route-exit'
 
 // Do not promise a retry: the shell schedules no second update attempt.
 const UPDATE_NOTICE_MESSAGE: Record<MobileWebShellUpdateNotice, string> = {
@@ -131,6 +132,7 @@ export function MobileWebShellScreen({
     noticeSlot,
     retry,
     reportShellFailure,
+    reportRouteUnsupported,
     reportDocumentStarted,
     reportDocumentLoaded,
     reportPageReady,
@@ -163,6 +165,7 @@ export function MobileWebShellScreen({
   })
   const readySessionId = state.kind === 'ready' ? state.sessionId : null
   const keyRail = useShellKeyRail({ sessionId: readySessionId, overlay, routeGrants })
+  const connectorReturn = useShellConnectorReturnOwner(!overlay, readySessionId)
   // The session page lays its chat across the status column, so this screen gives up its padding while focused.
   const [shellFocused, setShellFocused] = useState(false)
   useFocusEffect(
@@ -217,7 +220,11 @@ export function MobileWebShellScreen({
     readWorkspaceKey
   } = usePageHostSnapshot(hostId, route.pathname, ownsHostArea)
   // Create the media registry before the bridge; staged files belong to this page session.
-  const serveDeviceVerb = useNativeDeviceVerbs(readySessionId, hostId)
+  const serveDeviceVerb = useNativeDeviceVerbs(
+    readySessionId,
+    hostId,
+    routeGrants.includes('native.media.skipped')
+  )
   const serveHostFile = useNativeHostFileVerbs(hostId, readySessionId)
   const serveImageAction = useNativeImageActions(readySessionId)
   // Read the shell's storage for this host.
@@ -283,6 +290,7 @@ export function MobileWebShellScreen({
       ? router.replace(href)
       : router.push(href))
   }
+  useOfferPageCrashOnFailure(state)
   const openTarget = usePageOpenTarget({
     route,
     sessionId: readySessionId,
@@ -291,7 +299,7 @@ export function MobileWebShellScreen({
     openNatively: openPageRoute,
     onRouteParamClear
   })
-  const pageRoute = openTarget.pageRoute
+  const pageRoute = usePeerBoundPageRoute(openTarget.pageRoute, hostId)
   const holdPageLocation = usePageLocationOnFold(
     isWideLayout,
     () => navigation.isFocused(),
@@ -320,9 +328,8 @@ export function MobileWebShellScreen({
     onStorageWrite: writeStorage,
     // Remount the same bytes once, then fail visibly.
     // Never throw from the page error boundary/native frame callback.
-    onPageFault: (error) => {
-      console.warn('[web-shell] the page faulted', error)
-      recordShellLifecycleLine(hostId, pageFaultLine(error))
+    onPageFault: (error, stacks) => {
+      recordShellPageFault(hostId, error, stacks, state, pageRoutes, pageRoute.pathname)
       reportShellFailure('page-fault', false, pageFaultSummary(error))
     },
     // init already sees app writes in the map; refresh from persisted storage afterward on every ready, including document reloads.
@@ -340,7 +347,7 @@ export function MobileWebShellScreen({
         setPageLocation({ sessionId: readySessionId, href })
       }
       return onPageLocation === undefined
-        ? holdPageLocation(href, ownsHostArea)
+        ? holdPageLocation(stripOpenIntentParam(href), ownsHostArea)
         : onPageLocation(href)
     },
     // A newer build swaps in only on a resume where the page has nothing to lose (no draft, upload or open sheet).
@@ -351,6 +358,7 @@ export function MobileWebShellScreen({
       }
     },
     onTerminalKeyRailClaim: keyRail.reportClaim,
+    onConnectorReturnClaim: connectorReturn.reportClaim,
     onRouteParamClear: openTarget.onRouteParamClear,
     onRouteRefused: (issue) => {
       console.warn('[web-shell] refused to open this screen', issue)
@@ -364,6 +372,7 @@ export function MobileWebShellScreen({
             botLinkUpdateNeededLine(t, hostName === undefined ? [] : [hostName], getUiIntlLocale())
           )
         },
+        routeUnsupported: reportRouteUnsupported,
         documentFailed: (detail) => reportShellFailure('document-load-failed', false, detail)
       })
     },
@@ -385,9 +394,7 @@ export function MobileWebShellScreen({
 
   usePublishedSafeAreaInsets(bridge.publishSafeAreaInsets, pageInsets)
   const publishKeyboardInset = bridge.publishKeyboardInset
-  useEffect(() => {
-    publishKeyboardInset(keyboardInset)
-  }, [publishKeyboardInset, keyboardInset])
+  useEffect(() => publishKeyboardInset(keyboardInset), [publishKeyboardInset, keyboardInset])
   usePublishedFoldDivision(bridge.publishFoldDivision, pageFold.division)
   usePublishedShellKeyRail(keyRail.keys, bridge, keyRail.inputOwner, keyRail.toolbar)
 
@@ -399,6 +406,10 @@ export function MobileWebShellScreen({
     setOptions: navigation.setOptions,
     parent: navigation.getParent()
   })
+  useLayoutEffect(
+    () => connectorReturn.bindSend(bridge.sendConnectorReturn),
+    [connectorReturn, bridge.sendConnectorReturn]
+  )
   useReportedShellOverlayLoad(onOverlayLoad, state, pageFrame, downloadProgress)
 
   // Profile failures preserve verified bundle bytes and retry the device store.
@@ -414,12 +425,14 @@ export function MobileWebShellScreen({
     }
   }, [hostId, unreadable])
 
+  const openingLabel = shellOpeningLabel(route, t)
   if (overlay && state.kind !== 'ready') {
     return null
   }
   if (state.kind !== 'ready') {
     return (
       <ShellStateScreen
+        openingLabel={openingLabel}
         hostId={hostId}
         state={state}
         onRetry={() => {
@@ -429,7 +442,10 @@ export function MobileWebShellScreen({
           retry()
         }}
         onDiagnostics={() => router.push({ pathname: '/connection-log', params: { hostId } })}
-        onBackToHosts={() => leaveHostRoute(router)}
+        // Pop one level when possible; fall back to Home on cold deep-link entry.
+        onBackToHosts={() =>
+          void (popShellStack() === 'nothing-to-pop' && openPageRoute('/', true))
+        }
         downloadProgress={downloadProgress}
         host={snapshot?.host ?? null}
       />
@@ -486,17 +502,14 @@ export function MobileWebShellScreen({
         }}
       />
       <TabletUsageRail rail={tabletRail} />
-      {overlay ? null : <ShellPageCover visible={pageFrame === 'unpainted'} />}
+      {overlay ? null : <ShellPageCover label={openingLabel} visible={pageFrame === 'unpainted'} />}
       <ShellDevFacts state={state} droppedBinaryFrames={droppedBinaryFrames} />
     </View>
   )
 }
 
 const stylesSheet = themedStyleSheet((colors) => ({
-  shellRoot: {
-    flex: 1,
-    backgroundColor: colors.bgBase
-  },
+  shellRoot: { flex: 1, backgroundColor: colors.bgBase },
   shellView: { flex: 1 },
   unpaintedOverlay: { opacity: 0 }
 }))

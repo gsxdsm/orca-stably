@@ -12,7 +12,6 @@ import { PickerModal, type PickerOption } from '../components/sheets/PickerModal
 import type { Translate } from '../i18n/mobile-i18n'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
 import {
-  nativeChatFontScale,
   resetNativeChatTextSettings,
   updateNativeChatTextSettings,
   useNativeChatTextSettingsSnapshot,
@@ -30,7 +29,6 @@ import {
   nativeChatTextSizeLabel,
   StackedRow
 } from './native-chat-text-controls'
-import { NativeChatTextPreview } from './native-chat-text-preview'
 import { SettingsScreen, SettingsSection, settingsScreenStylesSheet } from './settings-screen-frame'
 import { useThemedStyles } from '../theme/themed-styles'
 
@@ -62,7 +60,6 @@ export default function NativeChatSettingsScreen({ onBack }: { onBack?: () => vo
   const router = useRouter()
   const { settings, stored } = useNativeChatTextSettingsSnapshot()
   const [fontPickerOpen, setFontPickerOpen] = useState(false)
-  // The preview follows a drag; the size saves once when it ends.
   const [draggedSize, setDraggedSize] = useState<number | null>(null)
   const size = draggedSize ?? settings.size
   const fonts = fontOptions(t)
@@ -77,7 +74,6 @@ export default function NativeChatSettingsScreen({ onBack }: { onBack?: () => vo
     'settings.nativeChatSettingsScreen.railRingsDuringChats',
     'Show usage rings in the side rail during chats'
   )
-
   // The slider's gesture needs a root here, as Terminal settings has.
   return (
     <GestureHandlerRootView style={settingsScreenStyles.container}>
@@ -95,14 +91,10 @@ export default function NativeChatSettingsScreen({ onBack }: { onBack?: () => vo
           />
         }
       >
-        <NativeChatTextPreview fontScale={nativeChatFontScale(size)} />
         <SettingsSection
           first
           title={t('settings.nativeChatText.heading', 'Text')}
-          footer={t(
-            'settings.nativeChatText.footer',
-            'Pinch in a chat to change it; it saves here.'
-          )}
+          footer={t('settings.nativeChatText.footer', 'Pinch to resize text in chat.')}
         >
           <StackedRow
             key="size"
@@ -190,7 +182,6 @@ export default function NativeChatSettingsScreen({ onBack }: { onBack?: () => vo
             />
           ) : null}
         </SettingsSection>
-
         {stored ? (
           <SettingsSection>
             <ListRow

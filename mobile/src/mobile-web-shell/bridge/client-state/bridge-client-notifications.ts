@@ -1,6 +1,11 @@
 import type { BridgeTerminalToolbar } from '../native-capabilities/bridge-terminal-key'
 import type { ForegroundNudgeReason } from '../../../transport/connection/connection-state'
 import {
+  BRIDGE_WORKSPACE_PEER_ROUTES_GRANT,
+  acceptsWorkspacePeerHref
+} from '../page-lifecycle/workspace-peer-route-support'
+import {
+  BRIDGE_CONNECTOR_RETURN_GRANT,
   BRIDGE_EXTERNAL_LINK_GRANT,
   BRIDGE_FAULT_GRANT,
   BRIDGE_NAVIGATE_BACK_NOTIFY,
@@ -24,7 +29,10 @@ import {
   type BridgeSideStripFree
 } from '../page-geometry/bridge-side-strip-cover'
 import { BRIDGE_SWAP_SAFE_NOTIFY } from '../page-lifecycle/bridge-app-resumed'
+import { BRIDGE_CONNECTOR_RETURN_CLAIM_NOTIFY } from '../page-lifecycle/bridge-connector-return'
+import type { ConnectorLinkSource } from '../../../../../src/shared/connectors/connector-return-link-url'
 import { BRIDGE_PAGE_PAINTED } from '../page-lifecycle/bridge-page-painted'
+import { pageFaultStacks } from '../protocol/bridge-page-fault-stacks'
 import {
   BRIDGE_TERMINAL_KEY_RAIL_CLAIM_NOTIFY,
   BRIDGE_TERMINAL_KEY_RAIL_GRANT
@@ -48,10 +56,10 @@ export type BridgeClientNotifications = {
   notifyNavigate: (href: string, replace?: boolean) => boolean
   notifyNavigateBack: () => boolean
   notifyExternalLink: (url: string) => boolean
-  notifyStorageWrite: (key: string, value: string | null) => boolean
+  notifyStorageWrite: (key: string, value: string | null, writeId?: number) => boolean
   notifyHaptics: (kind: BridgeHapticsKind) => boolean
   notifyLivenessProbe: () => void
-  notifyPageFault: (error: unknown) => boolean
+  notifyPageFault: (error: unknown, componentStack?: string | null) => boolean
   notifyPagePainted: () => void
   notifyBackClaim: (claimed: boolean) => void
   notifyPageLocation: (href: string) => void
@@ -62,6 +70,7 @@ export type BridgeClientNotifications = {
     toolbar?: BridgeTerminalToolbar
   ) => void
   notifySideStripCover: (covered: boolean, free?: BridgeSideStripFree | null) => void
+  notifyConnectorReturnClaim: (sources: readonly ConnectorLinkSource[], reassert?: boolean) => void
 }
 
 export function createBridgeClientNotifications(
@@ -94,6 +103,7 @@ export function createBridgeClientNotifications(
     // Check grants before reporting navigation accepted; the closed shell notify union would otherwise drop the frame.
     notifyNavigate: (href, replace = false) =>
       deps.hasGrant('navigate') &&
+      acceptsWorkspacePeerHref(href, deps.hasGrant(BRIDGE_WORKSPACE_PEER_ROUTES_GRANT)) &&
       post({
         v: BRIDGE_PROTOCOL_VERSION,
         type: 'notify',
@@ -123,9 +133,9 @@ export function createBridgeClientNotifications(
       })
     },
     // Use native app storage: Android disables page localStorage and iOS scopes it to the session, so page-local pins would vanish on remount.
-    notifyStorageWrite: (key, value) =>
+    notifyStorageWrite: (key, value, writeId) =>
       deps.hasGrant('storage') &&
-      post({ v: BRIDGE_PROTOCOL_VERSION, type: 'notify', name: 'storage', key, value }),
+      post({ v: BRIDGE_PROTOCOL_VERSION, type: 'notify', name: 'storage', key, value, writeId }),
     // Return haptic refusal without logging per-row warnings.
     notifyHaptics: (kind) =>
       deps.hasGrant(BRIDGE_HAPTICS_GRANT) &&
@@ -133,7 +143,7 @@ export function createBridgeClientNotifications(
     notifyLivenessProbe: () => {
       post({ v: BRIDGE_PROTOCOL_VERSION, type: 'notify', name: BRIDGE_LIVENESS_PROBE_NOTIFY })
     },
-    notifyPageFault: (error) => {
+    notifyPageFault: (error, componentStack) => {
       if (deps.isClosed() || !deps.hasGrant(BRIDGE_FAULT_GRANT)) {
         return false
       }
@@ -141,7 +151,8 @@ export function createBridgeClientNotifications(
         v: BRIDGE_PROTOCOL_VERSION,
         type: 'notify',
         name: BRIDGE_FAULT_GRANT,
-        error: captureBridgeError(error)
+        error: captureBridgeError(error),
+        ...pageFaultStacks(error, componentStack)
       })
     },
     notifyPagePainted: () => {
@@ -184,6 +195,17 @@ export function createBridgeClientNotifications(
           name: BRIDGE_SIDE_STRIP_COVER_NOTIFY,
           covered,
           ...(free ? { free } : {})
+        })
+      }
+    },
+    notifyConnectorReturnClaim: (sources, reassert) => {
+      if (deps.hasGrant(BRIDGE_CONNECTOR_RETURN_GRANT)) {
+        post({
+          v: BRIDGE_PROTOCOL_VERSION,
+          type: 'notify',
+          name: BRIDGE_CONNECTOR_RETURN_CLAIM_NOTIFY,
+          sources: [...sources],
+          ...(reassert ? { reassert: true } : {})
         })
       }
     }

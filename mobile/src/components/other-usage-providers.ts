@@ -1,4 +1,4 @@
-import { hasUsageData } from '../../../src/shared/agent-usage/display/usage-provider-windows'
+import { hasWindowsOrPrepaidBalance } from '../../../src/shared/agent-usage/display/usage-provider-windows'
 import {
   ProviderRateLimitsSchema,
   type AccountsSnapshot,
@@ -18,7 +18,7 @@ export function getOtherUsageProviders(snapshot: AccountsSnapshot): ProviderRate
     if (
       parsed.success &&
       !seen.has(parsed.data.provider) &&
-      (hasUsageData(parsed.data) || parsed.data.status === 'error')
+      (hasWindowsOrPrepaidBalance(parsed.data) || parsed.data.status === 'error')
     ) {
       seen.add(parsed.data.provider)
       providers.push(parsed.data)
