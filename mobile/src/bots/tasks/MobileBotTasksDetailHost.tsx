@@ -14,6 +14,7 @@ import { botCardChatOpener } from '../../session/native-chat/transcript/bot-card
 import { useOpenMobileSession } from '../../session/use-open-mobile-session'
 import { useHostStatusGates } from '../../transport/connection/host-status-gates'
 import { useRpcClientContext } from '../../transport/connection/client-context'
+import { botGroupRouteHref } from '../bot-group-room-host'
 import { botHomeWorktreeId } from '../host-bots-read'
 import { openBotItemFile } from '../items/bot-item-file-open'
 import { openBotItemWorker } from '../items/bot-item-worker-open'
@@ -100,12 +101,16 @@ export function MobileBotTasksDetailHost({
               ? {}
               : { executionHost: target.executionHost })
           }),
+        room: ({ groupId, threadId }: { groupId: string; threadId?: string }) =>
+          router.push(
+            botGroupRouteHref(target.pairedHostId, groupId, target.executionHost, threadId)
+          ),
         home: (bot, current) => openBotHome(place, bot, { current })
       })
       cancelOpenRef.current = opener.cancel
       opener.open(target.bot, chatTarget.chatId)
     },
-    [target, openBotHome, openMobileSession]
+    [target, openBotHome, openMobileSession, router]
   )
 
   const openWorker = useCallback(
@@ -153,11 +158,23 @@ export function MobileBotTasksDetailHost({
             ...(executionHost !== LOCAL_EXECUTION_HOST_ID ? { executionHost } : {})
           })
         },
+        room: (
+          { groupId, threadId }: { groupId: string; threadId?: string },
+          resolvedHost?: { hostId: string; executionHost?: typeof target.executionHost }
+        ) =>
+          router.push(
+            botGroupRouteHref(
+              resolvedHost?.hostId ?? target.pairedHostId,
+              groupId,
+              resolvedHost?.executionHost ?? target.executionHost,
+              threadId
+            )
+          ),
         current: () => live,
         showToast
       })
     },
-    [target, openMobileSession, rpcClients.getAllClients, showToast]
+    [target, openMobileSession, router, rpcClients.getAllClients, showToast]
   )
 
   const openFile = useCallback(
