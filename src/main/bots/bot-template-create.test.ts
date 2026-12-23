@@ -158,6 +158,9 @@ describe('local-coding-bot built-in template', () => {
     expect(soul).toContain('local-smart')
     expect(soul).toContain('local-ultra-fast')
     expect(soul).toContain('--agent claude --model local-fast')
+    expect(soul).toContain('Long-Running Coding & Self-Verification Workflow')
+    expect(soul).toContain('orca automations watch-pr')
+    expect(soul).toContain('orca automations create --once')
 
     const memory = await readFile(join(home, 'MEMORY.md'), 'utf8')
     expect(memory).toContain('{{PROJECT_NAME}}')
@@ -174,6 +177,10 @@ describe('local-coding-bot built-in template', () => {
     expect(devLoop).toContain('local-smart')
     expect(devLoop).toContain('--model local-fast')
     expect(devLoop).toContain('local-ultra-fast')
+    expect(devLoop).toContain('Implementer vs. Blind Verifier Split')
+    expect(devLoop).toContain('Event-Driven Long-Running Loops')
+    expect(devLoop).toContain('automations watch-pr')
+    expect(devLoop).toContain('--status needs-you')
 
     const proactivePartner = await readFile(
       join(home, 'skills', 'proactive-partner', 'SKILL.md'),

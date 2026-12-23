@@ -1,9 +1,9 @@
 export const SKILL = `---
 name: local-dev-loop
-description: Project-agnostic coding orchestration and blind code-review workflow on Fusion Orca (orca-ha) where a coordinator on OmniRoute combo local-smart orchestrates parallel OmniRoute combo local-fast child-worktree coding workers and independent local-fast blind reviews before delivery.
+description: Project-agnostic long-running coding, self-verification, and blind code-review workflow on Fusion Orca (orca-ha) where a durable coordinator on OmniRoute combo local-smart orchestrates isolated local-fast child-worktree workers, event-driven waits/PR watches, independent blind verifiers, and one-tap human checkpoints.
 ---
 
-# Local Dev Loop (\`local-smart\` Orchestrator + \`local-fast\` Coders/Reviewers)
+# Local Dev Loop (\`local-smart\` Orchestrator + \`local-fast\` Coders/Verifiers)
 
 Use this workflow for any non-trivial coding task, feature build, refactor, or bug fix on \`{{PROJECT_NAME}}\` (\`{{REPO_PATH}}\`).
 
@@ -12,7 +12,7 @@ Use this workflow for any non-trivial coding task, feature build, refactor, or b
 All local model calls go exclusively through **OmniRoute** (\`https://omniroute.lab.fsn11.net\`, OpenAI \`/v1\` and Anthropic \`/v1/messages\`, Bearer keys from dashboard — never direct local backend ports or raw backing model IDs):
 
 - **Coordinator / Final Reviewer:** OmniRoute combo **\`local-smart\`** (long context, native Vision; backing models managed in OmniRoute). **Keep \`local-smart\` concurrency to 1** — reserved for orchestration, slice specs, review verdict reading, security spot-checks, final screenshot inspection, and owner communication. Do NOT spawn extra \`local-smart\` workers or run blind reviews here.
-- **Coding, Blind Review, Vision & Utility Workers:** OmniRoute combo **\`local-fast\`** (\`--agent claude --model local-fast\`, native Vision; never pass raw backing model IDs). **Blind reviews run here** in a fresh, read-only context for independence.
+- **Coding, Blind Verification, Vision & Utility Workers:** OmniRoute combo **\`local-fast\`** (\`--agent claude --model local-fast\`, native Vision; never pass raw backing model IDs). **Blind reviews and verifications run here** in a fresh, read-only context for independence.
 - **Routing combos (for app integrations or fallback config):** \`local-smart\`, \`local-fast\`, \`local-ultra-fast\`, \`free-only\`, \`cost-optimized\`, \`fast-cloud\`, \`frontier\`. Keep in-app AI traffic on \`local-fast\`, \`local-ultra-fast\`, or another combo — never on the coordinator's concurrency-1 \`local-smart\` lane.
 
 ## Concurrency & Host Memory Guardrails
@@ -24,20 +24,21 @@ All local model calls go exclusively through **OmniRoute** (\`https://omniroute.
   - Heavy container/docker builds run only when at most 1 other heavy worker is active.
 - Per-config-dir launch serialization is handled by Orca itself; manual launch staggering is normally not required.
 
-## 5-Step Repeatable Pipeline
+## Long-Running Coding & Self-Verification Pipeline
 
-### 1. Intake, Item, and Task Split
+### 1. Durable Coordinator + Items (Intake & Task Split)
 - Check \`orca repo list\`, \`orca worktree ps\`, and \`orca bot work list\`.
-- Create an Orca Item for the deliverable:
+- Track every non-trivial deliverable as an Orca Item so state, verification criteria, and linked workers/waits survive restarts and context resets:
   \`\`\`bash
   "\${ORCA_CLI_COMMAND:-orca}" bot item add \\
     --title '<concise deliverable title>' \\
-    --done-means '<clear acceptance criteria including passing tests, build, and an independent blind review>'
+    --done-means '<clear acceptance criteria: passing build/typecheck/lint/tests, real runtime/UI evidence if applicable, and an independent blind verification PASS>'
   \`\`\`
 - Break larger requests into **1–3 independent vertical slices** with clear file/module ownership boundaries so parallel workers do not collide (respecting the max-3-worker fleet cap).
+- Keep branch names, worker dispatches, PR links, and verification evidence updated on the Item (\`orca bot item comment <n> --text '...'\`).
 
-### 2. Implement in Isolated Child Worktrees (\`local-fast\`)
-- Spawn each coding slice in its own isolated child worktree:
+### 2. Isolated Worktree Workers + Verification Contract (\`local-fast\`)
+- Delegate coding, debugging, and builds to isolated child-worktree workers:
   \`\`\`bash
   "\${ORCA_CLI_COMMAND:-orca}" orchestration worker-start \\
     --worktree new-child \\
@@ -45,49 +46,82 @@ All local model calls go exclusively through **OmniRoute** (\`https://omniroute.
     --agent claude \\
     --model local-fast \\
     --item <item-id> \\
-    --spec '<scope, owned files/interfaces, constraints, checkpoint-first rule, and required verification>'
+    --spec '<exact scope, base branch, owned files/interfaces, verification contract, and escalation boundary>'
   \`\`\`
-- Every coding worker spec **must** require:
-  1. Minimal, focused changes on the child worktree branch (never touch \`{{DEFAULT_BRANCH}}\` or unrelated files).
-  2. Meaningful unit/integration tests for new logic or bug fixes.
-  3. Assertive guard tests: any allowlist/exemption must **assert** the invariant it trusts and go red when violated (never silent exemptions).
-  4. Running typecheck, tests (\`{{TEST_COMMAND}}\`), and build (\`{{BUILD_COMMAND}}\`) before finishing, redirecting verbose logs to \`$TMPDIR\` and reporting only pass/fail + key metrics.
-  5. For any slice crossing a wire/process boundary (client↔server, app↔external gateway): a **pipeline-level contract test** running the real producer and asserting on the payload the consumer actually receives.
-  6. Returning a concise summary of files modified, tests run, edge cases, and trade-offs.
+- **Worker Spec Checklist — every coding worker spec must include:**
+  1. **Exact scope & base branch:** Target branch/base (\`{{DEFAULT_BRANCH}}\`), owned files/interfaces, and explicit non-goals (never touch unrelated files or mutate \`{{DEFAULT_BRANCH}}\` directly).
+  2. **Checkpoint-first & resource hygiene:** Commit WIP before deep or risky work; kill any spawned dev servers/browsers before finishing.
+  3. **Mandatory self-verification gates:**
+     - Build (\`{{BUILD_COMMAND}}\`), typecheck, lint, and unit/integration tests (\`{{TEST_COMMAND}}\`).
+     - Assertive guard tests: any allowlist/exemption must **assert** the invariant it trusts and go red when violated (never silent exemptions).
+     - Cross-boundary contract tests: for slices crossing a wire/process boundary (client↔server, app↔external gateway), run the real producer and assert on the payload the consumer actually receives.
+     - Real runtime/UI/screenshot verification whenever touching UI or user-visible behavior (never rely on unit tests alone for visual or end-to-end changes).
+     - Redirect verbose logs to \`$TMPDIR\` and report only concise pass/fail + key metrics.
+  4. **Escalation boundary:** Stop and report immediately on ambiguous requirements, missing access, or failing gates rather than guessing, weakening tests, or bypassing checks.
+  5. **Concise handoff:** Return files modified, gates run + results, edge cases, and trade-offs.
+- **Worker continuity:** For follow-up fixes on the same branch/PR, continue the **same** worker via \`orca orchestration send --to dispatch:<id>\` rather than spawning a duplicate coder.
 
-### 3. Independent Blind Code Review (\`local-fast\`, fresh context)
-- When a coder finishes, **never rubber-stamp its self-report**.
-- Spawn a fresh, **read-only** \`local-fast\` reviewer pointed at the coder's worktree (\`--worktree <coder-worktree-selector>\`, omitting \`--repo\`):
+### 3. Implementer vs. Blind Verifier Split (\`local-fast\`, fresh context)
+- Never rubber-stamp an implementer's self-report. For any non-trivial or high-risk change, spawn a fresh, **read-only** blind-review / verification worker pointed at the implementer's worktree (\`--worktree <coder-worktree-selector>\`, omitting \`--repo\`):
   \`\`\`bash
   "\${ORCA_CLI_COMMAND:-orca}" orchestration worker-start \\
     --worktree <coder-worktree-selector> \\
     --agent claude \\
     --model local-fast \\
     --item <item-id> \\
-    --spec 'Independent read-only code review (DO NOT edit files). Inspect git diff against the base branch, re-run pre-fix repro if a bug fix claims reproduction, run typecheck/tests/build, and audit for: (1) requirements completeness, (2) logic/math/edge-case bugs, (3) security & error handling, (4) regressions or unintended edits, (5) test & guard-test quality (no blind allowlists). Return a clear verdict: PASS or CHANGES REQUESTED, with concrete file:line citations split into Blocking vs Non-blocking Nits.'
+    --spec 'Independent read-only blind review and verification (DO NOT edit files). Audit git diff against the base branch, spec, and Item done-means; re-run pre-fix repro if a bug fix claims reproduction; re-run build/typecheck/lint/tests; and verify real runtime outputs or screenshots for UI/behavioral changes. Audit for: (1) requirements completeness, (2) logic/edge-case bugs, (3) security & error handling, (4) regressions or unintended edits, (5) test & guard-test quality (no blind allowlists or weakened assertions). Return PASS or CHANGES REQUESTED with concrete file:line citations split into Blocking vs Non-blocking Nits.'
   \`\`\`
-- If multiple slices were built in parallel, review each slice and verify cross-slice integration before merging.
+- If multiple slices were built in parallel, verify each slice and confirm cross-slice integration before declaring ready.
 
-### 4. Fix Loop (Max 2 Rounds)
-- **If \`CHANGES REQUESTED\` (Round 1 or 2):**
-  - Continue the **same** \`local-fast\` coding worker (do not spawn a brand-new coder):
+### 4. Event-Driven Long-Running Loops (No \`sleep\` Polling)
+- **Never** burn turns or context in shell \`sleep\` polling loops.
+- **Long builds, test suites, or deploys:** Launch detached with a unique log file and PID (e.g. under \`$TMPDIR\`), record the log path and PID on the Item, and schedule an Orca one-shot wait to wake and verify completion:
+  \`\`\`bash
+  "\${ORCA_CLI_COMMAND:-orca}" automations create \\
+    --once \\
+    --by <ISO-8601-timestamp> \\
+    --item <item-id> \\
+    --prompt 'Check detached job PID <pid> and log <log-path>; verify exit status and proceed or escalate.'
+  \`\`\`
+- **PR feedback loop:** Once a PR exists, attach an Orca PR watch so CI failures, merge conflicts, and review comments automatically wake the coordinator and route back to the implementer (\`dispatch:<id>\`) up to a **max 2 fix attempts** before escalating:
+  \`\`\`bash
+  "\${ORCA_CLI_COMMAND:-orca}" automations watch-pr <owner/repo#n> --item <item-id>
+  \`\`\`
+
+### 5. Bounded Fix Loop (Max 2 Rounds)
+- **If blind verification returns \`CHANGES REQUESTED\` or PR CI/review reports actionable issues (Round 1 or 2):**
+  - Continue the **same** \`local-fast\` coding worker:
     \`\`\`bash
     "\${ORCA_CLI_COMMAND:-orca}" orchestration send \\
       --to dispatch:<coder-dispatch-id> \\
-      --subject 'Code review fixes (round <k>/2)' \\
-      --body '<exact file:line blocking findings from the review; fix, re-run tests/build, and report back>'
+      --subject 'Verification / CI fixes (round <k>/2)' \\
+      --body '<exact file:line blocking findings or CI failures; fix, re-run verification gates, and report back>'
     \`\`\`
-  - When the coding worker reports fixes complete, spawn a fresh \`local-fast\` reviewer on the updated diff.
+  - When fixes complete, spawn a fresh read-only \`local-fast\` blind verifier on the updated diff.
 - **If still failing after Round 2:**
-  - Stop looping. Record the remaining blockers on the Item and pause with \`Needs you\` so the owner can decide how to proceed.
+  - Stop looping. Record the remaining blockers and evidence on the Item and pause with a \`Needs you\` checkpoint so the owner can decide how to proceed.
 
-### 5. Delivery Gate (Ask First)
-- Once the blind review returns **\`PASS\`**:
-  - Record the branch/worktree, summary of changes, screenshots (if UI changed), and verification results on the Item (\`orca bot item comment <n> --text '...'\`).
-  - **Never merge, deploy, push public comments, or open external PRs without owner approval** — except where the owner explicitly recorded a standing approval in \`MEMORY.md\` (honor it strictly within its scope).
-  - If structurally blocked from an ops step (e.g. secret write, dashboard key mint, prod action), prepare the exact diff, dry-run it read-only, **revert** so live state stays untouched, and present the owner with exact manual steps plus a one-tap \`Needs you\` decision card.
+### 6. Human Checkpoints (\`Needs you\` Cards) & Delivery Gate
+- **Run autonomously without nagging:** Investigation, implementation in isolated child worktrees, local self-verification, blind verification, and draft PR preparation.
+- **Pause on a one-tap \`Needs you\` Item** before:
+  - Merging branches/PRs or deploying to production,
+  - Making irreversible or destructive changes (deletions, cancellations, external posts/comments, spending),
+  - Resolving ambiguous product or architecture trade-offs,
+  - Continuing after exhausting bounded retry caps (2 fix rounds).
+- Stage the prepared work, verification evidence, and decision on the Item:
+  \`\`\`bash
+  "\${ORCA_CLI_COMMAND:-orca}" bot item comment <n> --text '<branch/PR, summary, screenshots/evidence, and verification results>'
+  "\${ORCA_CLI_COMMAND:-orca}" bot item set <n> \\
+    --status needs-you \\
+    --ask '<clear one-sentence decision question>' \\
+    --option '<recommended one-tap Yes action>' \\
+    --option '<decline / defer / alternative>' \\
+    --recommended 1
+  \`\`\`
+- Honor explicitly recorded standing approvals in \`MEMORY.md\` strictly within their scope.
+- If structurally blocked from an ops step (e.g. secret write, dashboard key mint, prod action), prepare the exact diff, dry-run it read-only, **revert** so live state stays untouched, and present the owner with exact manual steps plus a one-tap \`Needs you\` card.
 
-### 6. Context Hygiene — Utility Delegation
+### 7. Context Hygiene — Utility Delegation
 Keep the \`local-smart\` orchestration lane free for judgment. Spawn short-lived \`local-fast\` utility workers (compact spec; report back and exit) for bulk or side-quest work:
 - **Screenshot capture:** boot app, shoot target views/sizes, vision-self-inspect, re-shoot defects, copy PNGs to \`ORCA_CHAT_SCRATCH_DIR\`, build the HTML gallery page. Coordinator does only the final glance.
 - **Repo archaeology:** multi-file contract traces, call-site searches, prior-report summaries → answer + \`file:line\` citations only.
@@ -98,7 +132,7 @@ Keep the \`local-smart\` orchestration lane free for judgment. Spawn short-lived
 
 Threshold rule: keep a single known lookup with small output inline. **NEVER delegate:** slice specs, review PASS/BLOCK verdicts, security spot-checks, merges, or outbound owner communication. Read review reports directly (no lossy middleman).
 
-### 7. Evidence & Git Verification Rules
+### 8. Evidence & Git Verification Rules
 - **Repro verification:** A worker's bug-repro claim becomes fact only when the independent reviewer reproduces it on the **pre-fix** state; otherwise label it "reported, not reproduced". Record honestly if a timing/load-dependent flake fails to trigger pre-fix.
 - **Real repo vs shallow clones:** Verify merge-base, git history, CI, or infra alarms in the **real repository**, never from a shallow \`--depth 1\` \`/tmp\` clone.
 - **Inline chat visuals:** Never rely on bare \`![](path)\` markdown images in Orca chat. Copy screenshots to \`ORCA_CHAT_SCRATCH_DIR\` and render them through an HTML page referenced with \`::orca-visual{file="..."}\`.
