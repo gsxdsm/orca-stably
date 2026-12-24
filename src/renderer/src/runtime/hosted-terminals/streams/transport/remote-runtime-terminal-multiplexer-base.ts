@@ -44,7 +44,10 @@ export abstract class RemoteRuntimeTerminalMultiplexerBase {
     private readonly releaseIfCurrent: (
       environmentId: string,
       multiplexer: RemoteRuntimeTerminalMultiplexerBase
-    ) => void
+    ) => void,
+    /** Set when this carries one terminal only (see the registry). */
+    protected readonly soleTerminal = false,
+    protected readonly onSharedStreamCut?: (environmentId: string) => void
   ) {
     this.pairingId = pairingEnvironmentId(environmentId)
     this.registration = getRuntimeEnvironmentRegistration(this.pairingId)
@@ -162,13 +165,16 @@ export abstract class RemoteRuntimeTerminalMultiplexerBase {
     streamId: number,
     opcode: TerminalStreamOpcode,
     payload: Uint8Array<ArrayBufferLike> = new Uint8Array(),
-    seq = 0
+    seq = 0,
+    flags = 0
   ): boolean {
     if (!this.matchesCurrentEnvironmentRevision() || !this.ready || !this.subscription) {
       return false
     }
     try {
-      this.subscription.sendBinary(encodeTerminalStreamFrame({ opcode, streamId, seq, payload }))
+      this.subscription.sendBinary(
+        encodeTerminalStreamFrame({ opcode, streamId, seq, ...(flags ? { flags } : {}), payload })
+      )
       recordE2eRemoteStreamFrame(opcode)
       return true
     } catch (error) {

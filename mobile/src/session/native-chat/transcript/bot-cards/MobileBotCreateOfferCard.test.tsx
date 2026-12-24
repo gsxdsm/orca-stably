@@ -4,8 +4,8 @@ import { act, create, type ReactTestRenderer } from 'react-test-renderer'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { BOTS_REMOTE_OFFER_ACCEPT_RUNTIME_CAPABILITY } from '../../../../../../src/shared/bot-runtime-capabilities'
 import type { BotCreateOfferRecord } from '../../../../../../src/shared/bots/bot-proposal'
-import type { PhoneBot } from '../../../../bots/host-bots-operations'
-import { publishHostBots } from '../../../../bots/host-bot-store'
+import type { PhoneBot } from '../../../../bots/core/host-bots-operations'
+import { publishHostBots } from '../../../../bots/core/host-bot-store'
 import { createFakeRpcClient } from '../../../../mobile-web-shell/test-support/bridge-host-test-fakes'
 import { MobileBotCreateOfferCard } from './MobileBotCreateOfferCard'
 import {
@@ -24,14 +24,16 @@ vi.mock('../../../../worktree/execution-hosts/use-route-capability', () => ({
 vi.mock('@react-native-async-storage/async-storage', () => ({
   default: { getItem: vi.fn(), setItem: vi.fn(), removeItem: vi.fn() }
 }))
-vi.mock('../../../../bots/MobileNewBotPickers', () => ({
+vi.mock('../../../../bots/create/MobileNewBotPickers', () => ({
   useNewBotAgentChoices: (
     client:
-      | Parameters<typeof import('../../../../bots/new-bot-host-reads').readOfferAgentChoices>[0]
+      | Parameters<
+          typeof import('../../../../bots/create/new-bot-host-reads').readOfferAgentChoices
+        >[0]
       | null,
     read: (
       client: Parameters<
-        typeof import('../../../../bots/new-bot-host-reads').readOfferAgentChoices
+        typeof import('../../../../bots/create/new-bot-host-reads').readOfferAgentChoices
       >[0]
     ) => Promise<unknown>
   ) => {
@@ -54,19 +56,63 @@ vi.mock('../../../../bots/MobileNewBotPickers', () => ({
   }
 }))
 vi.mock('react-native', () => ({
+  AccessibilityInfo: {
+    isReduceMotionEnabled: () => Promise.resolve(false),
+    addEventListener: () => ({ remove: () => {} })
+  },
+  ActivityIndicator: 'ActivityIndicator',
+  BackHandler: { addEventListener: () => ({ remove: () => {} }) },
+  Keyboard: { addListener: () => ({ remove: () => {} }), dismiss: () => {} },
+  Modal: 'Modal',
   Pressable: 'Pressable',
+  ScrollView: 'ScrollView',
   StyleSheet: { create: (styles: unknown) => styles, hairlineWidth: 1 },
   Text: 'Text',
   View: 'View',
   Platform: { OS: 'ios', select: (o: Record<string, unknown>) => o.ios },
   useColorScheme: () => 'dark',
+  useWindowDimensions: () => ({ width: 390, height: 844 }),
   Appearance: { getColorScheme: () => 'dark', addChangeListener: () => ({ remove: () => {} }) }
+}))
+vi.mock('react-native-gesture-handler', () => {
+  const chain: Record<string, unknown> = {}
+  const proxy: unknown = new Proxy(chain, {
+    get: () => () => proxy
+  })
+  return {
+    Gesture: proxy,
+    GestureDetector: ({ children }: { children?: unknown }) => children ?? null,
+    GestureHandlerRootView: 'GestureHandlerRootView'
+  }
+})
+vi.mock('react-native-safe-area-context', () => ({
+  useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 })
+}))
+vi.mock('react-native-reanimated', () => ({
+  default: {
+    View: 'AnimatedView',
+    ScrollView: 'AnimatedScrollView',
+    createAnimatedComponent: (c: unknown) => c
+  },
+  ReduceMotion: { Never: 'never', Always: 'always', System: 'system' },
+  runOnJS: (fn: (...args: unknown[]) => unknown) => fn,
+  useSharedValue: (v: unknown) => ({ value: v }),
+  useAnimatedStyle: () => ({}),
+  useAnimatedScrollHandler: () => () => {},
+  withTiming: (v: unknown, _config?: unknown, cb?: (finished: boolean) => void) => {
+    cb?.(true)
+    return v
+  },
+  withRepeat: (v: unknown) => v,
+  cancelAnimation: () => {},
+  cubicBezier: () => 'cubic-bezier(0,0,1,1)',
+  Easing: { linear: (v: number) => v, bezier: () => (v: number) => v }
 }))
 vi.mock(
   'lucide-react-native',
   () => new Proxy({}, { get: (_, name) => String(name), has: () => true })
 )
-vi.mock('../../../../bots/MobileBotAvatar', () => ({
+vi.mock('../../../../bots/avatars/MobileBotAvatar', () => ({
   MobileBotAvatar: 'MobileBotAvatar'
 }))
 vi.mock('../../../../components/icons/MobileAgentIcon', () => ({
@@ -225,11 +271,21 @@ describe('MobileBotCreateOfferCard', () => {
     choicesReq!.resolve({ id: 'c1', ok: true, result: { agents: ['antigravity', 'claude'] } })
     await flush()
 
-    const editBtn = pill('Edit')
     const createBtn = pill('Create bot')
-    expect(editBtn).toBeDefined()
     expect(createBtn).toBeDefined()
     expect(createBtn.props.disabled).toBe(false)
+
+    // Opening details exposes the Edit button in the sheet.
+    const detailsTrigger = tree!.root.find(
+      (node) =>
+        node.props.accessibilityHint === 'Details' && typeof node.props.onPress === 'function'
+    )
+    act(() => {
+      detailsTrigger.props.onPress()
+    })
+    const editBtn = pill('Edit')
+    expect(editBtn).toBeDefined()
+    expect(editBtn.props.disabled).toBe(false)
 
     // Tap Create bot -> reserve on source -> create on destination -> settle on source.
     act(() => {
@@ -333,8 +389,16 @@ describe('MobileBotCreateOfferCard', () => {
     await flush()
 
     const createBtn = pill('Create bot')
-    expect(pill('Edit')).toBeDefined()
     expect(createBtn).toBeDefined()
     expect(createBtn.props.disabled).toBe(false)
+
+    const detailsTrigger = tree!.root.find(
+      (node) =>
+        node.props.accessibilityHint === 'Details' && typeof node.props.onPress === 'function'
+    )
+    act(() => {
+      detailsTrigger.props.onPress()
+    })
+    expect(pill('Edit')).toBeDefined()
   })
 })

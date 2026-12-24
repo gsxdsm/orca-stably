@@ -22,6 +22,7 @@ import {
   getPreferredPairedRuntimeConnection,
   type KnownRuntimeEnvironment
 } from '../../../../shared/remote-runtime/host-catalog/runtime-environments'
+import { errorMessage } from '../../../../shared/errors/error-message'
 import { BrowserClientNetworkRouteRegistry } from '../../network/client-routes/browser-client-network-route-registry'
 import {
   browserAuthorityExecutionHostStorageIdentity,
@@ -42,7 +43,7 @@ import {
   retireBrowserClientPageAutomation
 } from '../../client-pages/execution/browser-client-page-automation-runtime'
 import {
-  readBrowserClientGuest,
+  readBrowserClientGuestUrl,
   selectBrowserClientPageRenderer,
   whenBrowserClientPageRendererAvailable
 } from '../../client-pages/renderer/browser-client-page-renderer-runtime'
@@ -126,7 +127,7 @@ const browserClientHosts =
             storageScope: next.storageScope,
             retainNetworkRoute,
             selectRenderer: selectBrowserClientPageRenderer,
-            readGuest: readBrowserClientGuest,
+            readGuestUrl: readBrowserClientGuestUrl,
             routeSessions: browserRouteSessionRegistry,
             routeWebContents: browserRouteWebContentsRegistry,
             guestBinding: createBrowserClientPageGuestBinding(browserManager),
@@ -305,10 +306,7 @@ function retireFailedEnvironmentHost(environmentId: string, error: Error): void 
   reportBrowserClientHostError(error)
   // Retire the route identity too, or cookie imports could target a dead partition.
   void closePairedRuntimeBrowserClientHostEnvironment(environmentId, error).catch((closeError) => {
-    console.warn(
-      '[browser-client-host] Failed client host retirement:',
-      closeError instanceof Error ? closeError.message : String(closeError)
-    )
+    console.warn('[browser-client-host] Failed client host retirement:', errorMessage(closeError))
   })
   publishClientHostLost(environmentId, error)
 }

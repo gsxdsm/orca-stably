@@ -1,4 +1,5 @@
 import type { BrowserLoadStallEvent } from './browser-guest-events'
+import { errorMessage } from '../../errors/error-message'
 export const BROWSER_GUEST_PROTECTION_CHALLENGE = 'browser:guest-protection-challenge'
 export const BROWSER_GUEST_PROTECTION_REPORT = 'browser:guest-protection-report'
 export const BROWSER_GUEST_UNLOAD_TIMEOUT_MS = 5_000
@@ -39,7 +40,7 @@ export type BrowserPageAttachFailureReason =
 export function browserPageAttachFailureReason(
   error: unknown
 ): BrowserPageAttachFailureReason | undefined {
-  const message = error instanceof Error ? error.message : String(error)
+  const message = errorMessage(error)
   for (const reason of ['keychain_locked', 'keychain_unavailable'] as const) {
     if (message.endsWith(`browser_session_cookie_restore_unread:${reason}`)) {
       return reason
@@ -58,10 +59,6 @@ type BrowserPageAttachFailedEvent = {
   reason?: BrowserPageAttachFailureReason
 }
 
-export const BROWSER_CLIENT_PAGE_RELOCATION_PROTECTED = 'browser_client_page_relocation_protected'
-
-export type BrowserClientPageWakeOutcome = 'woken' | 'protected' | 'unavailable'
-
 export type BrowserGuestDiscardApi = {
   reportGuestVisibility: (report: BrowserGuestVisibilityReport) => void
   onGuestIdleDiscardDue: (callback: (request: BrowserGuestIdleDiscardRequest) => void) => () => void
@@ -76,6 +73,8 @@ export type BrowserGuestDiscardApi = {
     retry?: boolean
     /** An address entered while attaching takes precedence over the discarded page's history. */
     requested?: boolean
+    /** Single-use main-minted token binding an opener's HTTP referrer to this initial load. */
+    referrerToken?: string
   }) => Promise<string | { pendingRestore: string }>
   waitForPageRestore: (marker: string) => Promise<boolean>
   onPageAttachFailed: (callback: (event: BrowserPageAttachFailedEvent) => void) => () => void
@@ -84,12 +83,8 @@ export type BrowserGuestDiscardApi = {
     webContentsId: number
     policyToken?: BrowserGuestIdleDiscardToken
   }) => Promise<boolean>
-  /** Remakes a freed This-device page or relocates a live one into this window; 'protected' keeps unsaved state in the original window unless force is true. */
-  wakeClientPage: (args: {
-    browserPageId: string
-    pageHostGeneration?: number
-    force?: boolean
-  }) => Promise<BrowserClientPageWakeOutcome>
+  /** Remakes a This-device page Memory Saver freed; false when it was not freed. */
+  wakeClientPage: (args: { browserPageId: string; pageHostGeneration?: number }) => Promise<boolean>
   acknowledgeGuestRemoval: (args: {
     browserPageId: string
     webContentsId: number

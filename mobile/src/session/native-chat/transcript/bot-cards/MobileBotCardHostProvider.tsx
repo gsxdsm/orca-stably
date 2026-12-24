@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query'
 import { useCallback, useContext, useMemo, useState, type ReactNode } from 'react'
 import { useFocusEffect } from 'expo-router'
 import {
@@ -5,15 +6,17 @@ import {
   type ExecutionHostId
 } from '../../../../../../src/shared/execution-host/execution-host'
 import { chatPaneKey } from '../../../../../../src/shared/agent-session/view/structured-agent-session-projection'
-import { botHomeWorktreeId, hostBotsKey } from '../../../../bots/host-bots-read'
-import { useOpenBotHome } from '../../../../bots/use-open-bot-home'
+import { botGroupRouteHref } from '../../../../bots/bot-group-room-host'
+import { useRouteHandoff } from '../../../../navigation/route-handoff'
+import { botHomeWorktreeId, hostBotsKey } from '../../../../bots/core/host-bots-read'
+import { useOpenBotHome } from '../../../../bots/chats/use-open-bot-home'
 import { openMobileStructuredSession } from '../../agent-session/open-mobile-structured-session'
 import { useOpenMobileSession } from '../../../use-open-mobile-session'
 import { useOpenMobileAutomations } from '../../../../automations/use-open-mobile-automations'
 import type { RpcClient } from '../../../../transport/rpc/rpc-client-contract'
 import { WorkspaceServerContext } from '../../../../worktree/execution-hosts/workspace-server-context'
-import { publishHostBot, useHostBotsEntry } from '../../../../bots/host-bot-store'
-import { MobileNewBotSheet } from '../../../../bots/MobileNewBotSheet'
+import { publishHostBot, useHostBotsEntry } from '../../../../bots/core/host-bot-store'
+import { MobileNewBotSheet } from '../../../../bots/create/MobileNewBotSheet'
 import {
   MobileBotCardHostContext,
   type MobileBotCardHost,
@@ -47,6 +50,7 @@ export function MobileBotCardHostProvider({
   children: ReactNode
 }): React.JSX.Element {
   const t = useMobileTranslation()
+  const queryClient = useQueryClient()
   const server = useContext(WorkspaceServerContext)
   const [editing, setEditing] = useState<MobileBotCardOfferEdit | null>(null)
   const openMobileSession = useOpenMobileSession()
@@ -102,6 +106,7 @@ export function MobileBotCardHostProvider({
       openBotHome
     ]
   )
+  const router = useRouteHandoff()
   const chatOpener = useMemo(
     () =>
       botCardChatOpener({
@@ -124,6 +129,8 @@ export function MobileBotCardHostProvider({
             paneKey: chatPaneKey(chatId),
             name: bot.name
           }),
+        room: ({ groupId, threadId }) =>
+          router.push(botGroupRouteHref(pairedHostId, groupId, executionHost, threadId)),
         // Every bot a card names runs on this chat's computer, so its Home opens here, not through link lookup.
         home: (bot, current) =>
           openBotHome(
@@ -132,7 +139,7 @@ export function MobileBotCardHostProvider({
             { current }
           )
       }),
-    [client, pairedHostId, executionHost, openMobileSession, openBotHome]
+    [client, pairedHostId, executionHost, openMobileSession, openBotHome, router]
   )
   // Leaving this chat drops an open still waiting on the host.
   useFocusEffect(useCallback(() => chatOpener.cancel, [chatOpener]))
@@ -209,7 +216,7 @@ export function MobileBotCardHostProvider({
           onClose={() => setEditing(null)}
           onCreated={(bot) => {
             setEditing(null)
-            publishHostBot(editHostKey, bot)
+            publishHostBot(editHostKey, bot, queryClient)
           }}
         />
       ) : null}

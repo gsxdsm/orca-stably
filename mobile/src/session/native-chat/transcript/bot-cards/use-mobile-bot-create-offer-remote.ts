@@ -10,8 +10,8 @@ import type {
   BotOfferDestination
 } from '../../../../../../src/shared/bots/bot-proposal'
 import type { BotOfferSourceState } from '../../../../../../src/shared/rpc-contract/bot-remote-offer-params'
-import { workspaceLineageRead } from '../../../../bots/host-bots-operations'
-import type { NewBotAgentChoices } from '../../../../bots/new-bot-host-reads'
+import { workspaceLineageRead } from '../../../../bots/core/host-bots-operations'
+import type { NewBotAgentChoices } from '../../../../bots/create/new-bot-host-reads'
 import type { Translate } from '../../../../i18n/mobile-i18n'
 import type { RpcClient } from '../../../../transport/rpc/rpc-client-contract'
 import {
