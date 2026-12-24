@@ -1,4 +1,3 @@
-/* eslint-disable max-lines -- Why: the active-content switch keeps every surface's props wiring in one place. */
 import { MobileSessionBotIdentity } from './native-chat/MobileSessionBotIdentity'
 import { MobileBotCardHostProvider } from './native-chat/transcript/bot-cards/MobileBotCardHostProvider'
 import { nativeChatTerminalRunner } from './native-chat/native-chat-terminal-runner'
@@ -8,13 +7,8 @@ import {
   terminalPaneDirection,
   terminalPaneKeyboardLayout
 } from '../terminal/session/pane-layout/mobile-terminal-pane-layout'
-import { useWindowDimensions, View, StyleSheet } from 'react-native'
+import { Platform, Text, useWindowDimensions, View } from 'react-native'
 import { CircleAlert } from 'lucide-react-native'
-import {
-  sideStripMargin,
-  sideStripOffset,
-  useSessionSideStripInset
-} from './session-side-strip-inset'
 import { MobileBrowserTabBody } from '../browser/MobileBrowserTabBody'
 import { TerminalPaneView } from '../terminal/session/pane-layout/TerminalPaneView'
 import { MountedTerminalPanes } from '../terminal/session/pane-layout/mounted-terminal-lru'
@@ -29,7 +23,6 @@ import { useThemedStyles } from '../theme/themed-styles'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
 import { stylesSheet } from './mobile-session-styles'
 import { TransientToast } from '../components/feedback/TransientToast'
-import type { MobileSessionController } from './use-mobile-session-controller'
 import { useMobileSessionContentKeyboardLift } from '../terminal/session/input-controls/use-mobile-session-keyboard-lift'
 import { useOpenUrlInOrca } from '../browser/tab-navigation/use-open-url-in-orca'
 import { useMobileTerminalLinkOpen } from '../terminal/session/links/use-mobile-terminal-link-open'
@@ -42,11 +35,12 @@ import { useHostDisplay } from '../host-descriptors/use-host-display'
 import { FileReader } from '../files/session-documents/MobileSessionFileReader'
 import { MobileSessionContentState } from './MobileSessionContentState'
 import { MobileStateView } from '../components/feedback/MobileStateView'
-import { MarkdownReader } from '../files/session-documents/MobileSessionMarkdownReader'
+import { MobileSessionMarkdownPane } from '../files/session-documents/MobileSessionMarkdownReader'
 import { workspaceDraftRowKey } from '../drafts/durable-draft-rows'
+import type { MobileSessionActiveContentController } from './mobile-session-active-content-controller'
 
 export function MobileSessionActiveContent(props: {
-  controller: MobileSessionController
+  controller: MobileSessionActiveContentController
   onTerminalHeightChange: (height: number) => void
 }) {
   const { controller, onTerminalHeightChange } = props
@@ -54,9 +48,6 @@ export function MobileSessionActiveContent(props: {
   const t = useMobileTranslation()
   const executionHost = useWorkspaceExecutionHost()
   const [paneFrame, setPaneFrame] = useState({ width: 0, height: 0 })
-  const { main: stripInset } = useSessionSideStripInset(
-    controller.canDockPanel && controller.activePanel !== null
-  )
   const paneDirection = terminalPaneDirection(
     paneFrame,
     controller.terminalSplitLayout,
@@ -76,6 +67,7 @@ export function MobileSessionActiveContent(props: {
     notifyTerminalPaneFrame,
     diffComments,
     diffCommentBusy,
+    noteAnnouncement,
     createError,
     dictationMode,
     dictationEnabled,
@@ -83,6 +75,7 @@ export function MobileSessionActiveContent(props: {
     handleTerminalInteraction,
     handleTerminalTap,
     browserScreencastSupported,
+    openingLinkPageId: openingPage,
     showToast,
     nativeChatSendError,
     nativeChatOverlayInputLockReason,
@@ -92,16 +85,11 @@ export function MobileSessionActiveContent(props: {
     handleDictationToggle,
     handleDictationPressIn,
     handleDictationPressOut,
-    readMarkdownTab,
     addDiffCommentForFile,
     deleteDiffCommentForFile,
     copyDiffCommentsToClipboard,
     sendDiffCommentsToAgent,
     sendingDiffCommentIds,
-    updateMarkdownLocalContent,
-    copyMarkdownText,
-    discardMarkdownLocalContent,
-    saveMarkdownTab,
     setTerminalWebViewRef,
     releaseTerminalDocument,
     handleTerminalWebReady,
@@ -166,15 +154,6 @@ export function MobileSessionActiveContent(props: {
     controller
   )
   const { presentedConnState, showOfflineState, forceReconnectHost } = controller
-  const terminalBranch = !(
-    showLoadingState ||
-    showEmptyState ||
-    showOfflineState ||
-    activeMarkdownTab ||
-    activeFileTab ||
-    activeBrowserTab ||
-    activePendingTerminalTab
-  )
   // Review notes are for working-tree diffs only.
   const fileTabTakesNotes =
     activeFileTab?.diffSource === 'staged' || activeFileTab?.diffSource === 'unstaged'
@@ -194,17 +173,11 @@ export function MobileSessionActiveContent(props: {
       />
     ) : activeMarkdownTab ? (
       <View style={styles.markdownFrame}>
-        <MarkdownReader
+        <MobileSessionMarkdownPane
+          controller={controller}
           tab={activeMarkdownTab}
-          session={{ client, hostId, executionHost, worktreeId }}
-          doc={controller.markdownDocs.get(activeMarkdownTab.id)}
-          onRefresh={() => void readMarkdownTab(activeMarkdownTab)}
-          onChange={(content) => updateMarkdownLocalContent(activeMarkdownTab.id, content)}
-          onSave={() => void saveMarkdownTab(activeMarkdownTab)}
-          onCopy={(text) => void copyMarkdownText(text)}
-          onDiscard={() => discardMarkdownLocalContent(activeMarkdownTab)}
+          executionHost={executionHost}
           onOpenLink={openUrlInOrca}
-          onOpenFileFailed={showToast}
           keyboardLift={keyboardLift}
         />
         {toast}
@@ -214,6 +187,7 @@ export function MobileSessionActiveContent(props: {
         <FileReader
           documentId={JSON.stringify([hostId, executionHost, worktreeId, activeFileTab.id])}
           client={client}
+          worktreeId={worktreeId}
           doc={controller.fileDocs.get(activeFileTab.id)}
           title={activeFileTab.title || t('session.activeContent.fileTitle', 'File')}
           relativePath={activeFileTab.relativePath}
@@ -248,7 +222,8 @@ export function MobileSessionActiveContent(props: {
         {/* Why: pane owns imperative frame refs; don't render a stale frame while the old stream effect cleans up. */}
         <MobileBrowserTabBody
           key={activeBrowserTab.browserPageId ?? activeBrowserTab.id}
-          client={client}
+          // Starting the stream early can exhaust the guest registration timeout before create returns.
+          client={openingPage && activeBrowserTab.browserPageId === openingPage ? null : client}
           worktreeId={worktreeId}
           tab={activeBrowserTab}
           screencastSupported={browserScreencastSupported}
@@ -283,70 +258,67 @@ export function MobileSessionActiveContent(props: {
       )
     ) : (
       <View style={styles.terminalFrame}>
-        {/* Terminals keep clear of a released strip; the chat overlay below fills it. */}
-        <View style={[StyleSheet.absoluteFill, sideStripOffset(stripInset)]}>
-          <MountedTerminalPanes terminals={terminals} visibleHandles={visibleTerminalHandles}>
-            {(terminal) => (
-              <TerminalPaneView
-                key={terminal.handle}
-                handle={terminal.handle}
-                active={terminal.handle === activeHandle}
-                visible={visibleTerminalHandles.includes(terminal.handle)}
-                splitIndex={
-                  terminalSplitActive && visibleTerminalHandles.includes(terminal.handle)
-                    ? visibleTerminalHandles.indexOf(terminal.handle)
-                    : undefined
-                }
-                splitDirection={paneDirection}
-                splitFrame={paneFrame}
-                keyboardInset={keyboardLift}
-                title={terminal.title}
-                onFrame={notifyTerminalPaneFrame}
-                keyboardLift={
-                  terminal.handle !== activeHandle &&
-                  !(terminalSplitActive && visibleTerminalHandles.includes(terminal.handle))
-                    ? 0
-                    : terminalSplitActive
-                      ? computeActiveTerminalKeyboardLift({
-                          keyboardLift: terminalPaneKeyboardLayout(
-                            paneFrame,
-                            paneDirection,
-                            visibleTerminalHandles.indexOf(terminal.handle),
-                            keyboardLift
-                          ).occlusion,
-                          metrics: controller.terminalKeyboardMetrics.get(terminal.handle),
-                          terminalFrameHeight:
-                            controller.getTerminalPaneViewport(terminal.handle).terminalFrameRef
-                              .current?.height ?? 0
-                        })
-                      : activeTerminalKeyboardLift
-                }
-                terminalTheme={terminal.terminalTheme}
-                hostSettings={controller.terminalHostSettings}
-                textScale={terminalTextScale}
-                fontStyle={terminalFontStyle}
-                onTextScaleChange={commitPinchedTextScale}
-                onRef={setTerminalWebViewRef}
-                onDocumentReleased={releaseTerminalDocument}
-                onWebReady={handleTerminalWebReady}
-                onCellBoxChange={notifyTerminalCellBoxChange}
-                onSelectionMode={handleSelectionMode}
-                onSelectionCopy={handleSelectionCopy}
-                onSelectionEvicted={handleSelectionEvicted}
-                onClipboardWrite={handleClipboardWrite}
-                onModesChanged={handleModesChanged}
-                onKeyboardAvoidanceMetrics={handleKeyboardAvoidanceMetrics}
-                onHaptic={handleHaptic}
-                onTerminalInput={handleTerminalInput}
-                onTerminalQueryReply={handleTerminalQueryReply}
-                onTerminalInteraction={handleTerminalInteraction}
-                onTerminalTap={handleTerminalTap}
-                onFileTap={handleFileTap}
-                onOpenUrl={terminalLinks.handleTerminalOpenUrl}
-              />
-            )}
-          </MountedTerminalPanes>
-        </View>
+        <MountedTerminalPanes terminals={terminals} visibleHandles={visibleTerminalHandles}>
+          {(terminal) => (
+            <TerminalPaneView
+              key={terminal.handle}
+              handle={terminal.handle}
+              active={terminal.handle === activeHandle}
+              visible={visibleTerminalHandles.includes(terminal.handle)}
+              splitIndex={
+                terminalSplitActive && visibleTerminalHandles.includes(terminal.handle)
+                  ? visibleTerminalHandles.indexOf(terminal.handle)
+                  : undefined
+              }
+              splitDirection={paneDirection}
+              splitFrame={paneFrame}
+              keyboardInset={keyboardLift}
+              title={terminal.title}
+              onFrame={notifyTerminalPaneFrame}
+              keyboardLift={
+                terminal.handle !== activeHandle &&
+                !(terminalSplitActive && visibleTerminalHandles.includes(terminal.handle))
+                  ? 0
+                  : terminalSplitActive
+                    ? computeActiveTerminalKeyboardLift({
+                        keyboardLift: terminalPaneKeyboardLayout(
+                          paneFrame,
+                          paneDirection,
+                          visibleTerminalHandles.indexOf(terminal.handle),
+                          keyboardLift
+                        ).occlusion,
+                        metrics: controller.terminalKeyboardMetrics.get(terminal.handle),
+                        terminalFrameHeight:
+                          controller.getTerminalPaneViewport(terminal.handle).terminalFrameRef
+                            .current?.height ?? 0
+                      })
+                    : activeTerminalKeyboardLift
+              }
+              terminalTheme={terminal.terminalTheme}
+              hostSettings={controller.terminalHostSettings}
+              textScale={terminalTextScale}
+              fontStyle={terminalFontStyle}
+              onTextScaleChange={commitPinchedTextScale}
+              onRef={setTerminalWebViewRef}
+              onDocumentReleased={releaseTerminalDocument}
+              onWebReady={handleTerminalWebReady}
+              onCellBoxChange={notifyTerminalCellBoxChange}
+              onSelectionMode={handleSelectionMode}
+              onSelectionCopy={handleSelectionCopy}
+              onSelectionEvicted={handleSelectionEvicted}
+              onClipboardWrite={handleClipboardWrite}
+              onModesChanged={handleModesChanged}
+              onKeyboardAvoidanceMetrics={handleKeyboardAvoidanceMetrics}
+              onHaptic={handleHaptic}
+              onTerminalInput={handleTerminalInput}
+              onTerminalQueryReply={handleTerminalQueryReply}
+              onTerminalInteraction={handleTerminalInteraction}
+              onTerminalTap={handleTerminalTap}
+              onFileTap={handleFileTap}
+              onOpenUrl={terminalLinks.handleTerminalOpenUrl}
+            />
+          )}
+        </MountedTerminalPanes>
         <MobileNativeChatDictationPreviewContext.Provider value={chatDictationPreview}>
           <MobileAgentMessageProvider
             key={JSON.stringify([hostId, executionHost, worktreeId])}
@@ -409,8 +381,7 @@ export function MobileSessionActiveContent(props: {
       // Why: one frame under every branch; react-native-web observes onLayout only on a View that mounts with it.
       style={styles.contentFrame}
       onLayout={(e) => {
-        const { height } = e.nativeEvent.layout
-        const width = e.nativeEvent.layout.width - (stripInset?.width ?? 0)
+        const { width, height } = e.nativeEvent.layout
         notifyTerminalFrame({ width, height })
         onTerminalHeightChange(Math.floor(height))
         setPaneFrame((previous) =>
@@ -418,11 +389,12 @@ export function MobileSessionActiveContent(props: {
         )
       }}
     >
-      {terminalBranch ? (
-        content
-      ) : (
-        <View style={[styles.contentFrame, sideStripMargin(stripInset)]}>{content}</View>
-      )}
+      {Platform.OS === 'web' ? (
+        <View aria-live="polite" pointerEvents="none" style={styles.liveRegion}>
+          {noteAnnouncement ? <Text key={noteAnnouncement.id}>{noteAnnouncement.text}</Text> : null}
+        </View>
+      ) : null}
+      {content}
     </View>
   )
 }

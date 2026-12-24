@@ -11,7 +11,7 @@ export function latestBridgeCallbacks(args: { readonly current: MobileWebShellBr
     serveNativeVerb: (verb, params) => args.current.serveNativeVerb(verb, params),
     readStorage: () => args.current.readStorage(),
     onStorageWrite: (key, value) => args.current.onStorageWrite(key, value),
-    onPageFault: (error) => args.current.onPageFault(error),
+    onPageFault: (error, stacks) => args.current.onPageFault(error, stacks),
     onRouteParamClear: (param, value) => args.current.onRouteParamClear(param, value),
     onRouteRefused: (issue) => args.current.onRouteRefused(issue),
     onBinaryFramesDropped: (total) => args.current.onBinaryFramesDropped(total),
@@ -20,7 +20,7 @@ export function latestBridgeCallbacks(args: { readonly current: MobileWebShellBr
     onPageBackClaim: (claimed) => args.current.onPageBackClaim(claimed),
     onPageLocation: (href) => args.current.onPageLocation(href),
     onPageSwapSafe: (safe, round) => args.current.onPageSwapSafe(safe, round),
-    onSideStripCover: (covered, free) => args.current.onSideStripCover(covered, free),
+    onSideStripCover: (covered, free) => args.current.onSideStripCover?.(covered, free),
     onTerminalKeyRailClaim: (claimed, inputOwner, toolbar) =>
       args.current.onTerminalKeyRailClaim(claimed, inputOwner, toolbar),
     onConnectorReturnClaim: (sources, reassert) =>

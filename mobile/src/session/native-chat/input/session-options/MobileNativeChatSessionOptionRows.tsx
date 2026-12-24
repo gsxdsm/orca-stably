@@ -341,6 +341,7 @@ export function selectItemRow(
     <ListRow
       key={item.value}
       title={copy.label}
+      wrapTitle={descriptor.category === 'model' || descriptor.id === 'model'}
       subtitle={copy.description}
       leading={choiceLeading ? (choiceLeading(item.value) ?? null) : undefined}
       value={
@@ -351,11 +352,6 @@ export function selectItemRow(
       onPress={() => onSetOption(item.value)}
     />
   )
-}
-
-export function DescriptorRows(props: DescriptorRowsProps): React.JSX.Element {
-  const t = useMobileTranslation()
-  return <>{descriptorRowElements(props, t)}</>
 }
 
 const stylesSheet = themedStyleSheet((colors) => ({
