@@ -188,6 +188,7 @@ function mountCreateAndApplyHarness(onRequest: (method: string) => Promise<RpcRe
       subscribingHandlesRef: { current: new Set() },
       initializedHandlesRef: { current: new Set() },
       leaseOnlyHandlesRef: { current: new Set() },
+      replacedHandlesRef: { current: new Set<string>() },
       terminalModesRef: { current: new Map() },
       layoutSeqRef: { current: new Map() },
       getTerminalRef: () => mountFixture<TerminalWebViewHandle>({}),
