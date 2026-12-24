@@ -11,7 +11,6 @@
     ".github/actions/cloud-sql-rollout-lease/**",
     ".anti-slop-plugin/**",
     "src/main/runtime/__fixtures__/*.timing.json",
-    "src/shared/workspace-setup/__fixtures__/setup-script-imports/**",
     "resources/skills/released-digests.json",
     "src/shared/plugins/languages/protected-copy-keys.json",
     "resources/plugins/declarative/*.mjs",
@@ -22,6 +21,7 @@
     "docs/reference/plugin-catalog.md",
     "docs/reference/plugin-host-api.md",
     "resources/plugins/types/orca-host.d.ts",
-    "docs/reference/plugin-theme-tokens.md"
+    "docs/reference/plugin-theme-tokens.md",
+    "mobile/targets/**/*.xcassets/**/Contents.json"
   ]
 }

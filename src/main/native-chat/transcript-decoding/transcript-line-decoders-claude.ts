@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- Why: the fork's additions sit beside upstream's in this owner after the upstream merge. */
 import {
   NATIVE_CHAT_INTERRUPTED_STATUS_TEXT,
   type NativeChatBlock,
@@ -14,11 +15,13 @@ import { nativeChatSubagentStateFromStatus } from '../../../shared/native-chat/i
 import { claudeContentBlocks, movePendingToolResultImages } from './transcript-record-blocks'
 import { isClaudeToolResultContent } from '../../../shared/agent-hook-listener/providers/claude/transcripts/claude-tool-content'
 import { isKnownRasterImageMimeType } from '../../../shared/file-preview/raster-image-preview-limits'
+import { dropClaudeLeadingSystemReminders } from '../../../shared/agent-hook-listener/providers/claude/transcripts/claude-leading-system-reminder'
 import { unwrapClaudePastedContentBlock } from '../../../shared/agent-hook-listener/providers/claude/transcripts/claude-pasted-content'
 import { unwrapClaudeBashInputBlock } from '../../../shared/agent-hook-listener/providers/claude/transcripts/claude-bash-input'
 import { claudeTaskNotificationMessage } from '../transcript-claude-task-notification'
 import { claudeInterruptedMessageId } from './transcript-turn-markers'
 import { claudeStopHookFeedbackRow } from '../../claude/structured/journal/claude-stop-hook-feedback'
+import { claudeCompactionRow } from '../../claude/structured/journal/claude-journal-compactions'
 import { structuredAgentSessionStatusBlock } from '../../../shared/agent-session/view/structured-agent-session-status-block'
 import {
   claudeMessageWithoutSyntheticText,
@@ -139,6 +142,15 @@ function decodeClaudeTranscriptRecord(
       ...parent
     }
   }
+  if (role === 'system' && record.subtype === 'compact_boundary' && record.isSidechain !== true) {
+    return {
+      id: recordMessageId,
+      role: 'system',
+      blocks: [structuredAgentSessionStatusBlock(claudeCompactionRow(record))],
+      timestamp,
+      source: 'transcript'
+    }
+  }
   if (role !== 'user' && role !== 'assistant') {
     return null
   }
@@ -183,7 +195,7 @@ function decodeClaudeTranscriptRecord(
     // Decode ! command echoes so harness filtering cannot hide them and strand the local echo.
     blocks:
       role === 'user'
-        ? settledBlocks.map((block) =>
+        ? dropClaudeLeadingSystemReminders(settledBlocks).map((block) =>
             unwrapClaudeBashInputBlock(unwrapClaudePastedContentBlock(block))
           )
         : settledBlocks,

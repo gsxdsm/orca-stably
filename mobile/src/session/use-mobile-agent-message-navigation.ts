@@ -1,4 +1,8 @@
 import { useCallback, useMemo, useRef } from 'react'
+import type { ToastContent } from '../components/feedback/toast-content'
+import { useHostUpdateToast } from '../host-update-notice/HostUpdateNotice'
+import { botGroupRouteHref } from '../bots/bot-group-room-host'
+import { useWorkspaceRouteHandoff } from '../navigation/workspace-route-handoff'
 import { recomputeOn } from '../hooks/recompute-on'
 import { useFocusEffect } from 'expo-router'
 import type { AgentMessageSource } from '../../../src/shared/agent-session/journal/agent-session-message-source'
@@ -13,26 +17,33 @@ import { openMobileAgentMessageTerminal } from './tabs/mobile-agent-message-term
 import type { MobileSessionKeyboardStateModel } from '../terminal/session/input-controls/use-mobile-session-keyboard-state'
 import { chatPaneKey } from '../../../src/shared/agent-session/view/structured-agent-session-projection'
 
+export type MobileAgentMessageNavigationScope = Pick<
+  MobileSessionKeyboardStateModel,
+  | 'hostId'
+  | 'worktreeId'
+  | 'activeSessionTabIdRef'
+  | 'selectedSessionTabIdRef'
+  | 'sessionTabsRef'
+  | 'pendingSelectionRef'
+>
+
 export function useMobileAgentMessageNavigation(
   client: RpcClient | null,
   navigate: (worktreeId: string, paneKey: string) => void,
   sourceKey: string,
-  showToast: (message: string, duration?: number) => void,
+  showToast: (toast: string | ToastContent, duration?: number) => void,
   {
+    hostId,
     worktreeId,
     activeSessionTabIdRef,
     selectedSessionTabIdRef,
     sessionTabsRef,
     pendingSelectionRef
-  }: Pick<
-    MobileSessionKeyboardStateModel,
-    | 'worktreeId'
-    | 'activeSessionTabIdRef'
-    | 'selectedSessionTabIdRef'
-    | 'sessionTabsRef'
-    | 'pendingSelectionRef'
-  >
+  }: MobileAgentMessageNavigationScope
 ) {
+  // A chat only a newer Orca on this computer reopens says so as the shared update line.
+  const hostUpdate = useHostUpdateToast()
+  const router = useWorkspaceRouteHandoff()
   const scope = useRef<{ active: boolean; attempt?: { key: string } }>({ active: false })
   useFocusEffect(
     useMemo(
@@ -86,12 +97,17 @@ export function useMobileAgentMessageNavigation(
       const failure = (outcome: StructuredSessionOpenFailure) => {
         if (current()) {
           showToast(
-            mobileStructuredSessionOpenMessage(
-              outcome.reason,
-              sender.name ?? '',
-              outcome.surface,
-              outcome.workspaceKind
-            ),
+            {
+              message: mobileStructuredSessionOpenMessage(
+                outcome.reason,
+                sender.name ?? '',
+                outcome.surface,
+                outcome.workspaceKind,
+                hostUpdate.message
+              ),
+              // Only an update reopens it: the shared notice's Update.
+              action: outcome.reason === 'unsupported' ? hostUpdate.action : null
+            },
             3000
           )
         }
@@ -129,6 +145,8 @@ export function useMobileAgentMessageNavigation(
         }
         if (result.kind === 'opened') {
           navigate(result.target.worktreeId, chatPaneKey(result.target.sessionId))
+        } else if (result.kind === 'room') {
+          router.push(botGroupRouteHref(hostId, result.groupId, undefined, result.threadId))
         } else if (result.kind === 'terminal') {
           const destination = await openMobileAgentMessageTerminal(
             client,
@@ -154,7 +172,10 @@ export function useMobileAgentMessageNavigation(
     },
     [
       client,
+      hostId,
+      hostUpdate,
       navigate,
+      router,
       showToast,
       worktreeId,
       activeSessionTabIdRef,

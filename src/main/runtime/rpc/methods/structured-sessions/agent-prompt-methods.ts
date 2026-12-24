@@ -26,12 +26,14 @@ export const AGENT_PROMPT_METHODS = [
   defineMethod({
     name: 'agentPrompt.listPending',
     permission: 'workspace',
+    share: 'not-shared',
     params: AgentPromptListPendingParams,
     handler: (_params, ctx) => serviceFor(ctx.runtime).listPending()
   }),
   defineMethod({
     name: 'agentPrompt.respond',
     permission: 'workspace',
+    share: 'not-shared',
     params: AgentPromptRespondParams,
     handler: (params, ctx) =>
       serviceFor(ctx.runtime).respond({

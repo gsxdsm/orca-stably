@@ -1,5 +1,15 @@
+/* eslint-disable max-lines -- Why: the fork's additions sit beside upstream's in this owner after the upstream merge. */
 import { memo } from 'react'
-import { Bell, Eye, EyeOff, GitBranch, Pin, PinOff } from 'lucide-react-native'
+import {
+  Bell,
+  ChevronDown,
+  ChevronRight,
+  Eye,
+  EyeOff,
+  GitBranch,
+  Pin,
+  PinOff
+} from 'lucide-react-native'
 import { Pressable, Text, View } from 'react-native'
 import type { MobileRenderableRepoIcon } from '../../host-screen/host-screen-reply-schema'
 import { triggerMediumImpact } from '../../platform/haptics/haptics'
@@ -18,14 +28,13 @@ import type { AgentActivityDisplayMode } from '../../../../src/shared/ui-chrome/
 import type { WorktreeStatus } from '../../../../src/shared/worktree/row-display/worktree-status-rollup'
 import { areStructurallyEqual } from '../catalog/structural-equality'
 import { projectGroupRowIndent } from '../project-sections/project-group-indent'
+import { isWorktreeActive } from '../workspace-list/workspace-row-filtering'
 import { getWorktreeMetaGlyphPresence } from './worktree-meta-glyph-presence'
 import { MobileBotHomeRow } from '../../bots/MobileBotHomeRow'
-import { MobileBotWorkerLine } from '../../bots/MobileBotChatRows'
-import { botWorkspaceLineAgent } from '../../../../src/shared/bots/bot-sidebar-workspaces'
-import { chatPaneKey } from '../../../../src/shared/agent-session/view/structured-agent-session-projection'
+import { MobileBotWorkerLine } from '../../bots/chat-tree/MobileBotChatRows'
+import { groupBotLineAgents } from '../../../../src/shared/bots/bot-sidebar-workspaces'
+import { chatPaneKey } from '../../../../src/shared/agent-session/view/chat-pane-address'
 import { BotLineAgentLogos } from './BotLineAgentLogos'
-import { agentDotState } from '../agent-lineage/agent-row-display'
-import { useNow } from '../../hooks/use-now'
 import { BotLineAgentMore } from './BotLineAgentMore'
 import { AgentSpinner } from '../../agents/presentation/AgentSpinner'
 import { HostContextPill } from './HostContextPill'
@@ -41,7 +50,11 @@ import {
   useWorktreeRowSession,
   workspaceCardActivation
 } from '../../components/worktree-session-press'
-import { WorktreeLineageToggle } from './WorktreeLineageToggle'
+
+// Match desktop formatBranchName by hiding refs/heads/ prefix.
+function displayBranch(branch: string): string {
+  return branch.replace(/^refs\/heads\//, '')
+}
 
 type Props = {
   item: Worktree
@@ -102,16 +115,14 @@ function WorktreeListRowComponent({
   const colors = useMobileColors()
   const styles = useThemedStyles(worktreeListRowStylesSheet)
   const t = useMobileTranslation()
-  // Only a bot's worker line reads the clock here; other rows leave ticking to their agent list.
-  const now = useNow(30_000, Boolean(view.botWorkspace))
   // A bot worker line shows its own agents' state.
   const status = view.botFacts?.status ?? rowStatus
+  const isSleeping = status !== null && !isWorktreeActive(item)
   const isFolderWorkspace = item.workspaceKind === 'folder-workspace'
   const folderMeta =
     item.comment?.trim() || item.path || t('components.worktreeListRow.folder', 'Folder')
   const metaText =
-    view.botFacts?.statusLine ??
-    (isFolderWorkspace ? folderMeta : item.branch.replace(/^refs\/heads\//, ''))
+    view.botFacts?.statusLine ?? (isFolderWorkspace ? folderMeta : displayBranch(item.branch))
   const lineageDepth = Math.max(0, view.lineageDepth ?? 0)
   const indent = projectGroupRowIndent(item, view) + lineageDepth * 18
   const count = view.lineageChildCount ?? 0
@@ -130,19 +141,11 @@ function WorktreeListRowComponent({
   const showHostBadge = view.botWorkspace
     ? Boolean(view.hostContextLabel)
     : cardDetails.host && Boolean(view.hostContextLabel || view.hostContextHealthLabel)
-  // A bot's worker line has no agent list, so one logo says who works there, as on the desktop.
-  const lineAgent = view.botWorkspace
-    ? botWorkspaceLineAgent(
-        // Each host row is a pane of its own; provider subagents nest inside it, and parentPaneKey
-        // is orchestration lineage (a bot's worker points at the bot's chat), not a subagent mark.
-        // The state the row's agent list shows, so a stale "blocked" decays as it does there.
-        (item.agents ?? []).map((agent) => ({
-          agentType: agent.agentType,
-          subagent: false,
-          state: agentDotState(agent, now)
-        }))
-      )
-    : null
+  // Each host row is a pane. Provider subagents nest inside it.
+  const lineAgent =
+    view.botWorkspace && !view.botChatLine && !view.botFacts
+      ? groupBotLineAgents(item.agents ?? [])
+      : null
   // Why: like the desktop, skip a blank meta lane when every part of it is off.
   const showMetaRow =
     cardDetails.metaRow &&
@@ -169,6 +172,7 @@ function WorktreeListRowComponent({
         view={view}
         facts={view.botChatLine}
         status={status}
+        sleeping={isSleeping}
         isReadOnly={isReadOnly}
         onPress={onPress}
         onLongPress={onLongPress}
@@ -183,11 +187,15 @@ function WorktreeListRowComponent({
         view={view}
         isReadOnly={isReadOnly}
         pairedHostId={pairedHostId}
-        // The bot opens on its Home Chat, which no row under it lists.
-        onPress={() => {
-          const chat = view.botFacts?.line.chatSessionId
-          if (chat && onAgentPress) {
-            onAgentPress(item, chatPaneKey(chat))
+        // Open the chat the row previews when it names a side chat or thread; otherwise Home Chat.
+        onPress={(previewPaneKey) => {
+          const targetPaneKey =
+            previewPaneKey ??
+            (view.botFacts?.line.chatSessionId
+              ? chatPaneKey(view.botFacts.line.chatSessionId)
+              : undefined)
+          if (targetPaneKey && onAgentPress) {
+            onAgentPress(item, targetPaneKey)
           } else {
             onPress(item)
           }
@@ -255,7 +263,7 @@ function WorktreeListRowComponent({
           delayLongPress={400}
         >
           <View style={styles.indicatorCol}>
-            <AgentSpinner status={status} workingMode={item.workingMode} />
+            <AgentSpinner status={status} workingMode={item.workingMode} sleeping={isSleeping} />
             {item.unread && (
               <Bell
                 size={10}
@@ -299,12 +307,13 @@ function WorktreeListRowComponent({
                     ringColor={item.isActive ? colors.bgPanel : colors.bgBase}
                   />
                 ) : null}
-                {lineAgent && lineAgent.others > 0 ? (
-                  <BotLineAgentMore others={lineAgent.others} needsYou={lineAgent.othersNeedYou} />
+                {lineAgent && lineAgent.others.length > 0 ? (
+                  <BotLineAgentMore agents={lineAgent.others} />
                 ) : null}
                 <Text
                   style={[
                     styles.worktreeName,
+                    isSleeping && !view.dimmed && styles.worktreeNameSleeping,
                     item.unread && styles.worktreeNameUnread,
                     isReadOnly && styles.textReadOnly
                   ]}
@@ -316,7 +325,7 @@ function WorktreeListRowComponent({
                 {!view.botWorkspace && cardDetails.pr && item.linkedPR && (
                   <View style={styles.prBadge}>
                     <PrStateIcon state={prState} size={10} color={prColor} />
-                    <Text style={[styles.prNumber, { color: prColor }]}>
+                    <Text style={[styles.prNumber, !isSleeping && { color: prColor }]}>
                       #{item.linkedPR.number}
                     </Text>
                   </View>
@@ -397,11 +406,33 @@ function WorktreeListRowComponent({
               />
             ) : null}
             {count > 0 && onToggleLineage ? (
-              <WorktreeLineageToggle
-                count={count}
-                collapsed={Boolean(view.lineageCollapsed)}
-                onPress={guardDragRelease(() => onToggleLineage({ row: item, view }))}
-              />
+              <Pressable
+                style={({ pressed }) => [
+                  styles.lineageToggle,
+                  pressed && styles.lineageTogglePressed
+                ]}
+                hitSlop={LINEAGE_TOGGLE_HIT_SLOP}
+                accessibilityRole="button"
+                accessibilityState={{ expanded: !view.lineageCollapsed }}
+                onPress={(event) => {
+                  event.stopPropagation()
+                  guardDragRelease(() => onToggleLineage({ row: item, view }))()
+                }}
+              >
+                <GitBranch size={12} color={colors.textSecondary} />
+                <Text style={styles.lineageToggleText}>
+                  {count === 1
+                    ? t('components.worktreeListRow.children_one', '{{count}} child', { count })
+                    : t('components.worktreeListRow.children_other', '{{count}} children', {
+                        count
+                      })}
+                </Text>
+                {view.lineageCollapsed ? (
+                  <ChevronRight size={12} color={colors.textSecondary} />
+                ) : (
+                  <ChevronDown size={12} color={colors.textSecondary} />
+                )}
+              </Pressable>
             ) : null}
           </View>
         </Pressable>
@@ -411,3 +442,6 @@ function WorktreeListRowComponent({
 }
 
 export const WorktreeListRow = memo(WorktreeListRowComponent, areStructurallyEqual)
+
+// Grows the 20 pt pill to a 44 pt target without pushing the row apart.
+const LINEAGE_TOGGLE_HIT_SLOP = { top: 12, bottom: 12, left: 8, right: 8 } as const

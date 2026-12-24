@@ -1,6 +1,6 @@
 import type {
-  AgentJournalItemBody,
-  AgentJournalMessageItem
+  AgentJournalMessageItem,
+  AgentJournalToolCallItem
 } from '../../../../shared/agent-session/journal/agent-session-journal-types'
 import type { AgentJournalItemIdentity } from '../../../../shared/agent-session/journal/agent-session-journal-identity'
 import type {
@@ -199,7 +199,7 @@ export function claudeToolBody(input: {
   tool: ClaudeToolUse
   result?: ClaudeToolResult
   images?: readonly NativeChatImageRefBlock[]
-}): AgentJournalItemBody {
+}): AgentJournalToolCallItem {
   const images = journalToolImages(input.images)
   return {
     kind: 'tool-call',

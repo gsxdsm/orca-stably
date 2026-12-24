@@ -1,4 +1,6 @@
-import { agentSessionForkSourceFailureWords } from '../../../../../src/shared/agent-session/failures/agent-session-failure-copy'
+/* eslint-disable max-lines -- Why: the fork's additions sit beside upstream's in this owner after the upstream merge. */
+import { translate } from '../../../i18n/mobile-i18n'
+import { agentSessionForkSourceFailureWords } from '../../../../../src/shared/agent-session/failures/agent-session-fork-source-failure-words'
 import { sayMobileAgentSessionFailure } from './agent-session-failure-copy'
 import type { TuiAgent } from '../../../../../src/shared/agent-launch/catalog/tui-agent'
 import type { StructuredAgentId } from '../../../../../src/shared/agent-session/lifecycle/provider-handles/agent-session-provider-handle'
@@ -102,13 +104,17 @@ function unknownCreateResult(
   return { kind: 'unknown', message: message || unconfirmedMessage(agent) }
 }
 
-function unconfirmedMessage(agent: StructuredAgentId): string {
-  return `The ${agentLabel(agent)} chat result could not be confirmed.`
-}
+const unconfirmedMessage = (agent: StructuredAgentId): string =>
+  translate(
+    'chat.agentSession.launchUnconfirmed',
+    'The {{agent}} chat result could not be confirmed.',
+    { agent: TUI_AGENT_DISPLAY_NAMES[agent as TuiAgent] ?? agent }
+  )
 
-function failedMessage(agent: StructuredAgentId): string {
-  return `Could not open ${agentLabel(agent)} chat.`
-}
+const failedMessage = (agent: StructuredAgentId): string =>
+  translate('chat.agentSession.launchFailed', 'Could not open {{agent}} chat.', {
+    agent: TUI_AGENT_DISPLAY_NAMES[agent as TuiAgent] ?? agent
+  })
 
 // Only definitive refusal permits failure/fallback; uncertain creates may already own a session and must not create a sibling.
 function classifyCreateRefusal(

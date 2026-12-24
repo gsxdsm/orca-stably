@@ -14,7 +14,7 @@ import { QUEUED_MESSAGE_PAUSED_SEND_FAILED } from '../../shared/agent-session/re
 import type { AgentJournalMessageItem } from '../../shared/agent-session/journal/agent-session-journal-types'
 
 async function publishedQueue(journal: AgentSessionJournal): Promise<AgentSessionQueuedMessage[]> {
-  return computePublishedQueuedMessages(await journal.queuedMessages.list())
+  return computePublishedQueuedMessages(await journal.queuedMessages.list(), [], false)
 }
 
 /** A terminal chat's queue: cards wait in the journal and go to the terminal one at a time when it is idle. */

@@ -130,6 +130,7 @@ export const NATIVE_CHAT_TERMINAL_QUEUE_METHODS = [
   defineMethod({
     name: 'nativeChat.terminalQueue',
     permission: 'workspace',
+    share: 'not-shared',
     params: NativeChatTerminalQueueRequest,
     handler: async ({ terminal, action }, { runtime }) => {
       const queue = await terminalQueue(runtime, terminal)

@@ -38,7 +38,7 @@ export type NativeChatLiveFrameSink = {
 
 /** Apply one subscribe frame. Task-list frames never start a transcript generation. */
 export function applyNativeChatLiveFrame(
-  frame: NativeChatSubscriptionFrame,
+  frame: Exclude<NativeChatSubscriptionFrame, { type: 'updated' }>,
   sink: NativeChatLiveFrameSink
 ): void {
   if (frame.type === 'task-list') {

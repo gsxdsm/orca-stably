@@ -1,8 +1,9 @@
 /* eslint-disable max-lines -- Why: the fork's additions sit beside upstream's in this owner after the upstream merge. */
-import { useCallback } from 'react'
+import { useCallback, useRef } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { ORCA_SIDEBAR_INPUTS_IS_MAIN } from '../../../../src/shared/sidebar-list/feed/sidebar-inputs-switch'
 import type { useRouter } from 'expo-router'
+import { BRIDGE_OPEN_INTENT_ROUTE_PARAM } from '../../mobile-web-shell/bridge/page-lifecycle/bridge-route-update'
 import { floatingWorkspaceSessionPath } from '../../session/floating-workspace'
 import { holdSessionLeave } from '../../session/session-leave-guard'
 import { savePinnedIds } from '../../storage/preferences'
@@ -26,12 +27,13 @@ import { isWorktreePinned } from '../../worktree/workspace-list/workspace-list-s
 import type { Worktree } from '../../worktree/workspace-list/workspace-list-types'
 import { agentPaneHomeLoaded, homeWorktreeForAgentPane } from '../agent-pane-home-worktree'
 import { worktreeActivate, worktreePinWrite, worktreeSleep } from '../host-screen-operations'
-import { setPendingSubagentFocus } from '../../session/pending-subagent-focus'
 import type { HostScreenState } from '../use-host-screen-state'
-import { useHostWorktreeDelete } from './use-host-worktree-delete'
+import { removeHostErrorMessage, useHostWorktreeDelete } from './use-host-worktree-delete'
 import { useHostWorktreeRowWrites } from './use-host-worktree-row-writes'
 import { useHostMutation, type HostMutationPhase } from '../../query/host-mutation'
 import { workspaceRename } from './workspace-rename-mutation'
+
+type OpenTarget = Pick<Worktree, 'worktreeId' | 'hostId' | 'displayName' | 'repo'>
 
 export function useHostWorktreeActions(args: {
   client: RpcClient | null
@@ -226,19 +228,22 @@ export function useHostWorktreeActions(args: {
     } catch (error) {
       if (isPageHostRemovalUnavailable(error)) {
         // Page removal is unsupported; do not offer a confirm or retry that cannot work.
-        setActionError(error.message)
+        setActionError(removeHostErrorMessage(true))
         return
       }
       // Reopen the confirm after removal failure; ConfirmModal closes on confirm.
       setConfirmRemoveHost(true)
       // React Native Web Alert is a no-op; show a dismissible action error while keeping the list, header and confirm usable.
-      setActionError('Could not remove host. Please try again.')
+      setActionError(removeHostErrorMessage(false))
     }
   }, [hostId, router, forgetHostClient, queryClient, setActionError, setConfirmRemoveHost])
+
+  const navigationSeqRef = useRef(0)
 
   // beforeNavigate runs unless the open session holds the leave, so a held tap leaves the target untouched.
   const navigateFromHostList = useCallback(
     (target: string, selectPane = false, beforeNavigate?: () => void) => {
+      navigationSeqRef.current += 1
       if (!embedded) {
         beforeNavigate?.()
         router.push(target)
@@ -264,11 +269,8 @@ export function useHostWorktreeActions(args: {
 
   const openWorktreeSession = useCallback(
     // A row not listed yet (a bot's home just made) opens from these fields alone.
-    (
-      item: Pick<Worktree, 'worktreeId' | 'hostId' | 'displayName' | 'repo'>,
-      paneKey?: string,
-      childId?: string
-    ) => {
+    // onArrive runs only once the open is accepted: a held leave keeps the target untouched.
+    (item: OpenTarget, paneKey?: string, onArrive?: () => void) => {
       const allWorktrees = [...worktrees, ...serverWorkspaces.worktrees]
       const home = paneKey ? homeWorktreeForAgentPane(allWorktrees, paneKey, item) : item
       // Never open the coordinator's mirrored copy while the stamped home card is still loading.
@@ -284,14 +286,12 @@ export function useHostWorktreeActions(args: {
       if (routeHost === null) {
         return
       }
-      if (childId) {
-        setPendingSubagentFocus(home.worktreeId, childId)
-      }
       // Use an empty missing hostId: the shell refuses /h//session, whereas the string undefined would name an accepted host.
       const executionHost = routeHost ? `&executionHost=${encodeURIComponent(routeHost)}` : ''
       const pane = paneKey ? `&paneKey=${encodeURIComponent(paneKey)}` : ''
-      const target = `/h/${encodeURIComponent(hostId ?? '')}/session/${encodeURIComponent(home.worktreeId)}?name=${encodeURIComponent(home.displayName || home.repo)}${executionHost}${pane}`
+      const target = `/h/${encodeURIComponent(hostId ?? '')}/session/${encodeURIComponent(home.worktreeId)}?name=${encodeURIComponent(home.displayName || home.repo)}${executionHost}${pane}&${BRIDGE_OPEN_INTENT_ROUTE_PARAM}=1`
       navigateFromHostList(target, Boolean(paneKey), () => {
+        onArrive?.()
         // Record this phone’s visit before navigation; a session opened in another page cannot publish its stored write back here.
         if (!ORCA_SIDEBAR_INPUTS_IS_MAIN) {
           setOptimisticActiveWorktreeIdentity(getWorktreeRowIdentity(home))
@@ -333,6 +333,7 @@ export function useHostWorktreeActions(args: {
     handleRemoveHost,
     leaveHost,
     navigateFromHostList,
+    navigationSeqRef,
     openFloatingWorkspace,
     openNewWorktreeModal,
     closeNewWorktreeModal,
@@ -343,5 +344,3 @@ export function useHostWorktreeActions(args: {
     togglePin
   }
 }
-
-export type HostWorktreeActions = ReturnType<typeof useHostWorktreeActions>
