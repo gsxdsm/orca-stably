@@ -129,9 +129,6 @@ export function MobileBotPanel(props: {
   // What is in front (the page, and the item a walk shows on it), so a file lookup lands only where it was tapped.
   const frontRef = useRef('')
   useEffect(() => {
-    shownRef.current = props.shown
-  })
-  useEffect(() => {
     scrollDivider.reset()
   }, [tab, scrollDivider])
 
@@ -342,6 +339,7 @@ export function MobileBotPanel(props: {
   const shownItem = page?.startsWith('item:') ? walk.shown(page.slice('item:'.length)) : null
   const front = `${page ?? ''}\n${shownItem?.uid ?? ''}`
   useEffect(() => {
+    shownRef.current = props.shown
     frontRef.current = front
   })
   const fileOpener: BotItemFileOpener = (path, options) =>
