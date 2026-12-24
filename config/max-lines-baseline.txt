@@ -5,9 +5,11 @@
 inline src/main/ipc/worktrees/worktree-remote.ts
 inline src/renderer/src/components/terminal-pane/pty-transport/remote-runtime/remote-runtime-pty-transport.ts
 inline mobile/src/accounts/accounts-snapshot.ts
+inline mobile/src/drafts/durable-draft-rows.ts
 inline mobile/src/files/MobileFilePreviewScreen.tsx
 inline mobile/src/files/session-documents/use-mobile-session-markdown-actions.ts
 inline mobile/src/host-screen/workspace-actions/use-host-worktree-actions.ts
+inline mobile/src/host-screen/workspace-list/host-workspace-list.tsx
 inline mobile/src/home/MobileHomeScreen.tsx
 inline mobile/src/mobile-web-shell/MobileWebShellScreen.tsx
 inline mobile/src/session/MobileSessionActiveContent.tsx
@@ -28,6 +30,7 @@ inline mobile/src/terminal/document/document-scope.ts
 inline mobile/src/terminal/session/streaming/use-mobile-session-terminal-subscription.ts
 inline mobile/src/worktree/row-presentation/WorktreeListRow.tsx
 inline src/main/antigravity/native-account-usage-reading.ts
+inline src/main/acp/timeline/acp-session-update.ts
 inline src/main/acp/timeline/acp-tool-timeline.ts
 inline src/main/native-chat/agent-session-attachments/agent-session-attachment-store.ts
 inline src/main/native-chat/agent-session-wire/host/structured-agent-session-host.ts
@@ -39,12 +42,17 @@ inline src/main/rate-limits/service/rate-limit-service.ts
 inline src/main/rate-limits/service/service-antigravity-accounts.ts
 inline src/main/rate-limits/service/service-state.ts
 inline src/main/runtime/construction/runtime-store-contract.ts
+inline src/main/runtime/orca-runtime.ts
 inline src/main/runtime/push/desktop-push-service.ts
 inline src/main/runtime/push/push-dispatcher.ts
 inline src/main/runtime/rpc/methods/orchestration/messaging/send-methods.ts
+inline src/main/runtime/rpc/methods/terminal/terminal-input-delivery.ts
+inline src/main/runtime/rpc/server/runtime-rpc-mobile-method-routing.ts
 inline src/main/runtime/session-tabs/chat/structured-session-create-support.ts
+inline src/main/runtime/workspaces/process-listing/runtime-worktree-agent-rows.ts
 inline src/main/runtime/workspaces/process-listing/workspace-process-listing.ts
 inline src/renderer/src/components/native-chat/composer/NativeChatComposerPane.tsx
+inline src/renderer/src/components/native-chat/session/structured/use-structured-agent-session.ts
 inline src/renderer/src/components/native-chat/session/terminal/read/use-native-chat-live-session.ts
 inline src/renderer/src/components/settings/accounts/providers/AntigravityAccountsSection.tsx
 inline src/shared/agent-session/agent-session-wire.ts
@@ -52,6 +60,7 @@ inline src/shared/agent-session/journal/agent-session-journal-schemas.ts
 inline src/shared/agent-session/journal/agent-session-journal-types.ts
 inline src/shared/agent-session/view/live-read/structured-agent-session-reducer.ts
 inline src/shared/native-chat/native-chat-types.ts
+inline mobile/src/bots/items/MobileBotItemCommentBox.tsx
 inline mobile/src/bots/items/MobileBotItemPage.tsx
 inline mobile/src/bots/panel/MobileBotPanel.tsx
 inline mobile/src/mobile-web-shell/bridge/client-state/bridge-client-shell-session.ts
