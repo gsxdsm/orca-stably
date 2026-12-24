@@ -17,7 +17,7 @@ vi.mock('../../bots/bot-host-capability', () => ({
   botHostTakes: mocks.botHostTakes
 }))
 
-vi.mock('../../bots/BotAvatar', () => ({
+vi.mock('../../bots/avatars/BotAvatar', () => ({
   BotAvatar: () => <span data-testid="bot-avatar" />
 }))
 
