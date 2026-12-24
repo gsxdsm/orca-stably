@@ -4,6 +4,10 @@ import {
   type LocalAccountRuntimeTarget
 } from '../../../shared/agent-accounts/local-account-runtime'
 import type { BrowserWindow } from 'electron'
+import {
+  mergeRestoredUsageLastGood,
+  type UsageLastGoodStore
+} from '../usage-last-good/usage-last-good-store'
 import { RateLimitServiceTargetUsageRead } from './service-target-usage-read'
 import {
   bindRateLimitWindowListeners,
@@ -26,7 +30,8 @@ import {
   type ZcodePlanRateLimitConfig,
   type DeepSeekRateLimitConfig,
   type GeminiCliOAuthEnabledResolver,
-  type InactiveCodexAccountInfo
+  type InactiveCodexAccountInfo,
+  type InternalRateLimitState
 } from './service-types'
 import { providerDisabledUsageSnapshot } from './disabled-usage-snapshot'
 import { withoutExpiredMuseWeekly } from './service-muse-usage-fetch'
@@ -37,6 +42,7 @@ import {
 import type { InactiveClaudeAccount } from '../providers/claude/claude-managed-account-usage'
 import type { RateLimitState } from '../../../shared/agent-usage/rate-limits/rate-limit-types'
 import type { ClaudeUsageProxySettings } from '../providers/claude/claude-settings-proxy'
+import type { UsageHistoryRecorder } from '../usage-history/usage-history-recorder'
 import type { AccountStreamUsage } from './service-publication'
 import { withCodexUsageRetry } from '../providers/codex/codex-usage-refresh-retry'
 
@@ -46,6 +52,35 @@ export class RateLimitService extends RateLimitServiceTargetUsageRead {
     withCodexUsageRetry(() => this.refreshCodexForTarget(target, true))
 
   private lastOwnerReturnAt = Number.NEGATIVE_INFINITY
+  private usageLastGood: UsageLastGoodStore | null = null
+  /** Set when startup picks a target other than the host default before last-good loads. */
+  private antigravityTargetMoved = false
+
+  /** Shows each provider's persisted last windows until a poll replaces them. Loads well inside
+   *  the deferred startup poll; a provider already read by then keeps its own reading. */
+  setUsageLastGoodStore(store: UsageLastGoodStore): Promise<void> {
+    this.usageLastGood = store
+    return store.loaded.then((restored) => {
+      const target = localAccountRuntimeTargetKey(this.antigravityFetchTarget)
+      const filtered = this.isProviderUsageEnabled('antigravity')
+        ? restored
+        : { ...restored, antigravity: undefined }
+      this.updateState(
+        mergeRestoredUsageLastGood(
+          this.state,
+          filtered,
+          store.savedAntigravityTarget,
+          target,
+          this.antigravityTargetMoved
+        )
+      )
+    })
+  }
+
+  protected override updateState(next: InternalRateLimitState): void {
+    super.updateState(next)
+    this.usageLastGood?.record(next, localAccountRuntimeTargetKey(this.antigravityFetchTarget))
+  }
 
   refreshOnOwnerReturn(): Promise<void> {
     const now = Date.now()
@@ -71,7 +106,7 @@ export class RateLimitService extends RateLimitServiceTargetUsageRead {
   }
 
   setKimiHomeResolver(resolver: KimiHomeResolver): void {
-    this.kimiHomeResolver = resolver
+    this.kimiUsage.homeResolver = resolver
     this.credentialChangeWatcher.clear('kimi')
   }
 
@@ -91,18 +126,18 @@ export class RateLimitService extends RateLimitServiceTargetUsageRead {
     resolver: () => OpenCodeGoRateLimitConfig,
     apiKeyResolver?: () => string | null | Promise<string | null>
   ): void {
-    this.openCodeGoConfigResolver = resolver
-    this.openCodeGoApiKeyResolver = apiKeyResolver ?? null
+    this.openCodeGoUsage.configResolver = resolver
+    this.openCodeGoUsage.apiKeyResolver = apiKeyResolver ?? null
   }
   setMiniMaxConfigResolver(
     resolver: () => MiniMaxRateLimitConfig | Promise<MiniMaxRateLimitConfig>
   ): void {
-    this.miniMaxConfigResolver = resolver
+    this.miniMaxUsage.configResolver = resolver
   }
   setZcodePlanConfigResolver(
     resolver: () => ZcodePlanRateLimitConfig | Promise<ZcodePlanRateLimitConfig>
   ): void {
-    this.zcodePlanConfigResolver = resolver
+    this.zcodeUsage.configResolver = resolver
   }
   setGeminiCliOAuthEnabledResolver(resolver: GeminiCliOAuthEnabledResolver): void {
     this.geminiCliOAuthEnabledResolver = resolver
@@ -110,7 +145,7 @@ export class RateLimitService extends RateLimitServiceTargetUsageRead {
   setDeepSeekConfigResolver(
     resolver: () => DeepSeekRateLimitConfig | Promise<DeepSeekRateLimitConfig>
   ): void {
-    this.deepSeekConfigResolver = resolver
+    this.deepSeekUsage.configResolver = resolver
   }
 
   async refreshDeepSeek(): Promise<RateLimitState> {
@@ -178,6 +213,17 @@ export class RateLimitService extends RateLimitServiceTargetUsageRead {
 
   setNetworkProxySettingsResolver(resolver: () => ClaudeUsageProxySettings): void {
     this.networkProxySettingsResolver = resolver
+  }
+
+  setUsageHistoryRecorder(recorder: UsageHistoryRecorder): void {
+    this.usageHistory = recorder
+    recorder.record(this.state)
+    // A client that read state before the saved history loaded gets it without waiting for a poll.
+    void recorder.loaded.then(() => {
+      if (this.usageHistory === recorder) {
+        this.pushToRenderer()
+      }
+    })
   }
 
   setInactiveClaudeAccountsResolver(resolver: () => InactiveClaudeAccount[]): void {
@@ -274,7 +320,7 @@ export class RateLimitService extends RateLimitServiceTargetUsageRead {
 
   stop(): void {
     this.publicationStopped = true
-    this.cursorRefresh = undefined
+    this.cursorSignInRefresh.forget()
     this.usagePublication.clear()
     this.abortActiveFetchCycle()
     this.clearQueuedFetches()
@@ -307,10 +353,10 @@ export class RateLimitService extends RateLimitServiceTargetUsageRead {
         muse: withoutExpiredMuseWeekly(this.state.muse),
         antigravity: this.publishedAntigravity(),
         ...persisted,
-        opencodeGoApiKeyConfigured: this.openCodeGoApiKeyConfigured,
-        grokAuthConfigured: this.grokAuthConfigured,
-        cursorAuthConfigured: this.cursorAuthConfigured,
-        cursorStatusRevision: this.cursorStatusRevision,
+        opencodeGoApiKeyConfigured: this.openCodeGoUsage.apiKeyConfigured,
+        grokAuthConfigured: this.grokUsage.authConfigured,
+        cursorAuthConfigured: this.cursorUsage.authConfigured,
+        cursorStatusRevision: this.cursorUsage.statusRevision,
         copilotAuthConfigured: this.copilotAuthConfigured,
         claudeTarget: this.claudeFetchTarget,
         codexTarget: this.codexFetchTarget,
