@@ -12,7 +12,8 @@ import type { BridgePageGeometry } from '../bridge/page-geometry/bridge-page-geo
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type {
   MobileWebShellBridgeMessagePayload,
-  OrcaMobileWebShellViewHandle
+  OrcaMobileWebShellViewHandle,
+  OrcaMobileWebShellViewProps
 } from '../../../modules/orca-mobile-web-shell/src/index'
 import { useHostClient } from '../../transport/connection/host-client-hooks'
 import { createBridgeDiagnosticReporter } from '../diagnostics/bridge-diagnostic-log'
@@ -29,10 +30,12 @@ import { phoneSharedAgents } from '../../bots/shared-agents/phone-shared-agents'
 import { createBridgeHost } from '../host-bridge/bridge-host'
 import { latestBridgeCallbacks } from './bridge-latest-callbacks'
 import { usePageAppPresence } from './use-page-app-presence'
+import { useShellChatDismissZone } from './use-shell-chat-dismiss-zone'
 import type { BridgeHost, BridgeNavigateBackOutcome } from '../host-bridge/bridge-host-contract'
 import type { BridgeSessionBack } from '../host-bridge/bridge-host-back'
 import type { BridgeNativeVerb } from '../bridge/native-capabilities/bridge-native-verbs'
 import type { BridgeErrorCapture } from '../bridge/protocol/bridge-error-capture'
+import type { PageFaultStacks } from '../bridge/protocol/bridge-page-fault-stacks'
 import type { MobileWebShellSessionState } from '../session/mobile-web-shell-session-contract'
 import type { PageHostSnapshot } from '../host-gates/use-page-host-snapshot'
 import type { PageStorageForInit } from '../page-storage/page-storage-keys'
@@ -60,7 +63,10 @@ export type MobileWebShellBridgeView = {
   // Keep bridgeEnabled tied to ready, not client arrival: toggling it reloads native. Without a client, let the page retry ready until a host can answer.
   readonly bridgeEnabled: boolean
   readonly viewRef: (handle: OrcaMobileWebShellViewHandle | null) => void
-  readonly onBridgeMessage: (event: MobileWebShellBridgeMessageEvent) => void
+  /** Spread onto the native view: page frames in, and on iOS the chat dismiss zone. */
+  readonly viewProps: Partial<OrcaMobileWebShellViewProps> & {
+    readonly onBridgeMessage: (event: MobileWebShellBridgeMessageEvent) => void
+  }
   /**
    * Hands the mounted host a rewritten route for the screen it is already serving. Dropped when
    * there is no host yet; the route the host is built from carries it instead.
@@ -116,14 +122,14 @@ export type MobileWebShellBridgeArgs = {
   snapshot: PageHostSnapshot | null
   readStorage: () => PageStorageForInit
   onStorageWrite: (key: string, value: string | null) => void
-  onPageFault: (error: BridgeErrorCapture) => void
+  onPageFault: (error: BridgeErrorCapture, stacks: PageFaultStacks) => void
   onPageReady: () => void
   onPagePainted: () => void
   // Document resets explicitly publish false so retired pages cannot retain Back.
   onPageBackClaim: (claimed: boolean) => void
   onPageLocation: (href: string) => void
   onPageSwapSafe: (safe: boolean, round: number) => void
-  onSideStripCover: (covered: boolean, free: BridgeSideStripFree | null) => void
+  onSideStripCover?: (covered: boolean, free: BridgeSideStripFree | null) => void
   /** The page shows a terminal with its key row, or stopped; false again on each new document. */
   onTerminalKeyRailClaim: (
     claimed: boolean,
@@ -153,6 +159,7 @@ export function useMobileWebShellBridge(args: MobileWebShellBridgeArgs): MobileW
   const clientIdRef = useRef(clientId)
   const clientRef = useRef(client)
   const [framesWithoutHost] = useState(createPageFramesWithoutHost)
+  const { hold: holdDismissZone, viewProps: dismissProps } = useShellChatDismissZone(sessionId)
   // Update refs on every commit before host construction; native frames may arrive before passive effects.
   useLayoutEffect(() => {
     argsRef.current = args
@@ -210,7 +217,8 @@ export function useMobileWebShellBridge(args: MobileWebShellBridgeArgs): MobileW
           recordShellLifecycleLine(latest.hostId, line)
         }
       }),
-      ...latestBridgeCallbacks(argsRef)
+      ...latestBridgeCallbacks(argsRef),
+      onChatDismissZone: holdDismissZone && ((zone) => holdDismissZone(sessionId, zone))
     })
     hostRef.current = { sessionId, host }
     // Reset host-owned drop totals on rebuild so a new lower count cannot look like frames being recovered.
@@ -222,7 +230,7 @@ export function useMobileWebShellBridge(args: MobileWebShellBridgeArgs): MobileW
       hostRef.current = null
       host.dispose()
     }
-  }, [buildId, client, framesWithoutHost, sessionId, snapshot])
+  }, [buildId, client, framesWithoutHost, holdDismissZone, sessionId, snapshot])
 
   useEffect(() => {
     const mounted = hostRef.current
@@ -284,6 +292,34 @@ export function useMobileWebShellBridge(args: MobileWebShellBridgeArgs): MobileW
     [buildId, client, sessionId, snapshot]
   )
 
+  const onBridgeMessage = useCallback(
+    (event: MobileWebShellBridgeMessageEvent) => {
+      const mounted = hostRef.current
+      if (mounted === null || mounted.sessionId !== sessionId) {
+        if (sessionId !== null) {
+          const storageWriteId = framesWithoutHost.receive(
+            sessionId,
+            event.nativeEvent.json,
+            mounted === null
+              ? {
+                  hostId: argsRef.current.hostId,
+                  clientReady: clientRef.current !== null,
+                  snapshotReady: argsRef.current.snapshot !== null
+                }
+              : null
+          )
+          const previous = establishedBackRef.current
+          if (storageWriteId !== undefined && previous?.sessionId === sessionId) {
+            previous.back = { ...previous.back, storageWriteId }
+          }
+        }
+        return
+      }
+      mounted.host.receive(event.nativeEvent.json)
+    },
+    [framesWithoutHost, sessionId]
+  )
+
   return {
     bridgeEnabled: ready !== null,
     viewRef: useCallback(
@@ -292,29 +328,7 @@ export function useMobileWebShellBridge(args: MobileWebShellBridgeArgs): MobileW
       },
       [sessionId]
     ),
-    onBridgeMessage: useCallback(
-      (event: MobileWebShellBridgeMessageEvent) => {
-        const mounted = hostRef.current
-        if (mounted === null || mounted.sessionId !== sessionId) {
-          if (sessionId !== null) {
-            framesWithoutHost.receive(
-              sessionId,
-              event.nativeEvent.json,
-              mounted === null
-                ? {
-                    hostId: argsRef.current.hostId,
-                    clientReady: clientRef.current !== null,
-                    snapshotReady: argsRef.current.snapshot !== null
-                  }
-                : null
-            )
-          }
-          return
-        }
-        mounted.host.receive(event.nativeEvent.json)
-      },
-      [framesWithoutHost, sessionId]
-    ),
+    viewProps: { ...dismissProps, onBridgeMessage },
     ...hostPublishers,
     // Fenced on the session the way inbound frames are, and answering false rather than throwing
     // when there is no host: the caller is a hardware key handler, and a press it cannot forward

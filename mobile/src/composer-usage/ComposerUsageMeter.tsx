@@ -1,6 +1,9 @@
 import { useContext, useEffect, useState } from 'react'
 import { Pressable, Text, View } from 'react-native'
-import { MESSAGE_TEXT_INSET } from '../components/composer-input/composer-input-styles'
+import {
+  composerInputStylesSheet,
+  MESSAGE_TEXT_INSET
+} from '../components/composer-input/composer-input-styles'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
 import { radii, spacing, typography } from '../theme/mobile-theme'
 import { themedStyleSheet, useThemedStyles } from '../theme/themed-styles'
@@ -247,6 +250,7 @@ export function ComposerUsageMeter({
 /** The meter as one full-width line over the composer text, when the owner moves it out of the controls row. */
 export function ComposerUsageStrip({ agent }: Props): React.JSX.Element | null {
   const styles = useThemedStyles(stylesSheet)
+  const composerInputStyles = useThemedStyles(composerInputStylesSheet)
   const position = useComposerUsagePosition()
   const reading = useComposerUsageReading(agent)
   const [open, setOpen] = useState(false)

@@ -22,9 +22,9 @@ import {
 } from './provider-account-operations'
 import { useThemedStyles } from '../theme/themed-styles'
 import { stylesSheet } from './mobile-accounts-screen-styles'
-import { hasUsageData } from '../../../src/shared/agent-usage/display/usage-provider-windows'
 import type { AccountsSnapshot } from './accounts-snapshot'
 import { hasRenderableProviderUsage } from './usage/provider-usage-meters'
+import { hasWindowsOrPrepaidBalance } from '../../../src/shared/agent-usage/display/usage-provider-windows'
 import type {
   AntigravityAccountRowUsage,
   AntigravityAccountSectionView,
@@ -165,7 +165,7 @@ export function AntigravityAccountSection({
     }
     return (
       <>
-        {hasUsageData(usage.limits) ? (
+        {hasWindowsOrPrepaidBalance(usage.limits) ? (
           <ProviderUsageWindows
             limits={usage.limits}
             now={now}

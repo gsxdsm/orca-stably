@@ -1,10 +1,8 @@
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { rmSync } from 'node:fs'
-import {
-  isPlainObject,
-  readHooksJson
-} from '../../agent-hooks/installation/configuration/hooks-json-read'
+import { readHooksJson } from '../../agent-hooks/installation/configuration/hooks-json-read'
+import { isPlainRecord } from '../../../shared/validation/plain-record'
 import { writeHooksJson } from '../../agent-hooks/installation/configuration/hooks-json-write'
 import { getSharedManagedScriptPath } from '../../agent-hooks/installation/scripts/managed-hook-script-path'
 import { writeManagedScript } from '../../agent-hooks/installation/scripts/managed-hook-script-write'
@@ -41,12 +39,12 @@ function managedCommand(scriptPath: string): string {
 }
 
 function isManagedStatusLine(value: unknown, scriptPath: string): boolean {
-  return isPlainObject(value) && value.command === managedCommand(scriptPath)
+  return isPlainRecord(value) && value.command === managedCommand(scriptPath)
 }
 
 function readSavedUserStatusLine(path: string): Record<string, unknown> | null {
   const saved = readHooksJson(path)
-  return saved && isPlainObject(saved.statusLine) ? saved.statusLine : null
+  return saved && isPlainRecord(saved.statusLine) ? saved.statusLine : null
 }
 
 /**
@@ -96,7 +94,7 @@ export function syncAntigravityStatusLine(
     return 'unchanged'
   }
 
-  const user = isPlainObject(current) ? current : null
+  const user = isPlainRecord(current) ? current : null
   const userCommand =
     user && user.enabled !== false && typeof user.command === 'string' && user.command.trim()
       ? user.command

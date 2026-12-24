@@ -1,9 +1,11 @@
+/* eslint-disable max-lines -- Why: the fork's additions sit beside upstream's in this owner after the upstream merge. */
 import type * as BridgeContract from './client-state/bridge-rpc-client-contract'
 import type { RpcClient } from '../../transport/rpc/rpc-client-contract'
 import {
   createPageConnectorReturnClaims,
   emitPageConnectorReturn
 } from './page-lifecycle/bridge-connector-return'
+import { createPageChatDismissZoneClaims } from './page-geometry/bridge-chat-dismiss-zone'
 import { createBridgeAppPresence } from './page-lifecycle/page-swap-safety'
 import type { SendRequestOptions } from '../../transport/rpc/unvalidated-rpc-request-port'
 import type { ConnectionState } from '../../transport/connection/connection-state'
@@ -157,6 +159,7 @@ export function createBridgeRpcClient(
         notifications.notifySideStripCover(...sideStripCover)
       }
       connectorReturnClaims.reassert()
+      dismissZone.reassert()
     },
     acceptState: (connection) => acceptState(cache.apply(connection)),
     acceptConnectionPath: (connection) => acceptState(cache.applyPath(connection)),
@@ -260,6 +263,7 @@ export function createBridgeRpcClient(
     handshake.stop()
     back.clear()
     connectorReturnClaims.clear()
+    dismissZone.clear()
     appPresence.disarm()
     subscriptions.closeAll()
     sendFrame({ v: BRIDGE_PROTOCOL_VERSION, type: 'close' })
@@ -279,6 +283,7 @@ export function createBridgeRpcClient(
   const connectorReturnClaims = createPageConnectorReturnClaims(
     notifications.notifyConnectorReturnClaim
   )
+  const dismissZone = createPageChatDismissZoneClaims(notifications.notifyChatDismissZone)
 
   const unsubscribeFromMessages = options.onMessage(receive)
   handshake.start()
@@ -307,12 +312,12 @@ export function createBridgeRpcClient(
     notifyNavigate: notifications.notifyNavigate,
     notifyNavigateBack: notifications.notifyNavigateBack,
     notifyExternalLink: notifications.notifyExternalLink,
-    callNativeVerb: (verb, params) => {
+    callNativeVerb: (verb, params, signal) => {
       // Validate the typed verb at runtime too; widened callers must not turn this into an untracked raw desktop RPC port.
       if (!isBridgeNativeMethod(verb)) {
         return Promise.reject(new BridgeClientNotNativeVerbError(verb))
       }
-      return sendRequest(verb, params).then((reply) => {
+      return sendRequest(verb, params, signal ? { signal } : undefined).then((reply) => {
         // Native refusals reject as error frames and never forward to desktop, so the return has no RpcFailure arm.
         if (!reply.ok) {
           throw new Error(reply.error.message)
@@ -320,7 +325,8 @@ export function createBridgeRpcClient(
         return reply
       })
     },
-    notifyStorageWrite: notifications.notifyStorageWrite,
+    notifyStorageWrite: (key, value) =>
+      shellSession.writeStorage(key, value, notifications.notifyStorageWrite),
     notifyHaptics: notifications.notifyHaptics,
     notifyPageFault: notifications.notifyPageFault,
     notifyPagePainted: notifications.notifyPagePainted,
@@ -335,6 +341,7 @@ export function createBridgeRpcClient(
     claimBack: back.claim,
     pressBack: () => back.dispatch() || notifications.notifyNavigateBack(),
     claimConnectorReturns: connectorReturnClaims.set,
+    publishChatDismissZone: dismissZone.set,
     close,
     ...shellSessionListeners(shellSession),
     claimTerminalKeyRail: terminalKeys.claim,
