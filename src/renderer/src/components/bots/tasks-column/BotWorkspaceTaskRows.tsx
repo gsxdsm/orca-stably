@@ -22,7 +22,7 @@ import {
   isLiveBotItemWorker,
   type BotItem
 } from '../../../../../shared/bots/bot-items'
-import { BotAvatar } from '../BotAvatar'
+import { BotAvatar } from '../avatars/BotAvatar'
 import { BotItemStatusIcon } from '../items/BotItemStatusIcon'
 import { BotItemView } from '../items/BotItemView'
 import { BotItemSnoozeScope } from '../items/BotItemSnooze'

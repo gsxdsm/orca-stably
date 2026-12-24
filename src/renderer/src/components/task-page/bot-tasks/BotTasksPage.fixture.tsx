@@ -7,7 +7,7 @@ import {
   LOCAL_EXECUTION_HOST_ID,
   type ExecutionHostId
 } from '../../../../../shared/execution-host/execution-host'
-import { BotAvatar } from '../../bots/BotAvatar'
+import { BotAvatar } from '../../bots/avatars/BotAvatar'
 import { BotItemEditDialog } from '../../bots/items/BotItemEditDialog'
 import { BotItemHeader } from '../../bots/items/BotItemHeader'
 import { useBotTaskQuickActions } from '../../bots/items/BotTaskRowActions'

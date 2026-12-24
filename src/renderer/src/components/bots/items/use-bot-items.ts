@@ -26,7 +26,7 @@ import {
   type BotHostRead,
   type BotHostReadState
 } from '../use-bot-host-read'
-import { useBotHostReadState } from '../use-bot-host-read-state'
+import { useBotHostReadPending, useBotHostReadState } from '../use-bot-host-read-state'
 import {
   acquireActiveScopedBotItemsRead,
   compactBotItemsForKeep,
@@ -112,7 +112,8 @@ export function useBotItems(
   retry: () => void
 } {
   const read = useBotHostRead(itemsRead, bot, undefined, kinds, rereadHeld)
-  return { read, ...useBotHostReadState(itemsRead, bot) }
+  const pending = useBotHostReadPending(itemsRead, bot)
+  return { read, ...useBotHostReadState(itemsRead, bot), pending }
 }
 
 /**
@@ -141,9 +142,7 @@ export function botItemLastRead(bot: BotRef, uid: string): BotItem | null {
 }
 
 /** Whether an open Items tab has landed a full items read for this bot, without subscribing. */
-export function isBotItemsReadLanded(bot: BotRef): boolean {
-  return itemsRead.landed(botRefKey(bot))
-}
+export const isBotItemsReadLanded = (bot: BotRef): boolean => itemsRead.landed(botRefKey(bot))
 
 /** The read's chat scope: one chat as `chatId`, which every host takes; several as `chatIds`, which a host
  *  before it ignores. Only a group's panel names several, and groups live on this computer's host. */

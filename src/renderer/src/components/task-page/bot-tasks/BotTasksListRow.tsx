@@ -9,7 +9,7 @@ import {
   isBotItemLive,
   isLiveBotItemWorker
 } from '../../../../../shared/bots/bot-items'
-import { BotAvatar } from '../../bots/BotAvatar'
+import { BotAvatar } from '../../bots/avatars/BotAvatar'
 import { BotItemStatusIcon } from '../../bots/items/BotItemStatusIcon'
 import {
   BotTaskRowActionsMenu,

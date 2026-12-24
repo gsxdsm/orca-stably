@@ -338,7 +338,6 @@ export const BotItemsOwnerMark = lazyZodSchema(() =>
 )
 
 export type BotItemsAddParams = z.infer<typeof BotItemsAdd>
-export type BotItemsListParams = z.infer<typeof BotItemsList>
 export type BotItemsOwnerListParams = z.infer<typeof BotItemsOwnerList>
 export type BotItemsOwnerAddParams = z.infer<typeof BotItemsOwnerAdd>
 export type BotItemsOwnerEditParams = z.infer<typeof BotItemsOwnerEdit>
