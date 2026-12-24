@@ -55,7 +55,7 @@ describe('Hermes terminal status', () => {
         lastAgentStatusObservedLive: true,
         tailBuffer: EMPTY_TAIL_LINE_RING,
         tailPartialLine: '',
-        tailPreview: '',
+        tailPreview: null,
         waitBlockedAt: null
       }
       const query = new RuntimeTerminalAgentStatusQuery({

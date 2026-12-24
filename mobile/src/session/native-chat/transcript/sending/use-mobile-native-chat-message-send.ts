@@ -29,9 +29,9 @@ import {
   type MobileNativeChatSendOrigin
 } from './mobile-native-chat-pending-echo'
 import * as sendCopy from '../../composer/delivery/use-mobile-native-chat-unconfirmed-sends'
+import { retryHeldHermesSubmit } from '../../mobile-hermes-held-submit'
 import type { MobileNativeChatLaunchDraftSeed } from '../../composer/drafts/use-mobile-native-chat-launch-draft-seed'
 import { buildNativeChatPasteBytes } from '../../../../../../src/shared/native-chat/input/composer/native-chat-paste-bytes'
-import { retryHeldHermesSubmit } from '../../mobile-hermes-held-submit'
 import { projectMobileCrewMentions } from '../../../orchestration-crew/mobile-orchestration-crew'
 
 export type MobileNativeChatMessageSend = {

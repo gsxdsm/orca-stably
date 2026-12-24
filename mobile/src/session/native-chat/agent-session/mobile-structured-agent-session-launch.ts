@@ -2,7 +2,6 @@
 import { translate } from '../../../i18n/mobile-i18n'
 import { agentSessionForkSourceFailureWords } from '../../../../../src/shared/agent-session/failures/agent-session-fork-source-failure-words'
 import { sayMobileAgentSessionFailure } from './agent-session-failure-copy'
-import type { TuiAgent } from '../../../../../src/shared/agent-launch/catalog/tui-agent'
 import type { StructuredAgentId } from '../../../../../src/shared/agent-session/lifecycle/provider-handles/agent-session-provider-handle'
 import type {
   AgentSessionAttachResult,
@@ -42,9 +41,7 @@ type StructuredCreateSupport = Partial<StructuredAgentCreateSupportReply>
 const SELECTOR_NOT_RESOLVABLE_CODE = 'selector_not_found'
 const CREATE_SUPPORT_RETRY_DELAYS_MS: readonly number[] = [50, 150, 300]
 
-function delay(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms))
-}
+const delay = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
 
 export type MobileStructuredAgentLaunchResult =
   | { kind: 'created'; sessionId: string }
@@ -101,19 +98,19 @@ function unknownCreateResult(
   error: unknown
 ): MobileStructuredAgentCreateResult {
   const message = error instanceof Error ? error.message.trim() : ''
-  return { kind: 'unknown', message: message || unconfirmedMessage(agent) }
+  return { kind: 'unknown' as const, message: message || unconfirmedMessage(agent) }
 }
 
 const unconfirmedMessage = (agent: StructuredAgentId): string =>
   translate(
     'chat.agentSession.launchUnconfirmed',
     'The {{agent}} chat result could not be confirmed.',
-    { agent: TUI_AGENT_DISPLAY_NAMES[agent as TuiAgent] ?? agent }
+    { agent: agentLabel(agent) }
   )
 
 const failedMessage = (agent: StructuredAgentId): string =>
   translate('chat.agentSession.launchFailed', 'Could not open {{agent}} chat.', {
-    agent: TUI_AGENT_DISPLAY_NAMES[agent as TuiAgent] ?? agent
+    agent: agentLabel(agent)
   })
 
 // Only definitive refusal permits failure/fallback; uncertain creates may already own a session and must not create a sibling.
@@ -138,11 +135,12 @@ function classifyCreateRefusal(
 async function createSupportRefusal(
   client: RpcClient,
   worktree: string,
-  agent: TuiAgent,
+  agent: StructuredAgentId,
   resumeFrom?: MobileStructuredResumePreflight
 ): Promise<Extract<MobileStructuredAgentLaunchResult, { kind: 'unsupported' }> | null> {
   let supportResponse
   for (let attempt = 0; ; attempt += 1) {
+    const retryDelayMs = CREATE_SUPPORT_RETRY_DELAYS_MS[attempt]
     try {
       supportResponse = await structuredAgentSupportProbe.request(client, {
         worktree,
@@ -150,7 +148,6 @@ async function createSupportRefusal(
         ...(resumeFrom ? { resumeFrom } : {})
       })
     } catch (error) {
-      const retryDelayMs = CREATE_SUPPORT_RETRY_DELAYS_MS[attempt]
       if (
         retryDelayMs === undefined ||
         !hasRuntimeRpcErrorCode(error, SELECTOR_NOT_RESOLVABLE_CODE)
@@ -160,7 +157,6 @@ async function createSupportRefusal(
       await delay(retryDelayMs)
       continue
     }
-    const retryDelayMs = CREATE_SUPPORT_RETRY_DELAYS_MS[attempt]
     if (
       retryDelayMs !== undefined &&
       hasRuntimeRpcErrorCode(supportResponse, SELECTOR_NOT_RESOLVABLE_CODE)
@@ -191,7 +187,7 @@ async function createSupportRefusal(
 export async function createMobileStructuredAgentSession(
   client: RpcClient,
   worktreeId: string,
-  agent: TuiAgent
+  agent: StructuredAgentId
 ): Promise<MobileStructuredAgentLaunchResult> {
   const worktree = `id:${worktreeId}`
   return (
@@ -204,7 +200,7 @@ export async function createMobileStructuredAgentSession(
 export function preflightMobileStructuredAgentResume(
   client: RpcClient,
   worktreeId: string,
-  agent: TuiAgent,
+  agent: StructuredAgentId,
   resumeFrom: MobileStructuredResumePreflight
 ): Promise<Extract<MobileStructuredAgentLaunchResult, { kind: 'unsupported' }> | null> {
   return createSupportRefusal(client, `id:${worktreeId}`, agent, resumeFrom)
@@ -215,7 +211,7 @@ export function preflightMobileStructuredAgentResume(
 export function resumeMobileStructuredAgentSession(
   client: RpcClient,
   worktreeId: string,
-  agent: TuiAgent,
+  agent: StructuredAgentId,
   resumeFrom: StructuredAgentSessionResumeSource | undefined,
   tabPlacement?: StructuredAgentSessionCreateParams['tabPlacement']
 ): Promise<MobileStructuredAgentCreateResult> {
@@ -232,7 +228,7 @@ export function resumeMobileStructuredAgentSession(
 export function forkMobileStructuredAgentSession(
   client: RpcClient,
   worktreeId: string,
-  agent: TuiAgent,
+  agent: StructuredAgentId,
   forkFrom: StructuredAgentSessionForkSource,
   /** Sent only to a host advertising create placement; the replay keeps it. */
   tabPlacement?: StructuredAgentSessionCreateParams['tabPlacement']
@@ -249,7 +245,7 @@ export function forkMobileStructuredAgentSession(
 async function requestStructuredAgentSessionCreate(
   client: RpcClient,
   worktree: string,
-  agent: TuiAgent,
+  agent: StructuredAgentId,
   source: CreateSource = {},
   tabPlacement?: StructuredAgentSessionCreateParams['tabPlacement']
 ): Promise<MobileStructuredAgentCreateResult> {

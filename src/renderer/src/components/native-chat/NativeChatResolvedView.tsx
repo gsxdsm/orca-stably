@@ -339,6 +339,15 @@ export function NativeChatResolvedView({
           {collapsedCard ? (
             <NativeChatPromptStrip card={collapsedCard} onExpand={promptCardPresentation.expand} />
           ) : null}
+          <div data-native-chat-dock-contents className="contents">
+            <NativeChatQueuedMessageList
+              controller={terminalQueue.controller}
+              chatWorktreeId={null}
+              focusComposer={() => {
+                composerRef.current?.focus()
+              }}
+            />
+          </div>
           <NativeChatComposerTrayStack />
           <NativeChatQueuedMessageList
             controller={terminalQueue.controller}

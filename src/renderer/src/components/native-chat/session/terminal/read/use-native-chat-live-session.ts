@@ -33,11 +33,11 @@ import {
   applyNativeChatLiveFrame,
   type NativeChatSubagentSeed
 } from '../../../native-chat-live-frame'
-import { nextNativeChatSubscriptionId } from '../../../native-chat-subscription-id'
 import {
   EMPTY_NATIVE_CHAT_MESSAGES as EMPTY_MESSAGES,
   formatNativeChatSourceKey,
   mergeBoundedRowUpdates,
+  nextNativeChatSubscriptionId,
   NO_NATIVE_CHAT_ROW_UPDATES as NO_UPDATES
 } from './native-chat-row-updates'
 

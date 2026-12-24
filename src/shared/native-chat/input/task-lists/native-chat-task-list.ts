@@ -106,6 +106,22 @@ function parseTaskStatus(status: unknown, format: TaskListFormat): NativeChatTas
   return nativeChatTaskStatus(status, format.tool)
 }
 
+function parseTaskStatus(status: unknown, format: TaskListFormat): NativeChatTaskStatus {
+  if (status === 'in_progress' || (format.tool === 'update_plan' && status === 'inProgress')) {
+    return 'in_progress'
+  }
+  if (status === 'completed' || (format.entries === 'steps' && status === 'done')) {
+    return 'completed'
+  }
+  if (format.entries === 'steps' && (status === 'skipped' || status === 'failed')) {
+    return status
+  }
+  if (status === 'cancelled' || status === 'canceled') {
+    return 'cancelled'
+  }
+  return 'pending'
+}
+
 /** Grok's schema defaults `merge` to true. Claude, OpenCode, and Gemini omit it and replace. */
 function mergesById(name: string, value: Record<string, unknown>): boolean {
   return (
@@ -284,6 +300,7 @@ export const NATIVE_CHAT_TASK_LIST_COPY = {
   unchanged: 'Tasks unchanged',
   showAll: 'Full task list'
 } as const
+
 export type NativeChatTaskChangeCopyKey =
   | 'added'
   | 'removed'

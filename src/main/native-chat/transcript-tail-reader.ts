@@ -1,15 +1,8 @@
-/* eslint-disable max-lines -- Why: the fork's additions sit beside upstream's in this owner after the upstream merge. */
-import { isENOENT } from '../filesystem/local-file-io/filesystem-path-containment'
-import type { AgentType } from '../../shared/agent-status/contracts/agent-status-types'
 import type {
   NativeChatMessage,
   NativeChatTurnLifecycle
 } from '../../shared/native-chat/native-chat-types'
-import { resolveNativeChatTranscriptAgent } from '../../shared/native-chat/native-chat-agent-support'
-import { readOpenCodeNativeChatTranscriptTail } from './transcript-history/opencode/transcript-opencode'
-import { resolveSessionFilePath, type ResolveSessionFileOptions } from './session-file-resolver'
 import { nativeChatLineDecoderForAgent } from './transcript-decoding/transcript-line-decoder-for-agent'
-import { nativeChatTurnLifecycleDecoderForAgent } from './transcript-decoding/transcript-turn-lifecycle'
 import {
   nativeChatDecodedMessages,
   type NativeChatDecodedLineObserver,
@@ -31,11 +24,8 @@ import {
   transcriptFileStat
 } from './transcript-filesystem/wsl-transcript-fs-access'
 import { attachResolvedToolImages } from './tool-result-images'
-import { wslTranscriptFsRefusal } from './transcript-filesystem/wsl-transcript-fs-error'
 import { isZstdTranscriptPath } from './transcript-streaming/transcript-zstd-decompression'
 import { readZstdNativeChatTranscriptTailFile } from './transcript-streaming/transcript-zstd-tail-reader'
-import { HOST_COPY } from '../../shared/host-copy/host-copy'
-import { errorMessage } from '../../shared/errors/error-message'
 
 export const MAX_NATIVE_CHAT_TRANSCRIPT_RECORD_BYTES = 2 * 1024 * 1024
 
@@ -239,79 +229,5 @@ export async function readNativeChatTranscriptTailFile<L = NativeChatTurnLifecyc
     for (const message of nativeChatDecodedMessages(decoded).toReversed()) {
       messages.push({ message, offset: lineOffset })
     }
-  }
-}
-export async function readNativeChatTranscriptTail(
-  args: ResolveSessionFileOptions & {
-    agent: AgentType
-    sessionId: string
-    transcriptPath?: string
-    filePath?: string
-    limit: number
-    beforeOffset?: number
-    sourceOrder?: boolean
-  },
-  signal?: AbortSignal
-): Promise<
-  | {
-      messages: NativeChatMessage[]
-      lifecycle?: NativeChatTurnLifecycle
-      hasMore: boolean
-      beforeOffset: number
-    }
-  | { error: string; notFound?: true }
-> {
-  if (resolveNativeChatTranscriptAgent(args.agent) === 'opencode') {
-    return readOpenCodeNativeChatTranscriptTail(
-      { ...args, agent: args.agent === 'zcode' ? 'zcode' : undefined },
-      {},
-      signal
-    )
-  }
-  const decode = nativeChatLineDecoderForAgent(args.agent)
-  const decodeLifecycle = nativeChatTurnLifecycleDecoderForAgent(args.agent)
-  if (!decode) {
-    return { error: HOST_COPY.transcriptUnavailable }
-  }
-  let filePath: string | null
-  try {
-    const opts = { ...args, includeCompressedCodex: args.includeCompressedCodex ?? true }
-    filePath =
-      args.filePath ?? (await resolveSessionFilePath(args.agent, args.sessionId, opts, signal))
-  } catch (error) {
-    signal?.throwIfAborted()
-    // Gate refusal is unavailable, never proof of a missing transcript.
-    return { error: wslTranscriptFsRefusal(error).message }
-  }
-  signal?.throwIfAborted()
-  // Session IDs can arrive before the first flush; missing paths stay retryable.
-  if (!filePath) {
-    return { error: HOST_COPY.transcriptUnavailable, notFound: true }
-  }
-  try {
-    const result = await readNativeChatTranscriptTailFile(
-      filePath,
-      args.limit,
-      decode,
-      true,
-      args.beforeOffset,
-      decodeLifecycle,
-      signal,
-      undefined,
-      args.sourceOrder
-    )
-    signal?.throwIfAborted()
-    return {
-      messages: result.messages,
-      // Historical pages cannot rewind live lifecycle; only the current tail describes present turn state.
-      ...(args.beforeOffset === undefined && result.lifecycle
-        ? { lifecycle: result.lifecycle }
-        : {}),
-      hasMore: result.hasMore,
-      beforeOffset: result.beforeOffset
-    }
-  } catch (error) {
-    signal?.throwIfAborted()
-    return { error: errorMessage(error), ...(isENOENT(error) ? { notFound: true } : {}) }
   }
 }

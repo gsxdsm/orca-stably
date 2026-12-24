@@ -3362,7 +3362,6 @@
       "notFoundMessage": "Send a message to start one.",
       "emptyTitle": "Start a chat with {{agent}}",
       "errorTitle": "Could not load conversation",
-      "errorSubtitle": "The transcript could not be read. Toggle back to the terminal to keep working.",
       "errorMessage": "The conversation couldn’t be read. The terminal view still works.",
       "defaultAgentLabel": "the agent",
       "hermesStartingTitle": "Connecting to Hermes…",

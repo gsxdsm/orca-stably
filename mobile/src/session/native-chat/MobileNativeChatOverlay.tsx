@@ -121,7 +121,7 @@ export function MobileNativeChatOverlayContent({
   onOpenAccounts,
   accountSignIn,
   onToast
-}: MobileNativeChatOverlayProps): React.JSX.Element {
+}: MobileNativeChatOverlayProps): React.JSX.Element | null {
   const initialSubagentId = useRef(takePendingSubagentFocus(worktreeId)).current
   const session = controller.nativeChatSession
   const agent = controller.nativeChatAgent ?? ''
