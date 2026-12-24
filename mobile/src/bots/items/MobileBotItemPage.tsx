@@ -1,8 +1,8 @@
 // One item's page inside the bot panel, in the desktop's order: title, description (three lines, Show
 // more), the close note, Status (what it waits on under it) and Snoozed while it is, Chat, Done means,
 // Links, Activity, and the comment box docked at the bottom. The agent's question docks chat's answer
-// card in the box's place. Back returns to the list; up and down under the box step through it, "4 of 6".
-import { useRef, useState } from 'react'
+// card in the box's place. Up and down under the box step through the list it opened from, "4 of 6".
+import { useCallback, useRef, useState } from 'react'
 import { ScrollView, Text, View, type TextInputInstance } from 'react-native'
 import { House, MessageSquare, Pencil } from 'lucide-react-native'
 import {
@@ -23,9 +23,8 @@ import { intlLocaleFor } from '../../i18n/ui-intl-locale'
 import { useMobileTranslation, useMobileUiLocale } from '../../i18n/use-mobile-translation'
 import { useThemedStyles } from '../../theme/themed-styles'
 import { useMobileColors } from '../../theme/use-mobile-color-scheme'
-import { mobileBotItemPageStylesSheet } from './mobile-bot-item-page-styles'
 import { MobileNativeChatFloatingControls } from '../../session/native-chat/lower-region/MobileNativeChatFloatingControls'
-import { MobileBotTextButton } from '../MobileBotTextButton'
+import { MobileBotTextButton } from '../core/MobileBotTextButton'
 import { NavBarButton } from '../../components/nav-bar/NavBarButton'
 import {
   MobileBotItemAssigneeRow,
@@ -65,14 +64,15 @@ import { botItemCommentDraftKey, useBotItemCommentDraftEmpty } from './bot-item-
 import { useMobileNativeChatDraftInputs } from '../../session/native-chat/composer/drafts/mobile-native-chat-draft-inputs'
 import { useBotItemQuestionSteps } from './use-phone-bot-item-question-steps'
 import { MobileNativeChatComposerMenuHost } from '../../session/native-chat/composer/menus/MobileNativeChatComposerMenuHost'
+import { mobileBotItemPageStyles } from './MobileBotItemPage.styles'
 
 export function MobileBotItemPage(props: MobileBotItemPageProps) {
   const { client, hostKey, hostId, executionHost, bot, uid, reads, online, hostName } = props
-  const { onBack, setSheet, onOpenChat, onOpenWorker, onOpenFile, onCommentBoxHeight } = props
-  const { stepper, showToast, showMachineBadge = false, allBotTargets } = props
+  const { direct = false, onBack, setSheet, onOpenChat, onOpenWorker, onOpenFile } = props
+  const { onCommentBoxHeight, stepper, showToast, showMachineBadge = false, allBotTargets } = props
   const { onItemMutated, onItemMovedAcrossHosts } = props
   const colors = useMobileColors()
-  const styles = useThemedStyles(mobileBotItemPageStylesSheet)
+  const styles = useThemedStyles(mobileBotItemPageStyles)
   const t = useMobileTranslation()
   const intlLocale = intlLocaleFor(useMobileUiLocale())
   // One item on one host: its view, its pending comments and its asks' held answers.
@@ -136,7 +136,23 @@ export function MobileBotItemPage(props: MobileBotItemPageProps) {
     hasDraft: !boxEmpty
   })
   const commentField = useRef<TextInputInstance>(null)
-  const links = useMobileBotItemLinks({ bot, links: view.item?.links, onOpenWorker, onOpenFile })
+  const allowHostFiles = !bot.shareViewer
+  // Links stay confined, attachment cards use the store route, and owner comments open host files.
+  const openLinkFile = useCallback((path: string) => onOpenFile(path), [onOpenFile])
+  const openAttachmentFile = useCallback(
+    (path: string) => onOpenFile(path, { attachment: true }),
+    [onOpenFile]
+  )
+  const openCommentFile = useCallback(
+    (path: string) => onOpenFile(path, { allowHostFiles }),
+    [onOpenFile, allowHostFiles]
+  )
+  const links = useMobileBotItemLinks({
+    bot,
+    links: view.item?.links,
+    onOpenWorker,
+    onOpenFile: openLinkFile
+  })
   const item = view.item
   const titleScroll = useBotItemPageTitleScroll(jump)
   // The row under the box hides while the keyboard is up; the header then names the place itself.
@@ -148,6 +164,7 @@ export function MobileBotItemPage(props: MobileBotItemPageProps) {
       item={item}
       stepper={stepRow ? null : stepper}
       titleScrolledAway={titleScroll.away}
+      direct={direct}
       onBack={onBack}
       onTitlePress={item ? titleScroll.scrollToTop : undefined}
       trailingButtons={
@@ -198,8 +215,8 @@ export function MobileBotItemPage(props: MobileBotItemPageProps) {
       ? { ...waitingLine, asker: item.owner.name ?? bot.name }
       : null
   return links.around(
-    // Paths in the item's text open as the item's file links do, as chat's do in chat.
-    <MobileNativeChatOpenFileContext value={onOpenFile}>
+    // Owner comments and description open host paths like chat; shared-bot teammates stay confined.
+    <MobileNativeChatOpenFileContext value={openCommentFile}>
       <View style={styles.page}>
         {back}
         <MobileNativeChatComposerMenuHost style={styles.scroll}>
@@ -322,7 +339,7 @@ export function MobileBotItemPage(props: MobileBotItemPageProps) {
                   item={item}
                   events={view.events}
                   botName={item.owner.name ?? bot.name}
-                  attachments={{ client, onOpenFile }}
+                  attachments={{ client, onOpenFile: openAttachmentFile }}
                   botAvatar={mobileBotAvatarSource(bot)}
                   pending={pending}
                   onReveal={jump.center}
@@ -351,6 +368,7 @@ export function MobileBotItemPage(props: MobileBotItemPageProps) {
             {/* Kept mounted under the card, so its draft and photos stay put. */}
             <View style={askShown ? styles.hidden : undefined}>
               <MobileBotItemCommentBox
+                hidden={askShown}
                 {...{
                   client,
                   item,
@@ -374,15 +392,9 @@ export function MobileBotItemPage(props: MobileBotItemPageProps) {
           </View>
         </MobileNativeChatComposerMenuHost>
         <MobileBotItemOwnerSheets
-          item={item}
-          bot={bot}
-          hostKey={hostKey}
-          hostName={hostName}
-          client={client}
+          {...{ item, bot, hostKey, hostName, client, editOpen, reassignOpen, showToast }}
           allBotTargets={reassignTargets}
           canSameHostReassign={canReassign}
-          editOpen={editOpen}
-          reassignOpen={reassignOpen}
           onCloseEdit={() => setEditOpen(false)}
           onCloseReassign={() => setReassignOpen(false)}
           onMutated={() => {
@@ -390,7 +402,6 @@ export function MobileBotItemPage(props: MobileBotItemPageProps) {
             onItemMutated?.()
           }}
           onMovedAcrossHosts={onItemMovedAcrossHosts}
-          showToast={showToast}
         />
       </View>
     </MobileNativeChatOpenFileContext>

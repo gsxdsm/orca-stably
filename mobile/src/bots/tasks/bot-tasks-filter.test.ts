@@ -4,8 +4,8 @@ import {
   LOCAL_EXECUTION_HOST_ID,
   type ExecutionHostId
 } from '../../../../src/shared/execution-host/execution-host'
-import type { PhoneBot } from '../host-bots-operations'
-import { hostBotsKey } from '../host-bots-read'
+import type { PhoneBot } from '../core/host-bots-operations'
+import { hostBotsKey } from '../core/host-bots-read'
 import type { MobileBotTarget } from './all-mobile-bot-targets'
 import {
   botTaskCompositeKey,

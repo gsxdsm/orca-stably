@@ -9,20 +9,21 @@ import {
 } from '../../../../src/shared/execution-host/execution-host'
 import { HostStatusGatesContext } from '../../components/host-connection/host-protocol-gates-context'
 import { useMobileTranslation } from '../../i18n/use-mobile-translation'
+import type { MobileGroupRoomTarget } from '../../session/native-chat/agent-session/mobile-group-member-room'
 import { openMobileStructuredSession } from '../../session/native-chat/agent-session/open-mobile-structured-session'
 import { botCardChatOpener } from '../../session/native-chat/transcript/bot-cards/mobile-bot-card-chat-open'
 import { useOpenMobileSession } from '../../session/use-open-mobile-session'
 import { useHostStatusGates } from '../../transport/connection/host-status-gates'
 import { useRpcClientContext } from '../../transport/connection/client-context'
 import { botGroupRouteHref } from '../bot-group-room-host'
-import { botHomeWorktreeId } from '../host-bots-read'
-import { openBotItemFile } from '../items/bot-item-file-open'
+import { botHomeWorktreeId } from '../core/host-bots-read'
+import { openBotItemFile, type OpenBotItemFileOptions } from '../items/bot-item-file-open'
 import { openBotItemWorker } from '../items/bot-item-worker-open'
 import { itemChatTarget } from '../items/item-chat-target'
 import { MobileBotItemPage } from '../items/MobileBotItemPage'
 import { MobileBotItemSheets, type BotItemSheet } from '../items/MobileBotItemSheets'
 import { useBotItemMoves } from '../items/use-bot-item-moves'
-import { useOpenBotHome } from '../use-open-bot-home'
+import { useOpenBotHome } from '../chats/use-open-bot-home'
 import type { MobileBotTarget } from './all-mobile-bot-targets'
 
 export type SelectedBotTaskItem = {
@@ -66,6 +67,12 @@ export function MobileBotTasksDetailHost({
     connState: target.online ? 'connected' : 'disconnected'
   })
 
+  const pushRoom = useCallback(
+    ({ groupId, threadId }: MobileGroupRoomTarget) =>
+      router.push(botGroupRouteHref(target.pairedHostId, groupId, target.executionHost, threadId)),
+    [router, target.pairedHostId, target.executionHost]
+  )
+
   const openChat = useCallback(
     (item: BotItem, chatId?: string) => {
       cancelOpenRef.current?.()
@@ -101,16 +108,13 @@ export function MobileBotTasksDetailHost({
               ? {}
               : { executionHost: target.executionHost })
           }),
-        room: ({ groupId, threadId }: { groupId: string; threadId?: string }) =>
-          router.push(
-            botGroupRouteHref(target.pairedHostId, groupId, target.executionHost, threadId)
-          ),
+        room: pushRoom,
         home: (bot, current) => openBotHome(place, bot, { current })
       })
       cancelOpenRef.current = opener.cancel
       opener.open(target.bot, chatTarget.chatId)
     },
-    [target, openBotHome, openMobileSession, router]
+    [target, openBotHome, openMobileSession, pushRoom]
   )
 
   const openWorker = useCallback(
@@ -159,7 +163,7 @@ export function MobileBotTasksDetailHost({
           })
         },
         room: (
-          { groupId, threadId }: { groupId: string; threadId?: string },
+          { groupId, threadId }: MobileGroupRoomTarget,
           resolvedHost?: { hostId: string; executionHost?: typeof target.executionHost }
         ) =>
           router.push(
@@ -178,7 +182,7 @@ export function MobileBotTasksDetailHost({
   )
 
   const openFile = useCallback(
-    (path: string) => {
+    (path: string, options?: OpenBotItemFileOptions) => {
       let live = true
       cancelOpenRef.current?.()
       cancelOpenRef.current = () => {
@@ -193,7 +197,9 @@ export function MobileBotTasksDetailHost({
         current: () => live,
         router,
         t,
-        toast: showToast
+        toast: showToast,
+        shareViewer: target.bot.shareViewer,
+        ...options
       })
     },
     [target, router, showToast, t]
@@ -249,7 +255,7 @@ function TargetDetailInner({
   onBack: () => void
   onOpenChat: (item: BotItem, chatId?: string) => void
   onOpenWorker: (worker: BotChatTreeWorker) => void
-  onOpenFile: (path: string) => void
+  onOpenFile: (path: string, options?: OpenBotItemFileOptions) => void
   onCommentBoxHeight: (height: number) => void
   onItemMutated: () => void
   onItemMovedAcrossHosts: (createdItem: BotItem, target: MobileBotTarget) => void
