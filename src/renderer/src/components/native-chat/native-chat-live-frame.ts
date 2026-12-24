@@ -36,7 +36,7 @@ export type NativeChatLiveFrameSink = {
   flags: { frameArrived: boolean; transcriptPending: boolean }
 }
 
-/** Apply one subscribe frame. Task-list frames never start a transcript generation. */
+/** Apply one subscribe frame (caller handles in-place `'updated'` row rewrites first). Task-list frames never start a transcript generation. */
 export function applyNativeChatLiveFrame(
   frame: Exclude<NativeChatSubscriptionFrame, { type: 'updated' }>,
   sink: NativeChatLiveFrameSink

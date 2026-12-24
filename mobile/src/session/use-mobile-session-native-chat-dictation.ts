@@ -32,6 +32,7 @@ type MobileSessionNativeChatDictationScope = Pick<
   | 'pairedHostClient'
   | 'connState'
   | 'agentSessionHostSupport'
+  | 'hostCapabilities'
   | 'activeHandle'
   | 'activeSessionTabId'
   | 'diffComments'

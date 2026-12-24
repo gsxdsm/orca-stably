@@ -284,6 +284,7 @@ export const NATIVE_CHAT_TASK_LIST_COPY = {
   unchanged: 'Tasks unchanged',
   showAll: 'Full task list'
 } as const
+
 export type NativeChatTaskChangeCopyKey =
   | 'added'
   | 'removed'

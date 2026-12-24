@@ -198,7 +198,7 @@ export function MobileNativeChatView({
   const tail = useMobileNativeChatTailFollow({
     hasItems: data.length > 0,
     scopeKey: transcriptScopeKey,
-    turnLive: agentWorking === true
+    turnLive: subagent.focusedId ? false : agentWorking === true
   })
   const { jumpToTail, sendWithPin, recordScrollMetrics, scrollMayLoadEarlier } = tail
 
@@ -325,7 +325,13 @@ export function MobileNativeChatView({
     loadEarlier,
     tail
   })
-  const header = mobileNativeChatListHeader(historyHasMore, historyOlderPages, loadEarlier, styles, t)
+  const header = mobileNativeChatListHeader(
+    historyHasMore,
+    historyOlderPages,
+    loadEarlier,
+    styles,
+    t
+  )
   // Changing text size, face or spacing relays out every row, so preserve the page’s reading anchor.
   const layoutKey = `${fontScale}:${font}:${lineSpacing}`
   const footer = mobileNativeChatListFooter({
@@ -438,7 +444,11 @@ export function MobileNativeChatView({
                     <MobileNativeChatRowList
                       {...list}
                       {...{ tail, rowKeys, footer, emptyStateView, onScroll, layoutKey }}
-                      {...{ header, hasHeader: historyHasMore === true, onNearTop: loadEarlierNearTop }}
+                      {...{
+                        header,
+                        hasHeader: historyHasMore === true,
+                        onNearTop: loadEarlierNearTop
+                      }}
                       {...{ roots: disclosures.roots, contentContainerStyle: styles.listContent }}
                       {...{ itemJump, pinchGesture, promptCardState }}
                     />
