@@ -1,6 +1,6 @@
 /* eslint-disable max-lines -- Why: the fork's additions sit beside upstream's in this owner after the upstream merge. */
 import { useNativeChatOlderHistory } from '../../../viewport/history/use-native-chat-older-history'
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import {
   NATIVE_CHAT_SOURCE_PRIORITY,
   type NativeChatMessage
@@ -12,6 +12,7 @@ import {
 } from '../../../../../../../shared/native-chat/transcript/streaming/native-chat-merge'
 import type { NativeChatTaskSeedList } from '../../../../../../../shared/native-chat/input/native-chat-claude-task-updates'
 import { mergeNativeChatLiveSession } from '../../../../../../../shared/native-chat/transcript/streaming/native-chat-live-status'
+import { errorMessage } from '../../../../../../../shared/errors/error-message'
 import {
   hasMoreNativeChatHistory,
   NATIVE_CHAT_INITIAL_LIMIT
@@ -27,6 +28,7 @@ import { useNativeChatHookStatus } from '../../status/use-native-chat-hook-statu
 import { useNativeChatAssembledMessages } from '../assembly/use-native-chat-assembled-messages'
 import { createNativeChatReadRetryTimer } from './native-chat-read-retry-timer'
 import { openNativeChatTranscriptStream } from './native-chat-stream-teardown'
+import { useNativeChatHistoryTrim } from './use-native-chat-history-trim'
 import { takeNativeChatOpenWake } from '../../../pane/routing/native-chat-open-wake'
 import {
   applyNativeChatLiveFrame,
@@ -37,9 +39,7 @@ import {
   formatNativeChatSourceKey,
   mergeBoundedRowUpdates,
   nextNativeChatSubscriptionId,
-  NO_NATIVE_CHAT_ROW_UPDATES as NO_UPDATES,
-  pruneRowUpdates,
-  trimReadWindow
+  NO_NATIVE_CHAT_ROW_UPDATES as NO_UPDATES
 } from './native-chat-row-updates'
 
 // New transcripts may take minutes to flush (#8401); explicit host-pending frames override this guessed retry window.
@@ -63,6 +63,7 @@ export function useNativeChatLiveSession(
   const [transcriptSnapshot, setTranscriptSnapshot] = useState(0)
   const [transcriptLifecycle, transcriptLifecycleControl] = useNativeChatTranscriptLifecycle()
   const limitRef = useRef(NATIVE_CHAT_INITIAL_LIMIT)
+  const historyHoldsRef = useRef(0)
 
   // Separate live appends from snapshots so pagination cannot lose in-flight content.
   const [appended, setAppended] = useState<NativeChatMessage[]>([])
@@ -157,7 +158,7 @@ export function useNativeChatLiveSession(
         })
         .catch((err: unknown) => {
           if (!cancelled && latestEnabled.current && !streamFlags.frameArrived) {
-            setRead({ phase: 'error', error: err instanceof Error ? err.message : String(err) })
+            setRead({ phase: 'error', error: errorMessage(err) })
           }
         })
     }
@@ -239,44 +240,30 @@ export function useNativeChatLiveSession(
     setHasMore
   })
 
-  const trimHistory = useCallback(() => {
-    if (
-      !latestEnabled.current ||
-      latestSessionId.current !== sessionId ||
-      latestTransport.current !== transport
-    ) {
-      return
-    }
-    limitRef.current = NATIVE_CHAT_INITIAL_LIMIT
-    // Retire pagination without closing the independently owned live stream.
-    transcriptEpochRef.current += 1
-    setOlderHistoryGeneration(transcriptEpochRef.current)
-    setLoadingEarlier(false)
-    const merger = appendMergerRef.current
-    const bounded = boundNativeChatWindow(merger.list, NATIVE_CHAT_INITIAL_LIMIT)
-    const trimmedAppend = bounded !== merger.list
-    setRead((current) => trimReadWindow(current, trimmedAppend, NATIVE_CHAT_INITIAL_LIMIT))
-    if (trimmedAppend) {
-      replaceList(merger, bounded)
-      setAppended(merger.list)
-    }
-    setUpdates((current) =>
-      pruneRowUpdates(current, read, trimmedAppend, bounded, NATIVE_CHAT_INITIAL_LIMIT)
-    )
-    if (
-      trimmedAppend ||
-      (read.phase === 'ready' && read.messages.length > NATIVE_CHAT_INITIAL_LIMIT)
-    ) {
-      setHasMore(true)
-    }
-  }, [read, sessionId, transport])
+  const { retainHistory, trimHistory } = useNativeChatHistoryTrim({
+    sessionId,
+    transport,
+    read,
+    historyHoldsRef,
+    appendMergerRef,
+    limitRef,
+    latestEnabled,
+    latestSessionId,
+    latestTransport,
+    transcriptEpochRef,
+    setOlderHistoryGeneration,
+    setLoadingEarlier,
+    setRead,
+    setHasMore,
+    setAppended,
+    setUpdates
+  })
 
   // Keep status-only hook updates from rerunning the assembler.
-  const baseMessages = read.phase === 'ready' ? read.messages : EMPTY_MESSAGES
   const { assembledMessages, normalizedMessages } = useNativeChatAssembledMessages({
     agent,
     sessionId,
-    baseMessages,
+    baseMessages: read.phase === 'ready' ? read.messages : EMPTY_MESSAGES,
     appended,
     updates
   })
@@ -302,6 +289,7 @@ export function useNativeChatLiveSession(
       olderHistoryGeneration,
       transcriptIdentity: `${sourceKey}:${transcriptSnapshot}`,
       loadEarlier,
+      retainHistory,
       trimHistory,
       readPhase: read.phase,
       taskList,
@@ -323,6 +311,7 @@ export function useNativeChatLiveSession(
     sourceKey,
     transcriptSnapshot,
     loadEarlier,
+    retainHistory,
     trimHistory,
     appended,
     taskList,

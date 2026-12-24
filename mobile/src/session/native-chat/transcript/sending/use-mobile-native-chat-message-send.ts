@@ -243,7 +243,7 @@ export function useMobileNativeChatMessageSend(args: {
         await retryHeldHermesSubmit({
           client,
           terminal: handle,
-          text: text,
+          text,
           deadline,
           deviceToken: deviceTokenRef.current,
           isCurrent: () => handleRef.current === handle && agentRef.current === 'hermes'

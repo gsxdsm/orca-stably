@@ -89,6 +89,18 @@ export function mobileNativeChatEmptyState(
     ...mobileNativeChatEmptyStateCopy('empty', agentLabel, t),
     agent: agent ?? undefined
   })
+  if (
+    agent === 'hermes' &&
+    (status === 'waiting-session' || (status === 'awaiting-transcript' && !sessionLive))
+  ) {
+    return {
+      title: t('session.nativeChatRenderData.hermesStartingTitle', 'Connecting to Hermes…'),
+      subtitle: t(
+        'session.nativeChatRenderData.hermesStartingSubtitle',
+        'The conversation will appear when Hermes is ready.'
+      )
+    }
+  }
   switch (status) {
     // Agents like Codex report no session id until the first prompt; greet as a new chat like desktop.
     case 'waiting-session':

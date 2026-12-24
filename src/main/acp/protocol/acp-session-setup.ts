@@ -48,9 +48,9 @@ export type AcpSessionStartOptions = NewSessionRequest & {
   sessionId?: string
   resumePreference?: 'load' | 'resume'
   authMethodId?: string
+  authenticateBeforeSession?: boolean
   /** When set, an accepted load can still mean the session is gone. */
   loadedSessionMissing?: (response: AcpLoadedSessionBody) => boolean
-  authenticateBeforeSession?: boolean
   authMethodUnavailableMessage?: string
 }
 
@@ -120,13 +120,17 @@ async function authenticateAcpSession(
 
 // An absent field keeps every server, unlike the spec's stdio-only default:
 // Hermes and Droid omit it yet take http.
-function advertisedMcpServers(servers: McpServer[], initialized: InitializeResponse): McpServer[] {
+export function acpAgentTakesMcpServer(
+  server: McpServer,
+  initialized: InitializeResponse
+): boolean {
   const transports = initialized.agentCapabilities?.mcpCapabilities
-  if (!transports) {
-    return servers
-  }
+  return !transports || isStdioMcpServer(server) || transports[server.type] === true
+}
+
+function advertisedMcpServers(servers: McpServer[], initialized: InitializeResponse): McpServer[] {
   return servers.filter((server) => {
-    if (isStdioMcpServer(server) || transports[server.type] === true) {
+    if (isStdioMcpServer(server) || acpAgentTakesMcpServer(server, initialized)) {
       return true
     }
     console.warn(

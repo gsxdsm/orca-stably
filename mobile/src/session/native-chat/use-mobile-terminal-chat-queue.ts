@@ -9,7 +9,6 @@ import {
 } from '../../../../src/shared/native-chat/native-chat-terminal-queue'
 import type { MobileStructuredQueuedMessageControls } from './input/queued-messages/use-mobile-structured-queued-message-controls'
 import { mobileQueuedMessageCards } from './input/queued-messages/mobile-structured-queued-message-cards'
-import { translate } from '../../i18n/mobile-i18n'
 import type { z } from 'zod'
 import type { NativeChatMessage } from '../../../../src/shared/native-chat/native-chat-types'
 import { NATIVE_CHAT_TERMINAL_QUEUE_CAPABILITY } from '../../../../src/shared/native-chat/native-chat-terminal-queue-capability'
@@ -17,10 +16,8 @@ import { mobileTerminalChatQueueSend } from './mobile-terminal-chat-queue-send'
 import type { MobileNativeChatSendOutcome } from './composer/delivery/mobile-native-chat-send'
 import { isRpcDeliveryUnknown } from '../../transport/rpc/rpc-delivery-ambiguity'
 import { isLogicalClientCutoverError } from '../../transport/connection/logical-client-cutover-error'
-import {
-  messageNotSentText,
-  unconfirmedSendMessage
-} from './composer/delivery/use-mobile-native-chat-unconfirmed-sends'
+import { unconfirmedSendMessage } from './composer/delivery/use-mobile-native-chat-unconfirmed-sends'
+import { useMobileTranslation } from '../../i18n/use-mobile-translation'
 
 const NO_AGENT_MAIL: readonly NativeChatMessage[] = []
 
@@ -32,6 +29,7 @@ export function useMobileTerminalChatQueue(args: {
   appendText: (text: string) => boolean
   onSendError?: (message: string) => void
 }) {
+  const t = useMobileTranslation()
   const { client, terminal, appendText } = args
   const enabled =
     args.enabled && args.hostCapabilities?.includes(NATIVE_CHAT_TERMINAL_QUEUE_CAPABILITY) === true
@@ -139,14 +137,14 @@ export function useMobileTerminalChatQueue(args: {
         return 'rejected'
       } catch (error) {
         const unknown = isRpcDeliveryUnknown(error) || isLogicalClientCutoverError(error)
-        args.onSendError?.(unknown ? unconfirmedSendMessage() : messageNotSentText())
+        args.onSendError?.(unknown ? unconfirmedSendMessage() : 'Message not sent')
         return unknown ? 'unknown' : 'rejected'
       }
     },
     [request, args.onSendError]
   )
   const controls = useMemo<MobileStructuredQueuedMessageControls>(() => {
-    const cards = mobileQueuedMessageCards(snapshot?.queuedMessages, [], translate, {
+    const cards = mobileQueuedMessageCards(snapshot?.queuedMessages, [], t, {
       agentWorking: snapshot?.activity.state === 'working'
     }).map((card) => ({ ...card, waitsForAgent: true as const }))
     return {

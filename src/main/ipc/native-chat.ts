@@ -130,11 +130,3 @@ export function handleNativeChatSubscribeEvent(
 ): void {
   void handleSubscribe(event, args)
 }
-
-export function registerNativeChatHandlers(): void {
-  registerNativeChatHandleChannels(ipcMain)
-  ipcMain.on('nativeChat:subscribe', handleNativeChatSubscribeEvent)
-  ipcMain.on('nativeChat:unsubscribe', (event, args: { subscriptionId: string }) => {
-    teardownSubscription(event.sender.id, args.subscriptionId)
-  })
-}

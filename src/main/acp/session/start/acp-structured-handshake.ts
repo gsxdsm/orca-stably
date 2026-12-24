@@ -1,6 +1,7 @@
 /* eslint-disable max-lines -- Why: the fork's additions sit beside upstream's in this owner after the upstream merge. */
 import { withStructuredHistoryInvocation } from '../../../native-chat/agent-session-wire/acquisition/structured-agent-session-history-invocation'
 import { retryAcpRequest } from '../../protocol/acp-request-retry'
+import { acpSessionAuthOptions } from '../../protocol/acp-session-setup'
 import { observeAcpForkSupport } from '../../capabilities/acp-fork-support'
 // An ACP child's handshake, run after the host has published it: initialize, reopen the chat's
 // session or start a new one, then return its protocol facts to the host. A saved session the agent
@@ -27,6 +28,7 @@ import type { AcpLoadHistoryFrame } from '../../history/acp-history-replay'
 import { acpAgentName } from '../acp-structured-agent-definitions'
 import { settleAcpSessionMigration } from '../../launch/acp-session-store-migration'
 import { probeAcpChildStops } from '../../turns/acp-structured-child-stop'
+import { confirmedAcpSteering } from '../../turns/acp-steering-support'
 import { startAcpSessionClassified } from '../../launch/acp-auth-error-classifier'
 import type { AcpStructuredConnection } from '../../process/acp-structured-connection'
 import type { AcpStructuredLane } from '../../journal/acp-structured-lane'
@@ -35,7 +37,7 @@ import type { AcpStructuredLaunch } from '../../launch/acp-structured-launch-res
 import type { AcpStructuredOptions } from '../../options/acp-structured-options'
 import type { AcpStructuredPrompts } from '../../requests/acp-structured-prompts'
 import { acpSessionOpenFields } from '../../launch/acp-session-meta'
-import { withAcpSessionOpen } from '../../launch/acp-instructions'
+import { openAcpSessionReportingMcpServers } from './acp-session-open-mcp-report'
 import type { AcpStructuredSessionAdapterDeps } from '../acp-structured-session-adapter-deps'
 import { AcpStructuredTurns } from '../../turns/acp-structured-turns'
 import type { AcpStructuredTurnsDeps } from '../../turns/acp-turn-dispatch-contract'
@@ -57,6 +59,7 @@ type AcpHandshakeInput = {
   acquire: StructuredAgentSessionAcquireInput
   signal: AbortSignal
   allowAutoFallback?: boolean
+  onStartingMcpServers?: (names: readonly string[]) => void
   deps: AcpStructuredSessionAdapterDeps
   generation: string
   launch: AcpStructuredLaunch
@@ -107,22 +110,12 @@ export async function initializeAcpStructuredSession(
   const meta = await spec.resolveSessionMeta?.({ initialized, cwd, env, signal: input.signal })
   assertStarting()
   // Choose authentication using the execution host's launch environment.
-  const authMethodId =
-    connection.kept && backend && resume?.cursor
-      ? undefined
-      : spec.authMethod?.({
-          advertised: (initialized.authMethods ?? []).map((method) => method.id),
-          env,
-          antigravityChatAuth: launch.antigravityChatAuth
-        })
   const setup = {
-    authMethodId,
-    ...(spec.authMethodBeforeSession ? { authenticateBeforeSession: true } : {}),
-    authMethodUnavailableMessage: spec.authMethodUnavailableMessage,
+    ...(connection.kept && backend && resume?.cursor
+      ? { authMethodId: undefined }
+      : acpSessionAuthOptions(spec, initialized, env, launch.antigravityChatAuth)),
     resumePreference: spec.resumePreference,
-    ...(spec.dialect.loadedSessionMissing
-      ? { loadedSessionMissing: spec.dialect.loadedSessionMissing }
-      : {})
+    loadedSessionMissing: spec.dialect.loadedSessionMissing
   }
   let started: Awaited<ReturnType<AcpStructuredConnection['start']>> | null = null
   let liveLane: AcpStructuredLane | null = null
@@ -169,7 +162,7 @@ export async function initializeAcpStructuredSession(
         launch,
         launchedAtMs
       )
-    return connection.kept ? open() : withAcpSessionOpen(launch, openCwd, open)
+    return openAcpSessionReportingMcpServers(input, initialized, openCwd, open)
   }
   if (resume && !takeover) {
     const reopenIn = (cwd: string) =>
@@ -217,7 +210,7 @@ export async function initializeAcpStructuredSession(
   if (!liveLane) {
     throw new Error('ACP session did not open')
   }
-  cursorSync.assertAcpOpenModelList(spec, Boolean(connection.kept), options)
+  cursorSync.assertAcpOpenModelList(spec, Boolean(connection.kept), options, sessionId)
   // Session open completed (session/new, load, or resume), so MCP startup cache reconciliation is done.
   child.releaseSpawnWindow?.()
   // Only a load that reopened the chat's own conversation catches up, and only from what that
@@ -248,6 +241,7 @@ export async function initializeAcpStructuredSession(
     assertStarting()
   }
   const childStops = await probeAcpChildStops(connection, spec.dialect, initialized)
+  const steering = await confirmedAcpSteering(connection, spec.dialect, initialized)
   assertStarting()
   liveLane.apply(liveLane.translator.contextModels(started.response.models, now()))
   const { deferred, permissionFallback } = await applyAcpHandshakePermissionMode({
@@ -281,10 +275,8 @@ export async function initializeAcpStructuredSession(
   child.childStops = childStops
   child.lane = liveLane
   cursorSync.bindAcpResumeCursor(child, deps, resumeCursor)
-  const steering = spec.dialect.sessionSteering
-  const steeringSupported = steering?.supported(initialized) === true
   child.turns = new AcpStructuredTurns({
-    steering: steeringSupported ? { sessionId: started.sessionId, protocol: steering } : undefined,
+    steering: steering && { sessionId: started.sessionId, protocol: steering },
     connection,
     withdrawRequests: () => prompts.withdrawAll(),
     withdrawPromptRequests: (clientMessageId) => prompts.withdrawPrompt(clientMessageId),
@@ -309,8 +301,7 @@ export async function initializeAcpStructuredSession(
   return {
     link,
     reportedOptions: options.observedCurrent(child.permissionModes),
-    ...((spec.dialect.steerCommand && options.hasSteerCommand) ||
-    (steering?.live && steeringSupported)
+    ...((spec.dialect.steerCommand && options.hasSteerCommand) || steering?.live
       ? { steering: 'inject' as const }
       : {}),
     catalogListing: options.modelListing.start(Boolean(connection.kept)),

@@ -236,14 +236,7 @@ function acpLoadProviderHandleLink(
   nativeId: string,
   observedAt: number
 ): AgentSessionProviderHandleLink {
-  const handle: AgentSessionProviderHandle = { transport: 'acp', agent, nativeId }
-  return {
-    linkId: agentSessionProviderHandleLinkId(handle.agent, ADOPTED_HANDLE_FENCE, handle.nativeId),
-    handle,
-    origin: 'adopted',
-    mintedAtFence: ADOPTED_HANDLE_FENCE,
-    observedAt
-  }
+  return adoptedProviderHandleLink({ transport: 'acp', agent, nativeId }, observedAt)
 }
 
 export function reserveRequestFor(input: {

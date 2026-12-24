@@ -23,7 +23,10 @@ import {
   getMobileTerminalChatContinuationActions,
   resolveMobileTerminalChatContinuation
 } from './native-chat/history/mobile-terminal-chat-continuation-actions'
-import { continueMobileTerminalInChat } from './mobile-terminal-chat-continuation'
+import {
+  continueMobileTerminalInChat,
+  type MobileTerminalChatContinuationScope
+} from './mobile-terminal-chat-continuation'
 import { useWorkspaceOnPairedHost } from '../navigation/workspace-execution-host'
 import { isTerminalPhoneDisplayMode } from '../terminal/session/pane-layout/terminal-phone-display-mode'
 import { getMobileTerminalActionSheetActions } from '../terminal/session/tab-actions/mobile-terminal-action-sheet-actions'
@@ -34,14 +37,59 @@ import {
   resolveMobileSessionHeaderMenu
 } from './mobile-header-menu-target'
 import { AGENT_SESSION_PHONE_RENAME_RUNTIME_CAPABILITY } from '../../../src/shared/agent-session/capabilities/structured-agent-session-surface-capabilities'
+import { HERMES_TRANSCRIPT_RUNTIME_CAPABILITY } from '../../../src/shared/native-chat/native-chat-hermes-capability'
 import { useRouteCapability } from '../worktree/execution-hosts/use-route-capability'
+import { useMobileStructuredChatLaunch } from './use-mobile-structured-chat-launch'
 import { isOwnBotHome } from '../../../src/shared/bots/bot-home-of'
 
 type Props = {
-  controller: MobileSessionController
+  controller: MobileSessionHeaderMoreMenuController
   anchorRef: RefObject<HostInstance | null>
   align?: 'end' | 'center'
 }
+
+export type MobileSessionHeaderMoreMenuController = Pick<
+  MobileSessionController,
+  | 'hostId'
+  | 'worktreeId'
+  | 'isFolderWorkspaceRoute'
+  | 'isFloatingWorkspaceRoute'
+  | 'headerMoreActionsTarget'
+  | 'setHeaderMoreActionsTarget'
+  | 'showAgentSessionHistoryAction'
+  | 'openAgentSessionHistory'
+  | 'canSplitTerminals'
+  | 'terminalSplitActive'
+  | 'setShowTerminalLayout'
+  | 'activeSessionTab'
+  | 'activeSessionTabId'
+  | 'sessionTabs'
+  | 'connState'
+  | 'createTabBusy'
+  | 'handleOpenQuickCommands'
+  | 'client'
+  | 'hostCapabilities'
+  | 'terminals'
+  | 'activeHandle'
+  | 'nativeChatController'
+  | 'nativeChatTranscriptIsLocalReadable'
+  | 'toggleTabChatView'
+  | 'terminalModes'
+  | 'toggleDisplayMode'
+  | 'setRenameTarget'
+  | 'handleClearTerminal'
+  | 'markdownDocs'
+  | 'copyMarkdownText'
+  | 'discardMarkdownLocalContent'
+  | 'readFileTab'
+  | 'browserHostSupport'
+  | 'handleBrowserHardReload'
+  | 'routeBot'
+  | 'bulkCloseActions'
+  | 'closeWithBulkActions'
+  | 'handleCreateTerminal'
+> &
+  MobileTerminalChatContinuationScope
 
 /** The header's one menu, from ⋯ or the title: this tab's actions, the workspace's, then Close. */
 export function MobileSessionHeaderMoreMenu({ controller, anchorRef, align }: Props) {
@@ -93,6 +141,10 @@ export function MobileSessionHeaderMoreMenu({ controller, anchorRef, align }: Pr
   const workerActions = useMobileWorkerKeepOpenActions(
     controller.client,
     menu.visible ? workerSubjectOf(menu.tab ?? undefined) : null
+  )
+  const structuredChat = useMobileStructuredChatLaunch(
+    controller.client,
+    controller.hostCapabilities
   )
   // Prefetch on an active browser tab so the profile footer is ready before the menu opens.
   const wantsBrowserProfiles =
@@ -159,7 +211,7 @@ export function MobileSessionHeaderMoreMenu({ controller, anchorRef, align }: Pr
     if (!tab) {
       return []
     }
-    // Continue in terminal for a chat, in chat for a terminal: [] for any other tab.
+    // Open a copy in terminal for a chat, resume in new chat for a terminal: [] for any other tab.
     const continueIn: ActionSheetAction[] = [
       ...getMobileNativeChatCliForkActions({
         controller,
@@ -189,6 +241,13 @@ export function MobileSessionHeaderMoreMenu({ controller, anchorRef, align }: Pr
               tabs: [tab],
               isTabChatView: controller.nativeChatController.isTabChatView,
               nativeChatTranscriptIsLocalReadable: controller.nativeChatTranscriptIsLocalReadable,
+              hermesOverlaySupported:
+                controller.hostCapabilities?.includes(HERMES_TRANSCRIPT_RUNTIME_CAPABILITY) ===
+                true,
+              structuredAgents: structuredChat?.registeredAgents ?? [],
+              hostAgentIdentity: controller.terminals.find(
+                (terminal) => terminal.handle === tab.terminal
+              )?.agentIdentity,
               onToggleChat: controller.toggleTabChatView,
               chatContinuationActions: continueIn,
               isPhoneMode: (handle) => isTerminalPhoneDisplayMode(handle, controller.terminalModes),
@@ -255,7 +314,7 @@ export function MobileSessionHeaderMoreMenu({ controller, anchorRef, align }: Pr
             onPress: () =>
               tab.type === 'markdown'
                 ? controller.discardMarkdownLocalContent(tab)
-                : void controller.readFileTab(tab)
+                : void controller.readFileTab(tab, true)
           }
         ]
       }

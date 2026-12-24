@@ -10,10 +10,10 @@ const DECODED_TRANSCRIPT_AGENTS: Record<NativeChatTranscriptAgent, boolean> = {
   codex: true,
   copilot: true,
   grok: true,
+  hermes: false,
   muse: true,
   omp: true,
-  opencode: false,
-  hermes: false
+  opencode: false
 }
 
 /** Whether readWorkerTranscript can read this agent's transcript at all. */

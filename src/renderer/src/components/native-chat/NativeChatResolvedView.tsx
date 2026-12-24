@@ -349,6 +349,13 @@ export function NativeChatResolvedView({
             />
           </div>
           <NativeChatComposerTrayStack />
+          <NativeChatQueuedMessageList
+            controller={terminalQueue.controller}
+            chatWorktreeId={null}
+            focusComposer={() => {
+              composerRef.current?.focus()
+            }}
+          />
           {/* Honor mobile PTY ownership; retain the hidden composer’s state but detach its ref from typing, paste and focus routes. */}
           <div
             data-native-chat-dock-contents

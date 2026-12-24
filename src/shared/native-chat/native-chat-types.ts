@@ -11,7 +11,7 @@ import type { AgentSessionForkedFromMark } from '../agent-session/conversation-n
 import type { AgentSessionHarnessSwitchRow } from '../agent-session/lifecycle/provider-switch/agent-session-provider-switch'
 import type { AgentSessionProviderContextBoundary } from '../agent-session/conversation-context/agent-session-provider-context'
 // IPC-serializable conversation contract: plain JSON only, no classes/Maps/Dates. Sources prefer transcripts, then hooks,
-// then degraded scrollback; docs/plans/2026-06-17-001-feat-native-chat-view-plan.md (KTD2).
+// then degraded scrollback.
 
 import type {
   AgentSessionBackgroundTask,
@@ -154,7 +154,7 @@ export type NativeChatImageRefBlock = {
 }
 
 /** Collapse in-flight provider states to working. idle means existing but inactive; unverifiable means contact lost without proof of exit
- * (docs/reference/ssh-execution-boundary.md). */
+ * (docs/agents-md-refs/ssh-execution-boundary.md). */
 export const NATIVE_CHAT_SUBAGENT_STATES = [
   'working',
   'idle',

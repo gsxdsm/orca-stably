@@ -1,7 +1,10 @@
 import { describe, expect, it, vi } from 'vitest'
+import {
+  EMPTY_TAIL_LINE_RING,
+  EMPTY_TRANSCRIPT_LINE_RING
+} from './terminal/output/tail/terminal-line-ring'
 import { RuntimeTerminalAgentStatusQuery } from './terminal/query/runtime-terminal-agent-status-query'
 import type { RuntimePtyWorktreeRecord } from './terminal/records/runtime-terminal-state-records'
-import { TerminalLineRing } from './terminal/output/tail/terminal-line-ring'
 
 describe('Hermes terminal status', () => {
   it.each([
@@ -34,7 +37,7 @@ describe('Hermes terminal status', () => {
         controllerTitle: null,
         titleObservedAtEpochMs: 100,
         lastOutputAt: 100,
-        tailTranscriptBuffer: new TerminalLineRing(),
+        tailTranscriptBuffer: EMPTY_TRANSCRIPT_LINE_RING,
         tailTranscriptChars: 0,
         tailPendingAnsi: '',
         tailRedrawCursor: null,
@@ -50,7 +53,7 @@ describe('Hermes terminal status', () => {
         lastOscTitleEpochMs: 100,
         lastAgentStatus: status,
         lastAgentStatusObservedLive: true,
-        tailBuffer: new TerminalLineRing(),
+        tailBuffer: EMPTY_TAIL_LINE_RING,
         tailPartialLine: '',
         tailPreview: null,
         waitBlockedAt: null
