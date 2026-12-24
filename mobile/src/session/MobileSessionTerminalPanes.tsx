@@ -11,6 +11,39 @@ import { TerminalPaneView } from '../terminal/session/pane-layout/TerminalPaneVi
 import { sideStripOffset } from './session-side-strip-inset'
 import type { MobileSessionController } from './use-mobile-session-controller'
 
+export type MobileSessionTerminalPanesController = Pick<
+  MobileSessionController,
+  | 'terminals'
+  | 'terminalTextScale'
+  | 'commitPinchedTextScale'
+  | 'terminalFontStyle'
+  | 'activeHandle'
+  | 'terminalSplitActive'
+  | 'visibleTerminalHandles'
+  | 'notifyTerminalPaneFrame'
+  | 'handleTerminalInteraction'
+  | 'handleTerminalTap'
+  | 'handleTerminalSwipeDown'
+  | 'setTerminalWebViewRef'
+  | 'releaseTerminalDocument'
+  | 'handleTerminalWebReady'
+  | 'notifyTerminalCellBoxChange'
+  | 'handleFileTap'
+  | 'handleTerminalInput'
+  | 'handleTerminalQueryReply'
+  | 'handleSelectionMode'
+  | 'handleSelectionCopy'
+  | 'handleSelectionEvicted'
+  | 'handleClipboardWrite'
+  | 'handleModesChanged'
+  | 'handleKeyboardAvoidanceMetrics'
+  | 'handleHaptic'
+  | 'terminalKeyboardMetrics'
+  | 'getTerminalPaneViewport'
+  | 'terminalHostSettings'
+  | 'requestLeaveSession'
+>
+
 export function MobileSessionTerminalPanes({
   controller,
   paneFrame,
@@ -20,7 +53,7 @@ export function MobileSessionTerminalPanes({
   activeTerminalKeyboardLift,
   onOpenUrl
 }: {
-  controller: MobileSessionController
+  controller: MobileSessionTerminalPanesController
   paneFrame: { width: number; height: number }
   paneDirection: ReturnType<typeof terminalPaneDirection>
   stripInset: ReleasedSideInset | null
