@@ -4,9 +4,9 @@ import {
 } from '../../../../src/shared/execution-host/execution-host'
 import type { RpcClient } from '../../transport/rpc/rpc-client-contract'
 import { scopeRpcClientToExecutionHost } from '../../worktree/execution-hosts/execution-host-scoped-rpc-client'
-import { withoutRelayedTwins, type BotComputerAnswer } from '../bot-link-host-reads'
-import type { PhoneBot } from '../host-bots-operations'
-import { hostBotsKey } from '../host-bots-read'
+import { withoutRelayedTwins, type BotComputerAnswer } from '../links/bot-link-host-reads'
+import type { PhoneBot } from '../core/host-bots-operations'
+import { hostBotsKey } from '../core/host-bots-read'
 
 /** One bot reachable from Mobile on a directly paired computer or a one-hop relayed server. */
 export type MobileBotTarget = {

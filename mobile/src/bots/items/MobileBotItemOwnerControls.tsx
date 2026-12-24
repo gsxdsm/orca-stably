@@ -8,10 +8,11 @@ import { useMobileTranslation } from '../../i18n/use-mobile-translation'
 import { radii, spacing, type } from '../../theme/mobile-theme'
 import { themedStyleSheet, useThemedStyles } from '../../theme/themed-styles'
 import type { RpcClient } from '../../transport/rpc/rpc-client-contract'
-import { MobileBotAvatar } from '../MobileBotAvatar'
+import { MobileBotAvatar } from '../avatars/MobileBotAvatar'
 import { mobileBotAvatarSource } from '../host-bot-row-facts'
-import type { PhoneBot } from '../host-bots-operations'
+import type { PhoneBot } from '../core/host-bots-operations'
 import type { MobileBotTarget } from '../tasks/all-mobile-bot-targets'
+import type { OpenBotItemFileOptions } from './bot-item-file-open'
 import { MobileBotItemEditSheet } from './MobileBotItemEditSheet'
 import { MobileBotItemReassignSheet } from './MobileBotItemReassignSheet'
 import type { BotItemSheet } from './MobileBotItemSheets'
@@ -36,11 +37,13 @@ export type MobileBotItemPageProps = {
   reads: number
   online: boolean
   hostName: string
+  /** Opened with no list behind it, so Back names none. */
+  direct?: boolean
   onBack: () => void
   setSheet: (sheet: BotItemSheet) => void
   onOpenChat: (item: BotItem, chatId?: string) => void
   onOpenWorker: (worker: BotChatTreeWorker) => void
-  onOpenFile: (path: string) => void
+  onOpenFile: (path: string, options?: OpenBotItemFileOptions) => void
   /** The docked box's height, so a toast sits just above it. */
   onCommentBoxHeight: (height: number) => void
   /** Show the machine name beside the assigned bot (multi-machine Tasks view). */

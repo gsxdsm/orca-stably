@@ -6,7 +6,7 @@ import { RpcRefusedError } from '../../transport/rpc/rpc-refused-error'
 import type { RpcClient } from '../../transport/rpc/rpc-client-contract'
 import { bindDeferredRpcOperation, defineRpcOperation } from '../../transport/rpc/rpc-operation'
 import { rpcResultVariant } from '../../transport/rpc/rpc-operation-result-reader'
-import { botFailureMessage } from '../bot-failure-message'
+import { botFailureMessage } from '../core/bot-failure-message'
 import { setBotItemsStatus, type BotItemWriteOutcome } from './bot-item-operations'
 
 const BotItemOwnerWriteReplySchema = z.object({
