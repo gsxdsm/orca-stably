@@ -56,3 +56,6 @@ inline mobile/src/mobile-web-shell/bridge/client-state/bridge-client-shell-sessi
 inline mobile/src/session/native-chat/transcript/viewport/use-mobile-native-chat-tail-follow.ts
 inline src/main/providers/accounts/provider-account-services.ts
 inline mobile/src/mobile-web-shell/bridge/bridge-rpc-client.ts
+inline src/main/acp/acp-dialects/acp-dialect.ts
+inline src/main/claude/structured/journal/claude-message-journaling.ts
+inline src/shared/native-chat/input/task-lists/native-chat-task-list.ts
