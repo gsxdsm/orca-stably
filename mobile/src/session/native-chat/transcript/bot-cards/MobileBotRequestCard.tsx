@@ -14,11 +14,11 @@ import type {
   BotRequestCard,
   BotRequestCardReading
 } from '../../../../../../src/shared/bots/bot-request-card'
-import type { PhoneBot } from '../../../../bots/host-bots-operations'
+import type { PhoneBot } from '../../../../bots/core/host-bots-operations'
 import { mobileBotAvatarSource } from '../../../../bots/host-bot-row-facts'
-import { useHostBotStatus } from '../../../../bots/host-bot-store'
-import { useHostBotOnHost } from '../../../../bots/use-host-bot-on-host'
-import { MobileBotAvatar } from '../../../../bots/MobileBotAvatar'
+import { useHostBotStatus } from '../../../../bots/core/host-bot-store'
+import { useHostBotOnHost } from '../../../../bots/hosts/use-host-bot-on-host'
+import { MobileBotAvatar } from '../../../../bots/avatars/MobileBotAvatar'
 import { useMobileTranslation } from '../../../../i18n/use-mobile-translation'
 import { typography } from '../../../../theme/mobile-theme'
 import { themedStyleSheet, useThemedStyles } from '../../../../theme/themed-styles'
@@ -174,7 +174,6 @@ function MobileBotRequestFace({
             : title
         }
         preview={failed ? failure : preview}
-        trailing={time?.short}
         dimmed={dimmed && !failed}
         onPress={opens ? sheet.show : undefined}
         accessibilityLabel={failed ? undefined : accessibilityLabel}
@@ -182,7 +181,11 @@ function MobileBotRequestFace({
         testID={testID}
       />
       {opens ? (
-        <MobileNativeChatDetailsSheet sheet={sheet} title={sheetTitle} subtitle={sheetSubtitle}>
+        <MobileNativeChatDetailsSheet
+          sheet={sheet}
+          title={sheetTitle}
+          subtitle={[sheetSubtitle, time?.short].filter(Boolean).join(' · ')}
+        >
           {typeof details === 'function' ? details(sheet.close) : details}
         </MobileNativeChatDetailsSheet>
       ) : null}

@@ -1,6 +1,6 @@
 import type { BotItem } from '../../../src/shared/bots/bot-items'
 import type { BotChatTreeWorker } from '../../../src/shared/bots/bot-chat-tree'
-import { botHomeWorktreeId } from '../bots/host-bots-read'
+import { botHomeWorktreeId } from '../bots/core/host-bots-read'
 import { openBotItemFile } from '../bots/items/bot-item-file-open'
 import { MobileBotItemPage } from '../bots/items/MobileBotItemPage'
 import type { BotItemSheet } from '../bots/items/MobileBotItemSheets'

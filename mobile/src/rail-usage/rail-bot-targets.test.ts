@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_BOT_SIDEBAR_VIEW } from '../../../src/shared/bots/bot-sidebar-view'
 import { LOCAL_EXECUTION_HOST_ID } from '../../../src/shared/execution-host/execution-host'
-import type { PhoneBot } from '../bots/host-bots-operations'
+import type { PhoneBot } from '../bots/core/host-bots-operations'
 import type { HomeBots } from '../home/bots/home-bot-rows'
 import type { RpcClient } from '../transport/rpc/rpc-client-contract'
 import { homeRailBotsSource } from './rail-bot-targets'

@@ -8,10 +8,13 @@ import {
 } from '../../../src/shared/bots/bot-item-groups'
 import { mergeBotItemsByUid } from '../../../src/shared/bots/bot-item-merge'
 import type { BotItem } from '../../../src/shared/bots/bot-items'
-import { botActivityRead, type SheetActivity } from '../bots/bot-sheet-operations'
+import { botActivityRead, type SheetActivity } from '../bots/core/bot-sheet-operations'
 import { usePhoneNeedsYouAsks, type PhoneAsk } from '../bots/items/phone-needs-you-asks'
 import { usePhoneBotItems, type PhoneBotItems } from '../bots/items/use-phone-bot-items'
-import { usePhoneBotChatTree, type PhoneBotChatTree } from '../bots/use-phone-bot-chat-tree'
+import {
+  usePhoneBotChatTree,
+  type PhoneBotChatTree
+} from '../bots/chat-tree/use-phone-bot-chat-tree'
 import { readHostMethodReply } from '../host-screen/sidebar-feed/host-sidebar-feed-operations'
 import type { RpcClient } from '../transport/rpc/rpc-client-contract'
 import { subscribeRuntimeClientEvents } from '../transport/runtime-client-event-subscription'

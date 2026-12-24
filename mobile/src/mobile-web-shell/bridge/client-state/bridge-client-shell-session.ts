@@ -30,6 +30,7 @@ import type {
 } from '../protocol/bridge-envelope'
 import type { BridgeConnectionSnapshot } from '../protocol/bridge-connection-snapshot'
 import type { BridgeInitRoute } from '../protocol/bridge-init-route'
+import { createListenerSet } from '../../../../../src/shared/collections/listener-set'
 
 type InitMessage = Extract<BridgeHostMessage, { type: 'init' }>
 
@@ -110,7 +111,7 @@ export function createBridgeClientShellSession(args: {
   prime: (connection: BridgeConnectionSnapshot) => void
 }): BridgeClientShellSession {
   let session: BridgeShellSession | null = null
-  const storageListeners = new Set<() => void>()
+  const storageListeners = createListenerSet()
   let writeId = 0
   const pending = new Map<string, PendingSetting>()
   const readyListeners = new Set<() => void>()
@@ -207,9 +208,7 @@ export function createBridgeClientShellSession(args: {
       }
       readyListeners.clear()
       if (settings) {
-        for (const listener of storageListeners) {
-          listener()
-        }
+        storageListeners.notify()
       }
       if (movedInsets) {
         for (const listener of insetsListeners) {
@@ -273,12 +272,7 @@ export function createBridgeClientShellSession(args: {
     },
     // Not fired on subscribe, and no replay: a listener that arrives late reads the route it wants
     // off `current`, and what this publishes is the fact that one moved.
-    onStorageUpdate: (listener) => {
-      storageListeners.add(listener)
-      return () => {
-        storageListeners.delete(listener)
-      }
-    },
+    onStorageUpdate: storageListeners.subscribe,
     onRouteUpdate: (listener) => {
       routeUpdateListeners.add(listener)
       return () => {
