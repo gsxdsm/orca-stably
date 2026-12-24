@@ -10,6 +10,7 @@ inline mobile/src/files/session-documents/use-mobile-session-markdown-actions.ts
 inline mobile/src/host-screen/workspace-actions/use-host-worktree-actions.ts
 inline mobile/src/home/MobileHomeScreen.tsx
 inline mobile/src/mobile-web-shell/MobileWebShellScreen.tsx
+inline mobile/src/session/MobileSessionActiveContent.tsx
 inline mobile/src/session/MobileSessionSheets.tsx
 inline mobile/src/session/native-chat/MobileNativeChatOverlay.tsx
 inline mobile/src/session/native-chat/MobileNativeChatView.tsx
@@ -23,6 +24,7 @@ inline mobile/src/session/native-chat/transcript/viewport/mobile-native-chat-rea
 inline mobile/src/session/native-chat/transcript/viewport/MobileNativeChatPageList.tsx
 inline mobile/src/session/native-chat/use-mobile-native-chat-controller.ts
 inline mobile/src/session/use-mobile-screen-dictation.ts
+inline mobile/src/terminal/document/document-scope.ts
 inline mobile/src/terminal/session/streaming/use-mobile-session-terminal-subscription.ts
 inline mobile/src/worktree/row-presentation/WorktreeListRow.tsx
 inline src/main/antigravity/native-account-usage-reading.ts
@@ -36,7 +38,7 @@ inline src/main/rate-limits/service/antigravity-reading-fetch.ts
 inline src/main/rate-limits/service/rate-limit-service.ts
 inline src/main/rate-limits/service/service-antigravity-accounts.ts
 inline src/main/rate-limits/service/service-state.ts
-inline src/main/rate-limits/service/service-target-usage-read.ts
+inline src/main/runtime/construction/runtime-store-contract.ts
 inline src/main/runtime/push/desktop-push-service.ts
 inline src/main/runtime/push/push-dispatcher.ts
 inline src/main/runtime/rpc/methods/orchestration/messaging/send-methods.ts
@@ -50,8 +52,8 @@ inline src/shared/agent-session/journal/agent-session-journal-schemas.ts
 inline src/shared/agent-session/journal/agent-session-journal-types.ts
 inline src/shared/agent-session/view/live-read/structured-agent-session-reducer.ts
 inline src/shared/native-chat/native-chat-types.ts
-inline mobile/src/bots/MobileBotPanel.tsx
 inline mobile/src/bots/items/MobileBotItemPage.tsx
+inline mobile/src/bots/panel/MobileBotPanel.tsx
 inline mobile/src/mobile-web-shell/bridge/client-state/bridge-client-shell-session.ts
 inline mobile/src/session/native-chat/transcript/viewport/use-mobile-native-chat-tail-follow.ts
 inline src/main/providers/accounts/provider-account-services.ts

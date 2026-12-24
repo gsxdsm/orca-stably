@@ -1,4 +1,0 @@
-# Mobile render-path reads of module theme/language state and React Compiler hazards, per file.
-# This is a RATCHET: counts may only go DOWN. Read useMobileColors(), useThemedStyles(),
-# useMobileTranslation(), useMobileUiLocale() during render. Prune after a fix: pnpm check:mobile-react-compiler-hazard-ratchet --prune
-1 mobile/src/bots/tasks/use-mobile-bot-tasks-items.tsx
