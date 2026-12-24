@@ -28,6 +28,7 @@ export type MobileSessionTerminalSubscriptionScope = Pick<
   | 'getTerminalRef'
   | 'unsubscribeTerminal'
   | 'signalTerminalInventoryRecovery'
+  | 'selectedSessionTabIdRef'
   | 'routeShownRef'
   | 'viewportRef'
   | 'viewportMeasuredRef'

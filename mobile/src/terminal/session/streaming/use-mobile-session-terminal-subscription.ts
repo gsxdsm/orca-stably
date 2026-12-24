@@ -1,5 +1,6 @@
 /* eslint-disable max-lines -- Why: the fork's stream-takeover guard and upstream resume wiring stay in one subscribe flow. */
 import { useCallback } from 'react'
+import { releaseCreatedTabOnExit } from '../../../session/tabs/unlisted-created-tab'
 import { isTerminalOscLinkRanges } from '../../../../../src/shared/terminal/links/terminal-osc-link-ranges'
 import * as nativeChatTerminalStream from '../../../session/native-chat/conversation/mobile-native-chat-terminal-stream'
 import {
@@ -157,6 +158,7 @@ export function useMobileSessionTerminalSubscription(
           if (data.type === 'end' || data.type === 'error') {
             noteTerminalStreamTakeover(data, handle, replacedHandlesRef, activeHandleRef, wasActive)
             resume.ended(data.type)
+            releaseCreatedTabOnExit(scope, handle, data.type)
             lifetime.end()
             return
           }
@@ -319,9 +321,7 @@ export function useMobileSessionTerminalSubscription(
       signalTerminalInventoryRecovery
     ]
   )
-  return {
-    subscribeToTerminal
-  }
+  return { subscribeToTerminal }
 }
 
 export type MobileSessionTerminalSubscriptionModel =
