@@ -1,7 +1,7 @@
 import type { RpcClient } from '../../transport/rpc/rpc-client-contract'
 import type { SendRequestOptions } from '../../transport/rpc/unvalidated-rpc-request-port'
 import type { RpcResponse } from '../../transport/rpc/rpc-wire-types'
-import { BRIDGE_MAX_PENDING_REQUESTS, BRIDGE_MAX_SUBSCRIPTIONS } from './protocol/bridge-caps'
+import { BRIDGE_MAX_PENDING_REQUESTS } from './protocol/bridge-caps'
 import {
   BridgeClientCapExceededError,
   BridgeClientClosedError,
@@ -78,12 +78,8 @@ export function createBridgeClientExchange(
     subscribeOptions?: Parameters<RpcClient['subscribe']>[3]
   ): () => void {
     requireSession()
-    if (isClosed()) {
+    if (isClosed() || subscriptions.refuseIfFull(onData)) {
       return () => undefined
-    }
-    // Subscribe returns only cleanup, so local refusal throws; asynchronous shell refusal instead reports through the stream diagnostic.
-    if (subscriptions.size >= BRIDGE_MAX_SUBSCRIPTIONS) {
-      throw new BridgeClientCapExceededError(`over ${BRIDGE_MAX_SUBSCRIPTIONS} subscriptions`)
     }
     const { onBinaryFrame, envelope: fields } = subscribeOptions ?? {}
     const envelope = readBridgeRpcEnvelope(fields, hasGrant)
