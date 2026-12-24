@@ -3,7 +3,6 @@ import { withoutTeammateViewActivityMarkSeeds } from '../../../../shared/agent-s
 import { normalizeGitGraphFilters } from '../../../../shared/git/history/git-graph-filters'
 import { resolveStatusBarCompactChangeNoticeDismissed } from '../../../../shared/status-bar/status-bar-compact-change-notice'
 import { migrateExplorerDisplayRoots } from '../../../../shared/file-listing/file-explorer-display-root'
-import '../../../../shared/orca-profiles/constants'
 import {
   getWorktreeCardModeProperties,
   isCurrentCompactWorktreeCardProperties,
@@ -26,6 +25,7 @@ import {
   resolveSetupGuideSidebarDismissedOnLoad
 } from '../../applying-settings/onboarding-normalization'
 import type { PersistedState } from '../../../../shared/orca-profiles/persisted-state-types'
+import { ONE_SHOT_MIGRATION_MARKERS } from './new-profile-cohort-seeds'
 import type { OnboardingState } from '../../../../shared/onboarding/onboarding-state-types'
 
 export function normalizeLoadedUiState(
@@ -251,14 +251,10 @@ export function normalizeLoadedUiState(
     _workspaceStatusesReorderedDefaultRepaired: true,
     _workspaceStatusesDefaultWorkflowMigrated: true,
     _workspaceStatusesDefaultVisualsMigrated: true,
-    _sortBySmartMigrated: true,
     ...(migratedCardProps !== undefined ? { worktreeCardProperties: migratedCardProps } : {}),
     // Keep the old marker for rollback builds; the new marker gates migration.
     _inlineAgentsDefaultedForExperiment: true,
-    _inlineAgentsDefaultedForAllUsers: true,
-    _expandedWorktreeCardPropertiesDefaulted: true,
-    _jiraIssueWorktreeCardPropertyDefaulted: true,
-    _hostWorktreeCardPropertyDefaulted: true,
+    ...ONE_SHOT_MIGRATION_MARKERS.ui,
     ...(statusBarDefaultOn.needsSave
       ? { statusBarItems: statusBarDefaultOn.items, ...statusBarDefaultOn.flags }
       : {})

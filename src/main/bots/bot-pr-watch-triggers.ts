@@ -4,6 +4,7 @@ import type { Automation } from '../../shared/automations/automation-definition'
 import { hasAutomationSchedule } from '../../shared/automation-event-triggers'
 import { GITHUB2_EVENT_KINDS } from '../../shared/automation-github-triggers'
 import type { Bot } from '../../shared/bot-types'
+import { parseGitHubPrRefOrLink } from '../../shared/bots/bot-items'
 import {
   CONNECTOR_CLIENT_LIMITS,
   type ConnectorTrigger
@@ -12,7 +13,6 @@ import {
 export const PR_WATCH_MAX_CI_CONFLICT_CYCLES = 3
 export const PR_WATCH_MAX_COMMENT_ONLY_WAKES = 10
 export const PR_WATCH_INACTIVITY_CUTOFF_MS = 3 * 24 * 60 * 60 * 1000
-export const PR_WATCH_DRAFT_RETRY_COOLDOWN_MS = 5 * 60 * 1000
 export const SHARED_PR_EVENTS = [
   'ci_failed',
   'pr_merged',
@@ -61,8 +61,6 @@ export type BotPrWatchPatch = Partial<Omit<BotPrWatchRecord, 'botId' | 'prSubjec
 
 const PREFIX = 'bot-pr-watch:'
 const MAX_TRIGGER_PLACES = 10
-const PR_RE =
-  /^(?:https?:\/\/(?:www\.)?github\.com\/)?([\w.-]+)\/([\w.-]+)(?:#|\/pull\/)([1-9]\d*)(?:\/(?:files|checks|commits))?\/?(?:[?#].*)?$/i
 const LIFECYCLE = new Set([
   'ci_failed',
   'ci_passed',
@@ -76,7 +74,6 @@ const STATE_SET = new Set<string>(STATE_PR_EVENTS)
 const GH2_SET = new Set<string>(GITHUB2_EVENT_KINDS)
 
 export const botPrWatchAutomationId = (botId: string) => `${PREFIX}${botId}`
-export const isBotPrWatchAutomationId = (id: string) => id.startsWith(PREFIX)
 export const isWatchActive = (w: Pick<BotPrWatchRecord, 'pausedReason'>) => w.pausedReason === null
 export const isWatchTerminal = (w: Pick<BotPrWatchRecord, 'pausedReason'>) =>
   w.pausedReason === 'merged' || w.pausedReason === 'closed'
@@ -84,8 +81,7 @@ export const isSafetyPause = (r: BotPrWatchPauseReason | null): r is BotPrWatchS
   r === 'ci_conflict_cap' || r === 'comment_cap' || r === 'human_takeover'
 
 export function normalizePrWatchSubject(raw: string): string | null {
-  const m = PR_RE.exec(raw.trim())
-  return m ? `${m[1]}/${m[2]}#${m[3]}`.toLowerCase() : null
+  return parseGitHubPrRefOrLink(raw)?.toLowerCase() ?? null
 }
 
 /** Single PR subject an enabled explicit/user `watch-pr` automation (including ref-resolved `once`) follows. */
@@ -220,12 +216,3 @@ export function buildBotPrWatchTriggers(
   }
   return out
 }
-
-export const botPrWatchTriggersSignature = (triggers: readonly ConnectorTrigger[]) =>
-  triggers
-    .map((t) =>
-      t.source === 'webhook'
-        ? t.id
-        : `${t.botId}:${t.id}:${t.subject ?? ''}:${t.in?.join(',') ?? '*'}`
-    )
-    .join('|')
