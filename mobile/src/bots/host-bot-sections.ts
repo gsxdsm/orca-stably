@@ -28,7 +28,7 @@ import {
   type HostBotSectionInputs
 } from './host-bot-entries'
 import { pausedHeader, withBotDividers } from './host-bot-entries-shared'
-import { lazyHostBotLineage } from './host-bot-worker-lines'
+import { lazyHostBotLineage } from './work/host-bot-worker-lines'
 import type { Translate } from '../i18n/mobile-i18n'
 import { capHostBotEntries, type HostBotsCap } from './host-bots-cap'
 import {
@@ -200,8 +200,10 @@ export function buildHostBotSections(inputs: HostBotSectionInputs): HostBotSecti
       ...alignHostBotSortActivity(dedupeDrawnBotEntries(drawn), Date.now(), t)
     )
   }
-  const suppressEmptyActions = total === 0 && loading
-  const newBotHostId = suppressEmptyActions ? null : defaultNewBotHostId(listings)
+  const newBotDefault = defaultNewBotHostId(listings)
+  // This computer always comes first, so only a server's turn waits for the reads still out.
+  const waitsForReads = total === 0 && loading && newBotDefault !== LOCAL_EXECUTION_HOST_ID
+  const newBotHostId = waitsForReads ? null : newBotDefault
   if (total === 0 && !newBotHostId && endLines.length === 0 && !showLoading) {
     return { sections: [], listedIdentities }
   }

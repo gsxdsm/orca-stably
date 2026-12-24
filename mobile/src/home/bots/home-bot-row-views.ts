@@ -9,9 +9,9 @@ import {
 import type { BotRowLine, BotRowLineChat } from '../../../../src/shared/bots/bot-row-line'
 import type { RuntimeWorktreeAgentRow } from '../../../../src/shared/worktree/catalog/runtime-worktree-contracts'
 import { listedAgentVerdict } from '../../agents/agent-list-rows'
-import type { BotComputerAnswer } from '../../bots/bot-link-host-reads'
+import type { BotComputerAnswer } from '../../bots/links/bot-link-host-reads'
 import { mobileBotGroupFaces, type MobileBotAvatarSource } from '../../bots/host-bot-row-facts'
-import type { PhoneBot } from '../../bots/host-bots-operations'
+import type { PhoneBot } from '../../bots/core/host-bots-operations'
 import {
   mobileBotGroupLine,
   mobileBotRowLine,
@@ -64,6 +64,8 @@ export type HomeBotRow =
       dot: BotRowStatus | null
       /** What `preview` says, which a usage-limit stop takes the place of while it is quiet. */
       line: BotRowLine | null
+      /** Its own side chats and group chat seats, for how a usage-limit stop is named; absent on a kept row. */
+      chats?: readonly BotRowLineChat[]
       /** `preview` lists what waits on the owner. */
       asking: boolean
       /** What its line says without that list, for a list that says the asks in words instead. */
@@ -179,6 +181,7 @@ export function botRow(
     bot,
     dot: homeBotDot(rows, bot.paused, now),
     line,
+    ...(asks.own?.chats ? { chats: asks.own.chats } : {}),
     asking,
     itemsNeedingYou: answer.needsYou[bot.id] ?? 0,
     accessRequests,

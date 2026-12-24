@@ -5,7 +5,7 @@ import {
 } from '../../../src/shared/execution-host/execution-host'
 import { parseWorkspaceKey } from '../../../src/shared/workspace/identity/workspace-scope'
 import { parseForeignPairedBotHostId } from './foreign-paired-bot-host-id'
-import { useOpenBotHome } from './use-open-bot-home'
+import { useOpenBotHome } from './chats/use-open-bot-home'
 
 /** Opens a bot row directly on its owning paired host when it was aggregated from another paired host. */
 export function useForeignBotHomePress(
