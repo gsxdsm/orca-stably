@@ -1,6 +1,6 @@
-/* eslint-disable max-lines -- Why: the fork's additions sit beside upstream's in this owner after the upstream merge. */
 import { withStructuredHistoryInvocation } from '../../../native-chat/agent-session-wire/acquisition/structured-agent-session-history-invocation'
 import { retryAcpRequest } from '../../protocol/acp-request-retry'
+import { acpSessionAuthOptions } from '../../protocol/acp-session-setup'
 import { observeAcpForkSupport } from '../../capabilities/acp-fork-support'
 // An ACP child's handshake, run after the host has published it: initialize, reopen the chat's
 // session or start a new one, then return its protocol facts to the host. A saved session the agent
@@ -109,22 +109,12 @@ export async function initializeAcpStructuredSession(
   const meta = await spec.resolveSessionMeta?.({ initialized, cwd, env, signal: input.signal })
   assertStarting()
   // Choose authentication using the execution host's launch environment.
-  const authMethodId =
-    connection.kept && backend && resume?.cursor
-      ? undefined
-      : spec.authMethod?.({
-          advertised: (initialized.authMethods ?? []).map((method) => method.id),
-          env,
-          antigravityChatAuth: launch.antigravityChatAuth
-        })
   const setup = {
-    authMethodId,
-    ...(spec.authMethodBeforeSession ? { authenticateBeforeSession: true } : {}),
-    authMethodUnavailableMessage: spec.authMethodUnavailableMessage,
+    ...(connection.kept && backend && resume?.cursor
+      ? { authMethodId: undefined }
+      : acpSessionAuthOptions(spec, initialized, env, launch.antigravityChatAuth)),
     resumePreference: spec.resumePreference,
-    ...(spec.dialect.loadedSessionMissing
-      ? { loadedSessionMissing: spec.dialect.loadedSessionMissing }
-      : {})
+    loadedSessionMissing: spec.dialect.loadedSessionMissing
   }
   let started: Awaited<ReturnType<AcpStructuredConnection['start']>> | null = null
   let liveLane: AcpStructuredLane | null = null

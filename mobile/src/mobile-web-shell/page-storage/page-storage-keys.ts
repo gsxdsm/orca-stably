@@ -71,7 +71,6 @@ export const LIVE_PAGE_STORAGE_KEYS = [
   'orca:duoChatExpanded',
   NATIVE_CHAT_TEXT_STORAGE_KEY
 ] as const
-
 export const PAGE_STORAGE_EXACT_KEYS = [
   'orca:last-visited-worktree',
   'orca:hostSidebarWidth',

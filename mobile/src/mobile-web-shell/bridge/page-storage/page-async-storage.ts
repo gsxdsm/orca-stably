@@ -133,7 +133,6 @@ function getItemSync(key: string): string | null | undefined {
   }
   return null
 }
-
 function rememberPreference(key: string, value: string | null): string | null {
   const held = values.get(key)
   if (held !== undefined) {
