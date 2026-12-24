@@ -31,7 +31,7 @@ import {
   LOCAL_EXECUTION_HOST_ID,
   type ExecutionHostId
 } from '../../../../../shared/execution-host/execution-host'
-import { BotAvatar } from '../../bots/BotAvatar'
+import { BotAvatar } from '../../bots/avatars/BotAvatar'
 import { botHostTakes } from '../../bots/bot-host-capability'
 import { botErrorMessage } from '../../bots/bot-presentation'
 import { createBotItem } from '../../bots/items/bot-item-owner-writes'
