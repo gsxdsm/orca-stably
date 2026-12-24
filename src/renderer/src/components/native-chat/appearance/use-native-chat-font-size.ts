@@ -1,5 +1,5 @@
 import { useEffect, type RefObject } from 'react'
-import { chatFontSizeActionForEvent } from './native-chat-font-size'
+import { chatFontSizeActionForEvent, nativeChatOwnsFontZoom } from './native-chat-font-size'
 import { writeNativeChatFontSize } from './native-chat-font-size-write'
 import { noteChatWheelPinch } from '../native-chat-wheel-pinch'
 import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
@@ -84,7 +84,11 @@ export function useNativeChatFontSize(
       ) {
         return
       }
-      const action = chatFontSizeActionForEvent(e, platform, useAppStore.getState().keybindings)
+      const { settings, keybindings } = useAppStore.getState()
+      if (!nativeChatOwnsFontZoom(settings?.nativeChatAppearance)) {
+        return
+      }
+      const action = chatFontSizeActionForEvent(e, platform, keybindings)
       if (!action) {
         return
       }
