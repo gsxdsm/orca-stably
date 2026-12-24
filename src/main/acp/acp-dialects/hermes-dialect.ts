@@ -105,6 +105,14 @@ function requestEndsWithPrompt(method: string, params: unknown): boolean {
 }
 
 export const HERMES_ACP_DIALECT: AcpDialect = {
+  // Gateway reasoning effort is session-wide, so one menu applies to every model.
+  clampsUnlistedEffort: true,
+  // The ACP library turns a missing load (None) into {}. A real load always includes modes.
+  loadedSessionMissing: (response) =>
+    response.modes == null &&
+    response.models == null &&
+    response.configOptions == null &&
+    response._meta == null,
   steerCommand: {
     receipt(text) {
       // Match Python's 80-code-point preview, including astral characters and line breaks.

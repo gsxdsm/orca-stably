@@ -24,7 +24,7 @@ import { mobileNativeChatComposerPasteHandler } from './attachments/mobile-nativ
 import { useMobileNativeChatComposerMenu } from './menus/use-mobile-native-chat-composer-menu'
 import { useMobileNativeChatMentionBots } from './menus/use-mobile-native-chat-mention-bots'
 import { shownDictationPreview } from './menus/mobile-native-chat-bot-mention-display'
-import { mobileNativeChatComposerStylesSheet as stylesSheet } from './field/mobile-native-chat-composer-styles'
+import { useComposerStyles } from './field/mobile-native-chat-composer-styles'
 import { composerInputStylesSheet as inputStylesSheet } from '../../../components/composer-input/composer-input-styles'
 import { InputFocusBackdrop } from '../../../components/composer-input/InputFocusBackdrop'
 import { MobileNativeChatComposerTrailingSlot } from './MobileNativeChatComposerTrailingSlot'
@@ -108,7 +108,7 @@ export function MobileNativeChatComposer({
   steerHead
 }: Props): React.JSX.Element {
   const inputStyles = useThemedStyles(inputStylesSheet)
-  const styles = useThemedStyles(stylesSheet)
+  const { styles, frame } = useComposerStyles(fitScreenCorners)
   const t = useMobileTranslation()
   const fallbackInputRef = useRef<TextInputInstance>(null)
   const fieldRef = inputRef ?? fallbackInputRef
@@ -299,26 +299,16 @@ export function MobileNativeChatComposer({
         onOpenBotChats={menu.openBotChats}
         nestedScrollEnabled={editSession ? true : undefined}
       />
-      <View
-        style={fitScreenCorners ? styles.composerInsetCornerFit : styles.composerInset}
-        testID="native-chat-composer-inset"
-      >
+      <View style={frame.inset} testID="native-chat-composer-inset">
         {editSession ? null : <MobileNativeChatMcpTray panel={structured?.mcpPanel} />}
         {orca.usageSheet}
         {goal.strip}
         {readOnly ? null : (
           <MobileNativeChatEdgeTabs {...{ value, onChangeText, fieldRef, hidden, editSession }} />
         )}
-        <Animated.View
-          style={[fitScreenCorners ? styles.barCornerFit : styles.bar, collapse.frame]}
-          testID="native-chat-composer"
-        >
+        <Animated.View style={[frame.bar, collapse.frame]} testID="native-chat-composer">
           <View
-            style={[
-              styles.barContent,
-              fitScreenCorners && styles.barContentCornerFit,
-              collapsed && styles.barContentPill
-            ]}
+            style={[frame.content, collapsed && styles.barContentPill]}
             onLayout={collapse.onContentLayout}
           >
             {collapsed ? null : <MobileNativeChatContextLimitLine {...modes.context} />}

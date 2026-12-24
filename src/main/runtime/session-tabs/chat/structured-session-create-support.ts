@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- Why: the fork's additions sit beside upstream's in this owner after the upstream merge. */
 import { AGENT_CHAT_PERMISSION_MODE_OPTION_ID } from '../../../../shared/agent-launch/permissions/agent-chat-permission-mode'
 import { resolveStructuredAgentSessionForkIntent } from '../../../native-chat/agent-session-wire/acquisition/structured-agent-session-fork-intent'
 import {
@@ -33,6 +34,8 @@ import {
 } from '../../../workspaces/cleanup/chat-history/deleted-bot-home-paths'
 import type { AgentSessionAccountHome } from '../../../../shared/agent-session/lifecycle/accounts/agent-session-account-home'
 import type { StructuredAgentId } from '../../../../shared/agent-session/lifecycle/provider-handles/agent-session-provider-handle'
+import { hermesAcpLoadSessionId } from '../../../../shared/hermes-session-id'
+import { withHermesLoadSessionId } from '../../agent-session/structured-agent-hermes-replay'
 
 export abstract class OrcaRuntimeWithGetStructuredAgentSessionCreateSupport extends OrcaRuntimeWithStructuredResumeFolderCheck {
   protected abstract restoreStructuredAgentSessionTabsOnce(
@@ -164,9 +167,14 @@ export abstract class OrcaRuntimeWithGetStructuredAgentSessionCreateSupport exte
       resumesConversation: input.resumeFrom !== undefined
     })
     // Adopting a conversation reads the agent's own transcript, so only an agent registered with an
-    // importer adopts.
+    // importer adopts. Hermes reloads an ACP uuid; a TUI timestamp is not that id.
     const transcriptImport = structuredAgentRuntimeMetadata(input.agent)?.transcriptImport
-    if (!resolveAccountHome || !support.supported || (input.resumeFrom && !transcriptImport)) {
+    const hermesLoadId = hermesAcpLoadSessionId(input.agent, input.resumeFrom)
+    if (
+      !resolveAccountHome ||
+      !support.supported ||
+      (input.resumeFrom && !transcriptImport && !hermesLoadId)
+    ) {
       throw agentSessionRefusalError('structured_agent_session_unsupported', {
         reason: 'hostUnsupported',
         ...(support.installation ? { agentInstallation: support.installation } : {})
@@ -190,7 +198,7 @@ export abstract class OrcaRuntimeWithGetStructuredAgentSessionCreateSupport exte
       ...(options ? { options } : {})
     })
     if (committedReplay) {
-      return committedReplay
+      return withHermesLoadSessionId(committedReplay, hermesLoadId)
     }
     const resumeFrom = input.resumeFrom
     if (resumeFrom) {
@@ -254,7 +262,9 @@ export abstract class OrcaRuntimeWithGetStructuredAgentSessionCreateSupport exte
               conversationName: adoption.conversationName
             })
           }
-        : {}),
+        : hermesLoadId
+          ? { acpLoadSessionId: hermesLoadId }
+          : {}),
       ...(adoption && adoption.folder !== workspaceCwd
         ? { hostLaunchDirectory: adoption.folder }
         : {}),

@@ -68,6 +68,8 @@ export type MobileSessionActiveContentController = Pick<
   | 'activeFileTab'
   | 'activeBrowserTab'
   | 'activePendingTerminalTab'
+  | 'canDockPanel'
+  | 'activePanel'
   | 'isPendingTerminalRecoveryParked'
   | 'retryPendingTerminalRecovery'
   | 'showLoadingState'

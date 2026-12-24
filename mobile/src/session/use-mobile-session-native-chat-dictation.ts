@@ -32,6 +32,7 @@ type MobileSessionNativeChatDictationScope = Pick<
   | 'pairedHostClient'
   | 'connState'
   | 'agentSessionHostSupport'
+  | 'hostCapabilities'
   | 'activeHandle'
   | 'activeSessionTabId'
   | 'diffComments'
@@ -130,7 +131,7 @@ export function useMobileSessionNativeChatDictation(
     nativeChatInputLeaseReady,
     connState,
     agentSessionHostSupport,
-    hostCapabilities: runtimeProbe?.capabilities ?? null,
+    hostCapabilities: runtimeProbe?.capabilities ?? scope.hostCapabilities ?? null,
     hostAppVersion: runtimeProbe?.appVersion ?? null,
     clientAppVersion: Constants.expoConfig?.version ?? null,
     onSelectTerminalView: handleSelectTerminalView,

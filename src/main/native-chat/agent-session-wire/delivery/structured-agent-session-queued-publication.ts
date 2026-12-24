@@ -90,7 +90,7 @@ export function structuredQueueSendGate(
 }
 
 /** Conversion holds are separate from queue pauses, which may cover only older cards. */
-function computePublishedQueuedMessages(
+export function computePublishedQueuedMessages(
   rows: readonly QueuedMessageRow[],
   pauses: readonly DerivedQueuePause[],
   publishTargetAgent: boolean

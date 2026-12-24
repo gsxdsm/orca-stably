@@ -46,6 +46,7 @@ import {
 } from './composer/menus/use-mobile-native-chat-composer-tray'
 import { MobileNativeChatScrollRootsBoundary } from './transcript/viewport/MobileNativeChatScrollRootsBoundary'
 import { useChatBottomFit } from './composer/use-chat-bottom-fit'
+import { liveKeyboardBottomPadStyle } from './composer/use-chat-dismiss-zone'
 import { DuoRailComposerTop, MobileNativeChatJumpControls } from '../duo-rail-jump-controls'
 import { useMobileNativeChatPreviousStops } from './transcript/use-mobile-native-chat-previous-stops'
 import { MobileNativeChatRowList } from './transcript/MobileNativeChatRowList'
@@ -154,9 +155,9 @@ export function MobileNativeChatView({
 }: Props): React.JSX.Element {
   const styles = useThemedStyles(stylesSheet)
   const t = useMobileTranslation()
-  const { bottomPad, composerFit, transcriptInset } = useChatBottomFit(keyboardInset)
-  const rootStyle = [styles.root, { paddingBottom: bottomPad }]
-  const { fontScale, pinchGesture } = useMobileNativeChatPinchGesture()
+  const { bottomPad, bottomInset, composerFit, transcriptInset } = useChatBottomFit(keyboardInset)
+  const rootStyle = [styles.root, liveKeyboardBottomPadStyle(bottomPad, bottomInset)]
+  const { fontScale, pinchGesture, pinchAnchor } = useMobileNativeChatPinchGesture()
   const { font, lineSpacing } = useNativeChatTextSettings()
 
   const data = useMobileNativeChatTransientData(
@@ -168,7 +169,13 @@ export function MobileNativeChatView({
     scopeKey: sendSurfaceId,
     turnLive: agentWorking === true
   })
-  const { jumpToTail, sendWithPin, recordScrollMetrics, scrollMayLoadEarlier, jumpToPreviousMessage } = tail
+  const {
+    jumpToTail,
+    sendWithPin,
+    recordScrollMetrics,
+    scrollMayLoadEarlier,
+    jumpToPreviousMessage
+  } = tail
 
   const hasAttachments = Boolean(attachments?.length || structured?.files.length || isAttaching)
   const {
@@ -315,18 +322,22 @@ export function MobileNativeChatView({
   // The queue sits above a shown prompt card in a closed box, rather than tucking into the composer.
   const lowerContent = (
     <>
-      <MobileNativeChatPromptStrip prompt={collapsed} />
-      <MobileNativeChatPromptStrip prompt={workerApproval.strip} />
-      <MobileNativeChatInputLockStatus
-        lockReason={offlineQueue.lockReason}
-        waitingText={composerPlaceholder}
-        hostOutage={hostOutage}
-      />
-      <MobileNativeChatSendErrorBanner message={banner} onDismiss={onDismissSendError} />
-      <MobileNativeChatQueueAbovePromptContext value={promptShown || workerApproval.card !== null}>
-        {trayContent}
-        <MobileNativeChatOfflineQueue queue={offlineQueue} agent={agent} sessionId={sessionId} />
-      </MobileNativeChatQueueAbovePromptContext>
+      <View style={transcriptInset}>
+        <MobileNativeChatPromptStrip prompt={collapsed} />
+        <MobileNativeChatPromptStrip prompt={workerApproval.strip} />
+        <MobileNativeChatInputLockStatus
+          lockReason={offlineQueue.lockReason}
+          waitingText={composerPlaceholder}
+          hostOutage={hostOutage}
+        />
+        <MobileNativeChatSendErrorBanner message={banner} onDismiss={onDismissSendError} />
+        <MobileNativeChatQueueAbovePromptContext
+          value={promptShown || workerApproval.card !== null}
+        >
+          {trayContent}
+          <MobileNativeChatOfflineQueue queue={offlineQueue} agent={agent} sessionId={sessionId} />
+        </MobileNativeChatQueueAbovePromptContext>
+      </View>
       {workerApproval.card}
       <MobileNativeChatPromptCard
         key={promptKey ?? undefined}
@@ -394,7 +405,7 @@ export function MobileNativeChatView({
                     {...{ tail, rowKeys, footer, emptyStateView, onScroll, layoutKey }}
                     {...{ header, hasHeader: hasMore === true, onNearTop: loadEarlierNearTop }}
                     {...{ roots: disclosures.roots, contentContainerStyle: styles.listContent }}
-                    {...{ itemJump, pinchGesture, promptCardState }}
+                    {...{ itemJump, pinchGesture, pinchAnchor, promptCardState }}
                   />
                 </MobileNativeChatWaitingOnYouContext>
               </MobileWorkerApprovalReceiptsContext>

@@ -1,7 +1,9 @@
 import {
   LIVE_PAGE_STORAGE_KEYS,
   isHostWorkspaceStorageKey,
+  isNativePagePreferenceKey,
   isPageStorageKeyForRoute,
+  pageRefreshKeepsStoredValue,
   PAGE_STORAGE_MAX_VALUE_CHARS
 } from '../../page-storage/page-storage-keys'
 
@@ -32,6 +34,8 @@ export class PageStorageRefusedError extends Error {
 }
 
 const values = new Map<string, string>()
+let published = false
+const keyListeners = new Map<string, Set<(value: string | null) => void>>()
 let write: PageStorageWriter = () => false
 // Refuse withheld oversized keys as too-large: the page holds no starting value, so any write would overwrite rather than extend the native value (ruling 33.6).
 let oversizeKeys: ReadonlySet<string> = new Set()
@@ -39,6 +43,8 @@ let hostId = ''
 let routePathname = ''
 // Host-area pages read workspace-scoped keys on demand and may write them across this host’s workspaces.
 let readWorkspaceKey: ((key: string) => Promise<string | null>) | null = null
+// Session pages do not own the host area, so Chat UI is not a workspace key. Ask the shell when init omitted it.
+let readNativePreference: ((key: string) => Promise<string | null>) | null = null
 
 export function publishPageStorage(
   entries: Readonly<Record<string, string>>,
@@ -46,8 +52,10 @@ export function publishPageStorage(
   forHostId: string,
   forRoutePathname: string,
   forOversizeKeys: readonly string[] = [],
-  forWorkspaceKeyReader: ((key: string) => Promise<string | null>) | null = null
+  forWorkspaceKeyReader: ((key: string) => Promise<string | null>) | null = null,
+  forNativePreferenceReader: ((key: string) => Promise<string | null>) | null = null
 ): void {
+  published = true
   values.clear()
   oversizeKeys = new Set(forOversizeKeys)
   for (const [key, value] of Object.entries(entries)) {
@@ -57,9 +65,10 @@ export function publishPageStorage(
   hostId = forHostId
   routePathname = forRoutePathname
   readWorkspaceKey = forWorkspaceKeyReader
+  readNativePreference = forNativePreferenceReader
 }
 
-/** Apply native terminal settings without replacing page-owned drafts or pending journals. */
+/** Apply terminal settings and the shared chat text size without replacing drafts the page still owns. */
 export function refreshPageTerminalSettings(
   entries: Readonly<Record<string, string>>,
   oversize: readonly string[]
@@ -68,9 +77,11 @@ export function refreshPageTerminalSettings(
   for (const key of LIVE_PAGE_STORAGE_KEYS) {
     const value = entries[key]
     if (value === undefined) {
-      values.delete(key)
+      if (!pageRefreshKeepsStoredValue(key)) {
+        put(key, null)
+      }
     } else {
-      values.set(key, value)
+      put(key, value)
     }
     if (oversize.includes(key)) {
       nextOversize.add(key)
@@ -81,10 +92,74 @@ export function refreshPageTerminalSettings(
   oversizeKeys = nextOversize
 }
 
+export const refreshPageTerminalShortcuts = refreshPageTerminalSettings
+
+function put(key: string, value: string | null): void {
+  const had = values.has(key)
+  const prev = had ? (values.get(key) ?? null) : null
+  if ((value === null && !had) || prev === value) {
+    return
+  }
+  if (value === null) {
+    values.delete(key)
+  } else {
+    values.set(key, value)
+  }
+  for (const listener of keyListeners.get(key) ?? []) {
+    listener(value)
+  }
+}
+
+function subscribePageStorage(key: string, listener: (value: string | null) => void): () => void {
+  const forKey = keyListeners.get(key) ?? new Set<(value: string | null) => void>()
+  keyListeners.set(key, forKey)
+  forKey.add(listener)
+  return () => {
+    forKey.delete(listener)
+  }
+}
+
+// Undefined until publish: a missing key and a cache the shell has not primed are different answers.
+function getItemSync(key: string): string | null | undefined {
+  if (!published || (readWorkspaceKey !== null && isHostWorkspaceStorageKey(key, hostId))) {
+    return undefined
+  }
+  const held = values.get(key)
+  if (held !== undefined) {
+    return held
+  }
+  if (readNativePreference !== null && isNativePagePreferenceKey(key)) {
+    return undefined
+  }
+  return null
+}
+function rememberPreference(key: string, value: string | null): string | null {
+  const held = values.get(key)
+  if (held !== undefined) {
+    return held
+  }
+  if (typeof value === 'string') {
+    values.set(key, value)
+  }
+  return value
+}
+
 function getItem(key: string): Promise<string | null> {
-  return readWorkspaceKey !== null && isHostWorkspaceStorageKey(key, hostId)
-    ? readWorkspaceKey(key)
-    : Promise.resolve(values.get(key) ?? null)
+  if (readWorkspaceKey !== null && isHostWorkspaceStorageKey(key, hostId)) {
+    return readWorkspaceKey(key)
+  }
+  const held = values.get(key)
+  if (held !== undefined) {
+    return Promise.resolve(held)
+  }
+  // A shell that throws, or never granted the read, leaves the setting at its default.
+  if (readNativePreference !== null && isNativePagePreferenceKey(key)) {
+    return readNativePreference(key).then(
+      (value) => rememberPreference(key, value),
+      () => null
+    )
+  }
+  return Promise.resolve(null)
 }
 
 // Never keep refused writes locally; an app-invisible cache value would make a pin appear persisted only to this document.
@@ -103,11 +178,7 @@ function accept(key: string, value: string | null): PageStorageRefusal | null {
   if (!write(key, value)) {
     return 'not-delivered'
   }
-  if (value === null) {
-    values.delete(key)
-  } else {
-    values.set(key, value)
-  }
+  put(key, value)
   return null
 }
 
@@ -144,6 +215,8 @@ function applyBatch(pairs: readonly (readonly [string, string | null])[]): Promi
 
 const pageAsyncStorage = {
   getItem,
+  getItemSync,
+  subscribePageStorage,
   setItem: (key: string, value: string): Promise<void> => settle(key, accept(key, value)),
   removeItem: (key: string): Promise<void> => settle(key, accept(key, null)),
   multiGet: (keys: readonly string[]): Promise<[string, string | null][]> =>

@@ -1,7 +1,8 @@
-import { useEffect, useLayoutEffect } from 'react'
+/* eslint-disable max-lines -- Why: the fork's additions sit beside upstream's in this owner after the upstream merge. */
+import { useCallback, useEffect, useLayoutEffect, useState } from 'react'
 import { Alert, Linking, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { useNavigation, useNavigationContainerRef, useRouter } from 'expo-router'
+import { useFocusEffect, useNavigation, useNavigationContainerRef, useRouter } from 'expo-router'
 import { OrcaMobileWebShellView } from '../../modules/orca-mobile-web-shell/src/index'
 import { parseMobileWebShellLoadState } from '../../modules/orca-mobile-web-shell/src/load-state'
 import { HostRouteNoticeBanner } from '../components/host-connection/HostRouteNoticeBanner'
@@ -48,6 +49,9 @@ import { usePeerBoundPageRoute } from './routing/use-peer-bound-page-route'
 import { isStandaloneSessionHref } from '../navigation/host-stack-navigation'
 import { nativeSessionReturn, nativeStackReturn } from './routing/native-stack-return'
 import { useResponsiveLayout } from '../layout/responsive-layout'
+import { useSideRailStrip } from '../layout/side-rail'
+import { useClaimSideRelease } from '../layout/released-side-inset'
+import { BRIDGE_TERMINAL_KEY_RAIL_GRANT } from './bridge/native-capabilities/bridge-terminal-key'
 import {
   isBridgeHostFileVerb,
   storageReadParamsSchema,
@@ -155,6 +159,21 @@ export function MobileWebShellScreen({
   })
   const readySessionId = state.kind === 'ready' ? state.sessionId : null
   const keyRail = useShellKeyRail({ sessionId: readySessionId, overlay, routeGrants })
+  // The session page lays its chat across the status column, so this screen gives up its padding while focused.
+  const [shellFocused, setShellFocused] = useState(false)
+  useFocusEffect(
+    useCallback(() => {
+      setShellFocused(true)
+      return () => setShellFocused(false)
+    }, [])
+  )
+  const strip = useSideRailStrip()
+  useClaimSideRelease(
+    shellFocused &&
+      strip !== null &&
+      !overlay &&
+      routeGrants.includes(BRIDGE_TERMINAL_KEY_RAIL_GRANT)
+  )
   const connectorReturn = useShellConnectorReturnOwner(!overlay, readySessionId)
   const {
     snapshot,
