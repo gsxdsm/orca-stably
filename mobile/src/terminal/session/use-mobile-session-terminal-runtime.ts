@@ -6,7 +6,7 @@ import {
 import type { PendingSessionSelection } from '../../session/tabs/pending-session-selection'
 import { useState, useRef, useCallback } from 'react'
 import type { TerminalFrame } from '../webview/terminal-webview-messages'
-import type { Keyboard } from 'react-native'
+import { Keyboard } from 'react-native'
 import type { MobileTextInputHandle } from '../../platform/text-input/text-input-handle'
 import { useFocusEffect } from 'expo-router'
 import type { RpcClient } from '../../transport/rpc/rpc-client-contract'
@@ -26,7 +26,23 @@ import type { MobileSessionTab, MobileSessionTabType } from '../../session/tabs/
 import type { TerminalGestureInputBucket, TerminalGestureInputQueue } from './mobile-terminal-model'
 import type { MobileSessionScreenStateModel } from '../../session/use-mobile-session-screen-state'
 
-export function useMobileSessionTerminalRuntime(scope: MobileSessionScreenStateModel) {
+type MobileSessionTerminalRuntimeScope = Pick<
+  MobileSessionScreenStateModel,
+  | 'hostId'
+  | 'worktreeId'
+  | 'connState'
+  | 'client'
+  | 'clientId'
+  | 'sessionTabs'
+  | 'terminals'
+  | 'setLiveInputCapture'
+  | 'activeHandle'
+  | 'activeSessionTabId'
+  | 'terminalMessageMode'
+  | 'messageInputRef'
+>
+
+export function useMobileSessionTerminalRuntime(scope: MobileSessionTerminalRuntimeScope) {
   const {
     hostId,
     worktreeId,
@@ -151,16 +167,18 @@ export function useMobileSessionTerminalRuntime(scope: MobileSessionScreenStateM
   })
   const canCompose = inputGate.canCompose
   const canSend = inputGate.canSend && clientId !== null
-  const { focusLiveInput, handleTerminalTap, resetLiveInputFocus } = useTerminalLiveInputFocus({
-    activeHandleRef,
-    canSend,
-    // A terminal tap opens the keyboard on the field its mode types into.
-    inputRef: scope.terminalMessageMode ? scope.messageInputRef : liveInputRef,
-    lifecycleIdentity: client,
-    lifecycleKey: JSON.stringify([hostId, worktreeId, connState]),
-    reopenFocusedInputWhenKeyboardHidden: reopensFocusedInputWhenKeyboardHidden(),
-    timerRef: liveInputFocusTimerRef
-  })
+  const { focusLiveInput, handleTerminalSwipeDown, handleTerminalTap, resetLiveInputFocus } =
+    useTerminalLiveInputFocus({
+      activeHandleRef,
+      canSend,
+      dismissKeyboard: () => Keyboard.dismiss(),
+      // A terminal tap opens the keyboard on the field its mode types into.
+      inputRef: scope.terminalMessageMode ? scope.messageInputRef : liveInputRef,
+      lifecycleIdentity: client,
+      lifecycleKey: JSON.stringify([hostId, worktreeId, connState]),
+      reopenFocusedInputWhenKeyboardHidden: reopensFocusedInputWhenKeyboardHidden(),
+      timerRef: liveInputFocusTimerRef
+    })
   useFocusEffect(
     useCallback(() => {
       // Expo retains this route while pushed screens are visible.
@@ -234,6 +252,7 @@ export function useMobileSessionTerminalRuntime(scope: MobileSessionScreenStateM
     canSend,
     focusLiveInput,
     handleTerminalTap,
+    handleTerminalSwipeDown,
     resetLiveInputFocus,
     terminalInventoryRecoveryScope,
     registerTerminalInventoryRecoveryAction,

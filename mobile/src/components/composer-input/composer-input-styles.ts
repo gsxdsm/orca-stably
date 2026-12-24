@@ -12,7 +12,8 @@ export const COMPOSER_COMPACT_CONTROL_HIT_SLOP = (44 - COMPOSER_COMPACT_CONTROL_
 export const COMPOSER_TEXT_SIZE = 16
 export const COMPOSER_LINE_HEIGHT = 22
 export const MESSAGE_PADDING_VERTICAL = 2
-export const MESSAGE_PADDING_HORIZONTAL = 6
+export const MESSAGE_TEXT_INSET = 6
+export const MESSAGE_PADDING_HORIZONTAL = MESSAGE_TEXT_INSET
 export const MESSAGE_MIN_HEIGHT = 30
 /** The message text's height for this many lines, its own padding included. */
 export const linesHeight = (lines: number) =>
@@ -64,9 +65,6 @@ const groupOfOne = (colors: MobilePalette) =>
 
 // The caret is the only focus sign, so the browser's own ring is dropped.
 const noOwnRing = { outlineWidth: 0 } as const
-
-/** The message text's side inset; a line drawn over the text lines up with it. */
-export const MESSAGE_TEXT_INSET = 6
 
 // The chat composer's look, shared by every text input so they cannot drift apart; plain fields are grouped rows.
 export const composerInputStylesSheet = themedStyleSheet((colors) => ({
@@ -144,7 +142,7 @@ export const composerInputStylesSheet = themedStyleSheet((colors) => ({
     fontSize: COMPOSER_TEXT_SIZE,
     lineHeight: COMPOSER_LINE_HEIGHT,
     color: colors.textPrimary,
-    paddingHorizontal: MESSAGE_TEXT_INSET,
+    paddingHorizontal: MESSAGE_PADDING_HORIZONTAL,
     paddingTop: MESSAGE_PADDING_VERTICAL,
     paddingBottom: MESSAGE_PADDING_VERTICAL
   },
@@ -174,7 +172,6 @@ export const composerInputStylesSheet = themedStyleSheet((colors) => ({
   trailingActionsEnd: {
     marginLeft: 'auto'
   },
-  // Fork: the composer usage meter's slot still fills the action row with it (upstream #65361 dropped it).
   actionSpacer: {
     flex: 1
   },

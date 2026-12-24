@@ -189,10 +189,8 @@ function onDocumentTouchMove(scope: TerminalDocumentScope, e: TouchEvent) {
     scope.touchDispatch.mode === 'pinch' ||
     scope.touchDispatch.mode === 'container'
   ) {
-    if (scope.longPressTimer && touches.length === 1) {
-      if (touchSlopExceeded(scope, touches[0])) {
-        clearLongPress(scope)
-      }
+    if (scope.longPressTimer && touches.length === 1 && touchSlopExceeded(scope, touches[0])) {
+      clearLongPress(scope)
     }
     // Disqualify taps independently of long-press slop so short jitter still opens the touched link/path.
     if (scope.tapCandidate && touches.length === 1) {
@@ -235,10 +233,24 @@ function onDocumentTouchEnd(scope: TerminalDocumentScope, e: TouchEvent) {
     return
   }
   if (scope.touchDispatch.mode === 'surface') {
+    // A flick can lift far from its start with no touchmove in between.
+    const released = scope.tapCandidate
+      ? touchById(
+          e.changedTouches ? touchesInRoot(scope.root, e.changedTouches) : [],
+          scope.tapCandidate.identifier
+        )
+      : null
+    const releasedBeyondSlop =
+      !!released &&
+      !!scope.tapCandidate &&
+      Math.abs(released.clientX - scope.tapCandidate.x) +
+        Math.abs(released.clientY - scope.tapCandidate.y) >
+        TAP_SLOP
     // Use the tap candidate’s origin; long-press origin may be cleared by harmless finger jitter.
     if (
       touches.length === 0 &&
       scope.tapCandidate &&
+      !releasedBeyondSlop &&
       scope.selMode !== 'select' &&
       Date.now() - scope.tapCandidate.t <= TAP_MAX_MS &&
       // Release can precede a queued row-scroll frame; cancelled-out movement remains a tap.
@@ -281,10 +293,8 @@ function onDocumentTouchCancel(scope: TerminalDocumentScope, e: TouchEvent) {
   clearLongPress(scope)
   scope.tapCandidate = null
   stopEdgeScroll(scope)
-  if (scope.touchDispatch.mode === 'select-drag') {
-    if (scope.sel) {
-      scope.sel.activeHandle = null
-    }
+  if (scope.touchDispatch.mode === 'select-drag' && scope.sel) {
+    scope.sel.activeHandle = null
   }
   scope.touchDispatch.mode = 'idle'
   scope.touchDispatch.touchId = null

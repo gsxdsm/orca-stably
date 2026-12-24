@@ -14,6 +14,21 @@ import { terminalDockStylesSheet } from '../accessory-keys/terminal-dock-styles'
 
 const ESC = '\x1b'
 
+export type TerminalMessageFieldController = Pick<
+  MobileSessionController,
+  | 'activeHandle'
+  | 'activeSessionTab'
+  | 'canCompose'
+  | 'canSend'
+  | 'terminalMessageMode'
+  | 'terminalDraft'
+  | 'setTerminalDraft'
+  | 'messageInputRef'
+  | 'handleSendTerminalMessage'
+  | 'handleAccessoryKey'
+  | 'dockKeys'
+>
+
 // Message mode: a line written here goes to the terminal with Enter when Send is tapped.
 export function TerminalMessageField({
   controller,
@@ -21,7 +36,7 @@ export function TerminalMessageField({
   leading,
   status
 }: {
-  controller: MobileSessionController
+  controller: TerminalMessageFieldController
   actions: ReactNode
   leading: ReactNode
   status: ReactNode

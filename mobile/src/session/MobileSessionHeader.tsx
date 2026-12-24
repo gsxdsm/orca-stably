@@ -3,12 +3,15 @@ import { StyleSheet, View, type HostInstance } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { GestureDetector } from 'react-native-gesture-handler'
 import { ChevronLeft, MoreHorizontal, PanelLeftOpen } from 'lucide-react-native'
-import { MobileBotAvatar } from '../bots/MobileBotAvatar'
+import { MobileBotAvatar } from '../bots/avatars/MobileBotAvatar'
 import { ItemsIcon, ItemsNeedYouIcon } from '../components/icons/ItemsIcons'
 import { NavBar, NavBarRefreshLine } from '../components/nav-bar/NavBar'
 import { useRefreshHint } from '../query/refresh-hint'
 import { NavBarButton } from '../components/nav-bar/NavBarButton'
-import { MobileSessionHeaderMoreMenu } from './MobileSessionHeaderMoreMenu'
+import {
+  MobileSessionHeaderMoreMenu,
+  type MobileSessionHeaderMoreMenuController
+} from './MobileSessionHeaderMoreMenu'
 import { mobileSessionHeaderMenuScopeKey } from './mobile-header-menu-target'
 import { MobileSessionTitleBlock } from './MobileSessionTitleBlock'
 import { MobileSessionTabMark } from './tabs/MobileSessionTabMark'
@@ -18,7 +21,8 @@ import { useMobileSessionTabSwipe } from './tabs/use-mobile-session-tab-swipe'
 import {
   useMobileSessionTabSummaries,
   usePublishTabSummaries,
-  type MobileSessionTabSummaryChannel
+  type MobileSessionTabSummaryChannel,
+  type MobileSessionTabSummariesController
 } from './tabs/use-mobile-session-tab-summaries'
 import { useNow } from '../hooks/use-now'
 import type { MobileSessionSidebar } from './tabs/use-mobile-session-sidebar'
@@ -32,6 +36,36 @@ import { useTopChromeSpace } from '../layout/use-top-chrome-space'
 import { useReleasedSideInset } from '../layout/released-side-inset'
 import { useKeyboardPersistingTaps } from '../platform/keyboard/keyboard-persisting-taps'
 
+export type MobileSessionHeaderController = Pick<
+  MobileSessionController,
+  | 'hostId'
+  | 'worktreeId'
+  | 'forceReconnectHost'
+  | 'worktreeName'
+  | 'setHeaderMoreActionsTarget'
+  | 'requestLeaveSession'
+  | 'showConnectionRetry'
+  | 'terminalSummary'
+  | 'routeBot'
+  | 'botStatus'
+  | 'itemsOnPhone'
+  | 'activePanel'
+  | 'handlePanelTap'
+  | 'openBotPanel'
+  | 'terminalResume'
+  | 'connState'
+  | 'statusDot'
+  | 'activeSessionTab'
+  | 'activeSessionTabId'
+  | 'activeSessionTabIdRef'
+  | 'openAfterKeyboardDismiss'
+  | 'visibleTabs'
+  | 'nativeChatController'
+  | 'switchSessionTab'
+> &
+  MobileSessionTabSummariesController &
+  MobileSessionHeaderMoreMenuController
+
 /** One 52 pt bar: back, the open tab (the workspace under it), ⋯ (a bot's Items), and the tab count that opens the sidebar. */
 export function MobileSessionHeader({
   controller,
@@ -39,7 +73,7 @@ export function MobileSessionHeader({
   sidebar,
   connectionIssue
 }: {
-  controller: MobileSessionController
+  controller: MobileSessionHeaderController
   summaries: MobileSessionTabSummaryChannel
   sidebar: MobileSessionSidebar
   /** Something is wrong with the connection, so the subtitle says what instead of the workspace. */
@@ -91,11 +125,21 @@ export function MobileSessionHeader({
   const revealSidebar = useHostSidebarReveal()
   const topChrome = useTopChromeSpace()
   const releasedStrip = useReleasedSideInset()
+  const releasedStripPadding = releasedStrip
+    ? releasedStrip.side === 'right'
+      ? { paddingRight: Math.max(releasedStrip.width, topChrome.space?.right ?? 0) }
+      : { paddingLeft: Math.max(releasedStrip.width, topChrome.space?.left ?? 0) }
+    : undefined
   // Why: the first tap must reach the bar with the keyboard open instead of only dismissing it (#5106).
   const keepsKeyboard = useKeyboardPersistingTaps('handled')
   // The clock only re-reads agent states; with no tabs there is nothing to age.
   const now = useNow(60_000, controller.visibleTabs.length > 0)
-  const tabs = useMobileSessionTabSummaries(controller, routeBot?.bot ?? null, now)
+  const tabs = useMobileSessionTabSummaries(
+    controller,
+    routeBot?.bot ?? null,
+    now,
+    controller.nativeChatController.nativeChatPreWorkAgent
+  )
   usePublishTabSummaries(summaries, tabs)
   const active = tabs.find((row) => row.tab.id === activeSessionTabId)
   const swipe = useMobileSessionTabSwipe(tabs, activeSessionTabId, controller.switchSessionTab)
@@ -193,12 +237,6 @@ export function MobileSessionHeader({
       />
     </>
   )
-  // Why: keep the larger of the strip and the top-chrome clearance so controls stay off the clock/camera.
-  const releasedStripPadding = releasedStrip
-    ? releasedStrip.side === 'right'
-      ? { paddingRight: Math.max(releasedStrip.width, topChrome.space?.right ?? 0) }
-      : { paddingLeft: Math.max(releasedStrip.width, topChrome.space?.left ?? 0) }
-    : null
   return (
     <View ref={topChrome.ref} onLayout={topChrome.onLayout}>
       <GestureDetector gesture={swipe.gesture} touchAction="pan-y">

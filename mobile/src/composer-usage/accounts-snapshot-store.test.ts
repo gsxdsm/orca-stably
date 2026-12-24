@@ -34,11 +34,10 @@ describe('subscribeAccountsSnapshot', () => {
   it('shares one accounts stream across composers and closes it after the last leaves', () => {
     vi.useFakeTimers()
     const fake = fakeClient()
-    const { client } = fake
     const first = vi.fn()
     const second = vi.fn()
-    const stopFirst = subscribeAccountsSnapshot(client, first)
-    const stopSecond = subscribeAccountsSnapshot(client, second)
+    const stopFirst = subscribeAccountsSnapshot(fake.client, first)
+    const stopSecond = subscribeAccountsSnapshot(fake.client, second)
     expect(fake.subscribe).toHaveBeenCalledTimes(1)
 
     fake.push({ type: 'ready', snapshot: SNAPSHOT })

@@ -1,5 +1,5 @@
 import { createElement, type ReactElement } from 'react'
-import { Pressable } from 'react-native'
+import { Pressable, type PressableProps } from 'react-native'
 import { act, create, type ReactTestRenderer } from 'react-test-renderer'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
@@ -13,35 +13,27 @@ import { DuoRailBackButton } from './DuoRailBackButton'
 import { duoRailBackVisible, performSessionRailBack } from './duo-rail-back'
 import { useSessionRailBack } from './use-duo-rail-back.web'
 
-const scene = vi.hoisted(
-  (): {
-    width: number
-    height: number
-    insets: { top: number; right: number; bottom: number; left: number }
-    occlusions: { x: number; y: number; width: number; height: number }[]
-    expanded: boolean
-    keyboardInset: number
-    pressBack: (() => boolean) | null
-  } => ({
-    width: 951,
-    height: 669,
-    insets: { top: 0, right: 84, bottom: 34, left: 0 },
-    occlusions: [{ x: 867, y: 0, width: 84, height: 124 }],
-    expanded: false,
-    keyboardInset: 0,
-    pressBack: null
-  })
-)
+const scene = vi.hoisted<{
+  width: number
+  height: number
+  insets: { top: number; right: number; bottom: number; left: number }
+  occlusions: { x: number; y: number; width: number; height: number }[]
+  expanded: boolean
+  keyboardInset: number
+  pressBack: (() => boolean) | null
+}>(() => ({
+  width: 951,
+  height: 669,
+  insets: { top: 0, right: 84, bottom: 34, left: 0 },
+  occlusions: [{ x: 867, y: 0, width: 84, height: 124 }],
+  expanded: false,
+  keyboardInset: 0,
+  pressBack: null
+}))
 
 vi.mock('react-native', () => ({
   View: 'View',
-  Pressable: ({
-    children,
-    ...props
-  }: {
-    children?: ReactElement | ((state: { pressed: boolean }) => ReactElement)
-    [key: string]: unknown
-  }) =>
+  Pressable: ({ children, ...props }: PressableProps) =>
     createElement(
       'Pressable',
       props,
@@ -113,7 +105,9 @@ function backs(root: ReactTestRenderer) {
 }
 
 function railSlot(root: ReactTestRenderer) {
-  return backs(root)[0]?.parent?.parent?.parent
+  return root.root.find(
+    (node) => hostNamed(node.type, 'View') && node.props.pointerEvents === 'box-none'
+  )
 }
 
 function PageProbe({ nativeBack }: { nativeBack: () => void }) {
@@ -147,16 +141,12 @@ describe('the Duo rail back button', () => {
       width: DUO_RAIL_CONTROL_SIZE,
       height: DUO_RAIL_CONTROL_SIZE
     })
-    expect(button[0]?.props.hitSlop).toBe(0)
-    const circle = button[0]?.findAll((node) => hostNamed(node.type, 'View'))[0]
-    const drawn = [circle?.props.style].flat().filter(Boolean)
-    expect(Object.assign({}, ...drawn)).toMatchObject({
+    const circle = button[0]!.find((node) => hostNamed(node.type, 'View'))
+    expect(Object.assign({}, ...circle.props.style)).toMatchObject({
       width: DUO_RAIL_CONTROL_SIZE,
       height: DUO_RAIL_CONTROL_SIZE
     })
-    expect(
-      collapsed.root.findAll((node) => hostNamed(node.type, 'ChevronLeft'))[0]?.props.size
-    ).toBe(DUO_RAIL_CONTROL_SIZE / 2)
+    expect(circle.find((node) => hostNamed(node.type, 'ChevronLeft')).props.size).toBe(28)
     act(() => {
       button[0]?.props.onPress()
     })

@@ -14,7 +14,10 @@ import Animated, {
   withTiming
 } from 'react-native-reanimated'
 import { composerInputStylesSheet } from '../components/composer-input/composer-input-styles'
-import { TerminalMessageField } from '../terminal/session/input-controls/TerminalMessageField'
+import {
+  TerminalMessageField,
+  type TerminalMessageFieldController
+} from '../terminal/session/input-controls/TerminalMessageField'
 import { TerminalInputModeButton } from '../terminal/session/accessory-keys/TerminalInputModeButton'
 import { TextField } from '../components/composer-input/TextField'
 import { MobileTerminalLiveInputStatus } from '../terminal/session/input-controls/MobileTerminalLiveInputStatus'
@@ -23,10 +26,22 @@ import {
   MobileTerminalKeyboardToggle,
   MobileTerminalLeadingButton
 } from '../terminal/session/input-controls/MobileTerminalInputActions'
-import { MobileSessionAccessoryKeys } from '../terminal/session/accessory-keys/MobileSessionAccessoryKeys'
-import { MobileTerminalMoreKeysSheet } from '../terminal/session/accessory-keys/MobileTerminalMoreKeysSheet'
-import { sessionCommandDockShown } from './mobile-session-command-dock-shown'
-import { useSessionTerminalKeyRail } from '../terminal/session/accessory-keys/use-session-terminal-key-rail'
+import {
+  MobileSessionAccessoryKeys,
+  type MobileSessionAccessoryKeysController
+} from '../terminal/session/accessory-keys/MobileSessionAccessoryKeys'
+import {
+  MobileTerminalMoreKeysSheet,
+  type MobileTerminalMoreKeysSheetController
+} from '../terminal/session/accessory-keys/MobileTerminalMoreKeysSheet'
+import {
+  sessionCommandDockShown,
+  type SessionCommandDockVisibilityState
+} from './mobile-session-command-dock-shown'
+import {
+  useSessionTerminalKeyRail,
+  type SessionTerminalKeyRailController
+} from '../terminal/session/accessory-keys/use-session-terminal-key-rail'
 import { terminalDockStylesSheet } from '../terminal/session/accessory-keys/terminal-dock-styles'
 import { useThemedStyles } from '../theme/themed-styles'
 import { SHEET_CURVE } from '../components/motion/sheet-motion-values'
@@ -38,10 +53,42 @@ import { useKeyboardPersistingTaps } from '../platform/keyboard/keyboard-persist
 import { MobileDictationLiveContext } from '../dictation/mobile-dictation-live-context'
 import { getResponsiveLayoutMetrics } from '../layout/responsive-layout-metrics'
 import { useTerminalInInstalledApp } from '../terminal/session/accessory-keys/terminal-in-installed-app'
-import { usePhoneDockExpansion } from '../terminal/session/accessory-keys/use-phone-dock-expansion'
+import {
+  usePhoneDockExpansion,
+  type PhoneDockExpansionController
+} from '../terminal/session/accessory-keys/use-phone-dock-expansion'
 
 // Native iOS reports the lift as the keyboard starts its 250 ms move; Android and the page (even on an iPhone) report it once it has landed.
 const IOS_KEYBOARD_MOTION_MS = 250
+
+export type MobileSessionCommandDockController = Pick<
+  MobileSessionController,
+  | 'dockBottomInset'
+  | 'insets'
+  | 'liveInputHiddenRef'
+  | 'dictationMode'
+  | 'dictationEnabled'
+  | 'canSend'
+  | 'dictation'
+  | 'liveDictationText'
+  | 'messageDictationText'
+  | 'cancelDictation'
+  | 'handleDictationToggle'
+  | 'handleDictationPressIn'
+  | 'handleDictationPressOut'
+  | 'isAttaching'
+  | 'isAttachmentBusy'
+  | 'attachImage'
+  | 'focusLiveInput'
+  | 'dismissSoftwareKeyboard'
+> &
+  SessionTerminalKeyRailController &
+  SessionCommandDockVisibilityState &
+  PhoneDockExpansionController &
+  MobileTerminalMoreKeysSheetController &
+  MobileSessionAccessoryKeysController &
+  LiveInputFieldController &
+  TerminalMessageFieldController
 
 // The key row above the input: Keys types straight into the terminal, Message writes a line and sends it.
 export function MobileSessionCommandDock({
@@ -49,7 +96,7 @@ export function MobileSessionCommandDock({
   terminalHeight,
   onOverlapChange
 }: {
-  controller: MobileSessionController
+  controller: MobileSessionCommandDockController
   terminalHeight: number
   /** How far the open keys reach up over the terminal, which lifts its output like the keyboard. */
   onOverlapChange?: (overlap: number) => void
@@ -282,6 +329,18 @@ export function MobileSessionCommandDock({
   )
 }
 
+export type LiveInputFieldController = Pick<
+  MobileSessionController,
+  | 'liveInputCapture'
+  | 'handleLiveInputChange'
+  | 'handleLiveInputKeyPress'
+  | 'bindLiveInputField'
+  | 'liveInputRef'
+  | 'submitLiveInput'
+  | 'canSend'
+  | 'dockKeys'
+>
+
 // Only this field reads the typed text, so a keystroke re-renders it and not the dock or session.
 function LiveInputField({
   controller,
@@ -289,7 +348,7 @@ function LiveInputField({
   onFocus,
   trailing
 }: {
-  controller: MobileSessionController
+  controller: LiveInputFieldController
   hidden: boolean
   onFocus: () => void
   trailing: ReactNode

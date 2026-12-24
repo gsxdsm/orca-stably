@@ -8,11 +8,11 @@ import {
 } from '../../input-delivery/terminal-send-request'
 import { clearTerminalLiveInputFocusTimer } from '../../live-input/terminal-live-input'
 import { normalizeTerminalTextInput } from '../../live-input/terminal-text-input-normalization'
-import type { MobileSessionTerminalWebviewModel } from '../use-mobile-session-terminal-webview'
+import type { MobileSessionTerminalSendActionsScope } from './mobile-session-terminal-send-actions-scope'
 import type { useAgentSendKeyboardDismissal } from './use-agent-send-keyboard-dismissal'
 
 export function useTerminalMessageSendAction(
-  scope: MobileSessionTerminalWebviewModel,
+  scope: MobileSessionTerminalSendActionsScope,
   dismissKeyboardAfterAgentSend: ReturnType<typeof useAgentSendKeyboardDismissal>
 ) {
   const {

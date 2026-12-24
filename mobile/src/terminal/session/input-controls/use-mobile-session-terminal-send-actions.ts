@@ -24,10 +24,11 @@ import type { MobileSessionTerminalWebviewModel } from '../use-mobile-session-te
 import type { TerminalLiveInputSender } from '../../live-input/terminal-live-input-sender'
 import { useOptionalHostProtocolGates } from '../../../components/host-connection/host-protocol-gates-context'
 import { classifyPredictiveInput } from '../../../../../src/shared/terminal/predictive-echo/policy'
+import type { MobileSessionTerminalSendActionsScope } from './mobile-session-terminal-send-actions-scope'
 
 const TAB_ACTION_SHEET_KEYBOARD_FALLBACK_MS = 450
 
-export function useMobileSessionTerminalSendActions(scope: MobileSessionTerminalWebviewModel) {
+export function useMobileSessionTerminalSendActions(scope: MobileSessionTerminalSendActionsScope) {
   const {
     client,
     sendTerminalOrderedInput,

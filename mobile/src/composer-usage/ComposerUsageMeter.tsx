@@ -92,17 +92,21 @@ function useComposerUsageReading(agent: string | null | undefined): Reading | nu
 /** The composer action row's flexible gap, with the compact usage meter centered in it unless it sits above. */
 export function ComposerUsageSlot({ agent, spanSideStrip }: Props): React.JSX.Element {
   const styles = useThemedStyles(stylesSheet)
+  const composerInputStyles = useThemedStyles(composerInputStylesSheet)
   const position = useComposerUsagePosition()
-  const inputStyles = useThemedStyles(composerInputStylesSheet)
   const [room, setRoom] = useState<number | null>(null)
   // The full meter's width, whatever part of it shows, so the row never re-splits as parts drop.
   const [basis, setBasis] = useState<number | null>(null)
   if (position === 'above') {
-    return <View style={[inputStyles.actionSpacer, styles.emptySlot]} />
+    return <View style={[composerInputStyles.actionSpacer, styles.emptySlot]} />
   }
   return (
     <View
-      style={[inputStyles.actionSpacer, styles.slot, basis !== null && { flexBasis: basis }]}
+      style={[
+        composerInputStyles.actionSpacer,
+        styles.slot,
+        basis !== null && { flexBasis: basis }
+      ]}
       onLayout={(event) => setRoom(event.nativeEvent.layout.width)}
     >
       <ComposerUsageMeter
@@ -127,7 +131,7 @@ export function ComposerUsageMeter({
   onFullWidth?: (width: number | null) => void
 }): React.JSX.Element | null {
   const styles = useThemedStyles(stylesSheet)
-  const inputStyles = useThemedStyles(composerInputStylesSheet)
+  const composerInputStyles = useThemedStyles(composerInputStylesSheet)
   const reading = useComposerUsageReading(agent)
   const [open, setOpen] = useState(false)
   // The labels' own widths, measured off the row, so a dropped label still reports its need.
@@ -150,7 +154,7 @@ export function ComposerUsageMeter({
           accessibilityLabel={reading.accessibilityLabel}
           hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
           onPress={() => setOpen(true)}
-          style={({ pressed }) => [styles.meter, pressed && inputStyles.pressed]}
+          style={({ pressed }) => [styles.meter, pressed && composerInputStyles.pressed]}
           testID="composer-usage-meter"
         >
           <Text style={[styles.text, styles.percent]} numberOfLines={1}>
@@ -202,7 +206,7 @@ export function ComposerUsageStrip({
   spanSideStrip = false
 }: Props): React.JSX.Element | null {
   const styles = useThemedStyles(stylesSheet)
-  const inputStyles = useThemedStyles(composerInputStylesSheet)
+  const composerInputStyles = useThemedStyles(composerInputStylesSheet)
   const position = useComposerUsagePosition()
   const reading = useComposerUsageReading(agent)
   const [open, setOpen] = useState(false)
@@ -216,7 +220,7 @@ export function ComposerUsageStrip({
         accessibilityLabel={reading.accessibilityLabel}
         hitSlop={4}
         onPress={() => setOpen(true)}
-        style={({ pressed }) => [styles.strip, pressed && inputStyles.pressed]}
+        style={({ pressed }) => [styles.strip, pressed && composerInputStyles.pressed]}
         testID="composer-usage-strip"
       >
         <Text style={[styles.text, styles.window]} numberOfLines={1}>
@@ -242,14 +246,14 @@ function ComposerUsageTrack({
 }: {
   readout: ComposerUsageMeterReadout
 }): React.JSX.Element {
+  const palette = useMobileColors()
   const styles = useThemedStyles(stylesSheet)
-  const colors = useMobileColors()
   return (
     <View style={styles.track}>
       <View
         style={[
           styles.fill,
-          { width: `${readout.shown}%`, backgroundColor: usageBandColor(readout.used, colors) }
+          { width: `${readout.shown}%`, backgroundColor: usageBandColor(readout.used, palette) }
         ]}
       />
     </View>

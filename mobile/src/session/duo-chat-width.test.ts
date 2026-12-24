@@ -55,13 +55,13 @@ async function load(): Promise<WidthModule> {
 }
 
 async function mount(pref: WidthModule): Promise<{ read: () => readonly boolean[] }> {
-  const held: { values: boolean[] } = { values: [] }
+  const values: boolean[] = []
   function First(): null {
-    held.values[0] = pref.useDuoChatExpanded()
+    values[0] = pref.useDuoChatExpanded()
     return null
   }
   function Second(): null {
-    held.values[1] = pref.useDuoChatExpanded()
+    values[1] = pref.useDuoChatExpanded()
     return null
   }
   let renderer!: ReactTestRenderer
@@ -73,7 +73,7 @@ async function mount(pref: WidthModule): Promise<{ read: () => readonly boolean[
     await Promise.resolve()
   })
   unmount = () => act(() => renderer.unmount())
-  return { read: () => held.values }
+  return { read: () => values }
 }
 
 describe('the device-wide Duo chat width', () => {

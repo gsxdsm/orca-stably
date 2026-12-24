@@ -128,7 +128,6 @@ export default function NativeChatSettingsScreen({ onBack }: { onBack?: () => vo
           <ComposerUsageDisplayPicker inSettings />
           <ComposerUsagePositionPicker inSettings />
         </SettingsSection>
-
         {stored ? (
           <SettingsSection>
             <ListRow

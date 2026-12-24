@@ -91,9 +91,9 @@ function resetCopy(
 }
 
 export function ComposerUsageWindowRow({ entry, now }: { entry: UsageWindowEntry; now: number }) {
+  const colors = useMobileColors()
   const styles = useThemedStyles(stylesSheet)
   const t = useMobileTranslation()
-  const colors = useMobileColors()
   const locale = intlLocaleFor(useMobileUiLocale())
   const display = useComposerUsageDisplay()
   const used = Math.round(Math.max(0, Math.min(100, entry.window.usedPercent)))

@@ -4,12 +4,27 @@ import type { MobileSessionController } from './use-mobile-session-controller'
 import { FileReader } from '../files/session-documents/MobileSessionFileReader'
 import { workspaceDraftRowKey } from '../drafts/durable-draft-rows'
 
+export type MobileSessionFileTabController = Pick<
+  MobileSessionController,
+  | 'hostId'
+  | 'worktreeId'
+  | 'client'
+  | 'fileDocs'
+  | 'diffComments'
+  | 'sendingDiffCommentIds'
+  | 'diffCommentBusy'
+  | 'addDiffCommentForFile'
+  | 'deleteDiffCommentForFile'
+  | 'copyDiffCommentsToClipboard'
+  | 'sendDiffCommentsToAgent'
+>
+
 export function MobileSessionFileTab({
   controller,
   tab,
   executionHost
 }: {
-  controller: MobileSessionController
+  controller: MobileSessionFileTabController
   tab: NonNullable<MobileSessionController['activeFileTab']>
   executionHost: ReturnType<typeof useWorkspaceExecutionHost>
 }) {
@@ -21,6 +36,7 @@ export function MobileSessionFileTab({
     <FileReader
       documentId={JSON.stringify([hostId, executionHost, worktreeId, tab.id])}
       client={client}
+      worktreeId={worktreeId}
       doc={controller.fileDocs.get(tab.id)}
       title={tab.title || t('session.activeContent.fileTitle', 'File')}
       relativePath={tab.relativePath}

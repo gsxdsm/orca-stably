@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- Why: the fork's additions sit beside upstream's in this owner after the upstream merge. */
 import { TerminalKittyKeyboardModeTracker } from '../../../../src/shared/terminal/protocol/input-modes/terminal-kitty-keyboard-mode-tracker'
 import type { TerminalLaidOutCellBox } from '../viewport/terminal-cell-box'
 import {
@@ -123,7 +124,7 @@ export type TerminalDocumentState = {
   scrollIndicator: HTMLElement | null
   scrollThumb: HTMLElement | null
   terminalDataRepliesEnabled: boolean
-  linesEverWritten: number
+  rewrappingRows: boolean
   nonFatalErrorNotifies: number
   uninstallErrorReporter: (() => void) | null
   uninstallHostTransport: (() => void) | null
@@ -254,7 +255,7 @@ function createTerminalDocumentState(): TerminalDocumentState {
     scrollIndicator: null,
     scrollThumb: null,
     terminalDataRepliesEnabled: false,
-    linesEverWritten: 0,
+    rewrappingRows: false,
     nonFatalErrorNotifies: 0,
     uninstallErrorReporter: null,
     uninstallHostTransport: null,
@@ -291,7 +292,9 @@ function createTerminalDocumentState(): TerminalDocumentState {
       startY: 0,
       startAt: 0,
       swipe: 'terminal',
-      keepTouchId: null
+      keepTouchId: null,
+      swipeStartX: null,
+      swipeStartY: null
     }
   }
 }
