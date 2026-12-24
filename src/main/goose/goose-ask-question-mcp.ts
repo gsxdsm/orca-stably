@@ -6,7 +6,7 @@ import type { AcpOwnMcpServersLoader } from '../acp/launch/acp-launch-contract'
 import type { McpServer } from '../acp/generated/acp-protocol.generated'
 import { getAppEnvironment, hasAppEnvironment } from '../../shared/app-lifecycle/app-environment'
 import { thisAppOrcaCliLauncher } from '../cli/launchers/this-app-orca-cli-launcher'
-import { cmdShimArgument } from '../bots/bot-tools-claude'
+import { cmdShimArguments } from '../windows/windows-cmd-shim-command'
 
 export const GOOSE_ASK_QUESTION_MCP_SERVER_NAME = 'orca_ui'
 const ASK_QUESTION_ARGS = ['mcp', 'ask-question'] as const
@@ -49,7 +49,7 @@ export function createGooseAskQuestionMcpServers(
         name: GOOSE_ASK_QUESTION_MCP_SERVER_NAME,
         command: viaCmd ? 'cmd' : launcher,
         args: viaCmd
-          ? ['/c', launcher, ...ASK_QUESTION_ARGS.map(cmdShimArgument)]
+          ? ['/c', launcher, ...cmdShimArguments(ASK_QUESTION_ARGS)]
           : [...ASK_QUESTION_ARGS],
         env: []
       }
