@@ -7,8 +7,8 @@ import {
   type ScrollViewInstance
 } from 'react-native'
 import { LOCAL_EXECUTION_HOST_ID } from '../../../../src/shared/execution-host/execution-host'
-import type { HostBot } from '../../bots/host-bots-read'
-import type { BotHomePlace } from '../../bots/use-open-bot-home'
+import type { BotHomePlace } from '../../bots/chats/use-open-bot-home'
+import type { HostBot } from '../../bots/core/host-bots-read'
 import { useMobileTranslation } from '../../i18n/use-mobile-translation'
 import type { DuoRailControlFrame } from '../../layout/duo-status-row'
 import type { SideRailStrip } from '../../layout/side-rail-strip'

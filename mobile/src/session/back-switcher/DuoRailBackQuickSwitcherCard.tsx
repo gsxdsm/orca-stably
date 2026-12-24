@@ -9,7 +9,7 @@ import {
   type ScrollViewInstance
 } from 'react-native'
 import { Check, FolderGit2 } from 'lucide-react-native'
-import { MobileBotAvatar } from '../../bots/MobileBotAvatar'
+import { MobileBotAvatar } from '../../bots/avatars/MobileBotAvatar'
 import { radii, spacing, type MobilePalette } from '../../theme/mobile-theme'
 import {
   BACK_SWITCHER_LIST_VERTICAL_PADDING,

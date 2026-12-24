@@ -1,9 +1,9 @@
 import type { BotRowStatus } from '../../../../src/shared/bots/bot-row-status'
 import { LOCAL_EXECUTION_HOST_ID } from '../../../../src/shared/execution-host/execution-host'
-import { withoutRelayedTwins, type BotComputerAnswer } from '../../bots/bot-link-host-reads'
-import type { PhoneBot } from '../../bots/host-bots-operations'
-import { hostBotsKey } from '../../bots/host-bots-read'
-import type { BotHomePlace } from '../../bots/use-open-bot-home'
+import type { BotHomePlace } from '../../bots/chats/use-open-bot-home'
+import type { PhoneBot } from '../../bots/core/host-bots-operations'
+import { hostBotsKey } from '../../bots/core/host-bots-read'
+import { withoutRelayedTwins, type BotComputerAnswer } from '../../bots/links/bot-link-host-reads'
 import type { BackSwitcherBotSource } from './back-switcher-sections'
 
 export type AggregateBackSwitcherBotsArgs = {

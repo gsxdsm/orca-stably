@@ -4,9 +4,12 @@ import { useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { useGlobalSearchParams } from 'expo-router'
 import type { BotRowStatus } from '../../../../src/shared/bots/bot-row-status'
 import type { ExecutionHostId } from '../../../../src/shared/execution-host/execution-host'
-import { readBotComputerAnswers, type BotComputerAnswer } from '../../bots/bot-link-host-reads'
-import { useHostBotsEntry } from '../../bots/host-bot-store'
-import { hostBotsKey } from '../../bots/host-bots-read'
+import { useHostBotsEntry } from '../../bots/core/host-bot-store'
+import { hostBotsKey } from '../../bots/core/host-bots-read'
+import {
+  readBotComputerAnswers,
+  type BotComputerAnswer
+} from '../../bots/links/bot-link-host-reads'
 import { homeBotsQuery, type HomeComputerBots } from '../../home/bots/home-bots-query'
 import { keptHomeComputers } from '../../home/bots/kept-home-computers'
 import { loadHosts, peekHosts } from '../../host-catalog/host-store'

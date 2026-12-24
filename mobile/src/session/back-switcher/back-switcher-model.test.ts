@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_BOT_SIDEBAR_VIEW } from '../../../../src/shared/bots/bot-sidebar-view'
 import { LOCAL_EXECUTION_HOST_ID } from '../../../../src/shared/execution-host/execution-host'
-import type { BotComputerAnswer } from '../../bots/bot-link-host-reads'
-import type { PhoneBot } from '../../bots/host-bots-operations'
-import { botHomeWorktreeId, hostBotsKey } from '../../bots/host-bots-read'
+import type { PhoneBot } from '../../bots/core/host-bots-operations'
+import { botHomeWorktreeId, hostBotsKey } from '../../bots/core/host-bots-read'
+import type { BotComputerAnswer } from '../../bots/links/bot-link-host-reads'
 import type { Worktree } from '../../worktree/workspace-list/workspace-list-types'
 import {
   BACK_SWITCHER_LIST_VERTICAL_PADDING,

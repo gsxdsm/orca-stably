@@ -3,7 +3,7 @@ import {
   LOCAL_EXECUTION_HOST_ID,
   type ExecutionHostId
 } from '../../../../src/shared/execution-host/execution-host'
-import type { PhoneBot } from '../../bots/host-bots-operations'
+import type { PhoneBot } from '../../bots/core/host-bots-operations'
 import type { HomeBotRow } from '../../home/bots/home-bot-row-views'
 import { persistMirrored } from '../../storage/mirrored-storage-keys'
 import type { BackSwitcherBotSource } from './back-switcher-sections'

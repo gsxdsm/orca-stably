@@ -3,10 +3,10 @@ import {
   type ExecutionHostId
 } from '../../../../src/shared/execution-host/execution-host'
 import type { BotRowStatus } from '../../../../src/shared/bots/bot-row-status'
-import type { PhoneBot } from '../../bots/host-bots-operations'
-import { botHomeWorktreeId } from '../../bots/host-bots-read'
+import type { BotHomePlace } from '../../bots/chats/use-open-bot-home'
+import type { PhoneBot } from '../../bots/core/host-bots-operations'
+import { botHomeWorktreeId } from '../../bots/core/host-bots-read'
 import { mobileBotAvatarSource, type MobileBotAvatarSource } from '../../bots/host-bot-row-facts'
-import type { BotHomePlace } from '../../bots/use-open-bot-home'
 import { agentStatusGroup } from '../../agents/agent-list-rows'
 import { agentDotState } from '../../worktree/agent-lineage/agent-row-display'
 import type { Worktree } from '../../worktree/workspace-list/workspace-list-types'

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { View } from 'react-native'
 import { Gesture, GestureDetector } from 'react-native-gesture-handler'
-import { useOpenBotHome } from '../../bots/use-open-bot-home'
+import { useOpenBotHome } from '../../bots/chats/use-open-bot-home'
 import type { DuoRailControlFrame } from '../../layout/duo-status-row'
 import type { SideRailStrip } from '../../layout/side-rail-strip'
 import { triggerEdgeBump } from '../../platform/haptics/haptics'

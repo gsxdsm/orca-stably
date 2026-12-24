@@ -205,8 +205,8 @@ vi.mock('../platform/haptics/haptics', () => ({
 vi.mock('./back-switcher/DuoRailBackQuickSwitcherCard', () => ({
   BackSwitcherPopoverCard: 'BackSwitcherPopoverCard'
 }))
-vi.mock('../bots/MobileBotAvatar', () => ({ MobileBotAvatar: 'MobileBotAvatar' }))
-vi.mock('../bots/use-open-bot-home', () => ({
+vi.mock('../bots/avatars/MobileBotAvatar', () => ({ MobileBotAvatar: 'MobileBotAvatar' }))
+vi.mock('../bots/chats/use-open-bot-home', () => ({
   useOpenBotHome: () => scene.openBotHome
 }))
 vi.mock('./use-open-mobile-session', () => ({
