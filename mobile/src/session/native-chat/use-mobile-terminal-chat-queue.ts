@@ -17,7 +17,10 @@ import { mobileTerminalChatQueueSend } from './mobile-terminal-chat-queue-send'
 import type { MobileNativeChatSendOutcome } from './composer/delivery/mobile-native-chat-send'
 import { isRpcDeliveryUnknown } from '../../transport/rpc/rpc-delivery-ambiguity'
 import { isLogicalClientCutoverError } from '../../transport/connection/logical-client-cutover-error'
-import { UNCONFIRMED_SEND_MESSAGE } from './composer/delivery/use-mobile-native-chat-unconfirmed-sends'
+import {
+  messageNotSentText,
+  unconfirmedSendMessage
+} from './composer/delivery/use-mobile-native-chat-unconfirmed-sends'
 
 const NO_AGENT_MAIL: readonly NativeChatMessage[] = []
 
@@ -129,14 +132,14 @@ export function useMobileTerminalChatQueue(args: {
           return 'queued'
         }
         if (accepted.current) {
-          args.onSendError?.(UNCONFIRMED_SEND_MESSAGE)
+          args.onSendError?.(unconfirmedSendMessage())
           return 'unknown'
         }
         args.onSendError?.('Message not sent')
         return 'rejected'
       } catch (error) {
         const unknown = isRpcDeliveryUnknown(error) || isLogicalClientCutoverError(error)
-        args.onSendError?.(unknown ? UNCONFIRMED_SEND_MESSAGE : 'Message not sent')
+        args.onSendError?.(unknown ? unconfirmedSendMessage() : messageNotSentText())
         return unknown ? 'unknown' : 'rejected'
       }
     },

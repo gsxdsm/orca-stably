@@ -7,7 +7,6 @@ import type {
 } from '../../shared/native-chat/native-chat-types'
 import type { NativeChatSubagentActivity } from '../../shared/native-chat/input/native-chat-activity'
 import type { NativeChatTaskSeedList } from '../../shared/native-chat/input/native-chat-claude-task-updates'
-import { clearNativeChatTranscriptCache } from '../native-chat/transcript-read-cache'
 import { nativeChatReadSessionBounds } from './native-chat-read-bounds'
 import { readNativeChatTranscriptTail } from '../native-chat/transcript-live-tail'
 import { getStructuredAgentSessionHost } from '../native-chat/agent-session-wire/host/structured-agent-session-registry'
@@ -20,8 +19,9 @@ import {
   teardownSubscription
 } from './native-chat-subscribe'
 import type { IpcHandleRegistrar } from './lazy-ipc-handle-group'
+import { resolveSessionFilePath } from '../native-chat/session-file-resolver'
+import type { GrokTranscriptLookup } from '../../shared/native-chat/grok-transcript-lookup'
 
-export { clearNativeChatTranscriptCache }
 export {
   _getNativeChatPendingSubscriptionCountForTest,
   _getNativeChatSenderCleanupCountForTest,
@@ -113,6 +113,9 @@ export type NativeChatAppendedPayload = {
 export function registerNativeChatHandleChannels(ipc: IpcHandleRegistrar = ipcMain): void {
   ipc.handle('nativeChat:readSession', (_event, args: NativeChatReadSessionArgs) =>
     readSession(args)
+  )
+  ipc.handle('nativeChat:resolveGrokTranscriptPath', (_event, lookup: GrokTranscriptLookup) =>
+    resolveSessionFilePath('grok', lookup.sessionId, { cwd: lookup.cwd, hostOnly: true })
   )
   // Failure output is local-only because paired hosts do not transmit agent output.
   ipc.handle('nativeChat:conversationNameFailureOutput', (_event, sessionId: unknown) => {

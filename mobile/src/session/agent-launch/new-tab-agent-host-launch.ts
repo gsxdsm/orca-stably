@@ -7,7 +7,10 @@ import {
 } from '../../../../src/shared/agent-launch/contracts/agent-launch-runtime-capability'
 import type { RpcClient } from '../../transport/rpc/rpc-client-contract'
 import { triggerError } from '../../platform/haptics/haptics'
-import { launchAgentInExistingWorkspace } from './mobile-existing-agent-launch'
+import {
+  AGENT_LAUNCH_UPDATE_REQUIRED_MESSAGE,
+  launchAgentInExistingWorkspace
+} from './mobile-existing-agent-launch'
 import { reserveMobileAgentLaunch } from './mobile-agent-launch-reservation'
 import { randomV4Uuid } from '../../platform/random-v4-uuid'
 import { agentPromptNotSentMessage } from './mobile-prompted-agent-launch'
@@ -28,6 +31,9 @@ export const NOTES_UNCONFIRMED_MESSAGE =
 
 export type NewTabAgentLaunchOptions = MobileQuickCommandLaunch['options'] & {
   onPromptSent?: () => void
+  /** Show the tab as a terminal even when the agent it runs would open as a chat. */
+  terminalView?: boolean
+  chatOnly?: boolean
 }
 
 // Shell commands and unsent drafts require plain terminals rather than agent.launch.
@@ -79,12 +85,16 @@ export async function launchNewTabAgentThroughHost(args: {
     ? hostTabIdOf(args.getSessionTabs(), args.activeSessionTabId)
     : undefined
   // Arm selection before requesting: tabs publish before prompt delivery settles, and later user picks must win.
-  pendingSelectionRef.current = launchedSelection(args.lock, reservation, null)
+  pendingSelectionRef.current = {
+    ...launchedSelection(args.lock, reservation, null),
+    terminalView: options?.terminalView
+  }
   const launched = await launchAgentInExistingWorkspace({
     client: args.client,
     hostCapabilities: args.hostCapabilities,
     worktreeId: args.worktreeId,
     agent: args.agent,
+    surface: options?.chatOnly ? 'chat' : undefined,
     nativeChatDefault: args.nativeChatDefault,
     reservation,
     ...(afterTabId ? { placement: { afterTabId } } : {}),
@@ -97,6 +107,10 @@ export async function launchNewTabAgentThroughHost(args: {
   })
   if (launched.kind === 'unsupported') {
     pendingSelectionRef.current = withoutUnansweredLaunch(pendingSelectionRef.current, args.lock)
+    if (options?.chatOnly) {
+      args.reportCreateFailure(AGENT_LAUNCH_UPDATE_REQUIRED_MESSAGE)
+      return true
+    }
     return false
   }
   if (launched.kind === 'failed') {

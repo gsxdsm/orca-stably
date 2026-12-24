@@ -1,7 +1,7 @@
 import { createElement, Fragment, useMemo, useState, type ReactNode, type RefObject } from 'react'
 import type { TextInputInstance } from 'react-native'
-import { MobileNativeChatBackgroundTasks } from '../../input/tasks/MobileNativeChatBackgroundTasks'
-import { MobileNativeChatWorkerDock } from '../../input/tasks/MobileNativeChatWorkerDock'
+import { MobileNativeChatLiveRail } from '../../input/live-rail/MobileNativeChatLiveRail'
+import type { NativeChatTaskList } from '../../../../../../src/shared/native-chat/input/task-lists/native-chat-task-list'
 import type { WorkerDockEntry } from '../../../../../../src/shared/orchestration/dock/worker-dock'
 import type { MobileWorkerApproval } from '../../input/prompts/use-mobile-worker-approvals'
 import {
@@ -20,9 +20,9 @@ import {
 /** The head queued card as an empty Cmd/Ctrl+Enter reaches it. */
 export type MobileNativeChatSteerHead = {
   /** Whether the chord would press it now, read from the rendered queue. */
-  steers: (alternateSteers: boolean) => boolean
+  steers: (offersChoice: boolean) => boolean
   /** Runs its own Steer or Send; false where that press is unavailable. */
-  run: (alternateSteers: boolean) => boolean
+  run: (offersChoice: boolean) => boolean
   /** Lights it while the composer previews sending it. */
   light: (lit: boolean) => void
   /** Sending mid-turn cancels the running turn first. */
@@ -44,6 +44,7 @@ export const NO_COMPOSER_TRAY: MobileNativeChatComposerTray = {}
 
 export function useMobileNativeChatComposerTray({
   queued,
+  taskList,
   backgroundTasks,
   workerDock,
   workerApprovals
@@ -52,6 +53,7 @@ export function useMobileNativeChatComposerTray({
     /** One card list per conversation: a pending action in one never disables another's. */
     sessionKey: string
   }
+  taskList: NativeChatTaskList | null
   backgroundTasks: MobileStructuredBackgroundTasks | null
   workerDock: readonly WorkerDockEntry[]
   /** Open worker approvals, which mark their workers in the strip as waiting on you. */
@@ -83,17 +85,13 @@ export function useMobileNativeChatComposerTray({
       content: createElement(
         Fragment,
         null,
-        backgroundTasks
-          ? // Use distinct conversation keys so pending actions stay scoped and each tray section survives changes to the other.
-            createElement(MobileNativeChatBackgroundTasks, {
-              key: `${backgroundTasks.sessionKey}:background-tasks`,
-              tasks: backgroundTasks
-            })
-          : null,
-        createElement(MobileNativeChatWorkerDock, {
-          key: `${sessionKey}:worker-dock`,
-          rows: workerDock,
-          approvals: workerApprovals
+        // Everything that runs past the turn, in one rail: the plan, background tasks and workers.
+        createElement(MobileNativeChatLiveRail, {
+          key: `${backgroundTasks?.sessionKey ?? sessionKey}:live-rail`,
+          taskList,
+          backgroundTasks,
+          workerDock,
+          workerApprovals
         }),
         createElement(MobileNativeChatQueuedMessages, {
           key: sessionKey,
@@ -117,18 +115,18 @@ export function useMobileNativeChatComposerTray({
       ),
       composerInputRef,
       steerHead: {
-        steers: (alternateSteers: boolean) => {
+        steers: (offersChoice: boolean) => {
           const head = mobileNativeChatChordHeadId(
-            { cards, steerHeld, agentWorking, editor },
-            alternateSteers
+            { cards, steerHeld, agentWorking, steerInterrupts, editor },
+            offersChoice
           )
           // A card whose own action is on its way would refuse the press, as desktop hides it then.
           return head !== null && !actions.busyIds.has(head)
         },
-        run: (alternateSteers: boolean) => {
+        run: (offersChoice: boolean) => {
           const head = mobileNativeChatChordHeadId(
-            { cards, steerHeld, agentWorking, editor },
-            alternateSteers
+            { cards, steerHeld, agentWorking, steerInterrupts, editor },
+            offersChoice
           )
           return head !== null && actions.run(head, onSend)
         },
@@ -137,6 +135,7 @@ export function useMobileNativeChatComposerTray({
       }
     }),
     [
+      taskList,
       backgroundTasks,
       workerDock,
       workerApprovals,

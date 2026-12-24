@@ -31,6 +31,7 @@ import {
   NativeChatSession,
   NativeChatUnsubscribe
 } from '../../../../../shared/rpc-contract/native-chat/native-chat-params'
+import { HOST_COPY } from '../../../../../shared/host-copy/host-copy'
 
 function databaseHistoryBudget(agent: NativeChatTranscriptAgent | null): number | undefined {
   return isDatabaseTranscript(agent) ? HISTORY_PAGE_CONTENT_BUDGET_BYTES : undefined
@@ -260,7 +261,7 @@ export const NATIVE_CHAT_METHODS = [
           type: 'snapshot',
           messages: [],
           hasMore: false,
-          error: 'Transcript unavailable'
+          error: HOST_COPY.transcriptUnavailable
         })
       }
       unsubscribe = subscription.unsubscribe
