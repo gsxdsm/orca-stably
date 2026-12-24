@@ -169,8 +169,13 @@ export function MobileNativeChatView({
     scopeKey: sendSurfaceId,
     turnLive: agentWorking === true
   })
-  const { jumpToTail, sendWithPin, recordScrollMetrics, scrollMayLoadEarlier, jumpToPreviousMessage } =
-    tail
+  const {
+    jumpToTail,
+    sendWithPin,
+    recordScrollMetrics,
+    scrollMayLoadEarlier,
+    jumpToPreviousMessage
+  } = tail
 
   const hasAttachments = Boolean(attachments?.length || structured?.files.length || isAttaching)
   const {
