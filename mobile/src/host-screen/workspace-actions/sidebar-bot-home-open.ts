@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef } from 'react'
 import { chatPaneKey } from '../../../../src/shared/agent-session/view/chat-pane-address'
-import { ensureBotHomeChat } from '../../bots/host-bots-read'
+import { ensureBotHomeChat } from '../../bots/core/host-bots-read'
 import { serverUpdateNeededNotice } from '../../host-route-notice'
 import type { ConnectionState } from '../../transport/connection/connection-state'
 import type { RpcClient } from '../../transport/rpc/rpc-client-contract'
@@ -44,7 +44,7 @@ export function useSidebarBotHomeOpen(args: {
   clientForRow: (item: Pick<Worktree, 'hostId'>) => RpcClient | null
   connState: ConnectionState
   hostCapabilities: readonly string[]
-  openWorktreeSession: (item: SidebarBotHomeRow, paneKey?: string) => void
+  openWorktreeSession: (item: SidebarBotHomeRow, paneKey?: string, onArrive?: () => void) => void
   state: { serverWorkspaces: ServerWorkspaces; setServerNotice: (notice: string | null) => void }
 }) {
   const {
@@ -63,9 +63,9 @@ export function useSidebarBotHomeOpen(args: {
     []
   )
   const openWorktree = useCallback(
-    (item: SidebarBotHomeRow, paneKey?: string) => {
+    (item: SidebarBotHomeRow, paneKey?: string, onArrive?: () => void) => {
       openSeqRef.current += 1
-      openWorktreeSession(item, paneKey)
+      openWorktreeSession(item, paneKey, onArrive)
     },
     [openWorktreeSession]
   )

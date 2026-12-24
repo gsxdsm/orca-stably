@@ -5,8 +5,7 @@ import {
   type MiniMaxResolvedConfig,
   type ZcodePlanResolvedConfig,
   type DeepSeekResolvedConfig,
-  type OpenCodeGoResolvedConfig,
-  toErrorMessage
+  type OpenCodeGoResolvedConfig
 } from './service-types'
 import type { ClaudeRuntimeAuthPreparation } from '../../claude-accounts/runtime-auth/runtime-auth-types'
 import type {
@@ -20,7 +19,9 @@ import type {
   CodexRateLimitResetOutcome,
   UsageReadingAccount
 } from '../../../shared/agent-usage/rate-limits/rate-limit-types'
+import { errorMessage } from '../../../shared/errors/error-message'
 import { ApiKeyFileUnreadableError } from '../../credentials/api-key-file-unreadable-error'
+import { providerDisabledUsageSnapshot } from './disabled-usage-snapshot'
 import type { CredentialWatchedProvider } from './credential-change-fingerprint'
 import { getHostKimiHome } from '../../kimi/kimi-runtime-home'
 
@@ -99,16 +100,25 @@ export abstract class RateLimitServiceFetchTargets extends RateLimitServiceResul
 
   // WSL home resolution probes wsl.exe; chain it so other providers start immediately.
   protected async fetchKimiWithResolvedHome(signal?: AbortSignal): Promise<ProviderRateLimits> {
+    if (signal?.aborted) {
+      return providerDisabledUsageSnapshot('kimi')
+    }
     const [home, { fetchKimiRateLimits }] = await Promise.all([
       this.kimiHomeResolver?.(),
       import('../providers/kimi/kimi-fetcher')
     ])
+    if (signal?.aborted) {
+      return providerDisabledUsageSnapshot('kimi')
+    }
     const resolvedHome = home ?? {
       runtime: 'host' as const,
       wslDistro: null,
       path: getHostKimiHome()
     }
     await this.watchHostCredential('kimi', resolvedHome.runtime, resolvedHome.path, signal)
+    if (signal?.aborted) {
+      return providerDisabledUsageSnapshot('kimi')
+    }
     return fetchKimiRateLimits({ home, signal })
   }
 
@@ -186,7 +196,7 @@ export abstract class RateLimitServiceFetchTargets extends RateLimitServiceResul
           session: null,
           weekly: null,
           updatedAt: Date.now(),
-          error: toErrorMessage(error),
+          error: errorMessage(error),
           status: 'error'
         }
       } finally {
@@ -288,7 +298,7 @@ export abstract class RateLimitServiceFetchTargets extends RateLimitServiceResul
           endpoint: 'overseas',
           apiKey: ''
         },
-        error: toErrorMessage(error)
+        error: errorMessage(error)
       }
     }
   }
@@ -301,7 +311,7 @@ export abstract class RateLimitServiceFetchTargets extends RateLimitServiceResul
       }
     } catch (error) {
       // Key decryption failure affects ZCode only, not sibling refreshes.
-      return { config: { site: 'zai', apiKey: '' }, error: toErrorMessage(error) }
+      return { config: { site: 'zai', apiKey: '' }, error: errorMessage(error) }
     }
   }
 
@@ -312,7 +322,7 @@ export abstract class RateLimitServiceFetchTargets extends RateLimitServiceResul
         error: null
       }
     } catch (error) {
-      return { config: { apiKey: '', source: null }, error: toErrorMessage(error) }
+      return { config: { apiKey: '', source: null }, error: errorMessage(error) }
     }
   }
 }
