@@ -24,9 +24,8 @@ import { intlLocaleFor } from '../../i18n/ui-intl-locale'
 import { useMobileTranslation, useMobileUiLocale } from '../../i18n/use-mobile-translation'
 import { useThemedStyles } from '../../theme/themed-styles'
 import { useMobileColors } from '../../theme/use-mobile-color-scheme'
-import { mobileBotItemPageStylesSheet } from './mobile-bot-item-page-styles'
 import { MobileNativeChatFloatingControls } from '../../session/native-chat/lower-region/MobileNativeChatFloatingControls'
-import { MobileBotTextButton } from '../MobileBotTextButton'
+import { MobileBotTextButton } from '../core/MobileBotTextButton'
 import { NavBarButton } from '../../components/nav-bar/NavBarButton'
 import {
   MobileBotItemAssigneeRow,
@@ -67,6 +66,7 @@ import { botItemCommentDraftKey, useBotItemCommentDraftEmpty } from './bot-item-
 import { useMobileNativeChatDraftInputs } from '../../session/native-chat/composer/drafts/mobile-native-chat-draft-inputs'
 import { useBotItemQuestionSteps } from './use-phone-bot-item-question-steps'
 import { MobileNativeChatComposerMenuHost } from '../../session/native-chat/composer/menus/MobileNativeChatComposerMenuHost'
+import { mobileBotItemPageStyles } from './MobileBotItemPage.styles'
 
 export function MobileBotItemPage(props: MobileBotItemPageProps) {
   const { client, hostKey, hostId, executionHost, bot, uid, reads, online, hostName } = props
@@ -80,7 +80,7 @@ export function MobileBotItemPage(props: MobileBotItemPageProps) {
     onQuickMove
   } = props
   const colors = useMobileColors()
-  const styles = useThemedStyles(mobileBotItemPageStylesSheet)
+  const styles = useThemedStyles(mobileBotItemPageStyles)
   const t = useMobileTranslation()
   const intlLocale = intlLocaleFor(useMobileUiLocale())
   // One item on one host: its view, its pending comments and its asks' held answers.
@@ -412,15 +412,9 @@ export function MobileBotItemPage(props: MobileBotItemPageProps) {
           </View>
         </MobileNativeChatComposerMenuHost>
         <MobileBotItemOwnerSheets
-          item={item}
-          bot={bot}
-          hostKey={hostKey}
-          hostName={hostName}
-          client={client}
+          {...{ item, bot, hostKey, hostName, client, editOpen, reassignOpen, showToast }}
           allBotTargets={reassignTargets}
           canSameHostReassign={canReassign}
-          editOpen={editOpen}
-          reassignOpen={reassignOpen}
           onCloseEdit={() => setEditOpen(false)}
           onCloseReassign={() => setReassignOpen(false)}
           onMutated={() => {
@@ -428,7 +422,6 @@ export function MobileBotItemPage(props: MobileBotItemPageProps) {
             onItemMutated?.()
           }}
           onMovedAcrossHosts={onItemMovedAcrossHosts}
-          showToast={showToast}
         />
       </View>
     </MobileNativeChatOpenFileContext>

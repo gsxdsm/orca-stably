@@ -5,8 +5,8 @@ import {
   type ExecutionHostId
 } from '../../../../src/shared/execution-host/execution-host'
 import type { RpcClient } from '../../transport/rpc/rpc-client-contract'
-import type { PhoneBot } from '../host-bots-operations'
-import { hostBotsKey } from '../host-bots-read'
+import type { PhoneBot } from '../core/host-bots-operations'
+import { hostBotsKey } from '../core/host-bots-read'
 import { aggregateMobileBotTargets, pickDefaultTaskBotTarget } from './all-mobile-bot-targets'
 
 function makeBot(overrides: Partial<PhoneBot> & { id: string; name: string }): PhoneBot {

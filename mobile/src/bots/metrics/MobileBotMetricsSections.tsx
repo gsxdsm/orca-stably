@@ -6,7 +6,7 @@ import { formatHomeAgentTime, type HomeStatsSummary } from '../../stats/home-sta
 import { useThemedStyles } from '../../theme/themed-styles'
 import { useMobileColors } from '../../theme/use-mobile-color-scheme'
 import { mobileBotAvatarSource } from '../host-bot-row-facts'
-import { MobileBotAvatar } from '../MobileBotAvatar'
+import { MobileBotAvatar } from '../avatars/MobileBotAvatar'
 import type { MobileBotTarget } from '../tasks/all-mobile-bot-targets'
 import type { BotMetricsBotRow, BotMetricsHostRow } from './bot-metrics-model'
 import { mobileBotMetricsScreenStylesSheet } from './mobile-bot-metrics-screen-styles'

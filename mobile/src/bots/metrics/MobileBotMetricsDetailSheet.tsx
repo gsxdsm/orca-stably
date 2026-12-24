@@ -9,7 +9,7 @@ import { spacing } from '../../theme/mobile-theme'
 import { themedStyleSheet, useThemedStyles } from '../../theme/themed-styles'
 import { useMobileColors } from '../../theme/use-mobile-color-scheme'
 import { mobileBotAvatarSource } from '../host-bot-row-facts'
-import { MobileBotAvatar } from '../MobileBotAvatar'
+import { MobileBotAvatar } from '../avatars/MobileBotAvatar'
 import type { MobileBotMachine, MobileBotTarget } from '../tasks/all-mobile-bot-targets'
 import type { BotTaskRowEntry } from '../tasks/bot-tasks-filter'
 import {
