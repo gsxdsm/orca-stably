@@ -25,7 +25,7 @@ import {
   isOpenBotItemStatus,
   type BotItem
 } from '../../../../../shared/bots/bot-items'
-import { BotAvatar } from '../BotAvatar'
+import { BotAvatar } from '../avatars/BotAvatar'
 import { botHostTakes } from '../bot-host-capability'
 import { botErrorMessage } from '../bot-presentation'
 import { useBotHostLabels } from '../use-bot-host-label'

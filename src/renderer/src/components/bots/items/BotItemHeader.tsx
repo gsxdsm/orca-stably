@@ -75,6 +75,7 @@ export function BotItemHeader({
         <div>
           <div className="flex items-start justify-between gap-2">
             <h2
+              data-bot-item-title=""
               title={item.title}
               className="line-clamp-2 min-w-0 flex-1 break-words text-[15px] font-semibold leading-[21px] text-foreground [@media(max-height:620px)]:line-clamp-1"
             >
