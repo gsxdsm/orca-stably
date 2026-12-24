@@ -40,7 +40,11 @@ import {
   compactionChildWork,
   conversationCommandBlocked
 } from './structured-conversation-command-admission'
-import { structuredAgentSessionCommandTurn } from '../../../../shared/agent-session/view/structured-agent-session-command-turn-identity'
+import {
+  isStructuredAgentSessionCommandTurnId,
+  structuredAgentSessionCommandTurn
+} from '../../../../shared/agent-session/view/structured-agent-session-command-turn-identity'
+import { errorMessage } from '../../../../shared/errors/error-message'
 import { refuseQueuedCommand } from '../delivery/structured-agent-session-queued-command-refusal'
 import {
   contextStructuredAgentSessionCurrentWork,
@@ -105,10 +109,6 @@ export function structuredAgentSessionCommandRunning(
   return turnId !== null && isStructuredAgentSessionCommandTurnId(turnId)
 }
 
-export function isStructuredAgentSessionCommandTurnId(turnId: string): boolean {
-  return turnId.startsWith('compact:')
-}
-
 /** Read Stop from the journal so cached state cannot outlive the command. */
 export async function structuredAgentSessionCommandWasStopped(
   journal: Pick<AgentSessionJournal, 'reads'>,
@@ -117,7 +117,7 @@ export async function structuredAgentSessionCommandWasStopped(
   const { itemId } = structuredAgentSessionCommandTurn(turnId.slice('compact:'.length))
   let stopped = false
   await journal.reads.visitItems(
-    { kinds: ['status'] },
+    { kinds: ['status'], outputs: 'preview' },
     (noteId, _sequence, _body, { turnScope }) => {
       stopped ||=
         turnScope?.kind === 'turn' &&
@@ -182,6 +182,7 @@ export async function handOverStructuredAgentSessionCommand(
     admission = await ctx.adapter.compact!({
       sessionId: ctx.sessionId,
       fence: ctx.fence,
+      executionOptions: submission.options,
       command: {
         clientMessageId,
         ...turn,
@@ -194,7 +195,7 @@ export async function handOverStructuredAgentSessionCommand(
     // Ready-child writes can lose replies after running; never infer non-delivery from throws.
     await settleUnsentCommand(ctx, clientMessageId, {
       state: 'unknown',
-      reason: error instanceof Error ? error.message : String(error)
+      reason: errorMessage(error)
     })
     return
   }

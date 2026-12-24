@@ -6,16 +6,15 @@ import {
 } from '@/lib/files/os-open/local-path-open-guard'
 import { getLinkSourceLocalOpenOwner } from '@/lib/links/ownership/link-source-local-open-owner'
 import { useAppStore } from '@/store/index'
-import { openMarkdownExternalUrl } from '../../markdown/link-routing/markdown-external-url-open'
+import { openMarkdownExternalUrl } from '@/lib/editor/markdown/markdown-external-url-open'
 import {
   absolutePathToFileUri,
   resolveMarkdownLinkTarget
-} from '../../markdown/link-routing/markdown-internal-links'
+} from '@/lib/editor/markdown/markdown-internal-links'
 import { openMarkdownFileLinkWithSystemDefault } from '../../markdown/link-routing/markdown-file-link-system-open'
 import { openRemoteMarkdownFileWithSystemDefault } from '../../markdown/link-routing/markdown-remote-file-system-open'
 import { beginLinkOpenRequest } from '@/lib/links/link-open-request'
 import {
-  fileUrlToAbsolutePath,
   getMarkdownPreviewLinkTarget,
   isMarkdownPreviewSystemBrowserModifier
 } from '../../markdown/link-routing/markdown-preview-links'
@@ -63,14 +62,11 @@ export function handleMarkdownPreviewSystemLinkClick({
   }
   const openInEditor = markdownPreviewLinkEditorOpener(href, filePath, context)
   const classified = resolveMarkdownLinkTarget(href, filePath, worktreeRoot)
+  if (!classified || (classified.kind !== 'markdown' && classified.kind !== 'file')) {
+    return true
+  }
   if (sourceOwner.kind === 'runtime' || sourceOwner.kind === 'ssh') {
-    const absolutePath =
-      classified?.kind === 'markdown' || classified?.kind === 'file'
-        ? classified.absolutePath
-        : fileUrlToAbsolutePath(parsed)
-    if (!absolutePath) {
-      return true
-    }
+    const absolutePath = classified.absolutePath
     const isCurrent = beginLinkOpenRequest()
     void openRemoteMarkdownFileWithSystemDefault({
       sourceOwner,
@@ -92,10 +88,7 @@ export function handleMarkdownPreviewSystemLinkClick({
     showLocalPathOpenBlockedToast()
     return true
   }
-  if (
-    classified?.kind === 'markdown' ||
-    (classified?.kind === 'file' && classified.line !== undefined)
-  ) {
+  if (classified.kind === 'markdown' || classified.line !== undefined) {
     const cleanUri = absolutePathToFileUri(classified.absolutePath)
     // A click is a user act: it may start the link's stopped WSL distro.
     void window.api.shell
@@ -115,7 +108,8 @@ export function handleMarkdownPreviewSystemLinkClick({
       })
     return true
   }
-  void openMarkdownFileLinkWithSystemDefault(parsed.toString(), openInEditor)
+  // Why: classified.uri escapes a bare % that main's file URL decoder would reject.
+  void openMarkdownFileLinkWithSystemDefault(classified.uri, openInEditor)
   return true
 }
 

@@ -15,6 +15,7 @@ import { nativeChatSubagentStateFromStatus } from '../../../shared/native-chat/i
 import { claudeContentBlocks, movePendingToolResultImages } from './transcript-record-blocks'
 import { isClaudeToolResultContent } from '../../../shared/agent-hook-listener/providers/claude/transcripts/claude-tool-content'
 import { isKnownRasterImageMimeType } from '../../../shared/file-preview/raster-image-preview-limits'
+import { dropClaudeLeadingSystemReminders } from '../../../shared/agent-hook-listener/providers/claude/transcripts/claude-leading-system-reminder'
 import { unwrapClaudePastedContentBlock } from '../../../shared/agent-hook-listener/providers/claude/transcripts/claude-pasted-content'
 import { unwrapClaudeBashInputBlock } from '../../../shared/agent-hook-listener/providers/claude/transcripts/claude-bash-input'
 import { claudeTaskNotificationMessage } from '../transcript-claude-task-notification'
@@ -194,7 +195,7 @@ function decodeClaudeTranscriptRecord(
     // Decode ! command echoes so harness filtering cannot hide them and strand the local echo.
     blocks:
       role === 'user'
-        ? settledBlocks.map((block) =>
+        ? dropClaudeLeadingSystemReminders(settledBlocks).map((block) =>
             unwrapClaudeBashInputBlock(unwrapClaudePastedContentBlock(block))
           )
         : settledBlocks,

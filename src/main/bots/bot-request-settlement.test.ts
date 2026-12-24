@@ -206,6 +206,9 @@ function send(
   scoped: AgentJournalItemIdentity | null,
   answered: { turn: AgentJournalItemIdentity; via: AgentJournalTurnJoin }
 ): void {
+  if (db.getMessageById(messageId)) {
+    db.markAsReadAndDelivered([messageId], { kind: 'session', sessionId: 'chat' })
+  }
   const body = mail(id, messageId)
   transaction(() =>
     applyJournalDomainSubmission(
@@ -440,7 +443,7 @@ it('a turn woken by a worker report settles the acting turn before it, never one
   expect([r1, r2].map((id) => db.getBotRequestOutcome(id))).toEqual(['unanswered', null])
 })
 
-// A send the chat's agent never started for (the M4 stall: every start hung, so Orca stopped it)
+// A send the chat's agent never started for (every start hung, so Orca stopped it)
 // never reached the agent: its request stays open, and its sender hears that once, never "do it
 // yourself", so it neither resends it nor takes it over.
 
@@ -637,14 +640,19 @@ it('a late answer after the pending word still settles the request, and no secon
 })
 
 it('a send refused by any start failure before handover gets the pending word', async () => {
-  for (const kind of ['startFailed', 'providerStartFailed', 'notSignedIn'] as const) {
+  for (const kind of [
+    'startFailed',
+    'providerStartFailed',
+    'notSignedIn',
+    'modelUnavailable'
+  ] as const) {
     const r1 = request(`fix ${kind}`)
     refuse(`m-${kind}`, r1, agentSessionFailureWords({ kind }, { surface: 'rejection' }))
     await settleBotRequestFailure(runtime(), refusedSend(`m-${kind}`))
     expect(db.getBotRequestOutcome(r1)).toBeNull()
   }
   expect(notices()).toEqual(
-    Array.from({ length: 3 }, () => expect.stringContaining(`Helper's chat didn't hand your`))
+    Array.from({ length: 4 }, () => expect.stringContaining(`Helper's chat didn't hand your`))
   )
   const { reason } = agentSessionFailureWords({ kind: 'notSignedIn' }, { surface: 'rejection' })
   expect(notices()[2]).toContain(`(${reason})`)
