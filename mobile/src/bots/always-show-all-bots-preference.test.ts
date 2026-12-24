@@ -20,7 +20,7 @@ import {
 } from './always-show-all-bots-preference'
 import { buildHostBotSections, type HostBotListing } from './host-bot-sections'
 import { drawnHostBotSections } from './host-bots-cap'
-import { phoneBotSchema } from './host-bots-operations'
+import { phoneBotSchema } from './core/host-bots-operations'
 
 const storage = new Map<string, string>()
 
