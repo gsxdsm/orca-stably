@@ -21,13 +21,13 @@ import {
   BotGroupTurnRows,
   BotGroupUpdate
 } from '../bots/bot-group'
-import { BotOfferAnswerParams } from '../bots/bot-offer-answers'
+import { BotOfferAnswerParams } from '../bots/requests/bot-offer-answers'
 import {
   BotShareProvisionPhoneParams,
   BotShareRevokePhoneParams,
   SharedBotsPhoneAnswerParams,
   SharedBotsPhoneProvisionParams
-} from '../bots/bot-share-phone'
+} from '../bots/sharing/bot-share-phone'
 import {
   BrowserClientFileChannelAbortParams,
   BrowserClientFileChannelBeginParams,
@@ -248,6 +248,7 @@ import {
 } from './bots-connector-setup-params'
 import { BotImportDoneCard, BotImportPlanCard, BotImportSources } from './bots-import-params'
 import {
+  BotItemChatOpenTarget,
   BotItemsAdd,
   BotItemsCancel,
   BotItemsComment,
@@ -444,6 +445,7 @@ import { UiSetWorkspaceNotificationMuted } from './client-ui/client-ui-notificat
 import { FeatureInteractionIdParam, UiUpdate } from './client-ui/client-ui-params'
 import { ClientWorkspaceViewParams } from './client-ui/client-workspace-view-params'
 import { SidebarSessionBeginParams } from './client-ui/sidebar-session-params'
+import { ClientWriteAnswer } from './client-writes/client-write-params'
 import {
   AbortImageUpload,
   AppendImageUploadChunk,
@@ -483,13 +485,16 @@ import {
   ConnectorWakeReplyPlace
 } from './connectors/connector-params'
 import {
+  AddFileParams,
   AttachParams as AttachParamsOfEmulatorParams,
   AxParams,
   ButtonParams,
   CloseEmulatorTabParams,
   EmulatorAvailabilityParams,
+  EmulatorKeyboardParams,
   EmulatorListDevicesParams,
   EmulatorListSimulatorsParams,
+  EmulatorRepairInputParams,
   EmulatorUnregisterActiveParams,
   ExecParams,
   GestureParams,
@@ -701,6 +706,7 @@ import {
 } from './host-management/orcad-migration-params'
 import { RecipeVmWakeParams } from './host-management/recipe-vm-wake-params'
 import { ClientCapabilitiesUpdate } from './host-management/runtime-client-capabilities-params'
+import { ServerUnsavedFilesParams } from './host-management/server-unsaved-files-params'
 import { StatusGetParams } from './host-management/status-params'
 import { WslHostReconnectParams } from './host-management/wsl-host-reconnect-params'
 import { JiraFavouriteFilterParams } from './jira/jira-favourite-filter-params'
@@ -1140,7 +1146,8 @@ import {
   SubscribeTurnCompletionsParams,
   ThreadGoalParams,
   ToolCallerParams,
-  UnsubscribeParams
+  UnsubscribeParams,
+  WorkflowAgentTranscriptParams
 } from './structured-agent-session/structured-agent-session-params'
 import { RespondToQuestionParams } from './structured-agent-session/structured-agent-session-question-params'
 import {
@@ -1148,7 +1155,10 @@ import {
   QueuedMessageMoveParams,
   QueuedMessageUpdateParams
 } from './structured-agent-session/structured-agent-session-queued-edit-params'
-import { RenameParams } from './structured-agent-session/structured-agent-session-rename-params'
+import {
+  AdoptCodexThreadNamesParams,
+  RenameParams
+} from './structured-agent-session/structured-agent-session-rename-params'
 import {
   EarlierOperationsParams,
   SendRecordedParams
@@ -1401,6 +1411,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'agentHooks.status': null,
   'agentSession.accountUsage': OptionsParams,
   'agentSession.acknowledgeAttention': AcknowledgeAttentionParams,
+  'agentSession.adoptCodexThreadNames': AdoptCodexThreadNamesParams,
   'agentSession.agents': AgentsParams,
   'agentSession.approveAutoReviewDenial': AutoReviewApprovalParams,
   'agentSession.backgroundCommand': BackgroundCommandParams,
@@ -1468,6 +1479,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'agentSession.threadGoal': ThreadGoalParams,
   'agentSession.toolCaller': ToolCallerParams,
   'agentSession.unsubscribe': UnsubscribeParams,
+  'agentSession.workflowAgentTranscript': WorkflowAgentTranscriptParams,
   'agentSessionAttachment.read': AttachmentReadParams,
   'agentSessionAttachment.readTextChunk': AttachmentTextReadParams,
   'agentSessionAttachment.uploadAbort': AttachmentUploadIdParams,
@@ -1593,6 +1605,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'bots.import.sources': BotImportSources,
   'bots.items.add': BotItemsAdd,
   'bots.items.cancel': BotItemsCancel,
+  'bots.items.chatOpenTarget': BotItemChatOpenTarget,
   'bots.items.comment': BotItemsComment,
   'bots.items.done': BotItemsDone,
   'bots.items.link': BotItemsLink,
@@ -1840,6 +1853,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'browser.viewport': Viewport,
   'browser.wait': Wait,
   'browser.zoom': PageZoom,
+  'clientWrite.answer': ClientWriteAnswer,
   'clipboard.abortImageUpload': AbortImageUpload,
   'clipboard.appendImageUploadChunk': AppendImageUploadChunk,
   'clipboard.commitImageUpload': CommitImageUpload,
@@ -1880,6 +1894,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'desktopBrowserBridge.resultChunk': DesktopBrowserBridgeResultChunkParams,
   'desktopBrowserBridge.setUnroutedStatus': DesktopBrowserBridgeSetUnroutedStatusParams,
   'diagnostics.memory': DiagnosticsMemoryParams,
+  'emulator.addFile': AddFileParams,
   'emulator.attach': AttachParamsOfEmulatorParams,
   'emulator.availability': EmulatorAvailabilityParams,
   'emulator.ax': AxParams,
@@ -1889,6 +1904,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'emulator.exec': ExecParams,
   'emulator.gesture': GestureParams,
   'emulator.key': KeyParams,
+  'emulator.keyboard': EmulatorKeyboardParams,
   'emulator.kill': KillParams,
   'emulator.launch': LaunchParams,
   'emulator.list': ListParams,
@@ -1899,6 +1915,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'emulator.openUrl': OpenUrlParams,
   'emulator.permissions': PermissionsParams,
   'emulator.readCapture': ReadCaptureParams,
+  'emulator.repairInput': EmulatorRepairInputParams,
   'emulator.rotate': RotateParams,
   'emulator.screenshot': AxParams,
   'emulator.shutdown': ShutdownParams,
@@ -2346,6 +2363,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'orchestration.runShow': RunShowParams,
   'orchestration.runStop': RunStopParams,
   'orchestration.runUse': RunUseParams,
+  'orchestration.sessionActiveRuns': SessionAddressParams,
   'orchestration.sessionAddress': SessionAddressParams,
   'orchestration.sessionWorkers': SessionWorkersParams,
   'orchestration.taskCreate': TaskCreateParams,
@@ -2481,6 +2499,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'runtime.clientEvents.subscribe': ClientEventsSubscribeParams,
   'runtime.clientEvents.unsubscribe': ClientEventsUnsubscribeParams,
   'runtimeEnvironment.reconnectWslHost': WslHostReconnectParams,
+  'runtimeEnvironment.unsavedFiles': ServerUnsavedFilesParams,
   'runtimeEnvironment.wakeRecipeVm': RecipeVmWakeParams,
   'session.readTerminalScrollback': SessionReadTerminalScrollbackParams,
   'session.tabs.activate': BotLinkActivateTab,

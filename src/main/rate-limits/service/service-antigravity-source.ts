@@ -7,68 +7,87 @@ import {
   pickFresherAntigravityReading,
   type AntigravityUsageSource
 } from '../../../shared/agent-usage/rate-limits/antigravity-usage-source'
+import type { ActiveReadings } from './active-readings'
 import { stampAttributedAntigravityReading } from './antigravity-reading-fetch'
-import { RateLimitServiceFetchPolicy } from './service-fetch-policy'
-import type { AntigravityUsageSourceResolver } from './service-types'
+import type { AntigravityUsageAccounts } from './antigravity-usage-accounts'
+import type { FailureBackoff } from './failure-backoff'
+import type { ProviderUsageGate } from './provider-usage-gate'
 import { withoutResetWindows } from './service-result-policy'
+import type { AntigravityUsageSourceResolver } from './service-types'
 
-export abstract class RateLimitServiceAntigravitySource extends RateLimitServiceFetchPolicy {
-  setAntigravityUsageSourceResolver(resolver: AntigravityUsageSourceResolver): void {
-    this.antigravityUsageSourceResolver = resolver
+/** Owns the Antigravity usage source mode (ACP / status-line / both) and passive live readings. */
+export class AntigravityUsageSourceOwner {
+  private resolver: AntigravityUsageSourceResolver | null = null
+  liveUsage: ProviderRateLimits | null = null
+
+  constructor(
+    private readonly deps: {
+      gate: ProviderUsageGate
+      readings: ActiveReadings
+      backoff: FailureBackoff
+      accounts: AntigravityUsageAccounts
+      push: () => void
+    }
+  ) {}
+
+  setResolver(resolver: AntigravityUsageSourceResolver): void {
+    this.resolver = resolver
   }
 
-  invalidateAntigravityCredentialState(): void {
-    this.antigravityFetchGeneration += 1
-    this.liveAntigravityUsage = null
-    this.updateState({ ...this.state, antigravity: null })
+  clearLiveUsage(): void {
+    this.liveUsage = null
   }
 
-  applyAntigravityUsageSourceChange(source: AntigravityUsageSource): void {
-    if (!this.isProviderUsageEnabled('antigravity')) {
+  getSource(): AntigravityUsageSource {
+    return normalizeAntigravityUsageSource(this.resolver?.())
+  }
+
+  invalidateCredentialState(): void {
+    this.deps.accounts.generation += 1
+    this.liveUsage = null
+    this.deps.readings.set('antigravity', null)
+  }
+
+  applySourceChange(source: AntigravityUsageSource): void {
+    const { gate, readings, backoff, accounts } = this.deps
+    if (!gate.isEnabled('antigravity')) {
       return
     }
-    this.antigravityFetchGeneration += 1
-    this.activeFailureStreakByProvider.antigravity = 0
+    accounts.generation += 1
+    backoff.streaks.antigravity = 0
     if (source === 'statusline') {
-      this.updateState({ ...this.state, antigravity: this.antigravityUsageWithoutAcp() })
+      readings.set('antigravity', this.usageWithoutAcp())
       return
     }
     if (source === 'acp') {
-      this.liveAntigravityUsage = null
-      if (this.state.antigravity?.usageMetadata?.source === 'live-session') {
-        this.updateState({ ...this.state, antigravity: null })
+      this.liveUsage = null
+      if (readings.current.antigravity?.usageMetadata?.source === 'live-session') {
+        readings.set('antigravity', null)
       }
       return
     }
     const now = Date.now()
-    const live = this.liveAntigravityUsage
-      ? withoutResetWindows(this.liveAntigravityUsage, now)
-      : null
+    const live = this.liveUsage ? withoutResetWindows(this.liveUsage, now) : null
     if (live && hasUsageData(live)) {
-      const current = this.state.antigravity
-        ? withoutResetWindows(this.state.antigravity, now)
+      const current = readings.current.antigravity
+        ? withoutResetWindows(readings.current.antigravity, now)
         : null
-      this.updateState({
-        ...this.state,
-        antigravity:
-          pickFresherAntigravityReading(
-            current && hasUsageData(current) ? current : null,
-            live,
-            now
-          ) ?? live
-      })
+      readings.set(
+        'antigravity',
+        pickFresherAntigravityReading(
+          current && hasUsageData(current) ? current : null,
+          live,
+          now
+        ) ?? live
+      )
     }
   }
 
-  protected getAntigravityUsageSource(): AntigravityUsageSource {
-    return normalizeAntigravityUsageSource(this.antigravityUsageSourceResolver?.())
-  }
-
-  protected antigravityUsageWithoutAcp(now: number = Date.now()): ProviderRateLimits {
+  usageWithoutAcp(now: number = Date.now()): ProviderRateLimits {
     const candidate =
-      this.liveAntigravityUsage ??
-      (this.state.antigravity?.usageMetadata?.source === 'live-session'
-        ? this.state.antigravity
+      this.liveUsage ??
+      (this.deps.readings.current.antigravity?.usageMetadata?.source === 'live-session'
+        ? this.deps.readings.current.antigravity
         : null)
     const current = candidate ? withoutResetWindows(candidate, now) : null
     if (current && hasUsageData(current)) {
@@ -89,23 +108,22 @@ export abstract class RateLimitServiceAntigravitySource extends RateLimitService
     }
   }
 
-  ingestLiveAntigravityRateLimits(reading: ProviderRateLimits): void {
-    const source = this.getAntigravityUsageSource()
-    if (!this.isProviderUsageEnabled('antigravity') || !antigravityUsageReadsStatusLine(source)) {
+  ingestLiveRateLimits(reading: ProviderRateLimits): void {
+    const { gate, readings, backoff, accounts, push } = this.deps
+    const source = this.getSource()
+    if (!gate.isEnabled('antigravity') || !antigravityUsageReadsStatusLine(source)) {
       return
     }
     const now = Date.now()
-    const priorLive = this.liveAntigravityUsage
-      ? withoutResetWindows(this.liveAntigravityUsage, now)
-      : null
+    const priorLive = this.liveUsage ? withoutResetWindows(this.liveUsage, now) : null
     const nextLive =
       pickFresherAntigravityReading(
         priorLive && hasUsageData(priorLive) ? priorLive : null,
         reading,
         now
       ) ?? reading
-    this.liveAntigravityUsage = nextLive
-    const previous = this.state.antigravity
+    this.liveUsage = nextLive
+    const previous = readings.current.antigravity
     const previousCurrent = previous ? withoutResetWindows(previous, now) : null
     const merged =
       source === 'statusline'
@@ -115,26 +133,19 @@ export abstract class RateLimitServiceAntigravitySource extends RateLimitService
             nextLive,
             now
           ) ?? nextLive)
-    this.activeFailureStreakByProvider.antigravity = 0
-    this.updateState({
-      ...this.state,
-      antigravity: merged
-    })
-    const recorder = this.antigravityAccountUsageRecorder
+    backoff.streaks.antigravity = 0
+    readings.set('antigravity', merged)
+    const recorder = accounts.recorder
     if (!recorder || merged.status !== 'ok') {
       return
     }
-    const target = this.antigravityFetchTarget
+    const target = accounts.target
     const targetKey = localAccountRuntimeTargetKey(target)
-    const generation = this.antigravityFetchGeneration
+    const generation = accounts.generation
     void recorder
       .readSnapshot(target)
       .then(async (snapshot) => {
-        if (
-          !snapshot.login ||
-          generation !== this.antigravityFetchGeneration ||
-          localAccountRuntimeTargetKey(this.antigravityFetchTarget) !== targetKey
-        ) {
+        if (!snapshot.login || !accounts.ownsTarget(generation, targetKey)) {
           return
         }
         const incomingEmail = merged.usageMetadata?.account?.email?.trim().toLowerCase()
@@ -143,22 +154,17 @@ export abstract class RateLimitServiceAntigravitySource extends RateLimitService
           return
         }
         const finish = await recorder.finish(target, snapshot.login, merged)
-        if (
-          !finish ||
-          finish.switched ||
-          generation !== this.antigravityFetchGeneration ||
-          localAccountRuntimeTargetKey(this.antigravityFetchTarget) !== targetKey
-        ) {
+        if (!finish || finish.switched || !accounts.ownsTarget(generation, targetKey)) {
           return
         }
-        this.antigravityAccounts = finish.accounts
-        if (finish.account && this.state.antigravity === merged) {
-          this.updateState({
-            ...this.state,
-            antigravity: stampAttributedAntigravityReading(merged, target, finish.account)
-          })
+        accounts.list = finish.accounts
+        if (finish.account && readings.current.antigravity === merged) {
+          readings.set(
+            'antigravity',
+            stampAttributedAntigravityReading(merged, target, finish.account)
+          )
         } else {
-          this.pushToRenderer()
+          push()
         }
       })
       .catch(() => {})

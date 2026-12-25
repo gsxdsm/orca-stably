@@ -82,6 +82,7 @@ export type AntigravityUsageSnapshot = {
 
 export type AntigravityUsageRecordResult = {
   switched: boolean
+  unconfirmed?: boolean
   account: { id: string | null; email: string | null } | null
   accounts: AntigravityAccountUsage[]
 }
@@ -104,6 +105,7 @@ type PromptFreeLoginResult = {
   login: AntigravityUsageLoginToken | null
   activeAccountId: string | null
   subjectKnown?: boolean
+  verified?: boolean
 }
 
 export async function resolvePromptFreeLogin(
@@ -134,7 +136,8 @@ export async function resolvePromptFreeLogin(
         email: resolveAntigravityLoginEmail(credential, matched)
       },
       activeAccountId: matched?.id ?? null,
-      subjectKnown: credential.identity !== null
+      subjectKnown: credential.identity !== null,
+      verified: resolved.status !== 'ambiguous'
     }
   }
   // Never call backend.read() when readWithoutPrompt exists (macOS Keychain would prompt).
@@ -175,7 +178,8 @@ export async function resolvePromptFreeLogin(
               : null)
       },
       activeAccountId,
-      subjectKnown: Boolean(known?.subject)
+      subjectKnown: Boolean(known?.subject),
+      verified: known !== null
     }
   }
   const readCredential = deps.backend.readForUsage ?? deps.backend.read
@@ -238,11 +242,12 @@ export async function recordAntigravityUsageReading(
   if (signal?.aborted) {
     throw signal.reason ?? new Error('Aborted')
   }
-  if (!after.login) {
+  if (!after.login || (vault.accounts.length > 0 && !after.verified && limits.status === 'ok')) {
     return {
       switched: true,
+      ...(vault.accounts.length > 0 ? { unconfirmed: true } : {}),
       account: null,
-      accounts: buildAntigravityAccountUsageList(vault, target, null)
+      accounts: buildAntigravityAccountUsageList(vault, target, after.activeAccountId)
     }
   }
   let account: { id: string | null; email: string | null } | null = null
@@ -258,23 +263,17 @@ export async function recordAntigravityUsageReading(
       }
     }
     account = resolveRecordedAntigravityAccount(vault, before, { ...after, login: after.login })
-  } else if (after.login.kind === 'keychain') {
-    // A token agy refreshed in place during the read keeps the account, unless Orca rewrote it.
-    if (
-      after.login.rewrites === before.rewrites &&
-      (after.login.fingerprint === before.fingerprint ||
-        (after.activeAccountId !== null && after.activeAccountId === before.accountId))
-    ) {
-      account = resolveRecordedAntigravityAccount(vault, before, { ...after, login: after.login })
-    } else if (
-      after.login.rewrites !== before.rewrites ||
-      (after.activeAccountId && before.accountId && after.activeAccountId !== before.accountId)
-    ) {
-      return {
-        switched: true,
-        account: null,
-        accounts: buildAntigravityAccountUsageList(vault, target, after.activeAccountId)
-      }
+  } else if (
+    after.login.kind === 'keychain' &&
+    after.login.rewrites === before.rewrites &&
+    after.login.fingerprint === before.fingerprint
+  ) {
+    account = resolveRecordedAntigravityAccount(vault, before, { ...after, login: after.login })
+  } else {
+    return {
+      switched: true,
+      account: null,
+      accounts: buildAntigravityAccountUsageList(vault, target, after.activeAccountId)
     }
   }
 

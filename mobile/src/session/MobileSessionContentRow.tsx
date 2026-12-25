@@ -1,3 +1,4 @@
+import type { MobileSessionGroups } from './mobile-session-groups'
 import { memo, useContext, useState } from 'react'
 import { View, Text, Pressable } from 'react-native'
 import { AlertTriangle, X } from 'lucide-react-native'
@@ -9,7 +10,6 @@ import { pressedStyle } from '../theme/mobile-theme'
 import { useMobileColors } from '../theme/use-mobile-color-scheme'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
 import { stylesSheet } from './mobile-session-styles'
-import type { MobileSessionController } from './use-mobile-session-controller'
 import { MobileSessionActiveContent } from './MobileSessionActiveContent'
 import {
   MobileSessionCommandDock,
@@ -38,24 +38,19 @@ import { MobileSessionDockOverlapContext } from './mobile-session-dock-overlap'
 import type { MobileSessionActiveContentController } from './mobile-session-active-content-controller'
 
 export type MobileSessionContentRowController = Pick<
-  MobileSessionController,
-  | 'hostId'
-  | 'worktreeId'
-  | 'worktreeName'
-  | 'activePanel'
-  | 'setActivePanel'
-  | 'sessionContentRowWidth'
-  | 'canDockPanel'
-  | 'setCreateWarningState'
-  | 'createWarning'
-  | 'dictation'
-  | 'cancelDictation'
-  | 'handleSessionContentRowLayout'
-  | 'showNativeChat'
-  | 'activeMarkdownTab'
-  | 'activeSessionTab'
-  | 'botPanel'
-  | 'botItemsPageSlot'
+  MobileSessionGroups,
+  | 'route'
+  | 'workspace'
+  | 'screenLayout'
+  | 'creation'
+  | 'sheets'
+  | 'selection'
+  | 'feedback'
+  | 'dictationControls'
+  | 'nativeChat'
+  | 'bulkClose'
+  | 'panelRoutes'
+  | 'bot'
 > &
   MobileSessionActiveContentController &
   MobileSessionCommandDockController &
@@ -72,22 +67,18 @@ export const MobileSessionContentRow = memo(function MobileSessionContentRow({
   const colors = useMobileColors()
   const styles = useThemedStyles(stylesSheet)
   const t = useMobileTranslation()
-  const {
-    hostId,
-    worktreeId,
-    worktreeName,
-    activePanel,
-    setActivePanel,
-    sessionContentRowWidth,
-    canDockPanel,
-    setCreateWarningState,
-    createWarning,
-    dictation,
-    cancelDictation,
-    handleSessionContentRowLayout,
-    client,
-    connState
-  } = controller
+  const { hostId, worktreeId } = controller.route
+  const { client, connState } = controller.connection
+  const { worktreeName } = controller.workspace
+  const { activePanel, setActivePanel, sessionContentRowWidth, canDockPanel } =
+    controller.screenLayout
+  const { setCreateWarningState } = controller.creation
+  const { createWarning } = controller.feedback
+  const { dictation, cancelDictation } = controller.dictationControls
+  const { handleSessionContentRowLayout } = controller.panelRoutes
+  // Read before the JSX so the docked panel re-renders for these two values, not for their whole groups.
+  const { botPanel } = controller.bot
+  const { botItemsPageSlot } = controller.sheets
   const dictationLive = useMobileDictationLive(dictation, cancelDictation, hostId)
   // The phone dock's open keys cover the terminal's bottom; its output lifts by that much.
   const [dockOverlap, setDockOverlap] = useState(0)
@@ -96,13 +87,16 @@ export const MobileSessionContentRow = memo(function MobileSessionContentRow({
   // its own touches and hands the swipe over). A browser tab's page and diffs take their own swipes.
   const swipeOpensSidebar = useSidebarContentSwipe(
     useContext(SidebarPageDragContext),
-    controller.showNativeChat ||
-      controller.activeMarkdownTab != null ||
-      controller.activeSessionTab?.type === 'terminal'
+    controller.nativeChat.showNativeChat ||
+      controller.bulkClose.activeMarkdownTab != null ||
+      controller.selection.activeSessionTab?.type === 'terminal'
   )
   const tabAgent =
-    (controller.activeSessionTab &&
-      getMobileTerminalTabHostAgentIdentity(controller.activeSessionTab, controller.terminals)) ??
+    (controller.selection.activeSessionTab &&
+      getMobileTerminalTabHostAgentIdentity(
+        controller.selection.activeSessionTab,
+        controller.terminalState.terminals
+      )) ??
     null
   const strip = useSessionSideStripInset(canDockPanel && activePanel !== null)
   return (
@@ -181,8 +175,8 @@ export const MobileSessionContentRow = memo(function MobileSessionContentRow({
             hostId={hostId}
             worktreeId={worktreeId}
             name={worktreeName || ''}
-            itemsOpen={controller.botPanel}
-            itemsSlot={controller.botItemsPageSlot}
+            itemsOpen={botPanel}
+            itemsSlot={botItemsPageSlot}
             availableWidth={sessionContentRowWidth}
             onRequestClose={() => setActivePanel(null)}
           />

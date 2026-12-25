@@ -53,12 +53,7 @@ describe('RateLimitService Antigravity usage sources', () => {
   })
 
   it('suppresses a disabled meter and discards an in-flight ACP result when policy disables it', async () => {
-    class TestRateLimitService extends RateLimitService {
-      fetchAntigravity(options?: { force?: boolean }): Promise<void> {
-        return this.fetchAntigravityOnly(options)
-      }
-    }
-    const service = new TestRateLimitService()
+    const service = new RateLimitService()
     let visible = false
     service.setProviderUsagePolicyResolver((provider, { hasPairedViewer }) =>
       provider === 'antigravity' && !visible && !hasPairedViewer ? 'disabled' : 'enabled'
@@ -79,13 +74,13 @@ describe('RateLimitService Antigravity usage sources', () => {
 
     try {
       service.ingestLiveAntigravityRateLimits(reading)
-      await service.fetchAntigravity({ force: true })
+      await service.refreshAntigravity({ allowDisabled: false })
       expect((await service.getState()).antigravity?.status).toBe('unavailable')
       expect(fetchSpy).not.toHaveBeenCalled()
 
       visible = true
       service.reconcileProviderUsage({ triggerRefresh: false })
-      const refresh = service.fetchAntigravity({ force: true })
+      const refresh = service.refreshAntigravity({ allowDisabled: false })
       const signal = await started.promise
       visible = false
       service.reconcileProviderUsage({ triggerRefresh: false })

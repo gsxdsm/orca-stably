@@ -1,4 +1,4 @@
-import { posixCurlCommand } from '../../agent-hooks/installation/scripts/hook-post-command'
+import { posixCurlCommand } from '../../agent-hooks/installation/scripts/posix-hook-curl-config'
 import { quotePosixShell } from '../../../shared/shell/launch/shell-argument-quoting'
 import {
   ANTIGRAVITY_STATUSLINE_MIN_POST_INTERVAL_SECONDS,
