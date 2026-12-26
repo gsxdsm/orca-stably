@@ -44,7 +44,9 @@ import { ListGroup, SectionHeader, ListRow } from '../components/list/ListGroup'
 import { useRouteHandoff } from '../navigation/route-handoff'
 import { useMobileAccountsSnapshot } from './use-mobile-accounts-snapshot'
 import { ProviderAccountSections } from './provider-account-sections'
+import { ProviderUsageSection } from './provider-usage-section'
 import { requestProviderAccountSelect } from './provider-account-select'
+import type { AccountsSnapshot } from './accounts-snapshot'
 import {
   getManagedAccountInlineLabel,
   getManagedAccountPrimaryLabel
@@ -72,8 +74,6 @@ export function MobileAccountsScreen() {
   // Why: shared client per host.
   const { client, state: connState } = useHostClient(hostId)
   const forceReconnect = useForceReconnect()
-  const connectionInputs = useHostConnectionInputs(hostId)
-  // Seed from the last host read so the subtitle is there on the first frame.
   const [hostName, setHostName] = useState(
     () => peekHosts()?.find((host) => host.id === hostId)?.name ?? ''
   )
@@ -83,6 +83,13 @@ export function MobileAccountsScreen() {
   const [notice, setNotice] = useState<AccountsNotice | null>(null)
   const { message: toastMessage, showToast } = useTransientToast()
 
+  useEffect(() => {
+    setHostError(null)
+    setBusyAccountId(null)
+    setNotice(null)
+  }, [hostId])
+
+  const connectionInputs = useHostConnectionInputs(hostId)
   const accounts = useMobileAccountsSnapshot({
     hostId,
     client,
@@ -370,7 +377,7 @@ export function MobileAccountsScreen() {
             <ProviderAccountSections
               client={client}
               live={live}
-              snapshot={snapshot}
+              snapshot={snapshot ? withoutDedicatedUsage(snapshot) : null}
               now={now}
               reloadKey={providerAccountsReload}
               busyAccountId={busyAccountId}
@@ -380,6 +387,16 @@ export function MobileAccountsScreen() {
               onNotice={setNotice}
               onToast={showToast}
             />
+            {snapshot ? (
+              <>
+                <ProviderUsageSection provider="gemini" snapshot={snapshot} now={now} />
+                <ProviderUsageSection provider="opencodeGo" snapshot={snapshot} now={now} />
+                <ProviderUsageSection provider="minimax" snapshot={snapshot} now={now} />
+                <ProviderUsageSection provider="grok" snapshot={snapshot} now={now} />
+                <ProviderUsageSection provider="cursor" snapshot={snapshot} now={now} />
+                <ProviderUsageSection provider="zcode" snapshot={snapshot} now={now} />
+              </>
+            ) : null}
             {signIn.supported ? null : <ManageOnDesktopHint />}
           </>
         )}
@@ -404,6 +421,22 @@ export function MobileAccountsScreen() {
       />
     </SafeAreaView>
   )
+}
+
+// These providers have their own usage sections. Leave them out of Other agents.
+function withoutDedicatedUsage(snapshot: AccountsSnapshot): AccountsSnapshot {
+  return {
+    ...snapshot,
+    rateLimits: {
+      ...snapshot.rateLimits,
+      gemini: null,
+      opencodeGo: null,
+      minimax: null,
+      grok: null,
+      cursor: null,
+      zcode: null
+    }
+  }
 }
 
 function RefreshingIcon({ color }: { color?: string }) {
