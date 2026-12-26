@@ -54,6 +54,7 @@ export class WebRuntimeRequestRegistry {
       responseTimeoutMs?: number
       signal?: AbortSignal
       expectedConnectionEpoch?: number
+      executionHost?: string
       beforeSend?: () => void
       onDispatched?: () => void
     }
@@ -109,6 +110,7 @@ export class WebRuntimeRequestRegistry {
           deviceToken: this.options.deviceToken,
           method,
           params,
+          ...(callOptions?.executionHost ? { executionHost: callOptions.executionHost } : {}),
           ...orchestrationEnvelope
         })
       ) {

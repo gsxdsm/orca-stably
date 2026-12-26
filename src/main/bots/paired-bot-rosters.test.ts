@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { readPairedServerBots, type PairedBotServers } from './paired-bot-rosters'
+import { readPairedServerBots, type PairedBotServers } from './hosts/paired-bot-rosters'
 
 describe('readPairedServerBots', () => {
   it('asks each peer only for its own bots and drops a pairing back to this host', async () => {

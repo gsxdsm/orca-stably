@@ -4,10 +4,10 @@ import { z } from 'zod'
 import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
 import type { BotRosterEntry, BotRosterServer } from '../../../shared/bot-roster'
 import { BOT_AGENTS } from '../../../shared/bot-types'
+import type { PairedServerBotsAnswer } from '../../../shared/bots/paired-server-bots'
 import { withTimeoutResult } from '../../../shared/concurrency/promise-timeout-fallback'
 import type { RuntimeOrchestrationEnvelope } from '../../../shared/remote-runtime/rpc/runtime-rpc-envelope'
 import type { OrchestrationEnvironmentCallOptions } from '../../runtime/orchestration/federation/environment-transport'
-import type { PairedServerBotsAnswer } from '../../../shared/bots/paired-server-bots'
 
 const ROSTER_READ_TIMEOUT_MS = 4_000
 

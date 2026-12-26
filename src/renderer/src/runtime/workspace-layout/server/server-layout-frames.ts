@@ -2,10 +2,15 @@
 // layout.remoteClient.v1 servers fan out from desktop main's single upstream stream, consume terminalHandle directly,
 // scope layout.reportView by windowKey, and keep cached layouts read-only across transient disconnects without handBack().
 
-import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
+import { isPairedWebClientWindow } from '@/app-shell/chrome/desktop-window-chrome'
 import { useAppStore } from '@/store/index'
 import type { AppState } from '@/store/types'
 import { lastVerifiedRuntimeStatus } from '../../../../../shared/remote-runtime/host-status/runtime-host-status'
+import { parseRelayedWslHostEnvironmentId } from '../../../../../shared/remote-runtime/relay/relayed-wsl-host-id'
+import {
+  relayedWslHostsSnapshot,
+  subscribeRelayedWslHosts
+} from '../../../../../shared/remote-runtime/relay/relayed-wsl-hosts'
 import { LAYOUT_REOPEN_HELD_PANES_CAPABILITY } from '../../../../../shared/workspace-layout/published-layout/layout-intents-capability'
 import { followServerHandles } from './server-handle-wait'
 import { createServerLayoutFrameTranslator } from './server-layout-frame-ids'
@@ -16,6 +21,7 @@ import {
   createServerStreamReconciler,
   pairedDeviceIdOf,
   resyncReturnedServerWorkspaces,
+  serverLayoutStreamEnvironments,
   syncPureClientMirrorGate,
   watchPairedServerOwnershipChanges,
   type ServerLayoutStreamHandle
@@ -116,17 +122,16 @@ function openServerFrames(
     pureFreeze.settle(live, handover.hasPending())
     return added
   }
-  /** The banner shows the held panes of the workspaces these frames draw, when the server can reopen them. */
   const serverCapabilities = (): readonly string[] =>
     lastVerifiedRuntimeStatus(
       runtimeStatusSubscriptionsFor(store).readStatuses().get(environmentId)
     )?.capabilities ?? []
   const showHeld = (): void => {
-    const reopens = serverCapabilities().includes(LAYOUT_REOPEN_HELD_PANES_CAPABILITY)
-    showServerLayoutHeldPanes(
-      environmentId,
-      live && reopens ? serverHeldPanes(gated, translator.serverLayout) : []
-    )
+    const panes =
+      live && serverCapabilities().includes(LAYOUT_REOPEN_HELD_PANES_CAPABILITY)
+        ? serverHeldPanes(gated, translator.serverLayout)
+        : []
+    showServerLayoutHeldPanes(environmentId, panes)
   }
   // Bound once the sync exists: a stream refused while opening hands back before then.
   let releaseShown = (): void => {}
@@ -147,18 +152,21 @@ function openServerFrames(
       viewReport.update(store.getState(), gated)
     }
   }
-  const reportAgain = (): void => {
+  const stopControlWatch = onServerControlConnected(environmentId, () => {
     viewReport.reset()
     reportCurrent()
-  }
-  const stopControlWatch = onServerControlConnected(environmentId, reportAgain)
+  })
   const frameStore = createServerFramesStore(store, environmentId, () => gated)
 
   const handleWaitTimer = followServerHandles(translator, (frame) => sync.receive(frame))
+  // Orca Web has no local main (windowKey is absent on its paired server), and desktop main's
+  // remoteServerLayouts tracks only directly-paired servers, so both subscribe to the host directly.
+  const direct =
+    isPairedWebClientWindow() || parseRelayedWslHostEnvironmentId(environmentId) !== null
   const sync = openWorkspaceLayoutFrameSync(frameStore, {
-    target: { kind: 'local' },
+    target: direct ? { kind: 'environment', environmentId } : { kind: 'local' },
     positionKey: environmentId,
-    subscribeParams: { environmentId },
+    ...(direct ? {} : { subscribeParams: { environmentId } }),
     owns: () => owns,
     // Only gated workspaces: a handed-back one is the mirror's, whatever the frozen frames still hold.
     draws: (state) => {
@@ -226,12 +234,11 @@ function openServerFrames(
       ...routingInputs(state, statuses),
       handover.waitsOnFiles() ? state.openFiles : null
     ]
-    if (sameValues(next, routing)) {
-      return
+    if (!sameValues(next, routing)) {
+      routing = next
+      admitNew()
+      rebindMovedChats(state.wslMovedProjects, sync.receive)
     }
-    routing = next
-    admitNew()
-    rebindMovedChats(state.wslMovedProjects, sync.receive)
   })
   const stopOwnershipWatch = watchPairedServerOwnershipChanges(environmentId, () => {
     admitNew()
@@ -281,32 +288,30 @@ function openServerFrames(
 /** Opens one stream per reachable server advertising the capability; reopens on a new runtime or
  *  pairing, and closes when the server is removed or stops advertising it. */
 export function installServerLayoutFrames(store: FramesStore): () => void {
-  // Paired web has no desktop main to fan out layout.subscribe({ environmentId }) from.
-  if (isWebClientLocation()) {
-    return () => {}
-  }
   // Before any frame: a held tab the restored session no longer has must not come back.
   pruneDesktopCreatedServerTabs(store.getState())
+  const readStatuses = () => runtimeStatusSubscriptionsFor(store).readStatuses()
   const streams = createServerStreamReconciler(
-    () => runtimeStatusSubscriptionsFor(store).readStatuses(),
+    readStatuses,
     (environmentId, inherited, onRefused) =>
       openServerFrames(store, environmentId, inherited, onRefused)
   )
   let inputs: unknown[] = []
   const reconcile = (state: AppState, statuses: RuntimeStatuses): void => {
-    const next = [state.runtimeEnvironments, statuses]
-    if (sameValues(next, inputs)) {
-      return
+    const relayed = relayedWslHostsSnapshot()
+    const next = [state.runtimeEnvironments, statuses, relayed]
+    if (!sameValues(next, inputs)) {
+      inputs = next
+      const envs = serverLayoutStreamEnvironments(state.runtimeEnvironments, relayed)
+      streams.reconcile(envs, statuses)
     }
-    inputs = next
-    streams.reconcile(state.runtimeEnvironments, statuses)
   }
-  reconcile(store.getState(), runtimeStatusSubscriptionsFor(store).readStatuses())
-  const stop = subscribeStoreWithStatuses(store, (state, _previous, statuses) =>
-    reconcile(state, statuses)
-  )
+  reconcile(store.getState(), readStatuses())
+  const stopStore = subscribeStoreWithStatuses(store, (s, _p, st) => reconcile(s, st))
+  const stopRelayed = subscribeRelayedWslHosts(() => reconcile(store.getState(), readStatuses()))
   return () => {
-    stop()
+    stopRelayed()
+    stopStore()
     streams.closeAll()
   }
 }
@@ -315,9 +320,6 @@ let installed: (() => void) | null = null
 
 /** After restore: each capable paired server's workspaces draw from its stream from now on. */
 export function showServerLayoutFrames(): void {
-  if (isWebClientLocation()) {
-    return
-  }
   // Kept for the document's life: a re-run boot reuses the streams already open.
   installed ??= installServerLayoutFrames(useAppStore)
   if (import.meta.env.MODE === 'e2e') {

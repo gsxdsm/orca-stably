@@ -6,7 +6,6 @@ import type { DeclaredDesktopClients } from './declared-desktop-clients'
 import { droppedDelegatedPhones, mayMintDelegatedDevices } from './delegated-mobile-devices'
 import type { DeviceEntry } from './device-entry'
 import type { HostPairingIdentity } from './host-pairing-identity'
-import { hostsRuntimeChildren } from './wsl-orcad-runtime-children'
 
 /** The phones a paired desktop relays here, each a device of its own under that desktop's row. */
 export class DelegatedPhoneSync {
@@ -36,8 +35,9 @@ export class DelegatedPhoneSync {
     if (!registry || !parent || !mayMintDelegatedDevices(parent)) {
       throw new Error('delegated_device_parent_unavailable')
     }
-    // Runtime children only on a desktop's own WSL orcad; elsewhere they are dropped, never minted.
-    const wanted = hostsRuntimeChildren() ? phones : phones.filter((p) => p.scope !== 'runtime')
+    // Any Orca host may mint one-hop runtime children for a directly-paired desktop/server;
+    // mayMintDelegatedDevices(parent) and !browser still prevent phones, browsers, or 2-hop mints.
+    const wanted = phones
     const dropped = droppedDelegatedPhones(
       registry.listDevices(),
       parentDeviceId,

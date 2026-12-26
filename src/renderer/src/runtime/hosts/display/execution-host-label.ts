@@ -9,7 +9,8 @@ import {
   RELAYED_WSL_HOST_DETAIL,
   formatRelayedWslHostDetail,
   formatRelayedWslHostLabel,
-  relayedWslDistroOf
+  relayedWslDistroOf,
+  relayedWslHostOf
 } from '../../../../../shared/remote-runtime/relay/relayed-wsl-hosts'
 import { translate } from '@/i18n/i18n'
 import type { Translate } from '@/i18n/use-translate'
@@ -53,7 +54,11 @@ export function translateHostDisplayLabel(
   if (host.isDefaultLocalLabel) {
     return translateExecutionHostLabel(host.label, t)
   }
-  const distro = relayedWslDistroOf(host.id ?? host.hostId)
+  const relayed = relayedWslHostOf(host.id ?? host.hostId)
+  if (relayed?.pairedServer) {
+    return host.label
+  }
+  const distro = relayed?.distro ?? relayedWslDistroOf(host.id ?? host.hostId)
   if (distro) {
     const prefix = `${distro} on `
     if (host.label.startsWith(prefix)) {
