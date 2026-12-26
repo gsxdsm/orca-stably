@@ -7,13 +7,14 @@ import { botsRootFolder } from '../../../bots/workspaces/bot-home'
 import { exportBotMigrationBundle } from '../../../bots/bot-migration-export'
 import { importBotMigrationBundle } from '../../../bots/bot-migration-import'
 import { defineMethod, InvalidArgumentError } from '../core'
-import { ownerOnly } from './bots-caller-gates'
+import { ownerOnly } from './bots/access/caller-gates'
 
 export const BOT_MIGRATION_METHODS = [
   defineMethod({
     name: 'bots.export',
     permission: 'workspace',
     share: 'not-shared',
+    callers: { phone: 'refused', teammate: 'refused' },
     params: BotMigrationExportParams,
     handler: async ({ bot: selector }, context) => {
       const { runtime } = context
@@ -39,6 +40,7 @@ export const BOT_MIGRATION_METHODS = [
     name: 'bots.import',
     permission: 'workspace',
     share: 'not-shared',
+    callers: { phone: 'refused', teammate: 'refused' },
     params: BotMigrationImportParams,
     handler: async ({ bundle, name, agent, enableAutomations, dryRun }, context) => {
       const { runtime } = context
