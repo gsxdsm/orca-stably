@@ -17,7 +17,8 @@ export function MobileBotItemPageHeader({
   item,
   stepper,
   titleScrolledAway = false,
-  direct,
+  direct = false,
+  hideBack = false,
   onBack,
   onTitlePress,
   trailingButtons
@@ -28,7 +29,9 @@ export function MobileBotItemPageHeader({
   stepper: PhoneBotItemStepper | null
   titleScrolledAway?: boolean
   /** Opened with no list behind it, so Back names none. */
-  direct: boolean
+  direct?: boolean
+  /** Hide the Back button when rendered beside the list in wide/unfolded split layout. */
+  hideBack?: boolean
   onBack: () => void
   onTitlePress?: () => void
   trailingButtons?: ReactNode
@@ -62,12 +65,18 @@ export function MobileBotItemPageHeader({
         ) : undefined
       }
       onTitlePress={onTitlePress}
-      onBack={{
-        label: direct
-          ? t('common.back', 'Back')
-          : t('bots.panel.backTo', 'Back to {{name}}', { name: t('bots.items.tab', 'Items') }),
-        onPress: onBack
-      }}
+      onBack={
+        hideBack
+          ? undefined
+          : {
+              label: direct
+                ? t('common.back', 'Back')
+                : t('bots.panel.backTo', 'Back to {{name}}', {
+                    name: t('bots.items.tab', 'Items')
+                  }),
+              onPress: onBack
+            }
+      }
       trailingButtons={trailingButtons}
     />
   )

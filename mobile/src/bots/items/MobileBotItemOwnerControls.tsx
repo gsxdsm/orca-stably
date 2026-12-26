@@ -1,20 +1,27 @@
-import { Text, View } from 'react-native'
+import { Pressable, Text, View } from 'react-native'
+import { CircleCheck, CircleSlash, Pencil, RotateCcw } from 'lucide-react-native'
 import type { ExecutionHostId } from '../../../../src/shared/execution-host/execution-host'
 import type { Bot } from '../../../../src/shared/bot-types'
 import type { BotChatTreeWorker } from '../../../../src/shared/bots/chat-tree/bot-chat-tree'
-import type { BotItem } from '../../../../src/shared/bots/items/bot-items'
+import {
+  isOpenBotItemStatus,
+  type BotItem,
+  type BotItemStatus
+} from '../../../../src/shared/bots/items/bot-items'
+import { pressFeedbackStyle } from '../../components/controls/press-feedback'
 import { ListRow } from '../../components/list/ListRow'
 import { useMobileTranslation } from '../../i18n/use-mobile-translation'
 import { radii, spacing, type } from '../../theme/mobile-theme'
 import { themedStyleSheet, useThemedStyles } from '../../theme/themed-styles'
+import { useMobileColors } from '../../theme/use-mobile-color-scheme'
 import type { RpcClient } from '../../transport/rpc/rpc-client-contract'
 import { MobileBotAvatar } from '../avatars/MobileBotAvatar'
 import { mobileBotAvatarSource } from '../host-bot-row-facts'
 import type { PhoneBot } from '../core/host-bots-operations'
 import type { MobileBotTarget } from '../tasks/all-mobile-bot-targets'
-import type { OpenBotItemFileOptions } from './bot-item-file-open'
 import { MobileBotItemEditSheet } from './MobileBotItemEditSheet'
 import { MobileBotItemReassignSheet } from './MobileBotItemReassignSheet'
+import type { OpenBotItemFileOptions } from './bot-item-file-open'
 import type { BotItemSheet } from './MobileBotItemSheets'
 import type { PhoneBotItemStepper } from './use-phone-bot-item-walk'
 
@@ -54,6 +61,10 @@ export type MobileBotItemPageProps = {
   onItemMutated?: () => void
   /** Called after a cross-machine move creates the replacement item on another host. */
   onItemMovedAcrossHosts?: (createdItem: BotItem, target: MobileBotTarget) => void
+  /** Hide the header Back button when rendered in a wide/unfolded split detail pane. */
+  hideBack?: boolean
+  /** Quick owner status transition (Mark done / Cancel / Reopen) with active-work confirmation. */
+  onQuickMove?: (item: BotItem, to: BotItemStatus) => void
 }
 
 type BotLike = Pick<
@@ -170,6 +181,118 @@ export function MobileBotItemOwnerSheets({
   )
 }
 
+export function MobileBotItemOwnerActionBar({
+  item,
+  canEdit,
+  disabled,
+  onMarkDone,
+  onCancel,
+  onReopen,
+  onEdit
+}: {
+  item: BotItem
+  canEdit: boolean
+  disabled: boolean
+  onMarkDone: () => void
+  onCancel: () => void
+  onReopen: () => void
+  onEdit: () => void
+}): React.JSX.Element {
+  const styles = useThemedStyles(stylesSheet)
+  const colors = useMobileColors()
+  const t = useMobileTranslation()
+  const open = isOpenBotItemStatus(item.status)
+  return (
+    <View testID="bot-item-owner-action-bar" style={styles.actionBar}>
+      {open ? (
+        <>
+          <Pressable
+            testID="bot-item-action-done"
+            accessibilityRole="button"
+            disabled={disabled}
+            onPress={onMarkDone}
+            style={({ pressed }) => [
+              styles.actionButton,
+              styles.actionButtonPrimary,
+              disabled && styles.actionButtonDisabled,
+              pressFeedbackStyle('button', pressed, {
+                fill: colors.translucentFill,
+                reduceMotion: false
+              })
+            ]}
+          >
+            <CircleCheck size={15} color={colors.accentBlue} />
+            <Text style={[styles.actionLabel, styles.actionLabelPrimary]} numberOfLines={1}>
+              {t('bots.items.menu.markDone', 'Mark done')}
+            </Text>
+          </Pressable>
+          <Pressable
+            testID="bot-item-action-cancel"
+            accessibilityRole="button"
+            disabled={disabled}
+            onPress={onCancel}
+            style={({ pressed }) => [
+              styles.actionButton,
+              disabled && styles.actionButtonDisabled,
+              pressFeedbackStyle('button', pressed, {
+                fill: colors.translucentFill,
+                reduceMotion: false
+              })
+            ]}
+          >
+            <CircleSlash size={15} color={colors.textSecondary} />
+            <Text style={styles.actionLabel} numberOfLines={1}>
+              {t('bots.items.menu.cancelShort', 'Cancel')}
+            </Text>
+          </Pressable>
+        </>
+      ) : (
+        <Pressable
+          testID="bot-item-action-reopen"
+          accessibilityRole="button"
+          disabled={disabled}
+          onPress={onReopen}
+          style={({ pressed }) => [
+            styles.actionButton,
+            styles.actionButtonPrimary,
+            disabled && styles.actionButtonDisabled,
+            pressFeedbackStyle('button', pressed, {
+              fill: colors.translucentFill,
+              reduceMotion: false
+            })
+          ]}
+        >
+          <RotateCcw size={15} color={colors.accentBlue} />
+          <Text style={[styles.actionLabel, styles.actionLabelPrimary]} numberOfLines={1}>
+            {t('bots.items.menu.reopen', 'Reopen')}
+          </Text>
+        </Pressable>
+      )}
+      {canEdit ? (
+        <Pressable
+          testID="bot-item-action-edit"
+          accessibilityRole="button"
+          disabled={disabled}
+          onPress={onEdit}
+          style={({ pressed }) => [
+            styles.actionButton,
+            disabled && styles.actionButtonDisabled,
+            pressFeedbackStyle('button', pressed, {
+              fill: colors.translucentFill,
+              reduceMotion: false
+            })
+          ]}
+        >
+          <Pencil size={15} color={colors.textSecondary} />
+          <Text style={styles.actionLabel} numberOfLines={1}>
+            {t('bots.items.edit.short', 'Edit')}
+          </Text>
+        </Pressable>
+      ) : null}
+    </View>
+  )
+}
+
 const stylesSheet = themedStyleSheet((colors) => ({
   value: { flexDirection: 'row', alignItems: 'center', gap: spacing.xsm, maxWidth: 220 },
   valueText: { ...type.rowValue, color: colors.textSecondary, flexShrink: 1 },
@@ -179,5 +302,35 @@ const stylesSheet = themedStyleSheet((colors) => ({
     borderRadius: radii.mark,
     backgroundColor: colors.bgRaised
   },
-  machineBadgeText: { ...type.footnote, color: colors.textMuted, maxWidth: 88 }
+  machineBadgeText: { ...type.footnote, color: colors.textMuted, maxWidth: 88 },
+  actionBar: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.xs
+  },
+  actionButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs + 2,
+    borderRadius: radii.pill,
+    backgroundColor: colors.sheetGroup,
+    borderWidth: 1,
+    borderColor: colors.borderSubtle
+  },
+  actionButtonPrimary: {
+    borderColor: colors.accentBlue
+  },
+  actionButtonDisabled: {
+    opacity: 0.45
+  },
+  actionLabel: {
+    ...type.footnote,
+    fontWeight: '600',
+    color: colors.textPrimary
+  },
+  actionLabelPrimary: {
+    color: colors.accentBlue
+  }
 }))

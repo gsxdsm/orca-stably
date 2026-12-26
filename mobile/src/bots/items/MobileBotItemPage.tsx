@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- Why: the fork's additions sit beside upstream's in this owner after the upstream merge. */
 // One item's page inside the bot panel, in the desktop's order: title, description (three lines, Show
 // more), the close note, Status (what it waits on under it) and Snoozed while it is, Chat, Done means,
 // Links, Activity, and the comment box docked at the bottom. The agent's question docks chat's answer
@@ -28,6 +29,7 @@ import { MobileBotTextButton } from '../core/MobileBotTextButton'
 import { NavBarButton } from '../../components/nav-bar/NavBarButton'
 import {
   MobileBotItemAssigneeRow,
+  MobileBotItemOwnerActionBar,
   MobileBotItemOwnerSheets,
   type MobileBotItemPageProps
 } from './MobileBotItemOwnerControls'
@@ -68,9 +70,15 @@ import { mobileBotItemPageStyles } from './MobileBotItemPage.styles'
 
 export function MobileBotItemPage(props: MobileBotItemPageProps) {
   const { client, hostKey, hostId, executionHost, bot, uid, reads, online, hostName } = props
-  const { direct = false, onBack, setSheet, onOpenChat, onOpenWorker, onOpenFile } = props
-  const { onCommentBoxHeight, stepper, showToast, showMachineBadge = false, allBotTargets } = props
-  const { onItemMutated, onItemMovedAcrossHosts } = props
+  const { onBack, setSheet, onOpenChat, onOpenWorker, onOpenFile, onCommentBoxHeight } = props
+  const { stepper, showToast, showMachineBadge = false, allBotTargets } = props
+  const {
+    onItemMutated,
+    onItemMovedAcrossHosts,
+    direct = false,
+    hideBack = false,
+    onQuickMove
+  } = props
   const colors = useMobileColors()
   const styles = useThemedStyles(mobileBotItemPageStyles)
   const t = useMobileTranslation()
@@ -165,6 +173,7 @@ export function MobileBotItemPage(props: MobileBotItemPageProps) {
       stepper={stepRow ? null : stepper}
       titleScrolledAway={titleScroll.away}
       direct={direct}
+      hideBack={hideBack}
       onBack={onBack}
       onTitlePress={item ? titleScroll.scrollToTop : undefined}
       trailingButtons={
@@ -323,6 +332,17 @@ export function MobileBotItemPage(props: MobileBotItemPageProps) {
                   onPress={() => onOpenChat(item)}
                 />
               </ListGroup>
+              {onQuickMove ? (
+                <MobileBotItemOwnerActionBar
+                  item={item}
+                  canEdit={canEdit}
+                  disabled={!online || view.failed}
+                  onMarkDone={() => onQuickMove(item, 'done')}
+                  onCancel={() => onQuickMove(item, 'canceled')}
+                  onReopen={() => onQuickMove(item, 'planned')}
+                  onEdit={() => setEditOpen(true)}
+                />
+              ) : null}
               {item.doneMeans ? (
                 <View style={[styles.note, styles.doneMeans]}>
                   <Text style={styles.doneMeansLabel}>

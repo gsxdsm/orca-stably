@@ -1,9 +1,8 @@
-import { useMemo, useState } from 'react'
-import { ScrollView, Text, View } from 'react-native'
+import { useEffect, useMemo, useState } from 'react'
+import { BackHandler, ScrollView, Text, View } from 'react-native'
 import { useRouter } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { BarChart3, ChevronLeft, Ellipsis, ExternalLink, Inbox, Plus } from 'lucide-react-native'
-import { BOT_ITEM_GROUP_IDS } from '../../../../src/shared/bots/bot-item-groups'
 import { MobileNoMatchState, MobileStateView } from '../../components/feedback/MobileStateView'
 import { TransientToast, useTransientToast } from '../../components/feedback/TransientToast'
 import { NavBarButton } from '../../components/nav-bar/NavBarButton'
@@ -12,15 +11,20 @@ import { PickerModal } from '../../components/sheets/PickerModal'
 import { useConnectedHostPicker } from '../../host-catalog/selection/use-connected-host-picker'
 import { useNow } from '../../hooks/use-now'
 import { useMobileTranslation } from '../../i18n/use-mobile-translation'
+import { useResponsiveLayout } from '../../layout/responsive-layout'
 import { useOpenMobileTasks } from '../../tasks/use-open-mobile-tasks'
-import { spacing, type } from '../../theme/mobile-theme'
-import { themedStyleSheet, useThemedStyles } from '../../theme/themed-styles'
-import { mobileBotAvatarSource } from '../host-bot-row-facts'
-import { MobileBotItemRow } from '../items/MobileBotItemRow'
-import { ItemGroup } from '../items/MobileBotItemsTab'
-import { filterAndGroupBotTasks, type BotTasksStatusFilter } from './bot-tasks-filter'
+import { spacing } from '../../theme/mobile-theme'
+import { useThemedStyles } from '../../theme/themed-styles'
+import {
+  filterAndGroupBotTasks,
+  type BotTaskRowEntry,
+  type BotTasksStatusFilter
+} from './bot-tasks-filter'
+import { MobileBotTaskRowActionSheet } from './MobileBotTaskRowActionSheet'
+import { mobileBotTasksScreenStylesSheet } from './mobile-bot-tasks-screen-styles'
 import { MobileBotTasksDetailHost, type SelectedBotTaskItem } from './MobileBotTasksDetailHost'
 import { MobileBotTasksFilterBar } from './MobileBotTasksFilterBar'
+import { MobileBotTasksGroupList } from './MobileBotTasksGroupList'
 import { MobileNewBotTaskSheet } from './MobileNewBotTaskSheet'
 import { useAllMobileBotTargets } from './use-all-mobile-bot-targets'
 import { useMobileBotTasksItems } from './use-mobile-bot-tasks-items'
@@ -32,10 +36,11 @@ import { useMobileBotTasksItems } from './use-mobile-bot-tasks-items'
  * inline detail/edit/reassign, and legacy external trackers behind the header `⋯` menu.
  */
 export function MobileBotTasksScreen(): React.JSX.Element {
-  const styles = useThemedStyles(stylesSheet)
+  const styles = useThemedStyles(mobileBotTasksScreenStylesSheet)
   const t = useMobileTranslation()
   const router = useRouter()
   const insets = useSafeAreaInsets()
+  const { isWideLayout } = useResponsiveLayout()
   const now = useNow(60_000, true)
   const { message, action, showToast } = useTransientToast()
 
@@ -58,6 +63,19 @@ export function MobileBotTasksScreen(): React.JSX.Element {
   const [botPickerOpen, setBotPickerOpen] = useState(false)
   const [machinePickerOpen, setMachinePickerOpen] = useState(false)
   const [selectedItem, setSelectedItem] = useState<SelectedBotTaskItem | null>(null)
+  const [rowMenuEntry, setRowMenuEntry] = useState<BotTaskRowEntry | null>(null)
+
+  // On Android folded/single-pane layouts, hardware Back returns from task detail to the list.
+  useEffect(() => {
+    if (isWideLayout || !selectedItem) {
+      return undefined
+    }
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      setSelectedItem(null)
+      return true
+    })
+    return () => sub.remove()
+  }, [isWideLayout, selectedItem])
 
   const openExternalTasks = useOpenMobileTasks()
   const externalTasksPicker = useConnectedHostPicker(connectedHosts)
@@ -146,12 +164,163 @@ export function MobileBotTasksScreen(): React.JSX.Element {
   ]
 
   const isLoading = botsLoading || itemsLoading
+  const showSinglePaneDetail = !isWideLayout && selectedItem !== null
+
+  const masterListPane = (
+    <View style={isWideLayout ? styles.masterPane : styles.singlePane}>
+      <View style={styles.header}>
+        <View style={styles.headerLeft}>
+          <NavBarButton
+            icon={ChevronLeft}
+            accessibilityLabel={t('common.back', 'Back')}
+            onPress={() => router.back()}
+          />
+          <Text style={styles.headerTitle} numberOfLines={1}>
+            {t('home.tabs.tasks', 'Tasks')}
+          </Text>
+        </View>
+        <View style={styles.headerRight}>
+          <NavBarButton
+            icon={BarChart3}
+            accessibilityLabel={t('bots.metrics.title', 'Bot Metrics')}
+            onPress={() => router.push('/bot-metrics')}
+          />
+          <NavBarButton
+            icon={Plus}
+            accessibilityLabel={t('bots.tasks.newTask', 'New task')}
+            disabled={targets.length === 0}
+            onPress={() => setNewTaskOpen(true)}
+          />
+          <NavBarButton
+            icon={Ellipsis}
+            accessibilityLabel={t('common.more', 'More')}
+            onPress={() => setMenuOpen(true)}
+          />
+        </View>
+      </View>
+
+      <MobileBotTasksFilterBar
+        searchQuery={searchQuery}
+        onChangeSearch={setSearchQuery}
+        statusFilter={statusFilter}
+        onSelectStatus={setStatusFilter}
+        needsYouCount={needsYouCount}
+        showBotPill={targets.length > 1}
+        selectedBotName={selectedBotTarget?.bot.name ?? null}
+        onOpenBotPicker={() => setBotPickerOpen(true)}
+        showMachinePill={machines.length > 1}
+        selectedMachineName={selectedMachine?.hostName ?? null}
+        onOpenMachinePicker={() => setMachinePickerOpen(true)}
+      />
+
+      <ScrollView
+        style={styles.list}
+        contentContainerStyle={[
+          styles.listContent,
+          { paddingBottom: Math.max(insets.bottom, spacing.lg) + spacing.lg }
+        ]}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+      >
+        {isLoading ? (
+          <MobileStateView loading title={t('bots.tasks.loading', 'Loading bot tasks…')} />
+        ) : connectedHosts.length === 0 && targets.length === 0 ? (
+          <MobileStateView
+            icon={Inbox}
+            title={t('bots.tasks.noComputersTitle', 'No connected computers')}
+            message={t(
+              'bots.tasks.noComputersBody',
+              'Connect a paired computer to view and create bot tasks.'
+            )}
+          />
+        ) : totalShown === 0 ? (
+          hasFiltersActive ? (
+            <MobileNoMatchState
+              message={t('bots.tasks.noMatchTitle', 'No matching tasks')}
+              onClear={clearAllFilters}
+            />
+          ) : (
+            <MobileStateView
+              icon={Inbox}
+              title={t('bots.tasks.emptyTitle', 'No open bot tasks')}
+              message={t(
+                'bots.tasks.emptyBody',
+                'Tap + to create a task and assign it to any bot.'
+              )}
+              action={
+                targets.length > 0
+                  ? {
+                      label: t('bots.tasks.newTask', 'New task'),
+                      onPress: () => setNewTaskOpen(true)
+                    }
+                  : undefined
+              }
+            />
+          )
+        ) : (
+          <MobileBotTasksGroupList
+            groups={groups}
+            visibleGroupIds={visibleGroupIds}
+            isWideLayout={isWideLayout}
+            selectedItem={selectedItem}
+            showMachineBadges={showMachineBadges}
+            now={now}
+            onSelect={(row) => setSelectedItem({ target: row.target, uid: row.item.uid })}
+            onLongPress={setRowMenuEntry}
+            onAnswered={bumpReads}
+            showToast={showToast}
+          />
+        )}
+      </ScrollView>
+    </View>
+  )
 
   return (
     <View testID="mobile-bot-tasks-screen" style={[styles.screen, { paddingTop: insets.top }]}>
       {readers}
 
-      {selectedItem ? (
+      {isWideLayout ? (
+        <View testID="mobile-bot-tasks-split" style={styles.splitRow}>
+          {masterListPane}
+          <View style={[styles.detailWrap, { paddingBottom: insets.bottom }]}>
+            {selectedItem ? (
+              <MobileBotTasksDetailHost
+                selected={selectedItem}
+                allBotTargets={targets}
+                showMachineBadge={showMachineBadges}
+                reads={reads}
+                hideBack
+                onBack={() => setSelectedItem(null)}
+                onItemMutated={bumpReads}
+                onItemMovedAcrossHosts={(createdItem, target) => {
+                  bumpReads()
+                  setSelectedItem({ target, uid: createdItem.uid })
+                }}
+                showToast={showToast}
+              />
+            ) : (
+              <View style={styles.emptyDetail}>
+                <MobileStateView
+                  icon={Inbox}
+                  title={t('bots.tasks.selectPromptTitle', 'Select a task')}
+                  message={t(
+                    'bots.tasks.selectPromptBody',
+                    'Choose a task from the list to inspect activity, answer questions, or edit details.'
+                  )}
+                  action={
+                    targets.length > 0
+                      ? {
+                          label: t('bots.tasks.newTask', 'New task'),
+                          onPress: () => setNewTaskOpen(true)
+                        }
+                      : undefined
+                  }
+                />
+              </View>
+            )}
+          </View>
+        </View>
+      ) : showSinglePaneDetail && selectedItem ? (
         <View style={[styles.detailWrap, { paddingBottom: insets.bottom }]}>
           <MobileBotTasksDetailHost
             selected={selectedItem}
@@ -168,146 +337,21 @@ export function MobileBotTasksScreen(): React.JSX.Element {
           />
         </View>
       ) : (
-        <>
-          <View style={styles.header}>
-            <View style={styles.headerLeft}>
-              <NavBarButton
-                icon={ChevronLeft}
-                accessibilityLabel={t('common.back', 'Back')}
-                onPress={() => router.back()}
-              />
-              <Text style={styles.headerTitle} numberOfLines={1}>
-                {t('home.tabs.tasks', 'Tasks')}
-              </Text>
-            </View>
-            <View style={styles.headerRight}>
-              <NavBarButton
-                icon={BarChart3}
-                accessibilityLabel={t('bots.metrics.title', 'Bot Metrics')}
-                onPress={() => router.push('/bot-metrics')}
-              />
-              <NavBarButton
-                icon={Plus}
-                accessibilityLabel={t('bots.tasks.newTask', 'New task')}
-                disabled={targets.length === 0}
-                onPress={() => setNewTaskOpen(true)}
-              />
-              <NavBarButton
-                icon={Ellipsis}
-                accessibilityLabel={t('common.more', 'More')}
-                onPress={() => setMenuOpen(true)}
-              />
-            </View>
-          </View>
-
-          <MobileBotTasksFilterBar
-            searchQuery={searchQuery}
-            onChangeSearch={setSearchQuery}
-            statusFilter={statusFilter}
-            onSelectStatus={setStatusFilter}
-            needsYouCount={needsYouCount}
-            showBotPill={targets.length > 1}
-            selectedBotName={selectedBotTarget?.bot.name ?? null}
-            onOpenBotPicker={() => setBotPickerOpen(true)}
-            showMachinePill={machines.length > 1}
-            selectedMachineName={selectedMachine?.hostName ?? null}
-            onOpenMachinePicker={() => setMachinePickerOpen(true)}
-          />
-
-          <ScrollView
-            style={styles.list}
-            contentContainerStyle={[
-              styles.listContent,
-              { paddingBottom: Math.max(insets.bottom, spacing.lg) + spacing.lg }
-            ]}
-            keyboardShouldPersistTaps="handled"
-            showsVerticalScrollIndicator={false}
-          >
-            {isLoading ? (
-              <MobileStateView loading title={t('bots.tasks.loading', 'Loading bot tasks…')} />
-            ) : connectedHosts.length === 0 && targets.length === 0 ? (
-              <MobileStateView
-                icon={Inbox}
-                title={t('bots.tasks.noComputersTitle', 'No connected computers')}
-                message={t(
-                  'bots.tasks.noComputersBody',
-                  'Connect a paired computer to view and create bot tasks.'
-                )}
-              />
-            ) : totalShown === 0 ? (
-              hasFiltersActive ? (
-                <MobileNoMatchState
-                  message={t('bots.tasks.noMatchTitle', 'No matching tasks')}
-                  onClear={clearAllFilters}
-                />
-              ) : (
-                <MobileStateView
-                  icon={Inbox}
-                  title={t('bots.tasks.emptyTitle', 'No open bot tasks')}
-                  message={t(
-                    'bots.tasks.emptyBody',
-                    'Tap + to create a task and assign it to any bot.'
-                  )}
-                  action={
-                    targets.length > 0
-                      ? {
-                          label: t('bots.tasks.newTask', 'New task'),
-                          onPress: () => setNewTaskOpen(true)
-                        }
-                      : undefined
-                  }
-                />
-              )
-            ) : (
-              BOT_ITEM_GROUP_IDS.filter(
-                (id) => visibleGroupIds.includes(id) && groups[id].length > 0
-              ).map((id) => {
-                const rows = groups[id]
-                const entryByUid = new Map(rows.map((row) => [row.compositeKey, row]))
-                const syntheticItems = rows.map((row) => ({ ...row.item, uid: row.compositeKey }))
-                return (
-                  <ItemGroup
-                    key={id}
-                    id={id}
-                    items={syntheticItems}
-                    total={rows.length}
-                    onMoreClosed={null}
-                    onCancelAll={null}
-                    isUnseen={(synthetic) => entryByUid.get(synthetic.uid)?.unseen ?? false}
-                    renderItem={(synthetic) => {
-                      const row = entryByUid.get(synthetic.uid)
-                      if (!row) {
-                        return null
-                      }
-                      const { compositeKey, item, target, unseen } = row
-                      return (
-                        <MobileBotItemRow
-                          key={compositeKey}
-                          item={item}
-                          stale={id === 'stale'}
-                          snoozed={id === 'snoozed'}
-                          unseen={unseen}
-                          checked={null}
-                          now={now}
-                          disabled={false}
-                          client={target.client}
-                          owner={{
-                            name: target.bot.name,
-                            avatar: mobileBotAvatarSource(target.bot),
-                            ...(showMachineBadges ? { source: target.hostName } : {})
-                          }}
-                          onPress={() => setSelectedItem({ target, uid: item.uid })}
-                          onLongPress={() => setSelectedItem({ target, uid: item.uid })}
-                        />
-                      )
-                    }}
-                  />
-                )
-              })
-            )}
-          </ScrollView>
-        </>
+        masterListPane
       )}
+
+      <MobileBotTaskRowActionSheet
+        entry={rowMenuEntry}
+        allBotTargets={targets}
+        onClose={() => setRowMenuEntry(null)}
+        onOpen={(entry) => setSelectedItem({ target: entry.target, uid: entry.item.uid })}
+        onMutated={bumpReads}
+        onMovedAcrossHosts={(createdItem, target) => {
+          bumpReads()
+          setSelectedItem({ target, uid: createdItem.uid })
+        }}
+        showToast={showToast}
+      />
 
       <MobileNewBotTaskSheet
         visible={newTaskOpen}
@@ -350,48 +394,3 @@ export function MobileBotTasksScreen(): React.JSX.Element {
     </View>
   )
 }
-
-const stylesSheet = themedStyleSheet((colors) => ({
-  screen: {
-    flex: 1,
-    backgroundColor: colors.bgBase
-  },
-  detailWrap: {
-    flex: 1,
-    backgroundColor: colors.sheetSurface
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.xs,
-    gap: spacing.sm
-  },
-  headerLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs,
-    flexShrink: 1,
-    minWidth: 0
-  },
-  headerTitle: {
-    ...type.pageTitle,
-    color: colors.textPrimary,
-    flexShrink: 1
-  },
-  headerRight: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs,
-    flexShrink: 0
-  },
-  list: {
-    flex: 1
-  },
-  listContent: {
-    paddingHorizontal: spacing.md,
-    paddingTop: spacing.xs,
-    gap: spacing.md
-  }
-}))
