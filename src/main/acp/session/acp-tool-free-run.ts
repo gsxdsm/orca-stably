@@ -36,6 +36,8 @@ type ToolFreeLaunch = {
   toolFree?: { cwd: string }
   readOnly?: ReadOnlySessionMode
 }
+/** Extra argv for a tool-free run, so the session it saves lives under `folder` and is removed with it. */
+export type AcpToolFreeStore = { toolFreeSessionStoreArgs?(folder: string): Promise<string[]> }
 type RunRequests = Required<Pick<AcpSessionRuntimeOptions, 'onPermission' | 'onRequest'>>
 
 const ACP_LOOK_AROUND_READ_KINDS = new Set(['read', 'search', 'think'])
@@ -116,11 +118,14 @@ export function withAcpToolFreeFolder(
         : composed
     }
     const folder = await acpRunFolder(join(deps.dataDirectory, 'acp-tool-free'), deps.logger)
+    let release: (() => Promise<void>) | undefined
     try {
       // Agents compare the session folder with their own resolved cwd (macOS /var is /private/var).
       const cwd = await realpath(folder.path)
       const composed = await part({ ...basis, launchDirectory: async () => cwd }, identity)
-      const { release } = composed.launch
+      release = composed.launch.release
+      // The empty cwd isolates files, not a store the agent keeps under the user's home.
+      const storeArgs = (await composed.launch.spec.toolFreeSessionStoreArgs?.(cwd)) ?? []
       const releaseAll = async (): Promise<void> => {
         try {
           await release?.()
@@ -133,11 +138,13 @@ export function withAcpToolFreeFolder(
         launch: {
           ...composed.launch,
           ...(basis.readOnly ? { readOnly: basis.readOnly } : {}),
+          args: [...composed.launch.args, ...storeArgs],
           toolFree: { cwd },
           release: releaseAll
         }
       }
     } catch (error) {
+      await release?.().catch(() => undefined)
       await folder.remove()
       throw error
     }

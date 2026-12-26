@@ -8,8 +8,11 @@ import { printResult } from '../output/command-result-output'
 import { RuntimeClientError } from '../runtime/connection/types'
 import { callerChat } from '../automations/automation-caller-chat'
 import { callBots, findBot } from './bot'
-import { LookAroundAgentSetupSchema, lookAroundSupported } from '../../shared/bots/bot-look-around'
-import { sameBotAgentSetup } from '../../shared/bots/bot-agent-setup'
+import {
+  LookAroundAgentSetupSchema,
+  lookAroundSupported
+} from '../../shared/bots/look-around/bot-look-around'
+import { sameBotAgentSetup } from '../../shared/bots/settings/bot-agent-setup'
 import type { Bot } from '../../shared/bot-types'
 
 /** `--on` / `--off` style pairs; both at once is a mistake, not a choice. */

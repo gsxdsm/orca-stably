@@ -15,7 +15,7 @@ function callerOwner(env: Readonly<Record<string, string>>): string {
 export function acpSharedToolLaunch<
   L extends Pick<
     AcpStructuredLaunch,
-    'spec' | 'env' | 'version' | 'appBoundGrants' | 'toolFree' | 'readOnly'
+    'spec' | 'env' | 'version' | 'appBoundGrants' | 'toolFree' | 'readOnly' | 'sharedToolVisualsPrompt'
   >
 >(
   launch: L,
@@ -31,7 +31,12 @@ export function acpSharedToolLaunch<
   beforeSpawn: <T>(wait: Promise<T>) => Promise<T>
 } {
   // Until the process exits, only its session's tools can name the chat.
-  const launched = SharedToolProcessSession.forLaunch(launch.spec, launch.env, launch.version)
+  const launched = SharedToolProcessSession.forLaunch(
+    launch.spec,
+    launch.env,
+    launch.version,
+    launch.sharedToolVisualsPrompt
+  )
   const keeps =
     launched !== null && launch.appBoundGrants !== true && !launch.toolFree && !launch.readOnly
   const kept = !keeps || launched.keepWith(run.sessionId, callerOwner(launch.env))
@@ -52,7 +57,8 @@ export function acpSharedToolLaunch<
             launch.spec,
             launch.env,
             run.sessionId,
-            launch.version
+            launch.version,
+            launch.sharedToolVisualsPrompt
           )
         : null
       if (!restored) {

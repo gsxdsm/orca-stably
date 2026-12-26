@@ -1,11 +1,11 @@
-import { botCodedText } from '../../../../../shared/bots/bot-failure-copy'
+import { botCodedText } from '../../../../../shared/bots/core/bot-failure-copy'
 import { useState } from 'react'
 import { launchModelLabel } from '@/components/agent/agent-launch-model-label'
-import { BotAgentLaunchPicker } from '@/components/bots/BotAgentLaunchPicker'
-import { useBotAgentMenu } from '@/components/bots/use-bot-agent-choices'
-import { useBotActivity } from '@/components/bots/use-bot-activity'
-import { lookNow } from '@/components/bots/bot-up-next-actions'
-import { botAgentLabel } from '@/components/bots/bot-presentation'
+import { BotAgentLaunchPicker } from '@/components/bots/chats/BotAgentLaunchPicker'
+import { useBotAgentMenu } from '@/components/bots/settings-view/use-bot-agent-choices'
+import { useBotActivity } from '@/components/bots/work/use-bot-activity'
+import { lookNow } from '@/components/bots/automations/bot-up-next-actions'
+import { botAgentLabel } from '@/components/bots/core/bot-presentation'
 import { formatAutomationDateTime } from '@/components/automations/automation-page-parts'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -30,12 +30,12 @@ import {
   type BotLookAround,
   type LookAroundEvery,
   type UpNextState
-} from '../../../../../shared/bots/bot-look-around'
-import { lookAroundEveryLabel } from '../../../../../shared/bots/bot-look-around-every-label'
+} from '../../../../../shared/bots/look-around/bot-look-around'
+import { lookAroundEveryLabel } from '../../../../../shared/bots/look-around/bot-look-around-every-label'
 import type { BotUpdateParams } from '../../../../../shared/rpc-contract/bots-params'
 import { folderWorkspaceKey } from '../../../../../shared/workspace/identity/workspace-scope'
 import { Switch } from '@/components/ui/switch'
-import { lookAroundLine } from '@/components/bots/bot-settings-row-states'
+import { lookAroundLine } from '@/components/bots/settings-view/bot-settings-row-states'
 import {
   SettingsRow,
   SettingsSubsectionHeader,
@@ -112,8 +112,9 @@ export function BotLookAroundSection({
     .join(' · ')
   const state = upNext?.state
   return (
-    <section className="space-y-4">
+    <section className="space-y-1 wrap-anywhere">
       <SettingsSubsectionHeader
+        className="flex-nowrap pb-2"
         title={t('settings.bots.lookAround.title', 'Look around')}
         description={lookAroundLine(setting, state?.lastLookedAt)}
         action={
@@ -181,7 +182,7 @@ export function BotLookAroundSection({
         <p className="text-xs text-muted-foreground">
           {t(
             'settings.bots.lookAround.onDescription',
-            'Reads connected apps and projects to suggest next steps. Read-only; it can’t post or change files.',
+            'Read connected apps and projects to suggest next steps. No posts or file changes.',
             { name: bot.name }
           )}
         </p>
