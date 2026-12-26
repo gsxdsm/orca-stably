@@ -543,6 +543,7 @@ export const DECLARED_RPC_CALLERS: Readonly<Record<string, RpcMethodCallers>> = 
     teammate: { class: 'filtered', hostWindow: 'none' }
   },
   'bots.discord.unlink': { phone: 'refused', teammate: 'accountWide' },
+  'bots.export': { phone: 'refused', teammate: 'refused' },
   'bots.github.setDefaultBot': { phone: 'execution-host', teammate: 'accountWide' },
   'bots.github.state': {
     phone: 'execution-host',
@@ -582,6 +583,7 @@ export const DECLARED_RPC_CALLERS: Readonly<Record<string, RpcMethodCallers>> = 
   'bots.groups.turnRows': { phone: 'execution-host', teammate: 'refused' },
   'bots.groups.update': { phone: 'execution-host', teammate: 'refused' },
   'bots.imessage.setup': { phone: 'execution-host', teammate: 'accountWide' },
+  'bots.import': { phone: 'refused', teammate: 'refused' },
   'bots.import.done': { phone: 'refused', teammate: 'refused' },
   'bots.import.plan': { phone: 'refused', teammate: 'refused' },
   'bots.import.sources': { phone: 'execution-host', teammate: 'refused' },

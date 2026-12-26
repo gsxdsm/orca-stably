@@ -17,7 +17,7 @@ import { readHomeChatJournalItems } from '../../../bots/bot-migration-transcript
 import { botOfCaller } from '../../../bots/access/bot-of-caller'
 import { sessionCallerOf } from '../../orchestration/addressing/orchestration-caller-identity'
 import { defineMethod, InvalidArgumentError, type RpcContext } from '../core'
-import { readBotChats } from './bots-chat-list'
+import { readBotChats } from './bots/chats/chat-list'
 
 function refuseBotChatCaller(context: RpcContext, refusal: string): void {
   const sessionId = sessionCallerOf(context.orchestrationCaller)?.sessionId
@@ -31,6 +31,7 @@ export const BOT_MIGRATION_METHODS = [
     name: 'bots.export',
     permission: 'workspace',
     share: 'not-shared',
+    callers: { phone: 'refused', teammate: 'refused' },
     params: BotMigrationExportParams,
     handler: async ({ bot: selector, maxFileBytes }, context) => {
       const { runtime } = context
@@ -73,6 +74,7 @@ export const BOT_MIGRATION_METHODS = [
     name: 'bots.import',
     permission: 'workspace',
     share: 'not-shared',
+    callers: { phone: 'refused', teammate: 'refused' },
     params: BotMigrationImportParams,
     handler: async ({ bundle, name, agent, enableAutomations, dryRun, noHandoff }, context) => {
       const { runtime } = context
