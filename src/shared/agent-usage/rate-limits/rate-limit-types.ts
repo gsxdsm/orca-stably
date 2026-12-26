@@ -197,6 +197,8 @@ export type ProviderRateLimits = {
   updatedAt: number
   /** Human-readable error message; an 'ok' reading sets it only when it is a cached copy that could not refresh. */
   error: string | null
+  /** Shown beside an 'ok' reading that needs explaining, e.g. Muse before its first turn in a window. */
+  notice?: string | null
   status: ProviderRateLimitStatus
   usageMetadata?: UsageRateLimitMetadata
   /** Today's estimated spend from local logs; set only on API-key-billed readings while usage tracking is on. */
