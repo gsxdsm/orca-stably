@@ -13,6 +13,7 @@ import {
   mobileNativeChatComposerStylesSheet as stylesSheet
 } from './mobile-native-chat-composer-styles'
 import { useThemedStyles } from '../../../../theme/themed-styles'
+import { spacing } from '../../../../theme/mobile-theme'
 
 const EASE_MS = 200
 // However often the content changes under it, a toggle gives the box back its own height by then.
@@ -28,7 +29,11 @@ type Phase = 'rest' | 'start' | 'run'
  * the transcript gets the space back smoothly; what moved or arrived fades in. CSS transitions, so a
  * toggle mid-way heads to the new height from wherever the box is.
  */
-export function useMobileNativeChatComposerCollapse(collapsed: boolean) {
+export function useMobileNativeChatComposerCollapse(
+  collapsed: boolean,
+  fitScreenCorners = false,
+  hasWidthToggle = false
+) {
   const styles = useThemedStyles(stylesSheet)
   const reducedMotion = useReduceMotion()
   const edges = 2 * COMPOSER_BOX_EDGE
@@ -73,7 +78,7 @@ export function useMobileNativeChatComposerCollapse(collapsed: boolean) {
       setPhase('run')
     }
   }
-  const frame =
+  const heightTransition =
     phase === 'rest' || height === null
       ? null
       : {
@@ -98,6 +103,16 @@ export function useMobileNativeChatComposerCollapse(collapsed: boolean) {
             transitionTimingFunction: 'ease-out'
           }
         : null
-  const field = collapsed ? [styles.pillField, { right: slotWidth + 2 * COMPOSER_PILL_GAP }] : null
-  return { frame, fade, field, onContentLayout, onSlotWidth: setSlotWidth }
+  const toggleWidth = hasWidthToggle ? COMPOSER_CONTROL_SIZE + spacing.sm : 0
+  const field = collapsed
+    ? [styles.pillField, { right: slotWidth + toggleWidth + 2 * COMPOSER_PILL_GAP }]
+    : null
+  return {
+    inset: [styles.composerInset, fitScreenCorners && styles.composerInsetCornerFit],
+    frame: [styles.bar, fitScreenCorners && styles.barCornerFit, heightTransition],
+    fade,
+    field,
+    onContentLayout,
+    onSlotWidth: setSlotWidth
+  }
 }

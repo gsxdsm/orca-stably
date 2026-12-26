@@ -55,7 +55,7 @@ export function NavBarButton({
     <Pressable
       // Keep opacity on Pressable (collapsable={false}) so pressing never reparents children during Android Fabric screen pops.
       style={({ pressed }) => [
-        styles.target,
+        size < NAV_BAR_BUTTON_SIZE + 2 * TARGET_PAD && styles.target,
         pressed && styles.pressed,
         disabled && styles.disabled
       ]}

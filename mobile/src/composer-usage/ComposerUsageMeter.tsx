@@ -8,6 +8,7 @@ import {
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
 import { radii, spacing, typography } from '../theme/mobile-theme'
 import { themedStyleSheet, useThemedStyles } from '../theme/themed-styles'
+import { useMobileColors } from '../theme/use-mobile-color-scheme'
 import { useAccountsSnapshot } from './accounts-snapshot-store'
 import {
   formatUsageWindowLength,
@@ -260,13 +261,14 @@ function ComposerUsageTrack({
 }: {
   readout: ComposerUsageMeterReadout
 }): React.JSX.Element {
+  const palette = useMobileColors()
   const styles = useThemedStyles(stylesSheet)
   return (
     <View style={styles.track}>
       <View
         style={[
           styles.fill,
-          { width: `${readout.shown}%`, backgroundColor: usageBandColor(readout.used) }
+          { width: `${readout.shown}%`, backgroundColor: usageBandColor(readout.used, palette) }
         ]}
       />
     </View>

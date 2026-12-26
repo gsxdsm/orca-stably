@@ -126,9 +126,8 @@ export function MessageBox({
             monospace && styles.mono,
             contentHeight !== undefined &&
               fitTextInputHeight(Math.max(minHeight, contentHeight), maxHeight),
-            hideText && { color: 'transparent' },
-            !editable && styles.disabled,
-            inputOverlay !== undefined && styles.hiddenText
+            (hideText || inputOverlay !== undefined) && { color: 'transparent' },
+            !editable && styles.disabled
           ]}
           {...inputProps}
         />

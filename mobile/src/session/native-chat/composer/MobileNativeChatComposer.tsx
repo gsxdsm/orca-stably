@@ -118,9 +118,8 @@ export function MobileNativeChatComposer({
   // This composer's ✕, which its own held mic may be released over.
   const cancelRef = useRef<HostInstance>(null)
   const { focused, fieldFocusProps } = useMobileComposerFocus(draftScopeKey)
-  const pickerState = useMobileNativeChatPickerPresentation(
-    sessionOptions?.controller.optionPickerRequest
-  )
+  const options = sessionOptions?.controller
+  const pickerState = useMobileNativeChatPickerPresentation(options?.optionPickerRequest)
   const files = structured?.files ?? NO_FILES
   const attachmentCount = attachments.length + files.length
   const hidden = useMobileNativeChatHiddenCharacters(draftScopeKey, value, attachmentCount)
@@ -166,10 +165,10 @@ export function MobileNativeChatComposer({
     structuredCatalog: orca.catalog,
     interactionModeSupported:
       editSession?.interactionModeSupported ??
-      sessionOptions?.controller.snapshot.some((entry) => entry.id === 'interactionMode'),
+      options?.snapshot.some((entry) => entry.id === 'interactionMode'),
     admitsInteractionMode: (mode) =>
-      sessionOptions?.controller.optionSurface?.admits?.('interactionMode', mode) === true,
-    onPickInteractionMode: (mode) => sessionOptions?.controller.setOption('interactionMode', mode),
+      options?.optionSurface?.admits?.('interactionMode', mode) === true,
+    onPickInteractionMode: (mode) => options?.setOption('interactionMode', mode),
     filePaths,
     roomMentions,
     mentionBots,
@@ -238,7 +237,7 @@ export function MobileNativeChatComposer({
   }
 
   const modes = mobileNativeChatComposerModes({
-    options: readOnly ? undefined : sessionOptions?.controller,
+    options: readOnly ? undefined : options,
     structured: structured !== null,
     editing: editSession !== undefined,
     offline,
@@ -273,7 +272,7 @@ export function MobileNativeChatComposer({
     !dictationFailed &&
     pickerState[0] == null &&
     !mobileNativeChatContextNearLimit(modes.context.usage)
-  const collapse = useMobileNativeChatComposerCollapse(collapsed)
+  const collapse = useMobileNativeChatComposerCollapse(collapsed, fitScreenCorners, !!widthToggle)
   const fieldPlaceholder =
     goal.placeholder ?? placeholder ?? t('chat.composer.askAnything', 'Ask anything')
   const followUp = goal.sendFollowUp(sendFollowUp)
@@ -387,13 +386,11 @@ export function MobileNativeChatComposer({
                   />
                 )}
               </MobileNativeChatDictationLeading>
-              {/* The pill's field lies over the row's middle, so the meter and toggle wait for the full form. */}
-              {collapsed ? null : (
-                <MobileNativeChatActionGap
-                  agent={editSession ? null : agent}
-                  toggle={widthToggle}
-                />
-              )}
+              <MobileNativeChatActionGap
+                collapsed={collapsed}
+                agent={editSession ? null : agent}
+                toggle={widthToggle}
+              />
               {editSession ? mic : null}
               {editSession ? (
                 <MobileNativeChatEditActions

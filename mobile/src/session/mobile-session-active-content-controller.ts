@@ -6,6 +6,7 @@ import type { MobileNativeChatHostOutageSession } from './native-chat/status/mob
 import type { MobileAgentMessageNavigationScope } from './use-mobile-agent-message-navigation'
 import type { MobileSessionMarkdownPaneController } from '../files/session-documents/MobileSessionMarkdownReader'
 import type { MobileNativeChatForkProviderController } from './MobileNativeChatForkProvider'
+import type { MobileSessionTerminalPanesController } from './MobileSessionTerminalPanes'
 
 export type MobileSessionActiveContentController = Pick<
   MobileSessionGroups,
@@ -51,4 +52,5 @@ export type MobileSessionActiveContentController = Pick<
   MobileNativeChatHostOutageSession &
   MobileAgentMessageNavigationScope &
   MobileSessionMarkdownPaneController &
-  MobileNativeChatForkProviderController
+  MobileNativeChatForkProviderController &
+  MobileSessionTerminalPanesController

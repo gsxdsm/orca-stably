@@ -1,5 +1,5 @@
 import type { MobileSessionGroups } from './mobile-session-groups'
-import { useCallback, useEffect, useMemo, useRef } from 'react'
+import { useCallback, useEffect, useMemo, useRef, type ComponentProps } from 'react'
 import { View } from 'react-native'
 import { stylesSheet } from './mobile-session-styles'
 import { useThemedStyles } from '../theme/themed-styles'
@@ -21,6 +21,10 @@ import {
 } from '../bots/items/bot-item-open'
 import { openBotChatTab, type BotChatTabScope } from './bot-chat-tab-open'
 import { useResponsiveLayout } from '../layout/responsive-layout'
+import { useReleasedSideInset } from '../layout/released-side-inset'
+import { useKeyboardOcclusion } from '../platform/keyboard/keyboard-occlusion'
+import { DuoRailBackButton } from './DuoRailBackButton'
+import { sideStripPadding } from './session-side-strip-inset'
 import {
   MobileSessionSidebar,
   type MobileSessionSidebarController
@@ -33,9 +37,14 @@ import {
   useMobileSessionTabSummaryChannel
 } from './tabs/use-mobile-session-tab-summaries'
 import { SESSION_PANE_INTENT_PARAM } from './session-pane-intent'
+import { useSessionRailBack } from './use-duo-rail-back'
 import { useSessionRouteRequest } from './use-session-route-request'
-import { useReleasedSideInset } from '../layout/released-side-inset'
-import { sideStripPadding } from './session-side-strip-inset'
+
+function KeyboardDuoRailBackButton(
+  props: Omit<ComponentProps<typeof DuoRailBackButton>, 'keyboardInset'>
+) {
+  return <DuoRailBackButton {...props} keyboardInset={useKeyboardOcclusion()} />
+}
 
 type MobileSessionSurfaceController = Pick<
   MobileSessionGroups,
@@ -64,6 +73,7 @@ export function MobileSessionSurface({
   const releasedStrip = useReleasedSideInset()
   const { setMobileSessionRootRef } = controller.accessorySelection
   const layout = useResponsiveLayout()
+  const onRailBack = useSessionRailBack(controller.markdownActions.requestLeaveSession)
   const { itemsOnPhone, openBotPanel, routeBot, openItemNumber } = controller.bot
   const latestChatTabScope: BotChatTabScope = {
     client: controller.connection.client,
@@ -163,6 +173,10 @@ export function MobileSessionSurface({
             </BotItemNumberOpenContext.Provider>
           </BotItemOpenContext.Provider>
         </View>
+        <KeyboardDuoRailBackButton
+          chatVisible={controller.nativeChat.showNativeChat}
+          onBack={onRailBack}
+        />
       </MobileSessionSidebarStage>
       <MobileSessionSheets controller={controller} />
     </View>

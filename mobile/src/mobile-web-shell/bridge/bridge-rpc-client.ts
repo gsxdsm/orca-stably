@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- Why: the fork's additions sit beside upstream's in this owner after the upstream merge. */
 import type {
   BridgeRpcClient,
   BridgeRpcClientOptions
@@ -332,6 +333,7 @@ export function createBridgeRpcClient(options: BridgeRpcClientOptions): BridgeRp
       notifications.notifyPageLocation(href, trail)
     },
     claimBack: back.claim,
+    pressBack: () => back.dispatch() || notifications.notifyNavigateBack(),
     claimConnectorReturns: connectorReturnClaims.set,
     publishChatDismissZone: dismissZone.set,
     close,
