@@ -41,14 +41,41 @@ function ringArc(to: number): string {
   return `M ${a.x} ${a.y} A ${RADIUS} ${RADIUS} 0 ${largeArc} 1 ${b.x} ${b.y}`
 }
 
+export function formatUsageRingLabel(
+  reading: UsageIndicatorReading,
+  state: Pick<UsageIndicatorState, 'display' | 'now'>,
+  t: ReturnType<typeof useTranslate>
+): string {
+  const { window } = reading
+  const shown = getDisplayedUsagePercentage(window.usedPercent, state.display)
+  const vars = {
+    provider: getProviderDisplayName(reading.provider),
+    window: usageWindowLengthLabel(window),
+    percent: shown,
+    resets: usageResetLabel(window, state.now)
+  }
+  return state.display === 'remaining'
+    ? t(
+        'usageIndicators.ring.labelRemaining',
+        '{{provider}} {{window}} usage: {{percent}}% left, resets in {{resets}}. Show usage',
+        vars
+      )
+    : t(
+        'usageIndicators.ring.label',
+        '{{provider}} {{window}} usage: {{percent}}% used, resets in {{resets}}. Show usage',
+        vars
+      )
+}
+
 /** One provider's chosen window as an arc gauge colored by pace, with the even-pace tick. */
 export const UsageRing = React.forwardRef<
   HTMLButtonElement,
   {
     reading: UsageIndicatorReading
     state: Pick<UsageIndicatorState, 'display' | 'thresholds' | 'now'>
+    hideNativeTitle?: boolean
   } & React.ButtonHTMLAttributes<HTMLButtonElement>
->(function UsageRing({ reading, state, className, ...buttonProps }, ref) {
+>(function UsageRing({ reading, state, hideNativeTitle = false, className, ...buttonProps }, ref) {
   const t = useTranslate()
   const { window } = reading
   const shown = getDisplayedUsagePercentage(window.usedPercent, state.display)
@@ -56,30 +83,13 @@ export const UsageRing = React.forwardRef<
   const marker = usagePaceMarkerPercent(window, state.now, state.display)
   const tickInner = marker === null ? null : ringPoint(RADIUS - STROKE / 2 - 1, marker / 100)
   const tickOuter = marker === null ? null : ringPoint(RADIUS + STROKE / 2, marker / 100)
-  const vars = {
-    provider: getProviderDisplayName(reading.provider),
-    window: usageWindowLengthLabel(window),
-    percent: shown,
-    resets: usageResetLabel(window, state.now)
-  }
-  const label =
-    state.display === 'remaining'
-      ? t(
-          'usageIndicators.ring.labelRemaining',
-          '{{provider}} {{window}} usage: {{percent}}% left, resets in {{resets}}. Show usage',
-          vars
-        )
-      : t(
-          'usageIndicators.ring.label',
-          '{{provider}} {{window}} usage: {{percent}}% used, resets in {{resets}}. Show usage',
-          vars
-        )
+  const label = formatUsageRingLabel(reading, state, t)
   return (
     <button
       ref={ref}
       type="button"
       aria-label={label}
-      title={label}
+      title={hideNativeTitle ? undefined : label}
       data-usage-ring={reading.provider}
       className={cn(
         'relative shrink-0 rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring',

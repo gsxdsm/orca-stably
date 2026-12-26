@@ -2142,6 +2142,12 @@ body[data-modal-overlay-open]
   margin-right: calc(-1 * var(--shell-card-inset));
 }
 
+/* The standalone right usage rail sits flush against the window's right edge while keeping the 6px card inset (and zero overlap with an open top-bar right sidebar). */
+[data-shell-card] [data-usage-right-rail] {
+  margin-left: var(--shell-card-inset);
+  margin-right: calc(-1 * var(--shell-card-inset));
+}
+
 /* Settings: the nav sidebar sits on the frame and the page body is the floating rounded card, so unframe the
    outer wrapper around the sidebar and give [data-settings-card] the matching hairline border and radius. */
 [data-shell-card] [data-workspace-shell-content][data-shell-card-settings] {

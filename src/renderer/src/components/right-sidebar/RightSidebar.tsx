@@ -61,6 +61,7 @@ import { useRightSidebarTabRouting } from './activity-bar/use-right-sidebar-tab-
 import { useRightSidebarPanelWidth } from './layout/use-right-sidebar-panel-width'
 import { selectWorktreeCreationSurfaceShown } from '@/lib/workspace/creation/worktree-creation-surface'
 import { appStoreActions } from '@/store/actions'
+import { RightSidebarPluginRailExtras } from '../usage-indicators/UsageRightRail'
 
 const RIGHT_SIDEBAR_POINTER_SENSOR_OPTIONS = { activationConstraint: { distance: 5 } }
 // Stable props keep one member's catalog update from re-rendering every probe.
@@ -376,7 +377,10 @@ function RightSidebarInner(): React.JSX.Element {
               onContextMenu={contextPlugin.onContextMenu}
               onPointerDown={contextPlugin.onPointerDown}
             >
-              <div className="flex flex-col items-center w-10 min-w-[40px] bg-app-canvas side-activity-bar-windows-inset">
+              <div
+                data-right-sidebar-side-rail=""
+                className="flex min-h-0 flex-col items-center w-10 min-w-[40px] bg-app-canvas side-activity-bar-windows-inset"
+              >
                 <TooltipProvider>
                   <SortableContext items={visibleItemIds} strategy={verticalListSortingStrategy}>
                     {sideActivityBarIcons}
@@ -393,6 +397,7 @@ function RightSidebarInner(): React.JSX.Element {
                       isBotPage={showsHomeTab}
                     />
                   )}
+                  <RightSidebarPluginRailExtras />
                 </TooltipProvider>
               </div>
             </ContextMenuTrigger>
