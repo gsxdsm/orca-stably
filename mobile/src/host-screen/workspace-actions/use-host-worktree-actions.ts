@@ -33,6 +33,7 @@ import type { HostScreenState } from '../use-host-screen-state'
 import { removeHostErrorMessage, useHostWorktreeDelete } from './use-host-worktree-delete'
 import { useHostWorktreeRowWrites } from './use-host-worktree-row-writes'
 import { useHostMutation, type HostMutationPhase } from '../../query/host-mutation'
+import { useSidebarBotHomeOpen } from './sidebar-bot-home-open'
 import { workspaceRename } from './workspace-rename-mutation'
 
 type OpenTarget = Pick<Worktree, 'worktreeId' | 'hostId' | 'displayName' | 'repo'>
@@ -269,10 +270,13 @@ export function useHostWorktreeActions(args: {
     [embedded, hostId, pathname, router]
   )
 
+  const pendingChildIdRef = useRef<string | undefined>(undefined)
+
   const openWorktreeSession = useCallback(
     // A row not listed yet (a bot's home just made) opens from these fields alone.
     // onArrive runs only once the open is accepted: a held leave keeps the target untouched.
     (item: OpenTarget, paneKey?: string, onArrive?: () => void, childId?: string) => {
+      const targetChildId = childId ?? pendingChildIdRef.current
       const allWorktrees = [...worktrees, ...serverWorkspaces.worktrees]
       const home = paneKey ? homeWorktreeForAgentPane(allWorktrees, paneKey, item) : item
       // Never open the coordinator's mirrored copy while the stamped home card is still loading.
@@ -294,8 +298,8 @@ export function useHostWorktreeActions(args: {
       const target = `/h/${encodeURIComponent(hostId ?? '')}/session/${encodeURIComponent(home.worktreeId)}?name=${encodeURIComponent(home.displayName || home.repo)}${executionHost}${pane}&${BRIDGE_OPEN_INTENT_ROUTE_PARAM}=1`
       navigateFromHostList(target, Boolean(paneKey), () => {
         onArrive?.()
-        if (childId) {
-          setPendingSubagentFocus(home.worktreeId, childId)
+        if (targetChildId) {
+          setPendingSubagentFocus(home.worktreeId, targetChildId)
         }
         // Record this phone’s visit before navigation; a session opened in another page cannot publish its stored write back here.
         if (!ORCA_SIDEBAR_INPUTS_IS_MAIN) {
@@ -332,6 +336,22 @@ export function useHostWorktreeActions(args: {
     navigateFromHostList(floatingWorkspaceSessionPath(hostId))
   }, [hostId, navigateFromHostList])
 
+  const { openBotHomeSession, openWorktreeSession: openBotAwareWorktreeSession } =
+    useSidebarBotHomeOpen({ ...args, clientForRow, openWorktreeSession })
+  // Preserve openWorktreeSession's optional childId argument while cancelling pending bot-home opens.
+  const openWorktree = useCallback(
+    (item: OpenTarget, paneKey?: string, onArrive?: () => void, childId?: string) => {
+      const previousChildId = pendingChildIdRef.current
+      pendingChildIdRef.current = childId
+      try {
+        openBotAwareWorktreeSession(item, paneKey, onArrive)
+      } finally {
+        pendingChildIdRef.current = previousChildId
+      }
+    },
+    [openBotAwareWorktreeSession]
+  )
+
   return {
     ...worktreeDelete,
     ...rowWrites,
@@ -341,7 +361,8 @@ export function useHostWorktreeActions(args: {
     navigationSeqRef,
     openFloatingWorkspace,
     ...newWorkspace,
-    openWorktreeSession,
+    openBotHomeSession,
+    openWorktreeSession: openWorktree,
     putWorktreeToSleep,
     renameWorktree,
     workspaceRenameWrite,
