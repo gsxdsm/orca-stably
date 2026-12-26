@@ -3,7 +3,7 @@ import type { RpcContext } from '../../../rpc/core'
 import {
   checkedWorkerOrigin,
   type LinkedBotItem
-} from '../../../rpc/methods/bots-items-worker-origin'
+} from '../../../rpc/methods/bots/items/worker-origin'
 import { noteTerminalFallbackOnItem } from '../../../rpc/methods/orchestration/worker/start/worker-chat-lineage'
 import type { OrchestrationDb } from '../../db/orchestration-db'
 import type { DispatchContextRow } from '../../db/orchestration-records'
