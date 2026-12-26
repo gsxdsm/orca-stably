@@ -1,4 +1,5 @@
 /* eslint-disable max-lines -- Why: the fork's additions sit beside upstream's in this owner after the upstream merge. */
+import { asPlainRecord } from '../../../validation/plain-record'
 import type { NativeChatTaskSeedList } from '../native-chat-claude-task-updates'
 
 export type NativeChatTaskStatus =
@@ -63,12 +64,6 @@ export function nativeChatTaskListTool(name: string): NativeChatTaskListTool | n
   return taskListFormat(name)?.tool ?? null
 }
 
-function record(value: unknown): Record<string, unknown> | null {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : null
-}
-
 function nonemptyString(value: unknown): string | undefined {
   return typeof value === 'string' && value.trim() ? value.trim() : undefined
 }
@@ -128,7 +123,7 @@ function replaceCall(
   }
   const tasks: NativeChatTaskSeedList['tasks'] = []
   for (const entry of entries) {
-    const item = record(entry)
+    const item = asPlainRecord(entry)
     const content = item ? taskText(item, format) : undefined
     if (!item || !content) {
       continue
@@ -160,7 +155,7 @@ function replaceCall(
 function todoEdits(entries: readonly unknown[]): NativeChatTaskListEdit[] {
   const edits: NativeChatTaskListEdit[] = []
   for (const entry of entries) {
-    const item = record(entry)
+    const item = asPlainRecord(entry)
     const id = item ? taskId(item.id) : undefined
     if (!item || !id) {
       continue
@@ -187,7 +182,7 @@ export function readNativeChatTaskListCall(
   input: unknown
 ): NativeChatTaskListCall | null {
   const format = taskListFormat(name)
-  const value = format ? record(parsed(input)) : null
+  const value = format ? asPlainRecord(parsed(input)) : null
   if (!format || !value) {
     return null
   }

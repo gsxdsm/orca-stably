@@ -327,9 +327,11 @@ describe('agent prompt sources', () => {
             }
           }
         },
-        respondToPrompt: async (_caller: unknown, params: unknown) => {
-          seen.push(params)
-          return { ok: true, replayed: false, fence: 1, cursor: 1, value: null }
+        mutations: {
+          respondToPrompt: async (_caller: unknown, params: unknown) => {
+            seen.push(params)
+            return { ok: true, replayed: false, fence: 1, cursor: 1, value: null }
+          }
         }
       }) as never
     )
@@ -403,11 +405,13 @@ describe('agent prompt sources', () => {
             })
           }
         },
-        respondToPrompt: async () => {
-          // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the mapper reads only the refusal code.
-          throw new AgentSessionRefusalError({
-            code: 'agent_session_item_revision_stale'
-          } as AgentSessionWireRefusal)
+        mutations: {
+          respondToPrompt: async () => {
+            // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the mapper reads only the refusal code.
+            throw new AgentSessionRefusalError({
+              code: 'agent_session_item_revision_stale'
+            } as AgentSessionWireRefusal)
+          }
         }
       }) as never
     )

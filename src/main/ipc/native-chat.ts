@@ -1,5 +1,5 @@
 import { DESKTOP_READ_WINDOW } from '../native-chat/transcript-watching/transcript-watch-contract'
-import { ipcMain, type IpcMainEvent } from 'electron'
+import type { IpcMainEvent } from 'electron'
 import type { AgentType } from '../../shared/agent-status/contracts/agent-status-types'
 import type {
   NativeChatMessage,
@@ -18,7 +18,7 @@ import {
   handleSubscribe,
   teardownSubscription
 } from './native-chat-subscribe'
-import type { IpcHandleRegistrar } from './lazy-ipc-handle-group'
+import type { IpcHandleRegistrar } from './lazy-ipc-group'
 import { resolveSessionFilePath } from '../native-chat/session-file-resolver'
 import type { GrokTranscriptLookup } from '../../shared/native-chat/grok-transcript-lookup'
 
@@ -26,6 +26,7 @@ export {
   _getNativeChatPendingSubscriptionCountForTest,
   _getNativeChatSenderCleanupCountForTest,
   clearNativeChatSubscriptions,
+  clearNativeChatSubscriptions as teardownAllSubscriptions,
   teardownSubscription
 }
 
@@ -110,7 +111,7 @@ export type NativeChatAppendedPayload = {
     | { type: 'updated'; messages: NativeChatMessage[] }
 }
 
-export function registerNativeChatHandleChannels(ipc: IpcHandleRegistrar = ipcMain): void {
+export function registerNativeChatHandleChannels(ipc: IpcHandleRegistrar): void {
   ipc.handle('nativeChat:readSession', (_event, args: NativeChatReadSessionArgs) =>
     readSession(args)
   )
