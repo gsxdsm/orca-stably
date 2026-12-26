@@ -10,7 +10,7 @@ import {
   type BotMigrationSecretRequirement,
   type BotMigrationWarning
 } from '../../shared/bots/bot-migration-bundle'
-import { redactBotText } from '../../shared/bots/bot-text-scan'
+import { redactBotText } from '../../shared/bots/sharing/bot-text-scan'
 
 const REFUSED_SECRET_FILE =
   /^(\.env.*|auth\.json|(openclaw|clawdbot|moltbot)\.json|auth-profiles.*|.*\.(pem|key|p12|keychain|keychain-db|sqlite|db|db-wal|db-shm)|.*(secret|token|credential|password).*)$/i

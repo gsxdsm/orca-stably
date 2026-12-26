@@ -5,10 +5,10 @@ import {
   type BotMigrationTool,
   type BotMigrationWarning
 } from '../../shared/bots/bot-migration-bundle'
-import { redactBotText } from '../../shared/bots/bot-text-scan'
+import { redactBotText } from '../../shared/bots/sharing/bot-text-scan'
 import { addSecretRequirement } from './bot-migration-export-files'
-import { botToolCredentialHeaderNames } from './bot-tool-credentials'
-import { readRawBotToolsSnapshot } from './bot-tools-snapshot'
+import { botToolCredentialHeaderNames } from './tools/bot-tool-credentials'
+import { readRawBotToolsSnapshot } from './tools/bot-tools-snapshot'
 
 export async function exportMigrationTools(
   homePath: string,
