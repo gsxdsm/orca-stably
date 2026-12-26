@@ -98,17 +98,6 @@ export function NativeChatResolvedView({
   // Adopt the TUI’s unsent launch context into the GUI composer.
   const launchDraftSignal = useNativeChatLaunchDraftSignal({ terminalTabId, agent, session })
   // Use the live session’s reconciled lifecycle for every working-state consumer.
-  const { hookPreviewRaw, workingEpoch, turnEpoch } = useAgentStatusSelector(
-    paneKey,
-    useShallow((entry) => ({
-      // The same field carries tool output, which must never appear as an assistant reply.
-      hookPreviewRaw:
-        entry?.lastAssistantMessageIsToolOutput !== true ? entry?.lastAssistantMessage : undefined,
-      // A coalesced interrupt and restart can stay working while its epoch changes.
-      workingEpoch: entry?.stateStartedAt ?? null,
-      turnEpoch: entry?.turnStartedAt ?? null
-    }))
-  )
   const canSend = useNativeChatCanSend(targetPtyId)
   // Share verified composer delivery with prompt answers and ESC-based Stop.
   const send = useNativeChatInteractiveSend(paneKey, targetPtyId, agent)
@@ -123,7 +112,19 @@ export function NativeChatResolvedView({
     composerRef
   })
   const liveWorking = terminalQueue.working ?? session.status === 'working'
-  const hookPreview = liveWorking ? hookPreviewRaw : undefined
+  const { hookPreview, workingEpoch, turnEpoch } = useAgentStatusSelector(
+    paneKey,
+    useShallow((entry) => ({
+      // The same field carries tool output, which must never appear as an assistant reply.
+      hookPreview:
+        liveWorking && entry?.lastAssistantMessageIsToolOutput !== true
+          ? entry?.lastAssistantMessage
+          : undefined,
+      // A coalesced interrupt and restart can stay working while its epoch changes.
+      workingEpoch: entry?.stateStartedAt ?? null,
+      turnEpoch: entry?.turnStartedAt ?? null
+    }))
+  )
   const [workingInterrupted, setWorkingInterrupted] = useNativeChatWorkingSuppression(
     liveWorking,
     workingEpoch
