@@ -1,11 +1,14 @@
 import type { ChildProcess } from 'node:child_process'
+import { realpath } from 'node:fs/promises'
 import type { SearchOptions, SearchResult } from '../../shared/file-search/code-search-types'
 import { RipgrepSearchDiagnostics } from '../../shared/ripgrep/ripgrep-search-diagnostics'
 import { SearchSubprocessLineAccumulator } from '../../shared/process-streams/search-subprocess-lines'
 import {
   throwIfSignalAborted,
-  abortSignalReason
+  abortSignalReason,
+  waitForPromiseWithSignal
 } from '../../shared/concurrency/abort-signal-reason'
+import { withTimeout } from '../../shared/concurrency/promise-timeout-fallback'
 import {
   buildRgArgs,
   createAccumulator,
@@ -14,6 +17,9 @@ import {
   ingestRgJsonLine,
   SEARCH_TIMEOUT_MS
 } from '../../shared/file-search/text-search'
+import { singleIncludeFolderSegments } from '../../shared/file-search/text-search-glob-patterns'
+import { windowsFsPath } from '../wsl/filesystem/wsl-unc-drive-fs-path'
+import { realFolderUnderRoot } from '../filesystem/real-folder-under-root'
 import {
   absorbPendingRipgrepSpawnError,
   classifySynchronousRipgrepSpawnFailure,
@@ -30,10 +36,20 @@ import { stopBundledRipgrep } from './bundled-ripgrep-stop'
 
 // NTFS permits POSIX-created names/types Windows rg cannot open (1/2/1920); skip them without truncating the search.
 const WINDOWS_UNOPENABLE_PATH_OS_ERRORS: ReadonlySet<number> = new Set([1, 2, 1920])
+// EPERM (macOS privacy-protected folders), ENOENT (deleted mid-scan), EACCES (unreadable files).
+const POSIX_UNOPENABLE_PATH_OS_ERRORS: ReadonlySet<number> = new Set([1, 2, 13])
 
 function ignoreCompletedSearchTerminationError(): void {}
 
-export function runBundledRipgrepTextSearch({
+const FOLDER_CHECK_TIMEOUT_MS = 2_000
+
+async function isRealFolderInRoot(rootPath: string, segments: string[]): Promise<boolean> {
+  // WSL refuses file access to its drive mounts over UNC; their drive path opens the same folder.
+  const fsRoot = windowsFsPath(rootPath)
+  return (await realFolderUnderRoot(fsRoot, await realpath(fsRoot), segments)) === 'real'
+}
+
+export async function runBundledRipgrepTextSearch({
   options,
   rootPath,
   resultRootPath,
@@ -55,15 +71,30 @@ export function runBundledRipgrepTextSearch({
     1,
     Math.min(options.maxResults ?? DEFAULT_SEARCH_MAX_RESULTS, DEFAULT_SEARCH_MAX_RESULTS)
   )
+  const folder = singleIncludeFolderSegments(options.includePattern ?? '')
+  // rg lets an include --glob override .gitignore but not a path argument. It follows a link named as a path, so only a real folder qualifies.
+  const searchesFolder =
+    folder !== null &&
+    (await waitForPromiseWithSignal(
+      withTimeout(isRealFolderInRoot(rootPath, folder), FOLDER_CHECK_TIMEOUT_MS, false),
+      signal
+    ))
+  throwIfSignalAborted(signal)
   return new Promise<SearchResult>((resolvePromise, rejectPromise) => {
-    const rgArgs = buildRgArgs(options.query, '.', options)
+    const rgArgs = searchesFolder
+      ? buildRgArgs(options.query, `./${folder.join('/')}`, {
+          ...options,
+          includePattern: undefined
+        })
+      : buildRgArgs(options.query, '.', options)
 
     const acc = createAccumulator()
     const lines = new SearchSubprocessLineAccumulator(undefined, 'discard')
+    // rg routed through wsl.exe runs on Linux and reports Linux errno values.
     const diagnostics = new RipgrepSearchDiagnostics(
       process.platform === 'win32' && !wslDistroForOutput
         ? WINDOWS_UNOPENABLE_PATH_OS_ERRORS
-        : undefined
+        : POSIX_UNOPENABLE_PATH_OS_ERRORS
     )
     let resolved = false
     let processErrorObserved = false

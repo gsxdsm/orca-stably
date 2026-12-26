@@ -5,6 +5,11 @@ import type {
   AgentJournalRowAttribution,
   AgentJournalStatusItem
 } from '../../../../shared/agent-session/journal/agent-session-journal-types'
+import {
+  CODEX_MODEL_REROUTE_FRAME_KIND,
+  readCodexModelReroute
+} from '../../../../shared/native-chat/transcript/notices/codex-model-reroute'
+import { CODEX_PLAN_UPDATED_FRAME_KIND } from '../../../../shared/native-chat/transcript/notices/native-chat-provider-frame-summary'
 import type { StructuredAgentSessionEventSink } from '../../../native-chat/agent-session-wire/journal-ingress/structured-agent-session-event-sink'
 import { estimateStructuredAgentSessionItemBytes } from '../../../native-chat/agent-session-wire/journal-ingress/structured-agent-session-event-sink-estimate'
 import {
@@ -27,7 +32,7 @@ export type CodexFrameRowPlace = {
   /** Names an ordinary frame's row. */
   fallbackKey: string
   /** The journal turn a provider turn belongs to: a command's own turn when one carries it. */
-  stopTurnId?: (providerTurnId: string) => string
+  stopTurnId?: (threadId: string, providerTurnId: string) => string
   receivedAt: number
 }
 
@@ -44,6 +49,15 @@ export function publishCodexFrames(
   sink: StructuredAgentSessionEventSink
 ): CodexJournalTranslationAdmission {
   return sink.tryPublish ? sink.tryPublish() : (sink.publish(), CODEX_JOURNAL_ADMITTED)
+}
+
+/** Plan updates feed the task list; validated model switches are modeled turn notices. */
+export function isUncappedCodexFrameRow(body: AgentJournalStatusItem, payload: unknown): boolean {
+  const kind = body.providerFrame?.kind
+  if (kind === CODEX_PLAN_UPDATED_FRAME_KIND) {
+    return true
+  }
+  return kind === CODEX_MODEL_REROUTE_FRAME_KIND && readCodexModelReroute(payload) !== null
 }
 
 /** The turn a terminal error row reports: a failure that is not a retry notice, in a turn. */
@@ -120,7 +134,7 @@ export function writeCodexFrameRow(
   }
   const identity = codexTerminalRowIdentity(place.threadId, terminalTurnId)
   const stop = {
-    turnId: place.stopTurnId?.(terminalTurnId) ?? terminalTurnId,
+    turnId: place.stopTurnId?.(place.threadId, terminalTurnId) ?? terminalTurnId,
     endedAt: observedAt ?? place.receivedAt
   }
   const unlessItemId = ifAbsent ? agentJournalItemKey(identity) : undefined

@@ -61,18 +61,66 @@ export function splitSearchGlobPatterns(patterns: string, engine: 'rg' | 'git' =
   return out
 }
 
-export function toGitGlobPathspec(glob: string, exclude?: boolean): string {
-  const needsRecursive = !glob.includes('/')
-  const pattern = needsRecursive ? `**/${glob}` : glob
-  return exclude ? `:(exclude,glob)${pattern}` : `:(glob)${pattern}`
-}
-
-export function toGitGlobPathspecs(glob: string, exclude?: boolean): string[] {
-  const directoryOnly = /\/+$/u.test(glob)
+/** Expands a glob so a folder name also selects what is under it; a trailing `/` keeps only the descendants. */
+function expandSearchGlob(glob: string): string[] {
   const trimmed = glob.replace(/\/+$/, '')
   if (!trimmed) {
     return []
   }
-  const pathspec = toGitGlobPathspec(trimmed, exclude)
-  return directoryOnly ? [`${pathspec}/**`] : [pathspec, `${pathspec}/**`]
+  const pattern = trimmed.includes('/') ? trimmed : `**/${trimmed}`
+  return trimmed === glob ? [pattern, `${pattern}/**`] : [`${pattern}/**`]
+}
+
+// Why: `./src` names the top-level `src`; rg reads globs as gitignore lines, where that is `/src` and `./src` matches nothing.
+function rootDotSlashGlob(glob: string): string {
+  const negation = glob.startsWith('!') ? '!' : ''
+  const rest = glob.slice(negation.length)
+  const rooted = rest.replace(/^(?:\.\/+)+/, '')
+  return rooted === rest || !rooted ? glob : `${negation}/${rooted}`
+}
+
+// Why: macOS often stores names decomposed (NFD) while typed globs are composed (NFC), and rg matches
+// glob bytes exactly; a class is left alone because renormalizing would change its members.
+function withUnicodeSpellings(globs: string[]): string[] {
+  return globs.flatMap((glob) =>
+    glob.includes('[') ? [glob] : [...new Set([glob, glob.normalize('NFC'), glob.normalize('NFD')])]
+  )
+}
+
+export function toRgExcludeGlobs(excludePattern: string, withDescendants = false): string[] {
+  const globs = splitSearchGlobPatterns(excludePattern, 'rg').map(rootDotSlashGlob)
+  return withUnicodeSpellings(
+    (withDescendants ? globs.flatMap(expandSearchGlob) : globs).map((glob) => `!${glob}`)
+  )
+}
+
+export function toRgIncludeGlobs(includePattern: string): string[] {
+  const patterns = splitSearchGlobPatterns(includePattern, 'rg').map(rootDotSlashGlob)
+  const globs = patterns.flatMap((pat) => (pat.startsWith('!') ? [pat] : expandSearchGlob(pat)))
+  // Why: an include that expands to nothing (e.g. `/`) must match nothing, not drop the filter, even beside a negation.
+  if (patterns.some((pat) => !pat.startsWith('!')) && globs.every((glob) => glob.startsWith('!'))) {
+    return ['!*']
+  }
+  // Why: rg reads --glob as a gitignore line, where a leading # makes a comment and drops the filter.
+  return withUnicodeSpellings(globs.map((glob) => (glob.startsWith('#') ? `\\${glob}` : glob)))
+}
+
+/** Path segments when the include is one root-relative folder (`packages/app/**`, as Find in Folder writes it), else null. */
+export function singleIncludeFolderSegments(
+  includePattern: string,
+  platform: NodeJS.Platform = process.platform
+): string[] | null {
+  const patterns = splitSearchGlobPatterns(includePattern, 'rg')
+  const folder = patterns.length === 1 ? patterns[0].match(/^(.+)\/\*\*$/)?.[1] : undefined
+  // An unescaped glob character, or an escaped slash, makes it more than one plain folder path.
+  if (!folder || !/^(?:\\[^/]|[^\\*?[\]{}!])+$/.test(folder)) {
+    return null
+  }
+  const segments = folder.split('/').map((segment) => segment.replace(/\\(.)/gu, '$1'))
+  // rg searches a folder it is told to search even when a glob excludes it, so Git's and jj's own data stay with the glob.
+  // On Windows a backslash left in a name separates folders, so `..\\out` would leave the root.
+  const isUnsafe = (segment: string): boolean =>
+    ['', '.', '..', '.git', '.jj'].includes(segment) ||
+    (platform === 'win32' && segment.includes('\\'))
+  return segments.some(isUnsafe) ? null : segments
 }
