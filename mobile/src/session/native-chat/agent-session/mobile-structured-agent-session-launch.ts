@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- Why: the fork's additions sit beside upstream's in this owner after the upstream merge. */
 import { translate } from '../../../i18n/mobile-i18n'
 import { agentSessionForkSourceFailureWords } from '../../../../../src/shared/agent-session/failures/agent-session-fork-source-failure-words'
 import { sayMobileAgentSessionFailure } from './agent-session-failure-copy'
@@ -52,8 +53,10 @@ export type MobileStructuredAgentLaunchResult =
   | { kind: 'failed'; message: string; refusal?: AgentSessionRefusalReference }
   | { kind: 'unknown'; message: string }
 
-const agentLabel = (agent: string): string =>
-  (TUI_AGENT_DISPLAY_NAMES as Record<string, string>)[agent] ?? agent
+function agentLabel(agent: string): string {
+  const names: Record<string, string> = TUI_AGENT_DISPLAY_NAMES
+  return names[agent] ?? agent
+}
 
 /** What `agentSession.create` alone can answer; only the createSupport probe yields `unsupported`. */
 type MobileStructuredAgentCreateResult = Exclude<
@@ -90,7 +93,10 @@ function createParamsFor(
   })
 }
 
-function unknownCreateResult(agent: StructuredAgentId, error: unknown) {
+function unknownCreateResult(
+  agent: StructuredAgentId,
+  error: unknown
+): MobileStructuredAgentCreateResult {
   const message = error instanceof Error ? error.message.trim() : ''
   return { kind: 'unknown' as const, message: message || unconfirmedMessage(agent) }
 }

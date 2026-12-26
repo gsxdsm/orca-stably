@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- Why: the fork's additions sit beside upstream's in this owner after the upstream merge. */
 import {
   NATIVE_CHAT_INTERRUPTED_STATUS_TEXT,
   type NativeChatBlock,
@@ -9,6 +10,7 @@ import { extractString } from '../../../shared/text/trimmed-string'
 import { parseJsonObject } from '../../ai-vault/parsing/session-json-object'
 import { timestampMs } from '../../ai-vault/parsing/session-record-time'
 import { imageSourcePathFromText } from '../../../shared/native-chat/transcript/images/native-chat-image-transcript-markers'
+import { nativeChatSubagentStateFromStatus } from '../../../shared/native-chat/input/native-chat-tool-subagents'
 import { claudeEditPatch } from './claude-edit-patch'
 import { claudeContentBlocks, movePendingToolResultImages } from './transcript-record-blocks'
 import { isClaudeToolResultContent } from '../../../shared/agent-hook-listener/providers/claude/transcripts/claude-tool-content'
@@ -16,6 +18,7 @@ import { isKnownRasterImageMimeType } from '../../../shared/file-preview/raster-
 import { dropClaudeLeadingSystemReminders } from '../../../shared/agent-hook-listener/providers/claude/transcripts/claude-leading-system-reminder'
 import { unwrapClaudePastedContentBlock } from '../../../shared/agent-hook-listener/providers/claude/transcripts/claude-pasted-content'
 import { unwrapClaudeBashInputBlock } from '../../../shared/agent-hook-listener/providers/claude/transcripts/claude-bash-input'
+import { claudeTaskNotificationMessage } from '../transcript-claude-task-notification'
 import { claudeInterruptedMessageId } from './transcript-turn-markers'
 import { claudeStopHookFeedbackRow } from '../../claude/structured/journal/claude-stop-hook-feedback'
 import { claudeCompactionRow } from '../../claude/structured/journal/claude-journal-compactions'
@@ -27,6 +30,28 @@ import {
 } from '../../claude/structured/journal/claude-internal-message-content'
 import { NATIVE_CHAT_PROVIDER_TURN_START_PRESENTATION } from '../../../shared/native-chat/transcript/turns/native-chat-provider-turn-start'
 import { claudeLocalCommandReplyText } from '../../claude/transcripts/claude-local-command-reply'
+
+function stampClaudeSyncSubagent(
+  blocks: NativeChatBlock[],
+  record: Record<string, unknown>
+): NativeChatBlock[] {
+  const result = asRecord(record.toolUseResult)
+  const id = extractString(result?.agentId)
+  if (!id) {
+    return blocks
+  }
+  const state = nativeChatSubagentStateFromStatus(extractString(result?.status) ?? '') ?? 'working'
+  let attached = false
+  return blocks.map((block) => {
+    if (attached || block.type !== 'tool-result') {
+      return block
+    }
+    attached = true
+    const stamped = { ...block, subagent: { id, state } }
+    movePendingToolResultImages(block, stamped)
+    return stamped
+  })
+}
 
 function withEditPatch(blocks: NativeChatBlock[], patch: NativeChatEditPatch): NativeChatBlock[] {
   let attached = false
@@ -56,6 +81,10 @@ function decodeClaudeTranscriptRecord(
   parsed: Record<string, unknown>,
   fallbackId: string
 ): NativeChatMessage | null {
+  const notification = claudeTaskNotificationMessage(parsed, fallbackId)
+  if (notification) {
+    return notification
+  }
   const record = claudeMessageWithoutSyntheticText(claudeQueuedPromptAsUserRecord(parsed) ?? parsed)
   if (!record) {
     return null
@@ -122,17 +151,18 @@ function decodeClaudeTranscriptRecord(
   if (blocks.length === 0) {
     return null
   }
+  const settledBlocks = stampClaudeSyncSubagent(blocks, record)
   const messageId = extractString(record.uuid) ?? extractString(message?.id)
   return {
     id: messageId ?? fallbackId,
-    role: claudeMessageRole(role, blocks, message?.content),
+    role: claudeMessageRole(role, settledBlocks, message?.content),
     // Decode ! command echoes so harness filtering cannot hide them and strand the local echo.
     blocks:
       role === 'user'
-        ? dropClaudeLeadingSystemReminders(blocks).map((block) =>
+        ? dropClaudeLeadingSystemReminders(settledBlocks).map((block) =>
             unwrapClaudeBashInputBlock(unwrapClaudePastedContentBlock(block))
           )
-        : blocks,
+        : settledBlocks,
     timestamp,
     source: 'transcript',
     ...parent

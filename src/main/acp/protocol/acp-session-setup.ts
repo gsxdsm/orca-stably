@@ -4,8 +4,8 @@ import {
   withProviderDiagnostic
 } from '../../../shared/agent-session/failures/agent-session-failure'
 import type { z } from 'zod'
-import type { AntigravityChatAuthConfig } from '../../../shared/agent-accounts/antigravity/antigravity-chat-auth-config'
 import type { AcpLoadedSessionBody } from '../acp-dialects/acp-dialect'
+import type { AntigravityChatAuthConfig } from '../../../shared/agent-accounts/antigravity/antigravity-chat-auth-config'
 import {
   AcpAuthRequiredError,
   AcpRpcError,

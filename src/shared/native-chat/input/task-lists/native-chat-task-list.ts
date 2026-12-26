@@ -1,4 +1,13 @@
-export type NativeChatTaskStatus = 'pending' | 'in_progress' | 'completed' | 'skipped' | 'failed'
+/* eslint-disable max-lines -- Why: the fork's additions sit beside upstream's in this owner after the upstream merge. */
+import type { NativeChatTaskSeedList } from '../native-chat-claude-task-updates'
+
+export type NativeChatTaskStatus =
+  | 'pending'
+  | 'in_progress'
+  | 'completed'
+  | 'skipped'
+  | 'failed'
+  | 'cancelled'
 export type NativeChatTask = {
   content: string
   status: NativeChatTaskStatus
@@ -10,10 +19,30 @@ export type NativeChatTaskList = {
   planId?: string
 }
 export type NativeChatTaskChange = {
-  kind: 'added' | 'removed' | 'started' | 'completed' | 'skipped' | 'failed' | 'pending' | 'updated'
+  kind:
+    | 'added'
+    | 'removed'
+    | 'started'
+    | 'completed'
+    | 'skipped'
+    | 'failed'
+    | 'pending'
+    | 'cancelled'
+    | 'updated'
   task: NativeChatTask
 }
 export type NativeChatTaskListTool = 'todowrite' | 'update_plan'
+
+export type NativeChatTaskListEdit = {
+  id: string
+  content?: string
+  status?: NativeChatTaskStatus
+  activeForm?: string
+}
+
+export type NativeChatTaskListCall =
+  | { mode: 'replace'; list: NativeChatTaskSeedList }
+  | { mode: 'merge'; edits: NativeChatTaskListEdit[] }
 
 type TaskListFormat =
   | { tool: 'todowrite'; entries: 'todos'; label: 'content' }
@@ -22,12 +51,13 @@ type TaskListFormat =
 
 const TASK_LIST_FORMATS = new Map<string, TaskListFormat>([
   ['todowrite', { tool: 'todowrite', entries: 'todos', label: 'content' }],
-  ['update_plan', { tool: 'update_plan', entries: 'plan', label: 'step' }],
-  ['update_steps', { tool: 'update_plan', entries: 'steps', label: 'title' }]
+  ['writetodos', { tool: 'todowrite', entries: 'todos', label: 'content' }],
+  ['updateplan', { tool: 'update_plan', entries: 'plan', label: 'step' }],
+  ['updatesteps', { tool: 'update_plan', entries: 'steps', label: 'title' }]
 ])
 
 const taskListFormat = (name: string): TaskListFormat | null =>
-  TASK_LIST_FORMATS.get(name.trim().toLowerCase()) ?? null
+  TASK_LIST_FORMATS.get(name.trim().toLowerCase().replace(/[_-]/g, '')) ?? null
 
 export function nativeChatTaskListTool(name: string): NativeChatTaskListTool | null {
   return taskListFormat(name)?.tool ?? null
@@ -43,6 +73,27 @@ function nonemptyString(value: unknown): string | undefined {
   return typeof value === 'string' && value.trim() ? value.trim() : undefined
 }
 
+function parsed(input: unknown): unknown {
+  if (typeof input !== 'string') {
+    return input
+  }
+  try {
+    return JSON.parse(input)
+  } catch {
+    return null
+  }
+}
+
+function taskId(value: unknown): string | undefined {
+  return typeof value === 'number' && Number.isFinite(value) ? String(value) : nonemptyString(value)
+}
+
+function taskText(item: Record<string, unknown>, format: TaskListFormat): string | undefined {
+  return format.tool === 'update_plan'
+    ? nonemptyString(item[format.label])
+    : (nonemptyString(item.content) ?? nonemptyString(item.description))
+}
+
 function parseTaskStatus(status: unknown, format: TaskListFormat): NativeChatTaskStatus {
   if (status === 'in_progress' || (format.tool === 'update_plan' && status === 'inProgress')) {
     return 'in_progress'
@@ -53,26 +104,25 @@ function parseTaskStatus(status: unknown, format: TaskListFormat): NativeChatTas
   if (format.entries === 'steps' && (status === 'skipped' || status === 'failed')) {
     return status
   }
+  if (status === 'cancelled' || status === 'canceled') {
+    return 'cancelled'
+  }
   return 'pending'
 }
 
-export function normalizeNativeChatTaskList(
-  name: string,
-  input: unknown
-): NativeChatTaskList | null {
-  const format = taskListFormat(name)
-  if (!format) {
-    return null
-  }
-  if (typeof input === 'string') {
-    try {
-      input = JSON.parse(input)
-    } catch {
-      return null
-    }
-  }
-  const value = record(input)
-  let entries: unknown = value?.[format.entries]
+/** Grok's schema defaults `merge` to true. Claude, OpenCode, and Gemini omit it and replace. */
+function mergesById(name: string, value: Record<string, unknown>): boolean {
+  return (
+    value.merge === true ||
+    (value.merge !== false && name.trim().toLowerCase().replace(/-/g, '') === 'todo_write')
+  )
+}
+
+function replaceCall(
+  value: Record<string, unknown>,
+  format: TaskListFormat
+): NativeChatTaskListCall | null {
+  let entries: unknown = value[format.entries]
   // Antigravity transcripts can store `steps` as JSON-encoded text.
   if (format.entries === 'steps' && typeof entries === 'string') {
     try {
@@ -84,28 +134,164 @@ export function normalizeNativeChatTaskList(
   if (!Array.isArray(entries)) {
     return null
   }
-  const tasks: NativeChatTask[] = []
+  const tasks: NativeChatTaskSeedList['tasks'] = []
   for (const entry of entries) {
     const item = record(entry)
-    const content = nonemptyString(item?.[format.label])
+    const content = item ? taskText(item, format) : undefined
     if (!item || !content) {
       continue
     }
-    const status = parseTaskStatus(item.status, format)
+    const id = taskId(item.id)
     const activeForm = format.tool === 'todowrite' ? nonemptyString(item.activeForm) : undefined
-    tasks.push({ content, status, ...(activeForm ? { activeForm } : {}) })
+    tasks.push({
+      ...(id ? { id } : {}),
+      content,
+      status: parseTaskStatus(item.status, format),
+      ...(activeForm ? { activeForm } : {})
+    })
   }
   if (entries.length > 0 && tasks.length === 0) {
     return null
   }
-  const explanation = format.tool === 'update_plan' ? nonemptyString(value?.explanation) : undefined
-  const planId = format.entries === 'steps' ? nonemptyString(value?.planId) : undefined
+  const explanation = format.tool === 'update_plan' ? nonemptyString(value.explanation) : undefined
+  const planId = format.entries === 'steps' ? nonemptyString(value.planId) : undefined
+  return {
+    mode: 'replace',
+    list: {
+      tasks,
+      ...(explanation ? { explanation } : {}),
+      ...(planId ? { planId } : {})
+    }
+  }
+}
+
+function todoEdits(entries: readonly unknown[]): NativeChatTaskListEdit[] {
+  const edits: NativeChatTaskListEdit[] = []
+  for (const entry of entries) {
+    const item = record(entry)
+    const id = item ? taskId(item.id) : undefined
+    if (!item || !id) {
+      continue
+    }
+    const content = nonemptyString(item.content) ?? nonemptyString(item.description)
+    const status =
+      typeof item.status === 'string' ? nativeChatTaskStatus(item.status, 'todowrite') : undefined
+    const activeForm = nonemptyString(item.activeForm)
+    if (!content && !status && !activeForm) {
+      continue
+    }
+    edits.push({
+      id,
+      ...(content ? { content } : {}),
+      ...(status ? { status } : {}),
+      ...(activeForm ? { activeForm } : {})
+    })
+  }
+  return edits
+}
+
+export function readNativeChatTaskListCall(
+  name: string,
+  input: unknown
+): NativeChatTaskListCall | null {
+  const format = taskListFormat(name)
+  const value = format ? record(parsed(input)) : null
+  if (!format || !value) {
+    return null
+  }
+  if (format.tool === 'update_plan' || !Array.isArray(value.todos) || !mergesById(name, value)) {
+    return replaceCall(value, format)
+  }
+  const edits = todoEdits(value.todos)
+  return edits.length > 0 ? { mode: 'merge', edits } : null
+}
+
+export function applyNativeChatTaskListCall(
+  previous: NativeChatTaskSeedList | null,
+  call: NativeChatTaskListCall
+): NativeChatTaskSeedList | null {
+  if (call.mode === 'replace') {
+    return call.list
+  }
+  const tasks = previous?.tasks.map((task) => ({ ...task })) ?? []
+  let changed = false
+  for (const edit of call.edits) {
+    const current = tasks.find((task) => task.id === edit.id)
+    if (!current) {
+      if (!edit.content) {
+        continue
+      }
+      tasks.push({
+        id: edit.id,
+        content: edit.content,
+        status: edit.status ?? 'pending',
+        ...(edit.activeForm ? { activeForm: edit.activeForm } : {})
+      })
+      changed = true
+      continue
+    }
+    if (edit.content && edit.content !== current.content) {
+      current.content = edit.content
+      changed = true
+    }
+    if (edit.status && edit.status !== current.status) {
+      current.status = edit.status
+      changed = true
+    }
+    if (edit.activeForm && edit.activeForm !== current.activeForm) {
+      current.activeForm = edit.activeForm
+      changed = true
+    }
+  }
+  if (!changed) {
+    return previous
+  }
   return {
     tasks,
+    ...(previous?.explanation ? { explanation: previous.explanation } : {}),
+    ...(previous?.planId ? { planId: previous.planId } : {})
+  }
+}
+
+export function normalizeNativeChatTaskList(
+  name: string,
+  input: unknown
+): NativeChatTaskList | null {
+  const call = readNativeChatTaskListCall(name, input)
+  if (!call || call.mode !== 'replace') {
+    return null
+  }
+  const { tasks, explanation, planId } = call.list
+  return {
+    tasks: tasks.map(({ id: _id, ...task }) => task),
     ...(explanation ? { explanation } : {}),
     ...(planId ? { planId } : {})
   }
 }
+
+/** Shared task copy for desktop translations and direct mobile rendering. */
+export const NATIVE_CHAT_TASK_LIST_COPY = {
+  title: 'Tasks',
+  completed: 'Completed',
+  inProgress: 'In progress',
+  pending: 'Pending',
+  skipped: 'Skipped',
+  failed: 'Failed',
+  cancelled: 'Cancelled',
+  empty: 'No tasks',
+  progress: '{{completed}} of {{total}} tasks completed',
+  added: 'Added {{task}}',
+  removed: 'Removed {{task}}',
+  started: 'Started {{task}}',
+  finished: 'Completed {{task}}',
+  skippedTask: 'Skipped {{task}}',
+  failedTask: 'Failed {{task}}',
+  reset: 'Marked pending: {{task}}',
+  updated: 'Updated {{task}}',
+  cancelledTask: 'Cancelled {{task}}',
+  unchanged: 'Tasks unchanged',
+  showAll: 'Full task list'
+} as const
 
 export type NativeChatTaskChangeCopyKey =
   | 'added'
@@ -116,6 +302,7 @@ export type NativeChatTaskChangeCopyKey =
   | 'failedTask'
   | 'reset'
   | 'updated'
+  | 'cancelledTask'
 
 /** Which sentence a change reads as, and the task it names. */
 export function nativeChatTaskChangeWords(change: NativeChatTaskChange): {
@@ -137,7 +324,26 @@ export function nativeChatTaskChangeWords(change: NativeChatTaskChange): {
       return { key: 'reset', task: change.task.content }
     case 'updated':
       return { key: 'updated', task: nativeChatTaskLabel(change.task) }
+    case 'cancelled':
+      return { key: 'cancelledTask', task: change.task.content }
   }
+}
+
+/** Known provider words. Anything else stays pending so a newer status is not dropped or marked done. */
+export function nativeChatTaskStatus(
+  status: unknown,
+  tool?: NativeChatTaskListTool
+): NativeChatTaskStatus {
+  if (status === 'in_progress' || (tool === 'update_plan' && status === 'inProgress')) {
+    return 'in_progress'
+  }
+  if (status === 'completed') {
+    return 'completed'
+  }
+  if (status === 'cancelled' || status === 'canceled') {
+    return 'cancelled'
+  }
+  return 'pending'
 }
 
 export function nativeChatCompletedTaskCount(list: NativeChatTaskList): number {
@@ -167,6 +373,7 @@ const STATUS_CHANGE_KIND: Record<NativeChatTaskStatus, NativeChatTaskChange['kin
   in_progress: 'started',
   skipped: 'skipped',
   failed: 'failed',
+  cancelled: 'cancelled',
   pending: 'pending'
 }
 

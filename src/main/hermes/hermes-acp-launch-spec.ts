@@ -201,6 +201,7 @@ export const HERMES_LAUNCH_SPEC: AcpLaunchSpec = {
   // Its modes only gate edits; command approvals follow the profile, so Orca answers them in full access.
   permissionModeConfig: {
     values: { ask: 'ask', 'accept-edits': 'workspace_session', 'full-access': 'session' },
+    fullAccessAtLaunch: true,
     fullAccessAnswersRequests: true,
     // Hermes refuses every mode write mid-turn, even one that changes nothing.
     reopenReportsEnforcedMode: true

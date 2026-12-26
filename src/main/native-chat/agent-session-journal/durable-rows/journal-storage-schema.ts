@@ -125,7 +125,8 @@ const block = lazyZodSchema(() =>
     toolResultBlock.extend({
       callId: text,
       editPatch: EditPatch.optional(),
-      fullOutputItemId: text
+      fullOutputItemId: text,
+      subagent: z.object({ id: z.string(), state: z.string() }).optional()
     }),
     imageRefBlock,
     subagentGroupBlock,

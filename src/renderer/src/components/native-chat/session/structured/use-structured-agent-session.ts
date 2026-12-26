@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- Why: the fork's additions sit beside upstream's in this owner after the upstream merge. */
 import { useQueuedMessageEditTransport } from '../../queue/editing/use-queued-message-edit-transport'
 import { useNativeChatViewGuardRef } from '../../pane/ownership/native-chat-view-memory'
 import type { StructuredAgentSessionViewArgs } from './structured-agent-session-view-contract'
@@ -263,6 +264,7 @@ export function useStructuredAgentSession(args: StructuredAgentSessionViewArgs) 
     /** The host's prompts still waiting on the person and its working answer. */
     hostWork: transportState.hostWork,
     subagentRoster: transportState.subagentRoster,
+    taskList: transportState.taskList,
     messages,
     status: transportEnabled ? state.status : 'ready',
     /** Last send-return reason; failed reads use readRefusal, never raw read error text. */

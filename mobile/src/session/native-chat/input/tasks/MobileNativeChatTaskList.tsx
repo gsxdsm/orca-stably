@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { Pressable, Text, View } from 'react-native'
 import {
+  Ban,
   ChevronRight,
   Circle,
   CircleCheck,
@@ -20,7 +21,7 @@ import {
 } from '../../../../../../src/shared/native-chat/input/task-lists/native-chat-task-list'
 import { nativeChatTaskListCopy } from './native-chat-task-list-copy'
 import { useMobileTranslation } from '../../../../i18n/use-mobile-translation'
-import { pressedStyle } from '../../../../theme/mobile-theme'
+import { pressedStyle, spacing } from '../../../../theme/mobile-theme'
 import { useMobileNativeChatOpenedDetail } from '../../visual/mobile-native-chat-opened-detail'
 import {
   toolStylesSheet,
@@ -29,12 +30,19 @@ import {
 import { useMobileNativeChatDisclosure } from '../../transcript/viewport/mobile-native-chat-disclosure-store'
 import { useMobileColors } from '../../../../theme/use-mobile-color-scheme'
 import { useThemedStyles } from '../../../../theme/themed-styles'
+import { ListGroup } from '../../../../components/list/ListGroup'
+
+const groupedTaskRow = {
+  paddingHorizontal: spacing.md,
+  paddingVertical: spacing.sm + 2
+}
 
 const TASK_ICONS = {
   completed: CircleCheck,
   in_progress: CircleDot,
   skipped: CircleMinus,
   failed: CircleX,
+  cancelled: Ban,
   pending: Circle
 } as const
 
@@ -44,21 +52,24 @@ function TaskRow({
   task,
   label,
   renderLabel,
-  fontScale
+  fontScale,
+  grouped = false
 }: {
   task: NativeChatTask
   label?: string
   renderLabel?: RenderTaskLabel
   fontScale: number
+  grouped?: boolean
 }): React.JSX.Element {
   const styles = useThemedStyles(toolStylesSheet)
   const colors = useMobileColors()
   const t = useMobileTranslation()
   const copy = nativeChatTaskListCopy(t)
-  const statusWord = {
+  const statusWord: Record<NativeChatTask['status'], string> = {
     completed: copy.completed,
     in_progress: copy.inProgress,
     pending: copy.pending,
+    cancelled: copy.cancelled,
     skipped: copy.skipped,
     failed: copy.failed
   }
@@ -69,7 +80,7 @@ function TaskRow({
   const text = label ?? nativeChatTaskLabel(task)
   return (
     <View
-      style={styles.taskRow}
+      style={[styles.taskRow, grouped && groupedTaskRow]}
       accessibilityLabel={t('chat.taskList.taskStatus', '{{status}}: {{task}}', {
         status: statusWord[task.status],
         task: text
@@ -86,7 +97,11 @@ function TaskRow({
             styles.taskText,
             toolType(fontScale).row,
             active && styles.taskActive,
-            !label && (task.status === 'completed' || task.status === 'skipped') && styles.struck
+            !label &&
+              (task.status === 'completed' ||
+                task.status === 'skipped' ||
+                task.status === 'cancelled') &&
+              styles.struck
           ]}
         >
           {text}
@@ -167,18 +182,41 @@ export function MobileNativeChatTaskList({
   list,
   previous,
   fontScale,
-  disclosureKey
+  disclosureKey,
+  variant = 'card'
 }: {
   list: TaskList
   previous?: TaskList
   fontScale: number
   disclosureKey?: string
+  /** `sheet` is the current list inside the tasks drawer. `card` is the inline transcript diff. */
+  variant?: 'card' | 'sheet'
 }): React.JSX.Element {
   const styles = useThemedStyles(toolStylesSheet)
   const colors = useMobileColors()
   const t = useMobileTranslation()
   const completed = nativeChatCompletedTaskCount(list)
   const copy = nativeChatTaskListCopy(t, { completed, total: list.tasks.length })
+  if (variant === 'sheet') {
+    return (
+      <>
+        <ListGroup>
+          {list.tasks.length === 0 ? (
+            <Text style={[styles.lineMeta, toolType(fontScale).meta, groupedTaskRow]}>
+              {copy.empty}
+            </Text>
+          ) : (
+            occurrenceKeyed(list.tasks, (task) => task.content).map(([task, key]) => (
+              <TaskRow key={key} task={task} fontScale={fontScale} grouped />
+            ))
+          )}
+        </ListGroup>
+        {list.explanation ? (
+          <Text style={[styles.lineMeta, toolType(fontScale).meta]}>{list.explanation}</Text>
+        ) : null}
+      </>
+    )
+  }
   const changes = previous ? diffNativeChatTaskLists(previous, list) : null
   const type = toolType(fontScale)
   return (
