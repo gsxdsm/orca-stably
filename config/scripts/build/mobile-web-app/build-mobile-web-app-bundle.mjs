@@ -274,6 +274,9 @@ export function mobileWebAppBuildOptions(routes, catalogKeep = null) {
     alias: {
       'react-native': 'react-native-web',
       '@react-native-async-storage/async-storage': PAGE_ASYNC_STORAGE_MODULE,
+      // Resolve both imports with the ESM package metadata, regardless of which esbuild sees first.
+      'react-native-reanimated/src/createAnimatedComponent/AnimatedComponent':
+        'react-native-reanimated/lib/module/createAnimatedComponent/AnimatedComponent.js',
       zod: MOBILE_ZOD_PACKAGE,
       // Shared composer helpers import the editor too; one copy, or its schema and selections disagree.
       '@tiptap/core': join(mobileDir, 'node_modules', '@tiptap', 'core'),
