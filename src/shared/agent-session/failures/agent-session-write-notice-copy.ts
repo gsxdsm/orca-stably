@@ -91,6 +91,8 @@ export const AGENT_SESSION_WRITE_NOTICE_COPY = {
   messageTooLarge: 'It is over the 256 KB limit for one message.',
   shortenMessage: 'Shorten or split it, then send it again.',
   optionRejected: "The agent didn't accept this setting.",
+  modelRouteCrossed:
+    'This model runs on another server than this chat. Start a new chat to use it.',
   pickDropsApprovals:
     "That agent can't ask before it acts, and this chat asks for approval, so the chat stays on its agent.",
   pickUnavailable:

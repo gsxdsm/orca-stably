@@ -65,6 +65,8 @@ export const AGENT_SESSION_REFUSAL_REASONS = {
     /** The agent that raised the prompt has ended, so nothing can take its answer. */
     'promptOwnerEnded',
     'optionRejected',
+    /** A started chat picked a model served by a different route endpoint. */
+    'modelRouteCrossed',
     /** A pick to an agent with no approval modes, from a chat that asks before the agent acts. */
     'pickDropsApprovals',
     /** A pick to an agent this host cannot run. */
