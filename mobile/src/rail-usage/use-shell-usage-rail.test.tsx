@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { act, create, type ReactTestRenderer } from 'react-test-renderer'
 import { expect, it, vi } from 'vitest'
-import { makeTestBotItem } from '../../../src/shared/bots/bot-item.test-fixture'
+import { makeTestBotItem } from '../../../src/shared/bots/items/bot-item.test-fixture'
 import { SideRailProvider } from '../layout/side-rail'
 import type { BridgeSideStripFree } from '../mobile-web-shell/bridge/page-geometry/bridge-side-strip-cover'
 import { useShellUsageRail } from './use-shell-usage-rail'

@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import type { BotItem } from '../../../src/shared/bots/bot-items'
+import type { BotItem } from '../../../src/shared/bots/items/bot-items'
 import { MobileBotItemSheets, type BotItemSheet } from '../bots/items/MobileBotItemSheets'
 import { useBotItemMoves } from '../bots/items/use-bot-item-moves'
 import { HostStatusGatesContext } from '../components/host-connection/host-protocol-gates-context'

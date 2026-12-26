@@ -2,8 +2,8 @@ import {
   LOCAL_EXECUTION_HOST_ID,
   type ExecutionHostId
 } from '../../../src/shared/execution-host/execution-host'
-import type { BotComputerAnswer } from '../bots/bot-link-host-reads'
-import type { PhoneBot } from '../bots/host-bots-operations'
+import type { BotComputerAnswer } from '../bots/links/bot-link-host-reads'
+import type { PhoneBot } from '../bots/core/host-bots-operations'
 import type { HomeBots } from '../home/bots/home-bot-rows'
 import type { ConnectionState } from '../transport/connection/connection-state'
 import type { RpcClient } from '../transport/rpc/rpc-client-contract'

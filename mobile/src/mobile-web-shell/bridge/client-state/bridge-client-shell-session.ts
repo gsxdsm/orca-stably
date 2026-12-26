@@ -1,5 +1,8 @@
 /* eslint-disable max-lines -- Why: the fork's additions sit beside upstream's in this owner after the upstream merge. */
-import { LIVE_PAGE_STORAGE_KEYS } from '../../page-storage/page-storage-keys'
+import {
+  LIVE_PAGE_STORAGE_KEYS,
+  pageRefreshKeepsStoredValue
+} from '../../page-storage/page-storage-keys'
 import type { BridgeClientNotifications } from './bridge-client-notifications'
 import {
   readShellSession,
@@ -30,6 +33,7 @@ import type {
 } from '../protocol/bridge-envelope'
 import type { BridgeConnectionSnapshot } from '../protocol/bridge-connection-snapshot'
 import type { BridgeInitRoute } from '../protocol/bridge-init-route'
+import { createListenerSet } from '../../../../../src/shared/collections/listener-set'
 
 type InitMessage = Extract<BridgeHostMessage, { type: 'init' }>
 
@@ -105,12 +109,35 @@ export function shellSessionListeners(
   }
 }
 
+// An omitted refresh of a key `pageRefreshKeepsStoredValue` names is an older shell that never
+// copied it, not a cleared setting, so the held value stays unless a newer pending write wins.
+function refreshShellSettingsKeepingOmitted(
+  held: BridgeShellSession,
+  message: InitMessage,
+  pending: Map<string, PendingSetting>
+): Pick<BridgeShellSession, 'storage' | 'storageOversize'> {
+  const settings = refreshShellSettings(held, message, pending)
+  const sentStorage = message.storage ?? {}
+  let storage: Record<string, string> | null = null
+  for (const key of LIVE_PAGE_STORAGE_KEYS) {
+    if (sentStorage[key] !== undefined || pending.has(key) || !pageRefreshKeepsStoredValue(key)) {
+      continue
+    }
+    const kept = held.storage[key]
+    if (kept !== undefined) {
+      storage ??= { ...settings.storage }
+      storage[key] = kept
+    }
+  }
+  return storage ? { ...settings, storage } : settings
+}
+
 export function createBridgeClientShellSession(args: {
   onReplaced: () => void
   prime: (connection: BridgeConnectionSnapshot) => void
 }): BridgeClientShellSession {
   let session: BridgeShellSession | null = null
-  const storageListeners = new Set<() => void>()
+  const storageListeners = createListenerSet()
   let writeId = 0
   const pending = new Map<string, PendingSetting>()
   const readyListeners = new Set<() => void>()
@@ -149,7 +176,7 @@ export function createBridgeClientShellSession(args: {
       }
       const settings =
         update && message.refreshTerminalShortcuts
-          ? refreshShellSettings(update, message, pending)
+          ? refreshShellSettingsKeepingOmitted(update, message, pending)
           : undefined
       const sent = message.safeAreaInsets ?? ZERO_SAFE_AREA_INSETS
       const movedInsets = held !== null && !sameSafeAreaInsets(held.safeAreaInsets, sent)
@@ -207,9 +234,7 @@ export function createBridgeClientShellSession(args: {
       }
       readyListeners.clear()
       if (settings) {
-        for (const listener of storageListeners) {
-          listener()
-        }
+        storageListeners.notify()
       }
       if (movedInsets) {
         for (const listener of insetsListeners) {
@@ -273,12 +298,7 @@ export function createBridgeClientShellSession(args: {
     },
     // Not fired on subscribe, and no replay: a listener that arrives late reads the route it wants
     // off `current`, and what this publishes is the fact that one moved.
-    onStorageUpdate: (listener) => {
-      storageListeners.add(listener)
-      return () => {
-        storageListeners.delete(listener)
-      }
-    },
+    onStorageUpdate: storageListeners.subscribe,
     onRouteUpdate: (listener) => {
       routeUpdateListeners.add(listener)
       return () => {

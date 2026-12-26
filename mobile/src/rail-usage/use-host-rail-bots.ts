@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { withoutRelayedTwins } from '../bots/bot-link-host-reads'
+import { withoutRelayedTwins } from '../bots/links/bot-link-host-reads'
 import { homeBotsQuery } from '../home/bots/home-bots-query'
 import { loadHostCatalog } from '../host-catalog/host-store'
 import { HOST_LIST_TARGET, NO_HOST_LIST_INPUT } from '../host-screen/catalog/host-list-queries'

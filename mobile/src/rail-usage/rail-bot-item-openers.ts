@@ -1,15 +1,15 @@
 import { useEffect, useRef } from 'react'
 import { chatPaneKey } from '../../../src/shared/agent-session/view/structured-agent-session-projection'
-import type { BotChatTreeWorker } from '../../../src/shared/bots/bot-chat-tree'
+import type { BotChatTreeWorker } from '../../../src/shared/bots/chat-tree/bot-chat-tree'
 import {
   LOCAL_EXECUTION_HOST_ID,
   parseExecutionHostId,
   type ExecutionHostId
 } from '../../../src/shared/execution-host/execution-host'
 import { botGroupRouteHref } from '../bots/bot-group-room-host'
-import { botHomeWorktreeId } from '../bots/host-bots-read'
+import { botHomeWorktreeId } from '../bots/core/host-bots-read'
 import { openBotItemWorker } from '../bots/items/bot-item-worker-open'
-import { useOpenBotHome } from '../bots/use-open-bot-home'
+import { useOpenBotHome } from '../bots/chats/use-open-bot-home'
 import { useRouteHandoff } from '../navigation/route-handoff'
 import { openMobileStructuredSession } from '../session/native-chat/agent-session/open-mobile-structured-session'
 import { botCardChatOpener } from '../session/native-chat/transcript/bot-cards/mobile-bot-card-chat-open'

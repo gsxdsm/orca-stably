@@ -1,6 +1,6 @@
 import { ScrollView, View } from 'react-native'
 import { mobileBotAvatarSource } from '../bots/host-bot-row-facts'
-import { MobileBotAvatar } from '../bots/MobileBotAvatar'
+import { MobileBotAvatar } from '../bots/avatars/MobileBotAvatar'
 import { MobileSwitch } from '../components/controls/MobileSwitch'
 import { ListGroup, ListRow, SectionHeader } from '../components/list/ListGroup'
 import { SheetHeader } from '../components/nav-bar/SheetHeader'
