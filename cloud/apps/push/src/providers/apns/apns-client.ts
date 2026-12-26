@@ -29,17 +29,12 @@ function readReason(body: string): string {
 }
 
 export function apnsBody(delivery: PushDelivery): string {
-  // No orca data: an app that predates badges has nothing to present in the foreground.
-  if (delivery.orca.kind === 'badge') {
-    return JSON.stringify({ aps: { badge: delivery.badge ?? 0 } })
-  }
   return JSON.stringify({
     aps:
       delivery.orca.kind === 'dismiss'
         ? { 'content-available': 1 }
         : {
             alert: { title: delivery.title, body: delivery.body },
-            ...(delivery.badge === undefined ? {} : { badge: delivery.badge }),
             ...(delivery.sound === false ? {} : { sound: 'default' }),
             'thread-id': delivery.hostFingerprint,
             ...(delivery.orca.category ? { category: delivery.orca.category } : {})
@@ -62,7 +57,9 @@ export class ApnsClient {
     device: { token: string; apnsEnvironment: ApnsEnvironment }
   ): Promise<PushProviderOutcome> {
     const expiration = Math.floor(delivery.expiresAt / 1000)
-    if (expiration * 1000 <= this.now()) return { status: 'error', reason: 'expired' }
+    if (expiration * 1000 <= this.now()) {
+      return { status: 'error', reason: 'expired' }
+    }
     // APNs rejects the request at 4096 bytes, so stop before opening the connection.
     const body = apnsBody(delivery)
     if (Buffer.byteLength(body) > 4096) {
@@ -78,11 +75,8 @@ export class ApnsClient {
           'apns-topic': this.options.topic,
           'apns-push-type': delivery.orca.kind === 'dismiss' ? 'background' : 'alert',
           'apns-priority': delivery.orca.kind === 'dismiss' ? '5' : '10',
-          // Never stored: APNs keeps one push per app for an offline phone, and a badge must not displace an alert.
-          'apns-expiration': delivery.orca.kind === 'badge' ? '0' : String(expiration),
-          ...(delivery.orca.kind === 'alert' || delivery.orca.kind === undefined
-            ? { 'apns-collapse-id': delivery.collapseId }
-            : {})
+          'apns-expiration': String(expiration),
+          ...(delivery.orca.kind === 'dismiss' ? {} : { 'apns-collapse-id': delivery.collapseId })
         },
         body
       })
@@ -93,9 +87,13 @@ export class ApnsClient {
         retryable: true
       }
     }
-    if (response.status === 200) return { status: 'sent' }
+    if (response.status === 200) {
+      return { status: 'sent' }
+    }
     const reason = readReason(response.body)
-    if (response.status === 410) return { status: 'dead', reason }
+    if (response.status === 410) {
+      return { status: 'dead', reason }
+    }
     if (response.status === 400 && DEAD_TOKEN_REASONS.has(reason)) {
       return { status: 'dead', reason }
     }

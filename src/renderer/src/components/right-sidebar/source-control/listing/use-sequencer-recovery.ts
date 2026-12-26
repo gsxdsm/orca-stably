@@ -1,7 +1,7 @@
 import { refreshGitStatusForWorktree } from '../sync/git-status-refresh'
 import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
-import { useConfirmationDialog } from '@/components/dismiss/confirmation/confirmation-dialog-context'
+import { useConfirmationDialog } from '@/lib/confirmation/confirmation-dialog-context'
 import { useTranslate } from '@/i18n/use-translate'
 import {
   gitCommitActionsSupported,
@@ -11,7 +11,6 @@ import {
   sequencerAbortRuntimeGit,
   sequencerContinueRuntimeGit
 } from '@/runtime/source-control/git/runtime-git-commit-actions-client'
-import '@/lib/source-control/graph/git-graph-tab'
 import { GIT_GRAPH_REFRESH_EVENT } from '@/lib/source-control/graph/git-graph-refresh-event'
 import { extractIpcErrorMessage } from '@/runtime/errors/ipc-error'
 import { useSourceControlWorktreeContext } from './use-worktree-context'
@@ -79,7 +78,9 @@ export function useSequencerRecovery({
       expectedRunIdentity
     }: { confirmed?: boolean; expectedRunIdentity?: string } = {}
   ) => {
-    const copy = resolveWorktreeGitCopyNow(worktreeId)
+    const hostId = context.scope?.executionHostId
+    const placement = context.scope?.placementWorkspaceId ?? worktreeId
+    const copy = resolveWorktreeGitCopyNow(worktreeId, hostId)
     const target = copy?.transport
     const path = context.worktreePath
     if (
@@ -95,8 +96,8 @@ export function useSequencerRecovery({
     const generation = navigation.current
     const shouldApply = () =>
       generation === navigation.current &&
-      useAppStore.getState().activeWorktreeId === worktreeId &&
-      JSON.stringify(resolveWorktreeGitCopyNow(worktreeId)) === JSON.stringify(copy)
+      useAppStore.getState().activeWorktreeId === placement &&
+      JSON.stringify(resolveWorktreeGitCopyNow(worktreeId, hostId)) === JSON.stringify(copy)
     if (
       action === 'abort' &&
       !confirmed &&

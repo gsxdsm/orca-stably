@@ -38,9 +38,7 @@ export const PushNotificationSchema = z
     notificationEpoch: OpaqueIdSchema,
     source: PushNotificationSourceSchema,
     sound: z.boolean().optional(),
-    kind: z.enum(['alert', 'dismiss', 'badge']).optional(),
-    // The sending host's unread count; the gateway sums every host's for one phone.
-    badge: z.number().int().nonnegative().max(PUSH_LIMITS.maxBadgeCount).optional(),
+    kind: z.enum(['alert', 'dismiss']).optional(),
     expiresAt: z.number().int().positive().optional(),
     agentState: PushAgentStateSchema.nullable(),
     title: z.string().min(1).max(PUSH_LIMITS.titleMaxChars),
@@ -54,21 +52,34 @@ export const PushNotificationSchema = z
       .regex(/^runtime:[^|\s]+$/)
       .optional(),
     category: z.enum(['orca.prompt', 'orca.reply']).optional(),
-    replyTarget: z.discriminatedUnion('type', [
-      z.object({ type: z.literal('terminal'), terminal: z.string().min(1).max(2048), expectedIncarnationId: z.string().min(1).max(2048) }).strict(),
-      z.object({ type: z.literal('chat'), sessionId: z.string().min(1).max(256) }).strict(),
+    replyTarget: z
+      .discriminatedUnion('type', [
+        z
+          .object({
+            type: z.literal('terminal'),
+            terminal: z.string().min(1).max(2048),
+            expectedIncarnationId: z.string().min(1).max(2048)
+          })
+          .strict(),
+        z.object({ type: z.literal('chat'), sessionId: z.string().min(1).max(256) }).strict(),
         z.object({ type: z.literal('bot-item'), itemUid: z.string().min(1).max(256) }).strict(),
         z.object({ type: z.literal('group'), groupId: z.string().min(1).max(256) }).strict()
-    ]).optional(),
+      ])
+      .optional(),
     prompt: PushPromptSchema.optional()
   })
   .strict()
-  .refine((n) => n.replyTarget === undefined ||
-    ((n.kind === undefined || n.kind === 'alert') && Boolean(n.worktreeId && n.paneKey) &&
-      (n.category === 'orca.reply' || n.category === 'orca.prompt')),
-    { message: 'reply requires a chat alert and category' })
-  .refine((n) => n.category !== 'orca.reply' || n.replyTarget !== undefined,
-    { message: 'reply category requires a target' })
+  .refine(
+    (n) =>
+      n.replyTarget === undefined ||
+      ((n.kind === undefined || n.kind === 'alert') &&
+        Boolean(n.worktreeId && n.paneKey) &&
+        (n.category === 'orca.reply' || n.category === 'orca.prompt')),
+    { message: 'reply requires a chat alert and category' }
+  )
+  .refine((n) => n.category !== 'orca.reply' || n.replyTarget !== undefined, {
+    message: 'reply category requires a target'
+  })
   .refine(
     (notification) => notification.kind !== 'dismiss' || Boolean(notification.notificationId),
     { message: 'dismiss requires notificationId' }
@@ -82,10 +93,6 @@ export const PushNotificationSchema = z
       notification.kind !== 'dismiss' ||
       (notification.category === undefined && notification.prompt === undefined),
     { message: 'dismiss cannot carry a prompt' }
-  )
-  .refine(
-    (notification) => (notification.kind === 'badge') === (notification.badge !== undefined),
-    { message: 'badge is sent with the badge kind only' }
   )
   .refine(
     (notification) => new TextEncoder().encode(JSON.stringify(notification)).byteLength <= 3000,
@@ -109,9 +116,30 @@ export const PushSendRequestSchema = z
 
 export const PushSendStatusSchema = z.enum(['queued', 'dead', 'rate_limited', 'error'])
 
+const ReceiptIdSchema = z.uuid()
+
 export const PushSendResultSchema = z
-  .object({ registrationId: OpaqueIdSchema, status: PushSendStatusSchema })
+  .object({
+    registrationId: OpaqueIdSchema,
+    status: PushSendStatusSchema,
+    receiptId: ReceiptIdSchema.optional()
+  })
   .strict()
+
+// One optional opaque receipt per registration, in send order. Invalid hints never block delivery.
+export function pushReceiptHints(
+  header: string | undefined,
+  count: number
+): (string | undefined)[] {
+  if (header === 'request') {
+    return Array<string>(count).fill('request')
+  }
+  const hints = header?.split(',', count + 1)
+  if (hints?.length !== count) {
+    return []
+  }
+  return hints.map((hint) => (hint === '-' ? undefined : ReceiptIdSchema.safeParse(hint).data))
+}
 
 export type PushNotification = z.infer<typeof PushNotificationSchema>
 export type PushSendRequest = z.infer<typeof PushSendRequestSchema>

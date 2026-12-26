@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage'
 import * as SecureStore from 'expo-secure-store'
 import { AppState, Platform } from 'react-native'
 import { pairingCredentialAvailableWhileLocked } from './pairing-keychain-accessibility'
+import { multiGetAsyncStorage } from '../storage/async-storage-batch'
 
 // Why: WHEN_UNLOCKED_THIS_DEVICE_ONLY keeps pairing credentials off iCloud Keychain and backup restores.
 const BASE_OPTIONS: SecureStore.SecureStoreOptions = {
@@ -82,11 +83,33 @@ function presenceStorageKey(key: string): string {
   return `${PRESENCE_STORAGE_PREFIX}${key}`
 }
 
-async function loadPresenceGeneration(key: string): Promise<number | null> {
+async function loadPresenceAndGeneration(key: string): Promise<{
+  presenceGeneration: number | null
+  loadedGeneration?: LoadedGeneration
+}> {
   if (Platform.OS !== 'android') {
-    return null
+    return { presenceGeneration: null }
   }
-  return parsePresenceGeneration(await AsyncStorage.getItem(presenceStorageKey(key)))
+  if (cachedGeneration === null) {
+    const [presenceRaw = null, generationRaw = null] = await multiGetAsyncStorage([
+      presenceStorageKey(key),
+      GENERATION_STORAGE_KEY
+    ])
+    const loadedGeneration = parseGeneration(generationRaw)
+    if (loadedGeneration.reliable) {
+      cachedGeneration = {
+        generation: loadedGeneration.generation,
+        pending: loadedGeneration.pending
+      }
+    }
+    return {
+      presenceGeneration: parsePresenceGeneration(presenceRaw),
+      loadedGeneration
+    }
+  }
+  return {
+    presenceGeneration: parsePresenceGeneration(await AsyncStorage.getItem(presenceStorageKey(key)))
+  }
 }
 
 async function loadGeneration(): Promise<LoadedGeneration> {
@@ -155,9 +178,19 @@ async function setItemAtGeneration(key: string, value: string, generation: numbe
   }
 }
 
-export async function readPairingKeychainItem(key: string): Promise<string | null> {
+// signal: a caller that stopped waiting skips the native read once queued mutations clear.
+export async function readPairingKeychainItem(
+  key: string,
+  signal?: AbortSignal
+): Promise<string | null> {
   await keychainMutation
-  const presenceGeneration = await loadPresenceGeneration(key)
+  if (signal?.aborted) {
+    return null
+  }
+  const { presenceGeneration, loadedGeneration } = await loadPresenceAndGeneration(key)
+  if (signal?.aborted) {
+    return null
+  }
   if (presenceGeneration !== null) {
     const value = await SecureStore.getItemAsync(key, optionsForGeneration(presenceGeneration, key))
     if (value === null) {
@@ -167,9 +200,9 @@ export async function readPairingKeychainItem(key: string): Promise<string | nul
     }
     return value
   }
-  const loaded = await loadGeneration()
+  const loaded = loadedGeneration ?? (await loadGeneration())
   const firstCandidate = loaded.reliable ? loaded.generation : MAX_GENERATION
-  for (let candidate = firstCandidate; candidate >= 0; candidate -= 1) {
+  for (let candidate = firstCandidate; candidate >= 0 && !signal?.aborted; candidate -= 1) {
     const value = await SecureStore.getItemAsync(key, optionsForGeneration(candidate, key))
     if (value !== null) {
       await migrateBackgroundCredential(key, candidate)
