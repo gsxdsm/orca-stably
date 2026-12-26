@@ -84,19 +84,6 @@ public class OrcaReservedRegionsModule: Module {
   private final class ReservedRegionsProbe: UIView {
     var onChange: (([String: Any]) -> Void)?
     private var reported: ReservedRegionsSnapshot?
-    /// The keyboard's latest end frame in screen coordinates; nil until the keyboard first moves.
-    private var keyboardFrame: CGRect?
-
-    override init(frame: CGRect) {
-      super.init(frame: frame)
-      autoresizingMask = [.flexibleWidth, .flexibleHeight]
-      isUserInteractionEnabled = false
-      isAccessibilityElement = false
-      // Not keyboardLayoutGuide: constraints on it crash UIKit's split keyboard on an unfolded Duo.
-      NotificationCenter.default.addObserver(
-        self, selector: #selector(keyboardWillChangeFrame(_:)),
-        name: UIResponder.keyboardWillChangeFrameNotification, object: nil)
-    }
 
     // A hinge interaction in the window crashes UIKit's split keyboard on an unfolded Duo when a web
     // view takes focus (iOS 27.2), so a fold that keeps the window size is caught by re-reading here.
@@ -111,15 +98,6 @@ public class OrcaReservedRegionsModule: Module {
         guard let self, UIApplication.shared.applicationState == .active else { return }
         self.setNeedsLayout()
       }
-    }
-
-    required init?(coder: NSCoder) {
-      fatalError("init(coder:) is not supported")
-    }
-
-    @objc private func keyboardWillChangeFrame(_ notification: Notification) {
-      keyboardFrame = notification.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect
-      setNeedsLayout()
     }
 
     override func safeAreaInsetsDidChange() {
