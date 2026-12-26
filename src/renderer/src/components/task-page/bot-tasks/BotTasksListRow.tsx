@@ -10,7 +10,7 @@ import {
   isLiveBotItemWorker
 } from '../../../../../shared/bots/items/bot-items'
 import { BotAvatar } from '../../bots/avatars/BotAvatar'
-import { BotItemStatusIcon } from '../../bots/items/BotItemStatusIcon'
+import { BotItemStatusIcon } from '../../bots/items/status/BotItemStatusIcon'
 import {
   BotTaskRowActionsMenu,
   type BotTaskQuickActionHandlers
