@@ -26,6 +26,18 @@ function pathnameOf(href: string): string {
   return cut === -1 ? href : href.slice(0, cut)
 }
 
+function hostSegmentOf(pathname: string): string | null {
+  const match = /^\/h\/([^/]+)/.exec(pathname)
+  if (!match) {
+    return null
+  }
+  try {
+    return decodeURIComponent(match[1])
+  } catch {
+    return match[1]
+  }
+}
+
 export type RouteHandoffOutcome = 'local' | 'handed-off' | 'refused'
 
 // Inspect parameter tuples: assignability alone treats no-arg back/dismissAll/reload as href-taking functions.
@@ -77,6 +89,12 @@ export function createRefusalReporter(): (reason: RouteHandoffRefusal, target: s
 export function servedHere(client: BridgeRpcClient, target: string): boolean {
   const pathname = pathnameOf(target)
   const session = client.getShellSession()
+  // The document holds only one host's bridge client and profile, so another host's route must go to the native shell.
+  const targetHost = hostSegmentOf(pathname)
+  const documentHost = session?.route?.pathname ? hostSegmentOf(session.route.pathname) : null
+  if (targetHost !== null && documentHost !== null && targetHost !== documentHost) {
+    return false
+  }
   const pattern = (session?.pageRoutes ?? []).find((candidate) =>
     matchesRoutePattern(pathname, candidate)
   )

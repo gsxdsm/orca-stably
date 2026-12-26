@@ -1,11 +1,12 @@
 import { useCallback, useContext, useEffect, useMemo, useRef } from 'react'
-import { useNavigation, useNavigationContainerRef, useRouter } from 'expo-router'
+import { useNavigation, useNavigationContainerRef } from 'expo-router'
 import {
   coordinateHostStackNavigation,
   type HostStackRootNavigation,
   type HostStackRouteTarget,
   type PendingHostStackNavigation
 } from './host-stack-navigation'
+import { useRouteHandoff } from './route-handoff'
 import { WorkspacePeerContext } from './workspace-peer-route'
 import { useWorkspacePeerRouteSupport } from './use-workspace-peer-route-support'
 import { acceptsWorkspacePeerRoute } from '../mobile-web-shell/bridge/page-lifecycle/workspace-peer-route-support'
@@ -29,7 +30,7 @@ export function useOpenHostStackRoute(
     }),
     [container, screenNavigation]
   )
-  const router = useRouter()
+  const router = useRouteHandoff()
   const peer = useContext(WorkspacePeerContext)
   const supportsPeerRoutes = useWorkspacePeerRouteSupport()
   // Unmount may cancel only its own transition, never another screen’s notification push.
