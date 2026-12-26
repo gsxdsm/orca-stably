@@ -27,7 +27,7 @@ import { neutralizeLegacyTerminalShimDir } from '../pty/shell-startup/legacy-ter
 import { configureWindowsHostGitEnvironmentReadiness } from '../git/command-runner/host-routing/windows-host-git-environment'
 import { setDefaultWslDistroOverride } from '../git/command-runner/host-routing/wsl-command-resolution'
 import * as LazyWslHookRelay from '../agent-hooks/wsl-relay/lazy-wsl-hook-relay'
-import { applyAppIcon } from '../window/desktop-integration/app-icon'
+import { applyStartupAppIconWithDevOverride } from './profile-startup/studio-dev-branding'
 import { setBrowserNetworkProxySettingsResolver } from '../browser/sessions/proxy/browser-session-proxy'
 import { installPreviewProtocolHandlers } from './preview-protocol-handlers'
 import { registerLazyDocPreviewGrantHandlers } from '../ipc/register-lazy-doc-preview-grant-handlers'
@@ -304,7 +304,7 @@ export async function initializeReadyFoundation(): Promise<void> {
     }
     updateHookTransport(agentHookServer, LazyWslHookRelay, updates, settings)
   })
-  applyAppIcon(nativeSettings.getSettings().appIcon)
+  applyStartupAppIconWithDevOverride(nativeSettings.getSettings().appIcon)
   await prepareFirstRunEducationState(store, {
     isDev: !app.isPackaged,
     isServeMode: state.isServeMode
