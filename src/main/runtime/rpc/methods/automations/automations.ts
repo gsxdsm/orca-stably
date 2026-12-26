@@ -182,6 +182,7 @@ export const AUTOMATION_METHODS = [
     name: 'automation.recordSavedCard',
     permission: 'workspace',
     share: 'not-shared',
+    callers: { phone: 'refused', teammate: 'refused' },
     params: AutomationRecordSavedCard,
     handler: ({ callerSessionId, ...params }, context) => ({
       recorded: recordRemoteAutomationSavedCardParams(
