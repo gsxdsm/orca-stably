@@ -36,7 +36,7 @@ export type NativeChatReadSessionArgs = {
   limit?: number
   /** Hook-authoritative path when session IDs no longer identify transcript filenames. */
   transcriptPath?: string
-  /** The user opened or paged this chat: may start its stopped WSL distro (E9). Absent never does. */
+  /** The user opened or paged this chat: may start its stopped WSL distro. Absent never does. */
   wakeWslDistro?: boolean
   /** Byte offset of an older page. Absent reads the newest window. */
   beforeOffset?: number
@@ -72,7 +72,7 @@ export type NativeChatSubscribeArgs = {
   /** Authoritative transcript path from the agent hook (providerSession). */
   transcriptPath?: string
   limit?: number
-  /** The user opened this chat: may start its stopped WSL distro (E9). Absent never does. */
+  /** The user opened this chat: may start its stopped WSL distro. Absent never does. */
   wakeWslDistro?: boolean
   /** Ask for the whole-file task list. Absent keeps the frame stream unchanged. */
   capabilities?: { taskList?: 1 }

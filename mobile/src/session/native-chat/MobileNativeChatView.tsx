@@ -1,5 +1,5 @@
 /* eslint-disable max-lines -- Why: the fork's additions sit beside upstream's in this owner after the upstream merge. */
-import { isBotGroupMemberSession } from '../../../../src/shared/bots/bot-group'
+import { isBotGroupMemberSession } from '../../../../src/shared/bots/groups/bot-group'
 import { useMobileBotUpdateList } from './transcript/projection/use-mobile-bot-update-list'
 import { MobileNativeChatWaitingOnYouContext } from './transcript/turn-state/mobile-native-chat-waiting-on-you'
 import { MobileBotFirstScreen, useMobileBotFirstScreen } from './MobileBotFirstScreen'
@@ -135,6 +135,7 @@ export function MobileNativeChatView({
   structuredComposer: structured = null,
   ask,
   askKey,
+  askStartedAt,
   onDismissAsk,
   onAnswerAsk,
   askPending,
@@ -323,7 +324,13 @@ export function MobileNativeChatView({
     loadEarlier,
     tail
   })
-  const header = mobileNativeChatListHeader(historyHasMore, historyOlderPages, loadEarlier, styles, t)
+  const header = mobileNativeChatListHeader(
+    historyHasMore,
+    historyOlderPages,
+    loadEarlier,
+    styles,
+    t
+  )
   // Changing text size, face or spacing relays out every row, so preserve the page’s reading anchor.
   const layoutKey = `${fontScale}:${font}:${lineSpacing}`
   const footer = mobileNativeChatListFooter({
@@ -368,11 +375,10 @@ export function MobileNativeChatView({
         key={promptKey ?? undefined}
         answering={promptOwnsInput && keyboardInset > 0}
         {...{ askPending, askSendSource, ask, askKey, onDismissAsk, onAnswerAsk }}
-        {...{ onCancelAsk, onCancelPrompt, onCollapseAsk }}
+        {...{ sendSurfaceId, sessionId, askStartedAt, onCancelAsk, onCancelPrompt, onCollapseAsk }}
         requiresTerminal={askRequiresTerminal}
         {...{ permission, onRespondPermission, question, onAnswerQuestion, onCollapsePrompt }}
-        {...{ questionAttachTo, onAnswerInTerminal, notice }}
-        collapsedPrompt={collapsed}
+        {...{ questionAttachTo, onAnswerInTerminal, notice, collapsedPrompt: collapsed }}
       />
       <View style={promptOwnsInput || offlineQueue.composerHidden ? styles.hidden : undefined}>
         <MobileNativeChatActivityBar
@@ -436,7 +442,11 @@ export function MobileNativeChatView({
                     <MobileNativeChatRowList
                       {...list}
                       {...{ tail, rowKeys, footer, emptyStateView, onScroll, layoutKey }}
-                      {...{ header, hasHeader: historyHasMore === true, onNearTop: loadEarlierNearTop }}
+                      {...{
+                        header,
+                        hasHeader: historyHasMore === true,
+                        onNearTop: loadEarlierNearTop
+                      }}
                       {...{ roots: disclosures.roots, contentContainerStyle: styles.listContent }}
                       {...{ itemJump, pinchGesture, promptCardState }}
                     />

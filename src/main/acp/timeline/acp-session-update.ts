@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- Why: the fork's additions sit beside upstream's in this owner after the upstream merge. */
 import type {
   ProviderTimelineEvent,
   ProviderTimelineJoin
@@ -117,14 +118,14 @@ export function translatePreparedAcpSessionUpdate(
   context: AcpPreparedSessionUpdateContext
 ): ProviderTimelineEvent[] {
   const { standard, turn, at, join } = input
+  const { update } = standard
+  // Keep the envelope's turn and usage events, but don't switch text channels for a placeholder.
+  if (context.dialect.isPlaceholderThought?.(update)) {
+    return []
+  }
   const running = context.running()
-  const prepared = context.ownership.prepareUpdate({
-    turn,
-    update: standard.update,
-    running,
-    join,
-    numbersMessages: context.numbersMessages
-  })
+  const { numbersMessages } = context
+  const prepared = context.ownership.prepareUpdate({ turn, update, running, join, numbersMessages })
   const emitted = acpSessionUpdate(standard, turn, at, {
     tools: context.ownership.tools,
     usage: context.usage,
