@@ -1,4 +1,4 @@
-import { botItemLinksOnePerChain, type BotItem } from '../../../../src/shared/bots/bot-items'
+import { botItemLinksOnePerChain, type BotItem } from '../../../../src/shared/bots/items/bot-items'
 import type { BotTaskRowEntry } from '../tasks/bot-tasks-filter'
 import {
   DAY_MS,

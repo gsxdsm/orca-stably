@@ -1,13 +1,13 @@
-import { botItemEventId } from '../../../../shared/bots/bot-items'
-import { SHARE_BY_BOT } from '../../../../shared/bots/bot-share-rpc-methods'
+import { botItemEventId } from '../../../../shared/bots/items/bot-items'
+import { SHARE_BY_BOT } from '../../../../shared/bots/sharing/bot-share-rpc-methods'
 import {
   BotItemsOwnerAdd,
   BotItemsOwnerEdit
 } from '../../../../shared/rpc-contract/bots-items-params'
-import { BotItemError } from '../../../bots/bot-item-error'
-import { botItemPeopleOfChat } from '../../../bots/bot-item-access'
-import { botHomeMailSession } from '../../../bots/bot-mail-chat'
-import { isBotOwnChat } from '../../../bots/bot-own-chat'
+import { BotItemError } from '../../../bots/items/bot-item-error'
+import { botItemPeopleOfChat } from '../../../bots/items/bot-item-access'
+import { botHomeMailSession } from '../../../bots/chats/bot-mail-chat'
+import { isBotOwnChat } from '../../../bots/chats/bot-own-chat'
 import { actingTeammateOf } from '../../../bots/team-share/bot-share-chats'
 import { readAgentSessionRecordStore } from '../../orchestration/addressing/session-lineage/structured-session-lineage'
 import { defineMethod } from '../core'

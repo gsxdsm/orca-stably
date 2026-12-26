@@ -1,4 +1,4 @@
-import { isLiveBotItemWorker, type BotItem } from '../../../../src/shared/bots/bot-items'
+import { isLiveBotItemWorker, type BotItem } from '../../../../src/shared/bots/items/bot-items'
 import type { Translate } from '../../i18n/mobile-i18n'
 
 export type ActiveBotItemWorkSummary = {

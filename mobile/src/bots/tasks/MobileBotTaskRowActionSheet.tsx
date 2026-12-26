@@ -12,7 +12,7 @@ import {
   isOpenBotItemStatus,
   type BotItem,
   type BotItemStatus
-} from '../../../../src/shared/bots/bot-items'
+} from '../../../../src/shared/bots/items/bot-items'
 import { ActionSheetModal, type ActionSheetAction } from '../../components/sheets/ActionSheetModal'
 import { ConfirmModal } from '../../components/sheets/ConfirmModal'
 import { HostStatusGatesContext } from '../../components/host-connection/host-protocol-gates-context'

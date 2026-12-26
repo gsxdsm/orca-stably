@@ -1,4 +1,7 @@
-import { botItemLinksOnePerChain, isLiveBotItemWorker } from '../../../../src/shared/bots/bot-items'
+import {
+  botItemLinksOnePerChain,
+  isLiveBotItemWorker
+} from '../../../../src/shared/bots/items/bot-items'
 import type { MobileBotMachine, MobileBotTarget } from '../tasks/all-mobile-bot-targets'
 import type { BotTaskRowEntry } from '../tasks/bot-tasks-filter'
 import {

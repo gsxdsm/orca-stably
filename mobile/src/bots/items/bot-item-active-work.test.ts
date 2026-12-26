@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { BotItem } from '../../../../src/shared/bots/bot-items'
+import type { BotItem } from '../../../../src/shared/bots/items/bot-items'
 import {
   aggregateActiveBotItemWork,
   countActiveBotItemWork,
@@ -43,11 +43,7 @@ function makeDispatchLink(
   }
 }
 
-function makeAutomationLink(
-  ref: string,
-  name: string,
-  active: boolean
-): BotItem['links'][number] {
+function makeAutomationLink(ref: string, name: string, active: boolean): BotItem['links'][number] {
   return { kind: 'automation', ref, name, active }
 }
 

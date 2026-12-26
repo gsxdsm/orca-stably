@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useRouter } from 'expo-router'
 import { chatPaneKey } from '../../../../src/shared/agent-session/view/structured-agent-session-projection'
-import type { BotChatTreeWorker } from '../../../../src/shared/bots/bot-chat-tree'
-import type { BotItem, BotItemStatus } from '../../../../src/shared/bots/bot-items'
+import type { BotChatTreeWorker } from '../../../../src/shared/bots/chat-tree/bot-chat-tree'
+import type { BotItem, BotItemStatus } from '../../../../src/shared/bots/items/bot-items'
 import {
   LOCAL_EXECUTION_HOST_ID,
   parseExecutionHostId

@@ -2,12 +2,12 @@ import { Pressable, Text, View } from 'react-native'
 import { CircleCheck, CircleSlash, Pencil, RotateCcw } from 'lucide-react-native'
 import type { ExecutionHostId } from '../../../../src/shared/execution-host/execution-host'
 import type { Bot } from '../../../../src/shared/bot-types'
-import type { BotChatTreeWorker } from '../../../../src/shared/bots/bot-chat-tree'
+import type { BotChatTreeWorker } from '../../../../src/shared/bots/chat-tree/bot-chat-tree'
 import {
   isOpenBotItemStatus,
   type BotItem,
   type BotItemStatus
-} from '../../../../src/shared/bots/bot-items'
+} from '../../../../src/shared/bots/items/bot-items'
 import { pressFeedbackStyle } from '../../components/controls/press-feedback'
 import { ListRow } from '../../components/list/ListRow'
 import { useMobileTranslation } from '../../i18n/use-mobile-translation'

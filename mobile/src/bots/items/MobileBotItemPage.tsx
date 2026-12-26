@@ -13,9 +13,9 @@ import {
   BOTS_ITEM_REASSIGN_CAPABILITY
 } from '../../../../src/shared/bot-runtime-capabilities'
 import { botItemAttachmentTarget } from '../../../../src/shared/agent-session/agent-session-attachments'
-import { isBotItemLive, isBotItemSnoozed } from '../../../../src/shared/bots/bot-items'
-import { botItemStatusName } from '../../../../src/shared/bots/bot-item-status-name'
-import { isBotItemReplyingTo } from '../../../../src/shared/bots/bot-item-replying'
+import { isBotItemLive, isBotItemSnoozed } from '../../../../src/shared/bots/items/bot-items'
+import { botItemStatusName } from '../../../../src/shared/bots/items/bot-item-status-name'
+import { isBotItemReplyingTo } from '../../../../src/shared/bots/items/bot-item-replying'
 import { ListGroup, SectionHeader } from '../../components/list/ListGroup'
 import { ListRow } from '../../components/list/ListRow'
 import { MobileEdgeFade } from '../../components/list/MobileEdgeFade'
@@ -33,7 +33,7 @@ import {
   MobileBotItemOwnerSheets,
   type MobileBotItemPageProps
 } from './MobileBotItemOwnerControls'
-import type { BotItemQuestionStepsSend } from '../../../../src/shared/bots/use-bot-item-question-steps'
+import type { BotItemQuestionStepsSend } from '../../../../src/shared/bots/items/use-bot-item-question-steps'
 import { mobileBotAvatarSource } from '../host-bot-row-facts'
 import { MobileBotItemActivity } from './MobileBotItemActivity'
 import { ItemWaitChatOpener } from './MobileItemWaitLines'
