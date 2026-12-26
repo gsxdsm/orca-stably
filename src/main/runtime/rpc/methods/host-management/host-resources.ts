@@ -8,6 +8,7 @@ export const HOST_RESOURCES_METHODS = [
     name: HOST_RESOURCES_METHOD,
     permission: 'workspace',
     share: 'not-shared',
+    callers: { phone: 'execution-host', teammate: 'refused' },
     params: null,
     handler: async (_params, { runtime }) => {
       const volumePaths = [
