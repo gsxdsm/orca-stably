@@ -12,7 +12,7 @@ import {
 } from '../../bots/webhooks/webhook-host-client'
 import { webhookSummaryFixture } from '../../bots/webhooks/webhook-summary.test-fixture'
 import { RuntimeRpcCallError } from '@/runtime/rpc/calls/runtime-rpc-result'
-import { NativeChatVisualOwnerContext } from '../media/visuals/native-chat-visual-owner'
+import { NativeChatVisualOwnerContext } from '@/lib/agent-session/tab-identity/native-chat-visual-owner'
 import { resolveAutomationSavedHostTarget } from './automation-saved-target'
 import { NativeChatAutomationSavedRow } from './NativeChatAutomationSavedRow'
 

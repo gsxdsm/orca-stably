@@ -1,7 +1,7 @@
 // Resolves which execution host a saved-automation card targets: the chat's own host for local
 // saves, or the paired server recorded on `saved.host` for cross-host `--environment <remote>` saves.
 import { useMemo } from 'react'
-import { useBotForChat } from '@/components/bots/bot-workspace'
+import { useBotForChat } from '@/lib/bots/workspaces/bot-workspace'
 import { webhookUnknownBotName } from '@/components/bots/webhooks/webhook-copy'
 import { useBots } from '@/lib/bot-catalog'
 import { botHostTarget, ownBotHost } from '@/lib/bot-hosts'
@@ -18,7 +18,7 @@ import {
 import type { NativeChatMessage } from '../../../../../shared/native-chat/native-chat-types'
 import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import { lastVerifiedRuntimeStatus } from '../../../../../shared/remote-runtime/host-status/runtime-host-status'
-import type { NativeChatVisualOwner } from '../media/visuals/native-chat-visual-owner'
+import type { NativeChatVisualOwner } from '@/lib/agent-session/tab-identity/native-chat-visual-owner'
 
 type AutomationSaved = NonNullable<NativeChatMessage['automationSaved']>
 

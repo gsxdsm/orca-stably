@@ -7,7 +7,7 @@ import type { Automation } from '../../shared/automations/automation-definition'
 import {
   botAutomationFacts,
   type BotAutomationFactsSource
-} from '../../shared/bots/bot-automation-rows'
+} from '../../shared/bots/automations/bot-automation-rows'
 import type { HandlerContext } from '../dispatch/dispatch'
 import { RuntimeClient } from '../runtime/client'
 import { resolveEnvironment } from '../runtime/pairing/environments'
