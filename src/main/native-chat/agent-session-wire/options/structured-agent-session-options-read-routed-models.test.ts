@@ -6,9 +6,12 @@ import {
   normalizeAgentModelRoutes,
   routesFromLiveModels
 } from '../../../../shared/agent-launch/model-routes/agent-model-routes'
-import { optionRefreshHost } from '../host/testing/structured-agent-session-option-refresh.test-fixture'
-import { hostTestRestingOptionsRecord } from '../host/testing/structured-agent-session-host-test-data.test-fixture'
+import { agentSessionConversationView } from '../../../../shared/agent-session/lifecycle/leases/agent-session-conversation-view'
 import { pickAgentSessionOption } from '../../../runtime/agent-session/records/agent-session-record-options'
+import { agentSessionRecordFixture } from '../../testing/agent-session-record-test-fixture'
+import type { StructuredAgentSessionMutationContext } from '../operations/structured-agent-session-mutation-context'
+import type { StructuredAgentSessionLiveOptions } from './structured-agent-session-option-models'
+import { readStructuredAgentSessionOptions } from './structured-agent-session-options-read'
 
 const sources = normalizeAgentModelRouteSources([
   {
@@ -62,14 +65,74 @@ import { recordStructuredAgentSessionOptionIntent } from './structured-agent-ses
 
 const hermesDefinition = acpStructuredAgentDefinition(HERMES_LAUNCH_SPEC)
 
+function hermesSessionRecord(model: string) {
+  return agentSessionRecordFixture({
+    sessionId: 'session-1',
+    provider: 'hermes',
+    accountHome: { variable: 'CODEX_HOME', path: '/homes/a' },
+    providerHandleChain: [],
+    location: { executionHostId: 'local', wslDistro: null },
+    options: { model }
+  })
+}
+
+async function readLiveHermesOptions(model: string, live: StructuredAgentSessionLiveOptions) {
+  const sessionId = 'session-1'
+  const record = hermesSessionRecord(model)
+  const conversation = {
+    child: { fence: 2, phase: 'ready' },
+    params: { provider: record.provider },
+    journal: {
+      reads: {
+        cursor: async () => 0,
+        usageLimitCut: async () => null,
+        optionsContext: async () => ({ floor: null, goalSource: { goal: null, row: null } })
+      },
+      inputOrder: { hasInputs: () => false },
+      visitItems: () => {},
+      wroteBeforeOpen: () => false,
+      submissions: () => []
+    }
+  }
+  const controller = new AbortController()
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the real reader accesses only these injected ports; no provider process is launched.
+  const context = {
+    deps: {
+      adapter: { readOptions: async () => live },
+      agents: {
+        definition: () => hermesDefinition,
+        capabilities: () => hermesDefinition.capabilities
+      },
+      store: {
+        getRecord: () => record,
+        getConversation: () => agentSessionConversationView(record),
+        requireWritableRecord: () => record
+      },
+      modelCatalog: {
+        captureRead: () => ({
+          retirement: 0,
+          controller,
+          signal: controller.signal,
+          current: () => !controller.signal.aborted
+        }),
+        read: async () => ({
+          origin: 'probe' as const,
+          fetchedAt: 1,
+          models: [{ id: model, label: 'Model', isDefault: false, efforts: [] }]
+        })
+      }
+    },
+    serialize: (_sessionId: string, task: () => Promise<unknown>) => task(),
+    openConversation: async () => conversation,
+    conversation: async () => conversation,
+    sessions: new Map([[sessionId, conversation]])
+  } as unknown as StructuredAgentSessionMutationContext
+  return readStructuredAgentSessionOptions(context, sessionId, { readsWithoutModel: true })
+}
+
 describe('live ACP Hermes routed models', () => {
   it('merges live routed models into live Hermes options without duplicates while preserving current selection', async () => {
-    const host = optionRefreshHost({
-      provider: 'hermes',
-      options: { model: 'NemoChonk-Nano-95B' },
-      definition: hermesDefinition
-    })
-    host.live = {
+    const result = await readLiveHermesOptions('NemoChonk-Nano-95B', {
       models: [
         {
           id: 'anthropic/claude-sonnet-4-6',
@@ -91,9 +154,7 @@ describe('live ACP Hermes routed models', () => {
         'custom:omlx:mlx-community/NemoChonk-Nano-95B'
       ],
       current: { model: 'NemoChonk-Nano-95B', confirmed: ['model'] }
-    }
-
-    const result = await host.read()
+    })
 
     expect(result.models.map((row) => row.id)).toEqual([
       'anthropic/claude-sonnet-4-6',
@@ -118,11 +179,7 @@ describe('live ACP Hermes routed models', () => {
   })
 
   it('keeps crossesAgentModelRoute safety intact for live Hermes model picks', async () => {
-    let record = {
-      ...hostTestRestingOptionsRecord('session-1'),
-      provider: 'hermes',
-      options: { model: 'NemoChonk-Nano-95B' } as Readonly<Record<string, string>>
-    }
+    let record = hermesSessionRecord('NemoChonk-Nano-95B')
     const deps = {
       store: {
         getRecord: () => record,
