@@ -2,7 +2,7 @@ import type { AntigravityChatAuthConfig } from '../../../shared/agent-accounts/a
 import type { GlobalSettings } from '../../../shared/settings/global-settings-types'
 import type { AcpHistoryTurnIdentity } from '../history/acp-history-replay'
 import type { AcpDialect } from '../acp-dialects/acp-dialect'
-import type { AcpAccountBinding } from './acp-account-binding'
+import type { AcpAccountBinding, AcpPrepareConnection } from './acp-account-binding'
 import type { TuiAgent } from '../../../shared/agent-launch/catalog/tui-agent'
 import type { AgentChatPermissionMode } from '../../../shared/agent-launch/permissions/agent-chat-permission-mode'
 import type { ManagedRuntime } from '../../node-runtime/managed-runtime-release'
@@ -356,6 +356,8 @@ export type AcpLaunchSpec = AcpToolFreeStore & {
     finalize: (copiedSessionId: string) => Promise<void>
     cleanup: () => Promise<void>
   }>
+  /** Optional per-connection overlay/wrapper (e.g. Goose custom-provider effort proxy & model labels). */
+  prepareConnection?: AcpPrepareConnection
 }
 
 export type {
