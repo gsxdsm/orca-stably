@@ -38,10 +38,7 @@ import {
 import { startPushTokenSync } from '../src/notifications/push-registration'
 import { ensureDesktopNotificationChannel } from '../src/notifications/foreground-delivery/desktop-notification-channel'
 import { WatchGatewayHost } from '../src/watch/watch-gateway-host'
-import {
-  dispatchWatchPromptResponse,
-  ensureWatchPromptCategory
-} from '../src/watch/watch-prompt-actions'
+import { dispatchWatchPromptResponse } from '../src/watch/watch-prompt-actions'
 import { loadHostCatalog } from '../src/host-catalog/host-store'
 import { LaunchPlaceRestore } from '../src/navigation/restore/LaunchPlaceRestore'
 import { LAUNCH_PLACE_KEY, launchPlaceReady } from '../src/navigation/restore/launch-place-session'
@@ -104,11 +101,9 @@ const storedLaunchPlace = bootPreferences.then(([, , , , place = null]) => place
 
 // Create orca-desktop channel at boot: background FCM can arrive before socket subscription, and Android drops unknown-channel pushes.
 void ensureDesktopNotificationChannel().catch(() => {})
-void ensureWatchPromptCategory().catch(() => {})
-// Channel names and watch action titles show in system UI; rename them in the active language.
+// Channel names show in Android settings; rename them in the active language.
 subscribeMobileUiLanguage(() => {
   void ensureDesktopNotificationChannel().catch(() => {})
-  void ensureWatchPromptCategory().catch(() => {})
 })
 void registerPushDismissalTask().catch(() => {})
 

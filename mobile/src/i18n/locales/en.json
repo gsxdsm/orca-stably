@@ -582,7 +582,6 @@
       "planTotal": "Plan",
       "mcpMonthly": "MCP monthly",
       "fable": "Fable",
-
       "pairingInvalidMessage": "Re-pair this phone with your desktop to see its accounts.",
       "otherAgents": "Other agents",
       "fableWindow": "Fable",
@@ -1503,11 +1502,8 @@
       "name": "Desktop Notifications"
     },
     "watchPrompt": {
-      "approve": "Approve",
-      "deny": "Deny",
-      "reply": "Reply",
-      "send": "Send",
-      "placeholder": "Message"
+      "approve": "Allow once",
+      "deny": "Deny"
     }
   },
   "onboarding": {
