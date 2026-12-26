@@ -7,6 +7,9 @@ import { HOST_STACK_SCREENS, type HostStackAnimation } from './host-stack-screen
 import { isOverlayPageRoute } from '../new-workspace/overlay-page-route'
 import { ITEM_ONLY_PARAM } from './host-stack-navigation'
 import { runStackMotion } from './host-stack-motion.web'
+import { BackSwipeContext } from './back-swipe-context'
+import type { InteractiveBackSwipe } from './back-swipe'
+import { useBackClaim } from './use-back-claim.web'
 import { readReduceMotion } from '../platform/accessibility/use-reduced-motion.web'
 import { useShellOpenTarget } from './use-shell-open-target.web'
 import { useReportedPageLocation } from './use-reported-page-location.web'
@@ -86,10 +89,12 @@ function showsAtOnce(top: Routes[number] | undefined, previous: Routes): boolean
 
 function HostStackView({ animation }: { animation: HostStackAnimation }) {
   const styles = useThemedStyles(stylesSheet)
-  const { state, descriptors } = Navigator.useContext()
+  const { state, descriptors, navigation } = Navigator.useContext()
   const { routes } = state
   const [shown, setShown] = useState<Shown>({ routes, descriptors, transition: null })
   const nodes = useRef(new Map<string, HTMLElement>())
+  const interactive = useRef<(() => void) | null>(null)
+  const committedSwipe = useRef<string | null>(null)
   // A stack that starts with routes beneath the top (the list under a shell-opened target, a rebuilt Back path) draws only the top until
   // a screen paints, so they don't compete. Then the next one down, and each further one as Back nears it.
   const [released, setReleased] = useState(routes.length === 1)
@@ -99,7 +104,11 @@ function HostStackView({ animation }: { animation: HostStackAnimation }) {
   // Derive during render so a pop’s first frame still contains its outgoing screen.
   if (shown.routes !== routes) {
     const moved = shown.routes.at(-1)?.key !== routes.at(-1)?.key
-    const slides = moved && animation !== 'none' && !showsAtOnce(routes.at(-1), shown.routes)
+    const slides =
+      moved &&
+      animation !== 'none' &&
+      !showsAtOnce(routes.at(-1), shown.routes) &&
+      committedSwipe.current !== shown.routes.at(-1)?.key
     setShown({
       routes,
       descriptors,
@@ -119,12 +128,61 @@ function HostStackView({ animation }: { animation: HostStackAnimation }) {
   const slots = transition?.kind === 'pop' ? [...routes, transition.leaving] : routes
   // A Back before the gate releases still slides the leaving screen off, so the motion settles and taps come back.
   const leavingKey = transition?.kind === 'pop' ? transition.leaving.key : null
+  const beginBackSwipe = useCallback((): InteractiveBackSwipe | null => {
+    if (interactive.current || transition || !released || routes.length < 2) {
+      return null
+    }
+    const moving = nodes.current.get(routes.at(-1)!.key)
+    const under = nodes.current.get(routes.at(-2)!.key)
+    if (!moving || !under) {
+      return null
+    }
+    const display = under.style.display
+    under.style.display = 'flex'
+    let swipe: InteractiveBackSwipe | null = null
+    const clean = runStackMotion({
+      kind: 'pop',
+      moving,
+      under,
+      reducedMotion: readReduceMotion(),
+      onSettled: () => {
+        committedSwipe.current = routes.at(-1)!.key
+        navigation.goBack()
+      },
+      interactive: {
+        ready: (value) => {
+          swipe = value
+        },
+        cancelled: () => {
+          interactive.current?.()
+          interactive.current = null
+        }
+      }
+    })
+    interactive.current = () => {
+      clean()
+      under.style.display = display
+    }
+    return swipe
+  }, [transition, released, routes, navigation])
+  useBackClaim(
+    routes.length > 1
+      ? () => {
+          navigation.goBack()
+          return true
+        }
+      : null,
+    beginBackSwipe
+  )
   const drawn = slots.filter(
     (route, index) => index >= lowest || route.key === topKey || route.key === leavingKey
   )
 
   // Start before paint so screens never flash at rest before sliding.
   useLayoutEffect(() => {
+    interactive.current?.()
+    interactive.current = null
+    committedSwipe.current = null
     if (transition === null) {
       return
     }
@@ -137,31 +195,40 @@ function HostStackView({ animation }: { animation: HostStackAnimation }) {
       onSettled: settle
     })
   }, [transition, topKey, settle])
+  useLayoutEffect(
+    () => () => {
+      interactive.current?.()
+      interactive.current = null
+    },
+    []
+  )
 
   return (
     // Render descriptors bare like NavigatorSlot; NavigationContent cannot run in this view-only rerender.
-    <View style={styles.stack}>
-      {drawn.map((route) => {
-        const leaving = transition?.kind === 'pop' && route.key === transition.leaving.key
-        const descriptor = leaving ? transition.descriptors[route.key] : descriptors[route.key]
-        return (
-          <StackScreen
-            key={route.key}
-            routeKey={route.key}
-            nodes={nodes.current}
-            visible={route.key === topKey || leaving || route.key === underKey}
-            onPainted={released ? null : release}
-          >
-            <RouteBackActiveContext value={route.key === topKey}>
-              {descriptor?.render()}
-            </RouteBackActiveContext>
-          </StackScreen>
-        )
-      })}
-      {/* Cover taps mid-slide so repeated row taps cannot push duplicate screens. Not pointer-events none:
-          iOS WebKit never lets an iframe that loads under it scroll by touch (a pushed HTML preview). */}
-      {transition ? <View style={styles.tapShield} testID="host-stack-tap-shield" /> : null}
-    </View>
+    <BackSwipeContext.Provider value={beginBackSwipe}>
+      <View style={styles.stack}>
+        {drawn.map((route) => {
+          const leaving = transition?.kind === 'pop' && route.key === transition.leaving.key
+          const descriptor = leaving ? transition.descriptors[route.key] : descriptors[route.key]
+          return (
+            <StackScreen
+              key={route.key}
+              routeKey={route.key}
+              nodes={nodes.current}
+              visible={route.key === topKey || leaving || route.key === underKey}
+              onPainted={released ? null : release}
+            >
+              <RouteBackActiveContext value={route.key === topKey}>
+                {descriptor?.render()}
+              </RouteBackActiveContext>
+            </StackScreen>
+          )
+        })}
+        {/* Cover taps mid-slide so repeated row taps cannot push duplicate screens. Not pointer-events none:
+            iOS WebKit never lets an iframe that loads under it scroll by touch (a pushed HTML preview). */}
+        {transition ? <View style={styles.tapShield} testID="host-stack-tap-shield" /> : null}
+      </View>
+    </BackSwipeContext.Provider>
   )
 }
 

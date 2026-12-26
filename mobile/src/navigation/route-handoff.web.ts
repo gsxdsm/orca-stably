@@ -1,5 +1,5 @@
 import { useCallback, useContext, useMemo } from 'react'
-import { useCanGoBack, useNavigation, useRouter } from 'expo-router'
+import { useCanGoBack, useNavigation, usePathname, useRouter } from 'expo-router'
 import {
   BRIDGE_MAX_ROUTE_HREF_CHARS,
   BRIDGE_ROUTE_HREF_PATTERN
@@ -15,6 +15,7 @@ import { stringifyRouteHref, type RouterHref } from './route-href'
 import { useBackClaim } from './use-back-claim.web'
 import { WorkspacePeerContext, workspacePeerHref } from './workspace-peer-route'
 import type { RouteHandoff, ShellSessionHandoff } from './route-handoff'
+import { BackSwipeContext } from './back-swipe-context'
 import {
   BRIDGE_WORKSPACE_PEER_ROUTES_GRANT,
   acceptsWorkspacePeerHref
@@ -159,6 +160,9 @@ export function useRouteHandoff(): RouteHandoff {
   const peer = useContext(WorkspacePeerContext)
   const router = useRouter()
   const canGoBack = useCanGoBack()
+  const beginBackSwipe = useContext(BackSwipeContext)
+  // Subscribe for rerenders when committed navigation changes; canGoBack otherwise has no reactive reader here.
+  usePathname()
   // Recheck at the press because claim and Back cross separately; false returns a stale claim’s press to native.
   useBackClaim(
     canGoBack
@@ -170,6 +174,7 @@ export function useRouteHandoff(): RouteHandoff {
           return true
         }
       : null,
+    beginBackSwipe,
     // Every caller holds one of these, so a late-mounted one must not pop past its screen's leave guard or open sheet.
     'default-pop'
   )

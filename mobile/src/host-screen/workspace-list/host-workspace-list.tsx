@@ -64,7 +64,6 @@ export function HostWorkspaceList({
   const rowStyles = useThemedStyles(rowStylesSheet)
   const colors = useMobileColors()
   const colorScheme = useMobileColorScheme()
-  const selectableSessions = useSelectableSidebarSessions()
   const {
     actions,
     catalog,
@@ -83,6 +82,7 @@ export function HostWorkspaceList({
     state
   } = controller
   const { sections, repoById } = sectionsResult
+  const selectableSessions = useSelectableSidebarSessions()
   const { setSessionAction } = state
   const now = useSharedNow(30_000)
   const openSessionMenu = useCallback(

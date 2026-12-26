@@ -1,15 +1,18 @@
+/* eslint-disable max-lines -- Why: the fork's additions sit beside upstream's in this owner after the upstream merge. */
 import type { MobileSessionGroups } from '../../session/mobile-session-groups'
 import { useCallback, useLayoutEffect, useMemo, useRef } from 'react'
-import { Keyboard } from 'react-native'
+import { Keyboard, Platform } from 'react-native'
 import { useClipboardWriter } from '../../platform/clipboard/clipboard'
 import { translate } from '../../i18n/mobile-i18n'
 import { useMobileTranslation } from '../../i18n/use-mobile-translation'
+import { useBackClaim } from '../../navigation/use-back-claim'
+import { returnToHostSessionList } from '../../navigation/session-list-back'
 import { useWorkspaceExecutionHost } from '../../navigation/workspace-execution-host'
 import { keepReturnedFile } from '../../session/tabs/pending-session-selection'
 import { useSessionLeaveGuard } from '../../session/session-leave-guard'
 import { markdownTabSave } from './mobile-markdown-tab-operations'
 import { dropMarkdownTabDraft } from '../../drafts/document-edit-draft-rows'
-import { triggerError, triggerSelection } from '../../platform/haptics/haptics'
+import { triggerEdgeBump, triggerError, triggerSelection } from '../../platform/haptics/haptics'
 import type { DirtyMarkdownDraft } from './session-document-state'
 import type { MobileSessionTab } from '../../session/tabs/mobile-session-tabs'
 
@@ -117,8 +120,14 @@ export function useMobileSessionMarkdownActions(
     return drafts
   }, [markdownDocs, sessionTabs, t])
 
+  const leaveDestination = useRef<'step' | 'list'>('step')
   const leaveSession = useCallback(() => {
     const s = scopeRef.current
+    if (leaveDestination.current === 'list') {
+      leaveDestination.current = 'step'
+      returnToHostSessionList(s.route.router, s.route.hostId)
+      return
+    }
     // A standalone session has no list beneath; the page's Back hands the exit to the shell.
     if (s.route.router.canGoBack() || s.route.standalone) {
       s.route.router.back()
@@ -127,6 +136,29 @@ export function useMobileSessionMarkdownActions(
     // Why: Android back can fire at the root route; replace avoids React Navigation's dev-only GO_BACK warning.
     s.route.router.replace(`/h/${s.route.hostId}`)
   }, [])
+
+  const requestLeave = useCallback(
+    (destination: 'step' | 'list') => {
+      leaveDestination.current = destination
+      if (holdLeaveForDictation()) {
+        leaveDestination.current = 'step'
+        return
+      }
+      const dirtyDrafts = getDirtyMarkdownDrafts()
+      if (dirtyDrafts.length === 0) {
+        leaveSession()
+        return
+      }
+      Keyboard.dismiss()
+      scopeRef.current.documents.setLeaveDrafts(dirtyDrafts)
+    },
+    [getDirtyMarkdownDrafts, holdLeaveForDictation, leaveSession]
+  )
+  const requestLeaveSession = useCallback(() => requestLeave('step'), [requestLeave])
+  const requestLeaveToSessionList = useCallback(() => {
+    triggerEdgeBump()
+    requestLeave('list')
+  }, [requestLeave])
 
   // The sheet's Copy and Discard both settle the phone's drafts, so none is offered back next time.
   const leaveSessionDroppingDrafts = useCallback(
@@ -140,19 +172,16 @@ export function useMobileSessionMarkdownActions(
     [draftScope, leaveSession]
   )
 
-  const requestLeaveSession = useCallback(() => {
-    if (holdLeaveForDictation()) {
-      return
-    }
-    const dirtyDrafts = getDirtyMarkdownDrafts()
-    if (dirtyDrafts.length === 0) {
-      leaveSession()
-      return
-    }
-    Keyboard.dismiss()
-    scopeRef.current.documents.setLeaveDrafts(dirtyDrafts)
-  }, [getDirtyMarkdownDrafts, holdLeaveForDictation, leaveSession])
-
+  // Native always claims Back to avoid root exit; the web shell already pops, so only dirty drafts and dictation need a claim.
+  const hasDirtyDraft = getDirtyMarkdownDrafts().length > 0
+  useBackClaim(
+    Platform.OS === 'web' && !hasDirtyDraft && !dictationHoldsLeave
+      ? null
+      : () => {
+          requestLeaveSession()
+          return true
+        }
+  )
   useSessionLeaveGuard(dictationHoldsLeave ? holdLeaveForDictation : null)
 
   const discardMarkdownLocalContent = useCallback(
@@ -293,6 +322,7 @@ export function useMobileSessionMarkdownActions(
     leaveSession,
     leaveSessionDroppingDrafts,
     requestLeaveSession,
+    requestLeaveToSessionList,
     discardMarkdownLocalContent,
     confirmDiscardMarkdown,
     saveMarkdownTab

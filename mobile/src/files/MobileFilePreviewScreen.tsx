@@ -1,9 +1,11 @@
+/* eslint-disable max-lines -- Why: the fork's additions sit beside upstream's in this owner after the upstream merge. */
 import { previewError, type MobileFilePreviewResult } from './preview/mobile-file-preview-response'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { translate } from '../i18n/mobile-i18n'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
+import { SessionListLongPressOverride } from '../navigation/session-list-long-press-context'
 import { useWorkspaceExecutionHost } from '../navigation/workspace-execution-host'
 import { useWorkspaceRouteHandoff } from '../navigation/workspace-route-handoff'
 import { getWorktreeLabel } from '../worktree/row-presentation/worktree-label'
@@ -286,11 +288,14 @@ function MobileFilePreviewDocument({ route, routeKey }: Props & { routeKey: stri
   const leave = useCallback(() => router.back(), [router])
   const editDraftKey = filePreviewEditDraftKey(previewSource, previewParams?.hostId, executionHost)
   const dropEditDraft = () => editDraftKey && dropDocumentEditDraft(editDraftKey)
-  const { confirmingDiscard, requestBack, stay, discard } = useMobileFilePreviewBack({
-    hasUnsavedDraft,
-    leave,
-    onDiscard: dropEditDraft
-  })
+  const { confirmingDiscard, requestBack, requestLeaveToSessionList, stay, discard } =
+    useMobileFilePreviewBack({
+      hasUnsavedDraft,
+      leave,
+      router,
+      hostId: previewParams?.hostId,
+      onDiscard: dropEditDraft
+    })
   // Reload, once confirmed, drops the draft for what disk holds now.
   const reloadFromDisk = () => {
     revertDraft()
@@ -298,32 +303,43 @@ function MobileFilePreviewDocument({ route, routeKey }: Props & { routeKey: stri
     void loadPreview()
   }
 
+  // Why: the header's back chevron takes long-press from context. With a host, that press must confirm a dirty draft before leaving for the session list.
+  const header = (
+    <MobileFilePreviewHeader
+      title={title}
+      subtitle={previewParams ? worktreeLabel : undefined}
+      params={previewParams}
+      client={client}
+      source={previewSource}
+      displayPath={displayPath}
+      preview={preview}
+      share={share}
+      editing={editing}
+      canEdit={canEdit}
+      isArtifact={isArtifact}
+      canSave={canSave}
+      saving={saving}
+      hasConflict={conflict !== null}
+      draftContent={draftContent}
+      hasUnsavedDraft={hasUnsavedDraft}
+      previewMode={previewMode}
+      onPreviewModeChange={setPreviewMode}
+      onBack={requestBack}
+      onEdit={() => setEditRequested(true)}
+      onSave={() => void save('save')}
+      showToast={showToast}
+    />
+  )
+
   return (
     <View style={styles.container}>
-      <MobileFilePreviewHeader
-        title={title}
-        subtitle={previewParams ? worktreeLabel : undefined}
-        params={previewParams}
-        client={client}
-        source={previewSource}
-        displayPath={displayPath}
-        preview={preview}
-        share={share}
-        editing={editing}
-        canEdit={canEdit}
-        isArtifact={isArtifact}
-        canSave={canSave}
-        saving={saving}
-        hasConflict={conflict !== null}
-        draftContent={draftContent}
-        hasUnsavedDraft={hasUnsavedDraft}
-        previewMode={previewMode}
-        onPreviewModeChange={setPreviewMode}
-        onBack={requestBack}
-        onEdit={() => setEditRequested(true)}
-        onSave={() => void save('save')}
-        showToast={showToast}
-      />
+      {previewParams?.hostId ? (
+        <SessionListLongPressOverride action={requestLeaveToSessionList}>
+          {header}
+        </SessionListLongPressOverride>
+      ) : (
+        header
+      )}
       <MobileFilePreviewBody
         preview={preview}
         client={client}

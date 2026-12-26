@@ -39,6 +39,7 @@ import {
 import { SESSION_PANE_INTENT_PARAM } from './session-pane-intent'
 import { useSessionRailBack } from './use-duo-rail-back'
 import { useSessionRouteRequest } from './use-session-route-request'
+import { SessionListLongPressOverride } from '../navigation/session-list-long-press-context'
 
 function KeyboardDuoRailBackButton(
   props: Omit<ComponentProps<typeof DuoRailBackButton>, 'keyboardInset'>
@@ -128,57 +129,59 @@ export function MobileSessionSurface({
     [itemsOnPhone, routeBotId, openBotPanel, automationIds]
   )
   return (
-    <View ref={setMobileSessionRootRef} style={styles.container}>
-      <MobileSessionSidebarStage
-        sidebar={sidebar}
-        cardLabel={
-          controller.selection.activeSessionTab?.title || controller.workspace.worktreeName
-        }
-        panel={
-          <MobileSessionSidebar
-            controller={controller}
-            sidebar={sidebar}
-            summaries={summaries}
-            place={controller.presentation.terminalSummary}
-            connectionIssue={connectionIssue}
-          />
-        }
-      >
-        <View style={styles.kavInner}>
-          <MobileSessionHeader
-            controller={controller}
-            summaries={summaries}
-            sidebar={sidebar}
-            connectionIssue={connectionIssue}
-          />
-          <View style={sideStripPadding(releasedStrip)}>
-            <MobileWorkerAutoCloseStrip controller={controller} />
+    <SessionListLongPressOverride action={controller.markdownActions.requestLeaveToSessionList}>
+      <View ref={setMobileSessionRootRef} style={styles.container}>
+        <MobileSessionSidebarStage
+          sidebar={sidebar}
+          cardLabel={
+            controller.selection.activeSessionTab?.title || controller.workspace.worktreeName
+          }
+          panel={
+            <MobileSessionSidebar
+              controller={controller}
+              sidebar={sidebar}
+              summaries={summaries}
+              place={controller.presentation.terminalSummary}
+              connectionIssue={connectionIssue}
+            />
+          }
+        >
+          <View style={styles.kavInner}>
+            <MobileSessionHeader
+              controller={controller}
+              summaries={summaries}
+              sidebar={sidebar}
+              connectionIssue={connectionIssue}
+            />
+            <View style={sideStripPadding(releasedStrip)}>
+              <MobileWorkerAutoCloseStrip controller={controller} />
+            </View>
+            {/* A chat's item chips and `item:<n>` links open the item's page in the bot panel. */}
+            <BotItemOpenContext.Provider value={openItem}>
+              <BotItemNumberOpenContext.Provider value={openItemNumber}>
+                <BotChatOpenContext.Provider value={openChat}>
+                  <BotPanelOpenContext.Provider value={panelOpener}>
+                    <SidebarPageDragContext.Provider value={sidebar.pageDrag}>
+                      {/* Split pane headings read their agent marks from the bar's summaries. */}
+                      <MobileSessionTabSummariesContext.Provider value={summaries}>
+                        <MobileSessionContentRow
+                          controller={controller}
+                          connectionIssue={connectionIssue}
+                        />
+                      </MobileSessionTabSummariesContext.Provider>
+                    </SidebarPageDragContext.Provider>
+                  </BotPanelOpenContext.Provider>
+                </BotChatOpenContext.Provider>
+              </BotItemNumberOpenContext.Provider>
+            </BotItemOpenContext.Provider>
           </View>
-          {/* A chat's item chips and `item:<n>` links open the item's page in the bot panel. */}
-          <BotItemOpenContext.Provider value={openItem}>
-            <BotItemNumberOpenContext.Provider value={openItemNumber}>
-              <BotChatOpenContext.Provider value={openChat}>
-                <BotPanelOpenContext.Provider value={panelOpener}>
-                  <SidebarPageDragContext.Provider value={sidebar.pageDrag}>
-                    {/* Split pane headings read their agent marks from the bar's summaries. */}
-                    <MobileSessionTabSummariesContext.Provider value={summaries}>
-                      <MobileSessionContentRow
-                        controller={controller}
-                        connectionIssue={connectionIssue}
-                      />
-                    </MobileSessionTabSummariesContext.Provider>
-                  </SidebarPageDragContext.Provider>
-                </BotPanelOpenContext.Provider>
-              </BotChatOpenContext.Provider>
-            </BotItemNumberOpenContext.Provider>
-          </BotItemOpenContext.Provider>
-        </View>
-        <KeyboardDuoRailBackButton
-          chatVisible={controller.nativeChat.showNativeChat}
-          onBack={onRailBack}
-        />
-      </MobileSessionSidebarStage>
-      <MobileSessionSheets controller={controller} />
-    </View>
+          <KeyboardDuoRailBackButton
+            chatVisible={controller.nativeChat.showNativeChat}
+            onBack={onRailBack}
+          />
+        </MobileSessionSidebarStage>
+        <MobileSessionSheets controller={controller} />
+      </View>
+    </SessionListLongPressOverride>
   )
 }

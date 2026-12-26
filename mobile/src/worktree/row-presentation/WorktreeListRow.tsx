@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- Why: the fork's additions sit beside upstream's in this owner after the upstream merge. */
 import { memo } from 'react'
 import { Bell, Eye, EyeOff, GitBranch, Pin, PinOff } from 'lucide-react-native'
 import { Pressable, Text, View } from 'react-native'
@@ -41,6 +42,11 @@ import {
   workspaceCardActivation
 } from '../../components/worktree-session-press'
 import { WorktreeLineageToggle } from './WorktreeLineageToggle'
+
+// Match desktop formatBranchName by hiding refs/heads/ prefix.
+function displayBranch(branch: string): string {
+  return branch.replace(/^refs\/heads\//, '')
+}
 
 type Props = {
   item: Worktree
@@ -109,7 +115,7 @@ function WorktreeListRowComponent({
     item.comment?.trim() || item.path || t('components.worktreeListRow.folder', 'Folder')
   const metaText =
     view.botFacts?.statusLine ??
-    (isFolderWorkspace ? folderMeta : item.branch.replace(/^refs\/heads\//, ''))
+    (isFolderWorkspace ? folderMeta : displayBranch(item.branch))
   const lineageDepth = Math.max(0, view.lineageDepth ?? 0)
   const indent = projectGroupRowIndent(item, view) + lineageDepth * 18
   const count = view.lineageChildCount ?? 0
