@@ -3,11 +3,7 @@ import { useShallow } from '@/store/shallow'
 import { useAppStoreFieldsWhen, useAppStoreKey } from '@/store/use-app-store-keys'
 import type { AppState } from '@/store/types'
 import { createAgentStatusEpochSelector } from '@/lib/agent-status/evidence/agent-status-epoch-selector'
-import {
-  NO_ACTIVITY_STAMPS,
-  selectActivityStampsFor,
-  selectWorkspaceLastActivityAt
-} from '@/store/slices/worktrees/session/workspace-activity-stamps'
+import { NO_ACTIVITY_STAMPS } from '@/store/slices/worktrees/session/workspace-activity-stamps'
 import { useWorktreeActivityStatuses } from '@/components/sidebar/workspace-card/activity/use-worktree-activity-statuses'
 import {
   canHidePoppedOut,
@@ -24,7 +20,6 @@ import { useAllBotOthersWorkPaneKeys, useBotsStatusWorkers } from '@/lib/bot-own
 import type { BotRef } from '@/lib/bot-hosts'
 import { useOrderHeldWhileEngaged } from '@/components/sidebar/worktree-list/listing/use-order-hold'
 import { getBotWorkerWorktrees } from '../../../../../../shared/bots/workspaces/bot-homes'
-import { getFolderWorkspaceHostIdentity } from '../../../../../../shared/folder-workspaces/folder-workspace-worktree'
 import type { FolderWorkspace } from '../../../../../../shared/folder-workspaces/folder-workspace-types'
 import { folderWorkspaceKey } from '../../../../../../shared/workspace/identity/workspace-scope'
 import type { Worktree } from '../../../../../../shared/worktree/types'
@@ -57,6 +52,12 @@ import type { BotSidebarEntry } from '../../../../../../shared/bots/sidebar/bot-
 import type { Bot } from '../../../../../../shared/bot-types'
 import type { BotGroup } from '../../../../../../shared/bots/groups/bot-group'
 import type { ExecutionHostId } from '../../../../../../shared/execution-host/execution-host'
+import {
+  createBotAgentActivitySelector,
+  NO_BOT_AGENT_ACTIVITY,
+  resolveBotEntryActivityAt,
+  resolveEffectiveBotSortBy
+} from '../../bot-sidebar-agent-activity'
 
 export type BotHomeWorkerInput = { home: FolderWorkspace; bot: BotRef | null }
 
@@ -204,6 +205,7 @@ export function useBotSidebarArrangement(
 ): Entry[] {
   const ignoreFilters = options?.ignoreFilters === true
   const view = useAppStoreKey('botSidebarView')
+  const effectiveSortBy = resolveEffectiveBotSortBy(view.sortBy, entries)
   // Read so a share coming or going re-arranges the list.
   const anyShared = useSharedBotHosts().length > 0
   const visibleHostIds = useAppStoreKey('botsVisibleHostIds')
@@ -213,14 +215,23 @@ export function useBotSidebarArrangement(
   const effectiveView = ignoreFilters
     ? {
         ...view,
+        sortBy: effectiveSortBy,
         hideSleepingBots: false,
         hideSharedBots: false,
         hidePoppedOutBots: false
       }
-    : view
+    : { ...view, sortBy: effectiveSortBy }
   const effectiveVisibleHostIds = ignoreFilters ? null : visibleHostIds
   // Why gated: empty lists and Manual/Name order read no activity, so stamps must not rerank them.
-  const readsActivity = entries.length > 0 && view.sortBy !== 'manual' && view.sortBy !== 'name'
+  const readsActivity =
+    entries.length > 0 && effectiveSortBy !== 'manual' && effectiveSortBy !== 'name'
+  const [selectAgentActivity] = useState(createBotAgentActivitySelector)
+  const agentActivityByHome = useAppStoreFieldsWhen(
+    readsActivity,
+    ['agentStatusEpoch', 'agentStatusByPaneKey'],
+    selectAgentActivity,
+    NO_BOT_AGENT_ACTIVITY
+  )
   const readsWorktreeActivity =
     readsActivity && homeWorkers.some((entry) => entry.workers.length > 0)
   const worktreeActivityStamps = useAppStoreKey(
@@ -277,28 +288,15 @@ export function useBotSidebarArrangement(
                 botPreviewFacts({
                   own,
                   workspaces: room ? [...workerStatuses, room] : workerStatuses,
-                  homeUnread: entry.home.isUnread,
+                  homeUnread: false,
                   paused: false
                 })
               ),
-        activityAt: Math.max(
-          selectWorkspaceLastActivityAt(
-            folderActivityStamps,
-            entry.home,
-            getFolderWorkspaceHostIdentity(entry.home)
-          ),
-          entry.kind === 'group' ? (entry.group.latest?.at ?? 0) : 0,
-          ...workers.map((worker) =>
-            selectWorkspaceLastActivityAt(
-              selectActivityStampsFor(activityStamps, worker.id),
-              worker
-            )
-          )
-        )
+        activityAt: resolveBotEntryActivityAt(entry, workers, agentActivityByHome, activityStamps)
       }
     }
   ).map(({ id }) => id)
-  const shownIds = useOrderHeldWhileEngaged(ranked, view.sortBy, 'bots')
+  const shownIds = useOrderHeldWhileEngaged(ranked, effectiveSortBy, 'bots')
   return useMemo(() => {
     const byId = new Map(entries.map((entry) => [entry.id, entry]))
     return shownIds.flatMap((id) => byId.get(id) ?? [])

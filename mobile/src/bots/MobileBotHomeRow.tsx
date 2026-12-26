@@ -1,5 +1,6 @@
 import { Pressable, Text } from 'react-native'
 import { ChevronDown, ChevronRight } from 'lucide-react-native'
+import { useForeignBotHomePress } from './use-foreign-bot-home-open'
 import type { Worktree, WorktreeRowView } from '../worktree/workspace-list/workspace-list-types'
 import {
   mobileBotGroupLine,
@@ -61,6 +62,7 @@ export function MobileBotHomeRow({
   const t = useMobileTranslation()
   const intlLocale = intlLocaleFor(useMobileUiLocale())
   const bot = view.botFacts!
+  const handlePress = useForeignBotHomePress(item, bot.botId, onPress)
   // Completed chats have no status decay. Their visible age still advances independently.
   const hasTimedStatus =
     item.agents?.some((row) => row.state !== 'done') ||
@@ -169,7 +171,7 @@ export function MobileBotHomeRow({
       active={item.isActive}
       dimmed={view.dimmed}
       disabled={isReadOnly}
-      onPress={() => onPress(pressPaneKey)}
+      onPress={() => handlePress(pressPaneKey)}
       onLongPress={onLongPress}
       // The chevron sits inside the row's button, which VoiceOver reads as one element.
       accessibilityAction={

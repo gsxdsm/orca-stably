@@ -5,6 +5,7 @@ import { mobileBotRowLimitAndPane } from '../../bots/mobile-bot-row-line'
 import { useMobileBotUsageLimitStop } from '../../bots/core/use-mobile-bot-usage-limit-stop'
 import { LOCAL_EXECUTION_HOST_ID } from '../../../../src/shared/execution-host/execution-host'
 import { MobileBotRowView } from '../../bots/MobileBotRowView'
+import { HostContextPill } from '../../worktree/row-presentation/HostContextPill'
 import { intlLocaleFor } from '../../i18n/ui-intl-locale'
 import { useMobileTranslation, useMobileUiLocale } from '../../i18n/use-mobile-translation'
 import { useMobileColors } from '../../theme/use-mobile-color-scheme'
@@ -72,12 +73,17 @@ function HomeBotRowComponent(props: {
       title={row.title}
       strong={state === 'ask' || row.unread}
       unread={row.unread}
-      preview={
+      previewLeading={
         // A shared agent's row names no computer: it runs on its owner's.
-        (props.nameComputer || row.offline) && row.kind !== 'shared'
-          ? [row.hostLabel, said].filter(Boolean).join(' · ')
-          : said
+        (props.nameComputer || row.offline) && row.kind !== 'shared' && row.hostLabel ? (
+          <HostContextPill
+            hostId={row.executionHost}
+            label={row.hostLabel}
+            healthLabel={undefined}
+          />
+        ) : null
       }
+      preview={said}
       age={row.age}
       dimmed={state === 'asleep'}
       divider={props.divider}

@@ -9,11 +9,11 @@ import { radii, spacing, type } from '../../theme/mobile-theme'
 import { themedStyleSheet, useThemedStyles } from '../../theme/themed-styles'
 import { MobileHomeSectionHeading } from '../MobileHomeSectionHeading'
 import { homeBotFolderSummary, type HomeBotFolder } from './home-bot-folders'
-import type { HomeBotRow } from './home-bot-rows'
+import { compareHomeBotRows, type HomeBotRow } from './home-bot-rows'
 import { botFaceState } from './MobileHomeBotFace'
 import { MobileHomeBotFolderRow } from './MobileHomeBotFolderRow'
 import { MobileHomeBotListRow, NESTED_INSET, type HomeBotAskLine } from './MobileHomeBotListRow'
-import { sameNameKeys } from './MobileHomeBotRow'
+import { sameNameKeys, spansComputers } from './MobileHomeBotRow'
 import type { HomeBotPlaces } from './home-bot-pins'
 import type { HomeBotPinHandlers } from './use-home-bot-pins'
 
@@ -25,7 +25,14 @@ type Entry =
       folder: HomeBotFolder & { rows: HomeBotRow[]; elsewhere: string[]; title: string }
     }
 
-const newestFirst = (a: HomeBotRow, b: HomeBotRow) => b.activityAt - a.activityAt
+function compareEntries(a: Entry, b: Entry): number {
+  const rowA = a.kind === 'bot' ? a.row : a.folder.rows[0]
+  const rowB = b.kind === 'bot' ? b.row : b.folder.rows[0]
+  if (rowA && rowB) {
+    return compareHomeBotRows(rowA, rowB)
+  }
+  return b.at - a.at
+}
 
 /**
  * The Bots tab's list, as Sessions: pins, then "Needs you", one line per asking bot saying what it
@@ -79,6 +86,7 @@ export const MobileHomeBotsList = memo(function MobileHomeBotsList(props: {
         asking.push(row)
       }
     }
+    asking.sort(compareHomeBotRows)
     const { loose, folders: filed } = arrangeByFolders(
       rest,
       { folders: [...folders] },
@@ -100,7 +108,7 @@ export const MobileHomeBotsList = memo(function MobileHomeBotsList(props: {
       ...loose.map((row): Entry => ({ kind: 'bot', at: row.activityAt, row })),
       ...pinnedRows.map((row): Entry => ({ kind: 'bot', at: row.activityAt, row })),
       ...filed.map((folder): Entry => {
-        const members = [...folder.rows].sort(newestFirst)
+        const members = [...folder.rows].sort(compareHomeBotRows)
         const source = foldersById.get(folder.id)
         const hostLabel = source?.hostLabel ?? ''
         return {
@@ -121,7 +129,7 @@ export const MobileHomeBotsList = memo(function MobileHomeBotsList(props: {
           }
         }
       })
-    ].sort((a, b) => b.at - a.at)
+    ].sort(compareEntries)
     if (places.size === 0) {
       return { asking, pinned: [], pinnedAsks, entries, all: entries }
     }
@@ -131,8 +139,14 @@ export const MobileHomeBotsList = memo(function MobileHomeBotsList(props: {
     const unpinned = entries.filter((entry) => !placeOf(entry))
     return { asking, pinned, pinnedAsks, entries: unpinned, all: entries }
   }, [listedRows, folders, asks, titles, places])
+  // Show computer labels on every non-shared bot when bots span multiple machines.
+  const multiMachine = useMemo(() => spansComputers(listedRows), [listedRows])
   const named = useMemo(() => {
-    const keys = sameNameKeys(narrowed ? rows : listedRows)
+    const activeRows = narrowed ? rows : listedRows
+    if (multiMachine) {
+      return new Set(activeRows.map((row) => row.key))
+    }
+    const keys = sameNameKeys(activeRows)
     const words = props.query.trim().toLowerCase()
     if (narrowed && words) {
       // A row its computer's name found says which computer that is.
@@ -143,7 +157,7 @@ export const MobileHomeBotsList = memo(function MobileHomeBotsList(props: {
       }
     }
     return keys
-  }, [narrowed, rows, listedRows, props.query])
+  }, [multiMachine, narrowed, rows, listedRows, props.query])
   const [folds, setFolds] = useState<ReadonlyMap<string, boolean>>(() => new Map())
   const setFolded = useCallback((id: string, folded: boolean) => {
     setFolds((prev) => new Map(prev).set(id, folded))

@@ -1,6 +1,7 @@
 // A paired server's bot and group homes, kept with its bots so their rows still show after a restart while it is away.
 import {
   getRepoExecutionHostId,
+  LOCAL_EXECUTION_HOST_ID,
   type ExecutionHostId
 } from '../../../shared/execution-host/execution-host'
 import type { FolderWorkspace } from '../../../shared/folder-workspaces/folder-workspace-types'
@@ -11,7 +12,6 @@ import {
   type BotHomeOwner
 } from '../../../shared/bots/workspaces/bot-homes'
 import { readKeptBotHostList, type KeptBotHome, type KeptBotHostList } from './bot-host-kept-lists'
-import { isSharedBotHost } from '@/runtime/hosts/shared-bot-hosts/shared-bot-host-catalog'
 
 function keptHome(workspace: FolderWorkspace): KeptBotHome {
   const { id, name, folderPath, executionHostId, projectGroupId, sortOrder } = workspace
@@ -40,9 +40,11 @@ export function keptBotHomes(
   ]
 }
 
-type HomeBot = Pick<Bot, 'folderWorkspaceId' | 'name' | 'hostId'>
+type HomeBot = Pick<Bot, 'folderWorkspaceId' | 'name' | 'chatStartedAt' | 'createdAt'> & {
+  hostId: ExecutionHostId
+}
 type HomeCandidate = BotHomeOwner &
-  ({ kind: 'kept'; owner: KeptBotHome } | { kind: 'shared'; owner: HomeBot })
+  ({ kind: 'kept'; owner: KeptBotHome } | { kind: 'remote'; owner: HomeBot })
 
 /** A kept home as a row reads it: nothing unread, archived or active, since its server is away. */
 function restoredHome(candidate: HomeCandidate): FolderWorkspace {
@@ -57,6 +59,19 @@ function restoredHome(candidate: HomeCandidate): FolderWorkspace {
           projectGroupId: '',
           sortOrder: 0
         }
+  const lastActivityAt =
+    candidate.kind === 'kept'
+      ? 0
+      : Math.max(
+          typeof candidate.owner.chatStartedAt === 'number' ? candidate.owner.chatStartedAt : 0,
+          typeof candidate.owner.createdAt === 'number' ? candidate.owner.createdAt : 0
+        )
+  const createdAt =
+    candidate.kind === 'kept'
+      ? 0
+      : typeof candidate.owner.createdAt === 'number'
+        ? candidate.owner.createdAt
+        : 0
   return {
     ...home,
     linkedTask: null,
@@ -64,17 +79,17 @@ function restoredHome(candidate: HomeCandidate): FolderWorkspace {
     isArchived: false,
     isUnread: false,
     isPinned: false,
-    lastActivityAt: 0,
-    createdAt: 0,
+    lastActivityAt,
+    createdAt,
     updatedAt: 0
   }
 }
 
-function sharedBotsByHost(
+function remoteBotsByHost(
   hostIds: readonly ExecutionHostId[],
   bots: readonly HomeBot[]
 ): Map<ExecutionHostId, HomeBot[]> | undefined {
-  const ids = hostIds.filter(isSharedBotHost)
+  const ids = hostIds.filter((hostId) => hostId !== LOCAL_EXECUTION_HOST_ID)
   if (!ids.length) {
     return undefined
   }
@@ -150,24 +165,24 @@ export function withKeptBotHomes(
   bots: readonly HomeBot[]
 ): readonly FolderWorkspace[] {
   const candidates: HomeCandidate[] = []
-  const byHost = sharedBotsByHost(hostIds, bots)
+  const byHost = remoteBotsByHost(hostIds, bots)
   for (const hostId of hostIds) {
     const kept = readKeptBotHostList(hostId)?.homes ?? []
     for (const home of kept) {
       candidates.push({ hostId, folderWorkspaceId: home.id, kind: 'kept', owner: home })
     }
-    const shared = byHost?.get(hostId)
-    if (!shared?.length) {
+    const remote = byHost?.get(hostId)
+    if (!remote?.length) {
       continue
     }
 
     const known = kept.length ? new Set(kept.map((home) => home.id)) : undefined
-    for (const bot of shared) {
+    for (const bot of remote) {
       if (!known?.has(bot.folderWorkspaceId)) {
         candidates.push({
           hostId,
           folderWorkspaceId: bot.folderWorkspaceId,
-          kind: 'shared',
+          kind: 'remote',
           owner: bot
         })
       }

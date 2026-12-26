@@ -168,9 +168,11 @@ export function liveComputerRows(args: {
   t: Translate
 }): { rows: HomeBotRow[]; nextTimeChangeAt: number } {
   const { place, answer, own, groups, groupBots, homes, ownWork, now, t } = args
-  const workersOf = own
-    ? workersByHome(args.worktreeInfo, answer.bots.length, args.installationId)
-    : null
+  const workersOf = workersByHome(args.worktreeInfo, {
+    installationId: args.installationId,
+    executionHost: place.executionHost,
+    botCount: answer.bots.length
+  })
   const access = bucketActiveAccessRequests(args.accessRequests, now)
   let nextTimeChangeAt = access.nextExpiryAt
   const rows: HomeBotRow[] = []
@@ -187,7 +189,13 @@ export function liveComputerRows(args: {
         workers: workersOf?.(home, bot, ownWork?.othersWork?.[bot.id]),
         access: access.byBotId?.get(bot.id) ?? NO_ACCESS_REQUESTS,
         ...(ownWork
-          ? { own: { chats: ownWork.chats[bot.id], others: ownWork.othersWork?.[bot.id] } }
+          ? {
+              own: {
+                chats: ownWork.chats[bot.id],
+                others: ownWork.othersWork?.[bot.id],
+                lastChatActivityAt: ownWork.lastChatActivityAt?.[bot.id]
+              }
+            }
           : {})
       },
       t
