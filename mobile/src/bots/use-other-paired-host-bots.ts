@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useQueries } from '@tanstack/react-query'
-import { DEFAULT_BOT_SIDEBAR_VIEW } from '../../../src/shared/bots/bot-sidebar-view'
+import { DEFAULT_BOT_SIDEBAR_VIEW } from '../../../src/shared/bots/sidebar/bot-sidebar-view'
 import { loadHosts, peekHosts } from '../host-catalog/host-store'
 import { useRpcClientContext } from '../transport/connection/client-context'
 import { toForeignPairedBotHostId } from './foreign-paired-bot-host-id'
