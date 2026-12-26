@@ -4,7 +4,7 @@ import type { BotActivity } from '../../../../../shared/bots/work/bot-activity-m
 import type { BotAutomationRow } from '../../../../../shared/bots/automations/bot-automation-rows'
 import {
   botLookAround,
-  lookAroundSupported
+  lookAroundRuns
 } from '../../../../../shared/bots/look-around/bot-look-around'
 import { botTidyUp } from '../../../../../shared/bots/soul-memory/bot-tidy-up'
 
@@ -28,8 +28,8 @@ export function botUpcomingRows(
   if (tidyUpSupported(bot.agent)) {
     rows.push({ kind: 'tidy-up', key: 'tidy-up', on: botTidyUp(bot).on })
   }
-  // Look around runs only for agents Orca can hold to reads.
-  if (lookAroundSupported(bot.agent)) {
+  // Look around runs only on agents Orca can hold to reads.
+  if (lookAroundRuns(bot)) {
     rows.push({ kind: 'look-around', key: 'look-around', on: botLookAround(bot).on })
   }
   for (const row of [...activity.automations].sort(byCreation)) {
