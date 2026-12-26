@@ -115,7 +115,7 @@ export async function enrollWebRuntimeSubscription({
   if (
     !sendEncrypted({
       id,
-      deviceToken: deviceToken,
+      deviceToken,
       method,
       params,
       ...(executionHost ? { executionHost } : {})
@@ -131,7 +131,7 @@ export async function enrollWebRuntimeSubscription({
       if (teardown) {
         sendEncrypted({
           id: nextId(),
-          deviceToken: deviceToken,
+          deviceToken,
           method: teardown.method,
           params: teardown.params,
           ...(executionHost ? { executionHost } : {})

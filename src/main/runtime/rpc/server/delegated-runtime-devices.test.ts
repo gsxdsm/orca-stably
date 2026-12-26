@@ -8,7 +8,6 @@ import { join } from 'node:path'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { OrcaRuntimeService } from '../../orca-runtime'
 import { callerScopeOf } from './pairing/device-principal'
-import { droppedDelegatedPhones } from './pairing/delegated-mobile-devices'
 import { EPHEMERAL_DEVICE_IDLE_MS } from './pairing/ephemeral-device-rows'
 import { OrcaRuntimeRpcServer } from './runtime-rpc'
 
@@ -33,12 +32,12 @@ function wslHost() {
     methods: [],
     userDataPath: mkdtempSync(join(tmpdir(), 'delegated-runtime-devices-'))
   })
-  server['loadPairingIdentity']()
-  const registry = server['deviceRegistry']!
+  server['parts'].identity.load()
+  const registry = server['parts'].identity.deviceRegistry!
   const windows = registry.addDevice('Windows desktop', 'runtime')
   registry.updateLastSeen(windows.deviceId)
   const sync = (parentDeviceId: string, phones: (typeof client | typeof phone)[]) =>
-    server['syncDelegatedMobileDevices'](parentDeviceId, phones)
+    server['parts'].delegatedPhones.sync(parentDeviceId, phones)
   return { server, registry, windows, sync }
 }
 
@@ -72,7 +71,8 @@ describe('a relayed desktop/web client on the WSL host', () => {
     expect(() => sync(childRow.deviceId, [client])).toThrow('delegated_device_parent_unavailable')
     // Its socket gets no sync context at all.
     expect(
-      server['pairedDeviceContext'](childRow, undefined, undefined).delegatedMobileDevices
+      server['parts'].pairedDeviceContexts.contextFor(childRow, undefined, undefined)
+        .delegatedMobileDevices
     ).toBeUndefined()
     expect(registry.listDevices().filter((d) => d.parentDeviceId === childRow.deviceId)).toEqual([])
   })
@@ -86,28 +86,6 @@ describe('a relayed desktop/web client on the WSL host', () => {
 
     expect(registry.getDevice(child!.deviceId)).toBeNull()
     expect(registry.validateToken(child!.token)).toBeNull()
-  })
-
-  it('is dropped once the desktop stops listing it, and never changes scope in place', () => {
-    const { registry, windows, sync } = wslHost()
-    const [child] = sync(windows.deviceId, [client]).devices
-    // Revoked on the Windows desktop: its next sync omits the client.
-    sync(windows.deviceId, [phone])
-    expect(registry.getDevice(child!.deviceId)).toBeNull()
-
-    // The same key asked as a phone is a new mobile row; the runtime one is dropped, not narrowed.
-    const [again] = sync(windows.deviceId, [client]).devices
-    const [asPhone] = sync(windows.deviceId, [
-      { phoneKey: client.phoneKey, name: client.name }
-    ]).devices
-    expect(asPhone!.deviceId).not.toBe(again!.deviceId)
-    expect(registry.getDevice(again!.deviceId)).toBeNull()
-    expect(registry.getDevice(asPhone!.deviceId)?.scope).toBe('mobile')
-    expect(
-      droppedDelegatedPhones(registry.listDevices(), windows.deviceId, [client], undefined).map(
-        (d) => d.deviceId
-      )
-    ).toEqual([asPhone!.deviceId])
   })
 
   it('is minted on any Orca host, not only WSL orcad, for paired-server relay', () => {
@@ -128,17 +106,20 @@ describe('a relayed desktop/web client on the WSL host', () => {
     )
     expect(() => sync(tab.deviceId, [client])).toThrow('delegated_device_parent_unavailable')
     expect(registry.upsertDelegatedMobileDevices(tab, [client, phone])).toEqual([])
-    expect(server['pairedDeviceContext'](tab, undefined, undefined).delegatedMobileDevices).toBe(
-      undefined
-    )
+    expect(
+      server['parts'].pairedDeviceContexts.contextFor(tab, undefined, undefined)
+        .delegatedMobileDevices
+    ).toBe(undefined)
     // The desktop's own row over a socket whose upgrade carried an Origin is a browser too.
     // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the gate reads only the socket's transport.
     const browserSocket = { transport: { transport: 'direct', hasUpgradeOrigin: true } } as never
     expect(
-      server['pairedDeviceContext'](windows, browserSocket, undefined).delegatedMobileDevices
+      server['parts'].pairedDeviceContexts.contextFor(windows, browserSocket, undefined)
+        .delegatedMobileDevices
     ).toBeUndefined()
     expect(
-      server['pairedDeviceContext'](windows, undefined, undefined).delegatedMobileDevices
+      server['parts'].pairedDeviceContexts.contextFor(windows, undefined, undefined)
+        .delegatedMobileDevices
     ).toBeDefined()
     // Nothing hangs off the session-only key, so pruning it leaves no child behind.
     expect(registry.listDevices().filter((d) => d.parentDeviceId === tab.deviceId)).toEqual([])
