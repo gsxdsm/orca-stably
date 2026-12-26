@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { ScrollView, Text, TextInput, View } from 'react-native'
-import { BOT_ITEM_LIMITS, type BotItem } from '../../../../src/shared/bots/bot-items'
+import { BOT_ITEM_LIMITS, type BotItem } from '../../../../src/shared/bots/items/bot-items'
 import { BottomDrawer } from '../../components/bottom-drawer/BottomDrawer'
 import { SheetHeader } from '../../components/nav-bar/SheetHeader'
 import { useMobileTranslation } from '../../i18n/use-mobile-translation'

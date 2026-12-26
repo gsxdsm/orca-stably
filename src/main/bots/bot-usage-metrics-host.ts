@@ -5,7 +5,7 @@ import type {
   BotUsageMetricsResponse,
   BotUsageProviderId
 } from '../../shared/bots/bot-usage-metrics'
-import { worktreesUnderHomes } from './bot-handed-workspaces'
+import { worktreesUnderHomes } from './work/bot-handed-workspaces'
 import { estimateCostUsd as estimateClaudeCostUsd } from '../claude-usage/claude-model-pricing'
 import { estimateCostUsd as estimateCodexCostUsd } from '../codex-usage/codex-usage-cost-estimate'
 import { hostUsageCacheFile } from '../usage/host-usage-analytics'

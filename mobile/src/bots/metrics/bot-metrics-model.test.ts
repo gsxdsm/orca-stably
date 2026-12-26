@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { BotItem, BotItemLinkView } from '../../../../src/shared/bots/bot-items'
+import type { BotItem, BotItemLinkView } from '../../../../src/shared/bots/items/bot-items'
 import {
   LOCAL_EXECUTION_HOST_ID,
   toRuntimeExecutionHostId,

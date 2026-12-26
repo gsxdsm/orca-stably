@@ -3,7 +3,7 @@ import {
   isLiveBotItemWorker,
   isOpenBotItemStatus,
   type BotItemLinkView
-} from '../../../../src/shared/bots/bot-items'
+} from '../../../../src/shared/bots/items/bot-items'
 import type { BotTaskRowEntry } from '../tasks/bot-tasks-filter'
 import { itemReferenceTimestamp } from './bot-metrics-daily'
 import { localDateKey, type BotMetricsSummary } from './bot-metrics-types'

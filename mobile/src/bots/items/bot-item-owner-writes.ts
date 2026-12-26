@@ -1,6 +1,6 @@
 import * as z from 'zod'
-import { BotItemSchema } from '../../../../src/shared/bots/bot-item-schema'
-import type { BotItem } from '../../../../src/shared/bots/bot-items'
+import { BotItemSchema } from '../../../../src/shared/bots/items/bot-item-schema'
+import type { BotItem } from '../../../../src/shared/bots/items/bot-items'
 import { isRpcDeliveryUnknown } from '../../transport/rpc/rpc-delivery-ambiguity'
 import { RpcRefusedError } from '../../transport/rpc/rpc-refused-error'
 import type { RpcClient } from '../../transport/rpc/rpc-client-contract'
