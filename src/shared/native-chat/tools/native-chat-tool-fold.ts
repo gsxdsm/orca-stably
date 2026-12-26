@@ -97,6 +97,11 @@ export type NativeChatToolFoldKind =
   | 'pass'
   | 'boundary'
 
+export type NativeChatToolFoldKinds = Pick<
+  ReadonlyMap<NativeChatMessage, NativeChatToolFoldKind>,
+  'get'
+>
+
 export function nativeChatToolFoldKind(message: NativeChatMessage): NativeChatToolFoldKind {
   if (message.unpairedToolResults) {
     return 'orphan'
@@ -122,7 +127,7 @@ export function nativeChatToolFoldKind(message: NativeChatMessage): NativeChatTo
 export function foldToolMessages(
   messages: readonly NativeChatMessage[],
   allocatedIds?: ReadonlySet<string>,
-  kinds?: ReadonlyMap<NativeChatMessage, NativeChatToolFoldKind>,
+  kinds?: NativeChatToolFoldKinds,
   recordOrphan?: (origin: NativeChatOrphanOrigin) => void
 ): NativeChatMessage[] {
   const output: NativeChatMessage[] = []

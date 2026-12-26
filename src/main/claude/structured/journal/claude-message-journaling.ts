@@ -53,6 +53,7 @@ import type { ClaudeThreadGoal } from './claude-thread-goal'
 import { journalClaudeCompaction } from './claude-journal-compactions'
 import type { ClaudeMcpAppCapture } from '../mcp-apps/claude-mcp-apps'
 import { writeMcpAppRow } from '../../../native-chat/mcp-apps/mcp-app-row-write'
+import { claudeJournalEditPatch } from '../../../native-chat/transcript-decoding/claude-edit-patch'
 import { writeClaudeUnseenToolResult } from './claude-unseen-tool-result'
 
 export type ClaudeMessageJournalContext = {
@@ -242,9 +243,11 @@ export function journalClaudeMessage(
     const seen = ctx.tools.get(result.toolUseId)
     const tool = seen ?? { id: result.toolUseId, name: 'tool', input: null }
     const resultIdentity = claudeToolIdentity(envelope.sessionId, result.toolUseId)
+    const editPatch = results.length === 1 ? claudeJournalEditPatch(message, tool.input) : null
     const resultBody = claudeToolBody({
       tool,
       result,
+      editPatch,
       images: resolveToolResultImageRefs({
         sources: result.images ?? [],
         filePath: toolInputFilePath(tool.input)

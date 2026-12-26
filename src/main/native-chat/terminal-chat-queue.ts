@@ -6,7 +6,7 @@ import type {
 import type { AgentSessionQueuedMessage } from '../../shared/agent-session/requests/agent-session-queued-message-wire'
 import { agentSessionSendBodyFingerprint } from '../../shared/agent-session/requests/structured-agent-session-send-mutation'
 import { computePublishedQueuedMessages } from './agent-session-wire/delivery/structured-agent-session-queued-publication'
-import type { AgentSessionJournal } from './agent-session-journal/journal-store'
+import type { AgentSessionJournal } from './agent-session-journal/store/journal-store'
 import { agentSessionFailureFact } from '../../shared/agent-session/failures/agent-session-failure'
 import { agentSessionFailureWords } from '../../shared/agent-session/failures/agent-session-failure-words'
 import { queuedMessagesPublishedBytesRefusal } from './agent-session-wire/delivery/structured-agent-session-queued-published-bytes'

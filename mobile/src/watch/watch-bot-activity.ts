@@ -1,7 +1,7 @@
 import { watchBotChatId } from './watch-chat-address'
 import { botHasConnector } from '../../../src/shared/bot-types'
-import { accessRequestPerson } from '../../../src/shared/bots/bot-access-request'
-import type { BotChatTreeChat } from '../../../src/shared/bots/bot-chat-tree'
+import { accessRequestPerson } from '../../../src/shared/bots/access/bot-access-request'
+import type { BotChatTreeChat } from '../../../src/shared/bots/chat-tree/bot-chat-tree'
 import {
   botItemGroupOf,
   botItemStaleDays,
