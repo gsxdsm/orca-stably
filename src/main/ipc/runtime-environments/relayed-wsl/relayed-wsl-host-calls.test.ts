@@ -1,7 +1,9 @@
 // A relayed WSL host is called only through a paired machine that said it relays this client: an
 // older one ignores `executionHost` and would run the call on itself.
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { ORCHESTRATION_CONTRACT_VERSION } from '../../../../shared/orchestration/orchestration-runtime-capabilities'
 import { RUNTIME_CLIENT_RELAY_RUNTIME_CAPABILITY } from '../../../../shared/remote-runtime/relay/mobile-desktop-relay-contract'
+import { orchestrationMigrationFence } from '../../../runtime/rpc/orchestration/compatibility/orchestration-contract-fence'
 import {
   parseRelayedWslHostEnvironmentId,
   toRelayedWslHostEnvironmentId
@@ -247,5 +249,59 @@ describe('relayed WSL host calls', () => {
       error: { code: 'runtime_environment_changed' }
     })
     expect(sent.map((args) => args[2])).toEqual(['status.get', 'repo.list'])
+  })
+
+  it('stamps the current orchestration contract on relayed worker dismiss/stop mutations and passes the host contract fence', async () => {
+    snapshots.set('windows', relaying([RUNTIME_CLIENT_RELAY_RUNTIME_CAPABILITY]))
+    const ackParams = {
+      party: 'orca_session_id:sess-1',
+      settlements: [{ dispatchId: 'disp-old', settlement: 'settlement:old' }],
+      acknowledged: true
+    }
+    await callRelayedWslHost('/data', target, {
+      method: 'orchestration.workerDockAcknowledge',
+      params: ackParams
+    })
+    const ackEnvelope = sent[0][5] as {
+      executionHost: string
+      orchestrationContractVersion?: number
+    }
+    expect(ackEnvelope).toEqual({
+      executionHost: 'runtime:wsl%3AUbuntu',
+      orchestrationContractVersion: ORCHESTRATION_CONTRACT_VERSION
+    })
+    expect(
+      orchestrationMigrationFence(
+        {
+          id: 'req-1',
+          authToken: '',
+          method: 'orchestration.workerDockAcknowledge',
+          params: ackParams,
+          orchestrationContractVersion: ackEnvelope.orchestrationContractVersion
+        },
+        { runtimeId: 'wsl-runtime' }
+      )
+    ).toBeUndefined()
+
+    sent.length = 0
+    await callRelayedWslHost('/data', target, {
+      method: 'orchestration.workerStop',
+      params: { dispatch: 'disp-old' },
+      orchestrationRequestId: 'stop-req-1'
+    })
+    expect(sent[0][5]).toEqual({
+      executionHost: 'runtime:wsl%3AUbuntu',
+      orchestrationContractVersion: ORCHESTRATION_CONTRACT_VERSION,
+      orchestrationRequestId: 'stop-req-1'
+    })
+
+    sent.length = 0
+    await callRelayedWslHost('/data', target, {
+      method: 'orchestration.workerDockRead',
+      params: { party: 'orca_session_id:sess-1' }
+    })
+    expect(sent[0][5]).toEqual({
+      executionHost: 'runtime:wsl%3AUbuntu'
+    })
   })
 })
