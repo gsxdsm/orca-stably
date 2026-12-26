@@ -205,7 +205,7 @@ async function buildBotAttributionTargets(
   }
 
   const homeKeys = bots.map((bot) => folderWorkspaceKey(bot.folderWorkspaceId))
-  const lineage = await runtime.listWorkspaceLineage().catch(() => ({}))
+  const lineage = await runtime.parts.projects.listWorkspaceLineage().catch(() => ({}))
   const worktreesByHome = worktreesUnderHomes(lineage, homeKeys)
 
   const statusRows = runtime.getAgentStatusSnapshotFn?.() ?? []

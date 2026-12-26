@@ -9,6 +9,7 @@ import {
   AiVaultSetSearchEnabledParamsSchema
 } from '../ai-vault/search/ai-vault-search-contract'
 import { UsageCallParams } from '../backend/backend-service-contract'
+import { BotUsageMetricsParamsSchema } from '../bots/bot-usage-metrics'
 import {
   BotGroupCreate,
   BotGroupDelete,
@@ -28,7 +29,6 @@ import {
   SharedBotsPhoneAnswerParams,
   SharedBotsPhoneProvisionParams
 } from '../bots/sharing/bot-share-phone'
-import { BotUsageMetricsParamsSchema } from '../bots/bot-usage-metrics'
 import {
   BrowserClientFileChannelAbortParams,
   BrowserClientFileChannelBeginParams,

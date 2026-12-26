@@ -666,6 +666,7 @@ export const DECLARED_RPC_CALLERS: Readonly<Record<string, RpcMethodCallers>> = 
   'bots.memory.forget': { phone: 'execution-host', teammate: 'refused' },
   'bots.memory.history': { phone: 'execution-host', teammate: 'refused' },
   'bots.memory.undo': { phone: 'execution-host', teammate: 'refused' },
+  'bots.metrics.usage': { phone: 'execution-host', teammate: 'refused' },
   'bots.offer.abandon': { phone: 'refused', teammate: 'refused' },
   'bots.offer.answer': {
     phone: 'execution-host',

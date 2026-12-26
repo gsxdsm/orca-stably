@@ -7,6 +7,7 @@ export const BOT_METRICS_METHODS = [
     name: 'bots.metrics.usage',
     permission: 'workspace',
     share: 'not-shared',
+    callers: { phone: 'execution-host', teammate: 'refused' },
     params: BotUsageMetricsParamsSchema,
     handler: async (params, { runtime }) =>
       readHostBotUsageMetrics(runtime, {
