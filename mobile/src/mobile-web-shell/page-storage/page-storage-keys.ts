@@ -46,6 +46,12 @@ export const TERMINAL_SETTINGS_STORAGE_KEYS = [
   'orca:botGroupItemsEverywhere'
 ] as const
 
+// Terminal settings, Chat UI, the device-wide Duo chat width, and the pinched chat text size.
+export const LIVE_PAGE_STORAGE_KEYS = [
+  ...TERMINAL_SETTINGS_STORAGE_KEYS,
+  'orca:duoChatExpanded'
+] as const
+
 // Native Settings writes Chat UI after the page primes; a later refresh must copy it.
 export const NATIVE_PAGE_STORAGE_REFRESH_KEYS = [
   ...TERMINAL_SHORTCUT_STORAGE_KEYS,
@@ -65,13 +71,6 @@ export function pageRefreshKeepsStoredValue(key: string): boolean {
   return key === 'orca:defaultSessionView' || key === NATIVE_CHAT_TEXT_STORAGE_KEY
 }
 
-// Terminal settings, Chat UI, the device-wide Duo chat width, and the pinched chat text size.
-export const LIVE_PAGE_STORAGE_KEYS = [
-  ...TERMINAL_SETTINGS_STORAGE_KEYS,
-  'orca:defaultSessionView',
-  'orca:duoChatExpanded',
-  NATIVE_CHAT_TEXT_STORAGE_KEY
-] as const
 export const PAGE_STORAGE_EXACT_KEYS = [
   'orca:last-visited-worktree',
   'orca:hostSidebarWidth',
