@@ -13,8 +13,8 @@ import { folderWorkspaceKey } from '../../../shared/workspace/identity/workspace
 import { setStructuredAgentSessionHost } from '../../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import type { StructuredAgentSessionHost } from '../../native-chat/agent-session-wire/host/structured-agent-session-host'
 import { agentSessionRecordFixture } from '../../native-chat/testing/agent-session-record-test-fixture'
-import { BOT_ITEMS_METHODS } from '../../runtime/rpc/methods/bots-items'
-import { MOBILE_BOT_RPC_METHODS } from '../../runtime/rpc/server/runtime-rpc-mobile-bot-methods'
+import { BOT_ITEMS_METHODS } from '../../runtime/rpc/methods/bots/items/bots-items'
+import { DECLARED_RPC_CALLERS } from '../../runtime/rpc/callers/declared-rpc-callers.generated'
 import type { RpcContext } from '../../runtime/rpc/core'
 import { BotItemError } from './bot-item-error'
 import { botItemChangeMail } from './bot-items-mail-text'
@@ -319,9 +319,18 @@ describe('bot items owner add & edit', () => {
     expect(BOT_RUNTIME_CAPABILITIES).toContain(BOTS_ITEM_OWNER_ADD_CAPABILITY)
     expect(BOT_RUNTIME_CAPABILITIES).toContain(BOTS_ITEM_OWNER_EDIT_CAPABILITY)
 
-    expect(MOBILE_BOT_RPC_METHODS).toContain('bots.items.owner.add')
-    expect(MOBILE_BOT_RPC_METHODS).toContain('bots.items.owner.edit')
-    expect(MOBILE_BOT_RPC_METHODS).toContain('bots.items.owner.reassign')
+    expect(DECLARED_RPC_CALLERS['bots.items.owner.add']).toEqual({
+      phone: 'execution-host',
+      teammate: { class: 'scoped', hostWindow: 'none' }
+    })
+    expect(DECLARED_RPC_CALLERS['bots.items.owner.edit']).toEqual({
+      phone: 'execution-host',
+      teammate: { class: 'scoped', hostWindow: 'none' }
+    })
+    expect(DECLARED_RPC_CALLERS['bots.items.owner.reassign']).toEqual({
+      phone: 'execution-host',
+      teammate: { class: 'scoped', hostWindow: 'none' }
+    })
 
     expect(RPC_PARAMS_BY_METHOD).toHaveProperty('bots.items.owner.add')
     expect(RPC_PARAMS_BY_METHOD).toHaveProperty('bots.items.owner.edit')
