@@ -20,6 +20,11 @@ import {
   type MobileSessionConnectionBannerController
 } from './MobileSessionConnectionBanner'
 import {
+  ComposerUsageClientContext,
+  ComposerUsageTabAgentContext
+} from '../composer-usage/composer-usage-client-context'
+import { getMobileTerminalTabHostAgentIdentity } from './tabs/mobile-terminal-tab-agent'
+import {
   sideStripMargin,
   sideStripPadding,
   SideStripReservedByRowProvider,
@@ -63,6 +68,7 @@ export const MobileSessionContentRow = memo(function MobileSessionContentRow({
   const styles = useThemedStyles(stylesSheet)
   const t = useMobileTranslation()
   const { hostId, worktreeId } = controller.route
+  const { client, connState } = controller.connection
   const { worktreeName } = controller.workspace
   const { activePanel, setActivePanel, sessionContentRowWidth, canDockPanel } =
     controller.screenLayout
@@ -74,6 +80,13 @@ export const MobileSessionContentRow = memo(function MobileSessionContentRow({
   const { botPanel } = controller.bot
   const { botItemsPageSlot } = controller.sheets
   const dictationLive = useMobileDictationLive(dictation, cancelDictation, hostId)
+  const tabAgent =
+    (controller.selection.activeSessionTab &&
+      getMobileTerminalTabHostAgentIdentity(
+        controller.selection.activeSessionTab,
+        controller.terminalState.terminals
+      )) ??
+    null
   const strip = useSessionSideStripInset(canDockPanel && activePanel !== null)
   // The phone dock's open keys cover the terminal's bottom; its output lifts by that much.
   const [dockOverlap, setDockOverlap] = useState(0)
@@ -131,22 +144,26 @@ export const MobileSessionContentRow = memo(function MobileSessionContentRow({
               />
             </View>
           ) : null}
-          <MobileDictationLiveContext.Provider value={dictationLive}>
-            <MobileSessionDockOverlapContext.Provider value={dockOverlap}>
-              <MobileSessionActiveContent
-                controller={controller}
-                onTerminalHeightChange={setTerminalHeight}
-              />
-            </MobileSessionDockOverlapContext.Provider>
-            {/* Why: translate instead of resize so keyboard toggles don't trigger a server-side PTY viewport change. */}
-            <View style={sideStripMargin(strip.main)}>
-              <MobileSessionCommandDock
-                controller={controller}
-                terminalHeight={terminalHeight}
-                onOverlapChange={setDockOverlap}
-              />
-            </View>
-          </MobileDictationLiveContext.Provider>
+          <ComposerUsageClientContext.Provider value={connState === 'connected' ? client : null}>
+            <ComposerUsageTabAgentContext.Provider value={tabAgent}>
+              <MobileDictationLiveContext.Provider value={dictationLive}>
+                <MobileSessionDockOverlapContext.Provider value={dockOverlap}>
+                  <MobileSessionActiveContent
+                    controller={controller}
+                    onTerminalHeightChange={setTerminalHeight}
+                  />
+                </MobileSessionDockOverlapContext.Provider>
+                {/* Why: translate instead of resize so keyboard toggles don't trigger a server-side PTY viewport change. */}
+                <View style={sideStripMargin(strip.main)}>
+                  <MobileSessionCommandDock
+                    controller={controller}
+                    terminalHeight={terminalHeight}
+                    onOverlapChange={setDockOverlap}
+                  />
+                </View>
+              </MobileDictationLiveContext.Provider>
+            </ComposerUsageTabAgentContext.Provider>
+          </ComposerUsageClientContext.Provider>
           <MobileSessionConnectionBanner
             controller={controller}
             connectionIssue={connectionIssue}
