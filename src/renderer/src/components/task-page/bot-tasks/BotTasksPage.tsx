@@ -10,8 +10,8 @@ import { useAppStore } from '@/store'
 import type { TaskProvider } from '../../../../../shared/work-items/task-providers'
 import { BotAvatar } from '../../bots/avatars/BotAvatar'
 import { BotItemView } from '../../bots/items/BotItemView'
-import { BotItemSnoozeScope } from '../../bots/items/BotItemSnooze'
-import { BotItemStatusNoteScope } from '../../bots/items/BotItemStatusNoteDialog'
+import { BotItemSnoozeScope } from '../../bots/items/status/BotItemSnooze'
+import { BotItemStatusNoteScope } from '../../bots/items/status/BotItemStatusNoteDialog'
 import {
   BOT_TASK_SECTION_ORDER,
   countBotTasksByStatus,
