@@ -27,6 +27,7 @@ export const AGENT_PROMPT_METHODS = [
     name: 'agentPrompt.listPending',
     permission: 'workspace',
     share: 'not-shared',
+    callers: { phone: 'execution-host', teammate: 'refused' },
     params: AgentPromptListPendingParams,
     handler: (_params, ctx) => serviceFor(ctx.runtime).listPending()
   }),
@@ -34,6 +35,7 @@ export const AGENT_PROMPT_METHODS = [
     name: 'agentPrompt.respond',
     permission: 'workspace',
     share: 'not-shared',
+    callers: { phone: 'execution-host', teammate: 'refused' },
     params: AgentPromptRespondParams,
     handler: (params, ctx) =>
       serviceFor(ctx.runtime).respond({

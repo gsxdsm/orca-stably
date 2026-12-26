@@ -2,7 +2,11 @@ import type { GitReviewBranchSource } from '../../../shared/git/remotes/git-revi
 import { parseRemoteProjectRefCandidate, normalizeGitLabHost } from '../projects/project-ref-parser'
 import { isUnresolvedSshHostAlias } from '../../../shared/git/remotes/git-remote-host-alias'
 import { readReviewProjectIdentity } from './review-project-identity'
-import type { LocalGitExecOptions } from '../projects/gitlab-known-host-probe'
+import { resolveGitLabRemoteProjectPath } from '../projects/gitlab-project-ref-resolution'
+import {
+  getGlabHostsForSshHost,
+  type LocalGitExecOptions
+} from '../projects/gitlab-known-host-probe'
 import type { ProjectRef } from '../projects/project-ref-parser'
 
 export async function resolveReviewSourceProject(args: {
@@ -23,15 +27,25 @@ export async function resolveReviewSourceProject(args: {
     }
     const http = /^https?:\/\//i.test(url.trim())
     const targetHost = normalizeGitLabHost(args.target.host)
-    const matches =
-      normalizeGitLabHost(candidate.host) === (http ? targetHost : targetHost.replace(/:\d+$/, ''))
+    const host = normalizeGitLabHost(candidate.host)
+    const matches = http
+      ? host === targetHost
+      : host === targetHost.replace(/:\d+$/, '') ||
+        getGlabHostsForSshHost(host, args.connectionId, args.localGitOptions).includes(targetHost)
     if (!matches) {
       if (!http && isUnresolvedSshHostAlias(candidate.host)) {
         throw new Error('Review source alias is unresolved')
       }
       continue
     }
-    projects.push({ host: args.target.host, path: candidate.path })
+    projects.push(
+      resolveGitLabRemoteProjectPath(
+        { host: args.target.host, path: candidate.path },
+        url,
+        args.connectionId,
+        args.localGitOptions
+      )
+    )
   }
   for (const project of projects) {
     const key = `${project.host}\0${project.path}`

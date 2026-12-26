@@ -45,6 +45,8 @@ export type AgentLaunchSurfaceFactory = {
     options?: Readonly<Record<string, unknown>>
     /** Offer on argv; promptRodeLaunchCommand confirms whether the typed line carried it. */
     startupPrompt?: string
+    /** Unsent draft text pasted into the agent composer once ready. */
+    startupDraft?: string
     /** Replaces the settings default for this launch only; `null` means no arguments at all. */
     agentArgs?: string | null
     cwd?: string
@@ -108,6 +110,8 @@ export type AgentLaunchWorkspaceFactory = {
     startupAgent: TuiAgent | undefined
     /** The startup command builder measures whether this argv prompt fits. */
     startupPrompt?: string
+    /** Unsent draft text prefilled or pasted into the startup terminal once ready. */
+    startupDraft?: string
     /** Legacy delivery lets the create own all prompt lengths and agents. */
     legacyPrompt?: AgentLaunchPrompt
     agentArgs?: string | null
@@ -176,7 +180,7 @@ export function assertTerminalLaunchAdmissible(
  *  workspace and the terminal of an existing one start the same agent. */
 export function terminalLaunchInputs(intent: AgentLaunchIntent) {
   return {
-    // Projected for this agent by each terminal builder, which keeps only what has a flag.
+    // Projected for this agent by each terminal builder, which keeps only what its terminal supports.
     options: terminalLaunchOptions(intent),
     // `null` is a value the caller meant, so this tests for absence rather than falsiness.
     ...(intent.agentArgs !== undefined ? { agentArgs: intent.agentArgs } : {}),
