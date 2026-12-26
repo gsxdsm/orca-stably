@@ -1,12 +1,12 @@
 // One Home row per bot or room: drawn live from its computer's answer, or kept from its last one.
-import type { BotGroup } from '../../../../src/shared/bots/bot-group-schema'
-import { botGroupStatusOf } from '../../../../src/shared/bots/bot-group-status'
-import type { BotRowStatus } from '../../../../src/shared/bots/bot-row-status'
+import type { BotGroup } from '../../../../src/shared/bots/groups/bot-group-schema'
+import { botGroupStatusOf } from '../../../../src/shared/bots/groups/bot-group-status'
+import type { BotRowStatus } from '../../../../src/shared/bots/sidebar/bot-row-status'
 import {
   LOCAL_EXECUTION_HOST_ID,
   type ExecutionHostId
 } from '../../../../src/shared/execution-host/execution-host'
-import type { BotRowLine, BotRowLineChat } from '../../../../src/shared/bots/bot-row-line'
+import type { BotRowLine, BotRowLineChat } from '../../../../src/shared/bots/sidebar/bot-row-line'
 import type { RuntimeWorktreeAgentRow } from '../../../../src/shared/worktree/catalog/runtime-worktree-contracts'
 import { listedAgentVerdict } from '../../agents/agent-list-rows'
 import type { BotComputerAnswer } from '../../bots/links/bot-link-host-reads'
@@ -19,13 +19,13 @@ import {
   mobileBotRowNeedsYou,
   readersRows
 } from '../../bots/mobile-bot-row-line'
-import type { BotOthersWork } from '../../../../src/shared/bots/bot-others-work'
+import type { BotOthersWork } from '../../../../src/shared/bots/sharing/bot-others-work'
 import type { Translate } from '../../i18n/mobile-i18n'
 import { botsOfflineWord } from '../../bots/host-bot-listing'
 import { waitsLine } from './home-bot-row-words'
 import { agentRowTimeAt, formatTimeAgo } from '../../worktree/agent-lineage/agent-row-display'
 import type { HomeAgentEntry, HostWorktreeInfo } from '../../worktree/catalog/home-worktree-info'
-import type { BotWorkspaceLiveCounts } from '../../../../src/shared/bots/bot-sidebar-workspaces'
+import type { BotWorkspaceLiveCounts } from '../../../../src/shared/bots/sidebar/bot-sidebar-workspaces'
 import type { ConnectorAccessRequest } from '../../../../src/shared/connector-bot-access-contract'
 import { composeWorktreeHostIdentity } from '../../../../src/shared/worktree/host-qualified-identity'
 import type { HomeSharedAgentRow } from './use-home-shared-agent-rows'

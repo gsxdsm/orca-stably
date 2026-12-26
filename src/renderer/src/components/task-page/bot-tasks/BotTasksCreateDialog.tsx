@@ -26,14 +26,14 @@ import { cn } from '@/lib/class-names'
 import { botRefKey } from '@/lib/bot-hosts'
 import type { Bot } from '../../../../../shared/bot-types'
 import { BOTS_ITEM_OWNER_ADD_CAPABILITY } from '../../../../../shared/bot-runtime-capabilities'
-import { BOT_ITEM_LIMITS, type BotItem } from '../../../../../shared/bots/bot-items'
+import { BOT_ITEM_LIMITS, type BotItem } from '../../../../../shared/bots/items/bot-items'
 import {
   LOCAL_EXECUTION_HOST_ID,
   type ExecutionHostId
 } from '../../../../../shared/execution-host/execution-host'
 import { BotAvatar } from '../../bots/avatars/BotAvatar'
-import { botHostTakes } from '../../bots/bot-host-capability'
-import { botErrorMessage } from '../../bots/bot-presentation'
+import { botHostTakes } from '../../bots/hosts/bot-host-capability'
+import { botErrorMessage } from '../../bots/core/bot-presentation'
 import { createBotItem } from '../../bots/items/bot-item-owner-writes'
 
 const LAST_BOT_STORAGE_KEY = 'orca.botTasks.lastAssignedBotKey'

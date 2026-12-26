@@ -21,13 +21,13 @@ import {
   isOpenBotItemStatus,
   type BotItem,
   type BotItemStatus
-} from '../../../../../shared/bots/bot-items'
+} from '../../../../../shared/bots/items/bot-items'
 import { BotItemLinkChips } from './BotItemLinkChips'
 import { BotItemStatusIcon } from './BotItemStatusIcon'
 import { BotItemSnoozeMenuItems, type BotItemSnoozing } from './BotItemSnooze'
 import { formatBotItemSnoozeTime } from './bot-item-snooze-time'
 import { botItemPickName, botItemStatusName } from './bot-item-status-name'
-import { botHostTakes } from '../bot-host-capability'
+import { botHostTakes } from '../hosts/bot-host-capability'
 import {
   BOTS_ITEM_OWNER_EDIT_CAPABILITY,
   BOTS_ITEM_WAITING_CAPABILITY
@@ -101,7 +101,7 @@ export function BotItemHeader({
           {canEdit ? (
             <BotItemEditDialog open={editOpen} onOpenChange={setEditOpen} bot={bot} item={item} />
           ) : null}
-          <div className="mt-1 flex min-w-0 items-center gap-2">
+          <div className="mt-1 flex min-w-0 flex-wrap items-center gap-x-2">
             <StatusMenu
               item={item}
               waiting={botHostTakes(bot, BOTS_ITEM_WAITING_CAPABILITY)}
@@ -185,7 +185,7 @@ function StatusMenu({
             }}
           >
             <span className="flex w-4 justify-center">
-              <BotItemStatusIcon status={status} />
+              <BotItemStatusIcon status={status} size="menu" />
             </span>
             <span className="flex-1">{botItemPickName(status, t)}</span>
             {status === item.status ? <Check className="size-3" /> : null}

@@ -11,8 +11,8 @@ import {
 } from '@/components/ui/dialog'
 import { useTranslate } from '@/i18n/use-translate'
 import type { Bot } from '../../../../../shared/bot-types'
-import { formatBotItemNumber, type BotItem } from '../../../../../shared/bots/bot-items'
-import { botErrorMessage } from '../bot-presentation'
+import { formatBotItemNumber, type BotItem } from '../../../../../shared/bots/items/bot-items'
+import { botErrorMessage } from '../core/bot-presentation'
 import { moveBotItemAcrossHosts } from './bot-item-cross-host-move'
 
 export function BotItemCrossHostMoveDialog({
