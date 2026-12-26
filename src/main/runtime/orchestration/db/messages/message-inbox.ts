@@ -2,6 +2,7 @@ import { OrchestrationStore } from '../orchestration-store'
 import { undeliveredInboxQuery, type UndeliveredInboxOptions } from './undelivered-inbox-query'
 import { noteQuestionEdge } from './question-edges'
 import { schedulePruneReadMessagesFromAudienceCache } from './run-mailbox-audience-cache'
+import { clearWorkerScheduledWaitForMessages } from '../worker-scheduled-waits'
 import type { MessageType, MessageRow } from '../orchestration-records'
 import { exposeMessageTimestamps, exposeMessageListTimestamps } from '../utc-timestamp'
 import { addLifecycleRejectionMarker } from '../lifecycle-rejection-marker'
@@ -33,7 +34,8 @@ function runBatchedMessageMutation(
   sqlForPlaceholders: (placeholders: string) => string,
   leadingBindings: string[] = [],
   beforeBatch: (batch: string[]) => void = () => {},
-  consuming = false
+  consuming = false,
+  clearScheduledWaits = consuming
 ): string[] {
   if (Array.isArray(selection) && !selection.length) {
     return selection
@@ -52,6 +54,9 @@ function runBatchedMessageMutation(
       const placeholders = batch.map(() => '?').join(',')
       beforeBatch(batch)
       db.db.prepare(sqlForPlaceholders(placeholders)).run(...leadingBindings, ...batch)
+      if (clearScheduledWaits) {
+        clearWorkerScheduledWaitForMessages(db, batch)
+      }
     }
     db.db.exec(`RELEASE ${MESSAGE_MUTATION_SAVEPOINT}`)
   } catch (error) {
@@ -226,7 +231,10 @@ export class MessageInboxStore extends OrchestrationStore {
        SET delivered_at = datetime('now'), pointer_enter_pending = 0,
            pointer_pty_id = NULL, pointer_process_incarnation = NULL
        WHERE to_handle = ? AND id IN (${placeholders})`,
-      [mailboxHandle]
+      [mailboxHandle],
+      undefined,
+      false,
+      true
     )
   }
 

@@ -1,6 +1,7 @@
 import { OrchestrationChangeAnnouncements } from '../db/orchestration-change-announcements'
 import type { DispatchRowNotice } from '../db/worker-status-notice'
 import { getWorkerTerminalAutoReleaseScheduler } from '../terminal-authority/release/worker-terminal-auto-release-scheduler'
+import { getWorkerScheduledWaitScheduler } from '../worker-scheduled-wait-scheduler'
 import { retireStrandedWorkerMailMonitor } from '../workers/reports/unread-worker-mail-bounce'
 import type { CrewActivityDeps } from './crew-activity-contract'
 
@@ -27,7 +28,9 @@ export function createCrewOrchestrationChanges(
     repliesChanged: () => agents.agentProjections.orchestrationReply.invalidate(),
     // Paired desktops re-read this host's worker lineage on it, whether a chat or a terminal created the Dispatch.
     lineageChanged: () => events.emitClientEvent({ type: 'agentOrchestrationChanged' }),
-    rearmAutoRelease: () => getWorkerTerminalAutoReleaseScheduler(host.service).rearm()
+    rearmAutoRelease: () => getWorkerTerminalAutoReleaseScheduler(host.service).rearm(),
+    rearmScheduledWaits: () => getWorkerScheduledWaitScheduler(host.service).rearm(),
+    clearScheduledWaits: () => getWorkerScheduledWaitScheduler(host.service).clear()
   })
 }
 

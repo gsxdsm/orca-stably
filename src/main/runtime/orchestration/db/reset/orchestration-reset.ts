@@ -28,6 +28,7 @@ export class OrchestrationResetStore extends OrchestrationStore {
       if (removesDispatches) {
         clearWorkerMailCutoffs(this.db)
         this.orchestration.workerStatusListener?.(null, 'deleted')
+        this.orchestration.workerScheduledWaitListener?.()
       }
       notifyPeerMailQueued(this.db)
       return watermark
@@ -64,6 +65,7 @@ export class OrchestrationResetStore extends OrchestrationStore {
     DELETE FROM worker_terminal_resources;
     DELETE FROM attempt_observation_facts;
     DELETE FROM structured_pointer_operations;
+    DELETE FROM worker_scheduled_waits;
     DELETE FROM worker_dispatches;
     DELETE FROM worker_presence;
     DELETE FROM dispatch_contexts;
@@ -105,6 +107,7 @@ export class OrchestrationResetStore extends OrchestrationStore {
     DELETE FROM worker_terminal_resources;
     DELETE FROM attempt_observation_facts;
     DELETE FROM structured_pointer_operations;
+    DELETE FROM worker_scheduled_waits;
     DELETE FROM worker_dispatches;
     DELETE FROM worker_presence;
     DELETE FROM dispatch_contexts;

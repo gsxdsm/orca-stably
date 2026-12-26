@@ -17,6 +17,8 @@ export type OrchestrationChangeAudience = {
   repliesChanged(): void
   lineageChanged(): void
   rearmAutoRelease(): void
+  rearmScheduledWaits(): void
+  clearScheduledWaits(): void
 }
 
 /** Tells the database's readers what a write changed: worker status, lineage, a session's workers, deadlines. */
@@ -52,6 +54,27 @@ export class OrchestrationChangeAnnouncements {
         audience.rearmAutoRelease()
       }
     }
+    let waitRearmQueued = false
+    const onScheduledWaitChanged = (event?: 'closed'): void => {
+      if (event === 'closed') {
+        if (audience.getDb() === db) {
+          audience.clearScheduledWaits()
+        }
+        return
+      }
+      if (waitRearmQueued) {
+        return
+      }
+      waitRearmQueued = true
+      // Read committed rows after synchronous transactions commit or roll back.
+      queueMicrotask(() => {
+        waitRearmQueued = false
+        if (audience.getDb() === db && db.workerScheduledWaitListener === onScheduledWaitChanged) {
+          audience.rearmScheduledWaits()
+        }
+      })
+    }
+    db.workerScheduledWaitListener = onScheduledWaitChanged
     db.sessionWorkersListener = (sessionId) => audience.sessionWorkersChanged(sessionId)
     // A paired server's changed verdict writes no row, so its readers are told here.
     db.federatedWorkersListener = (dispatchIds) => {
