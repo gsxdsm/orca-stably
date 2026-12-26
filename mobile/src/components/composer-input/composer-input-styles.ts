@@ -172,6 +172,7 @@ export const composerInputStylesSheet = themedStyleSheet((colors) => ({
   trailingActionsEnd: {
     marginLeft: 'auto'
   },
+  // Fork: the composer usage meter's slot still fills the action row with it (upstream #65361 dropped it).
   actionSpacer: {
     flex: 1
   },
