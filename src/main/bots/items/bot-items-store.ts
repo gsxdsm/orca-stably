@@ -19,6 +19,18 @@ import { BotItemTransactions } from './bot-item-transactions'
 import { BotItemsEdits } from './bot-items-edits'
 import { openBotItemsFile } from './bot-items-file'
 import { BotItemsOwner } from './bot-items-owner'
+import {
+  assertBotItemAddable,
+  type BotItemOwnerActor,
+  type BotItemWriteOutcome
+} from './bot-items-input'
+import {
+  assertOwnerEditInput,
+  computeOwnerEditDiff,
+  findOwnerAddedItemByRequest,
+  type BotItemOwnerAddInput,
+  type BotItemOwnerEditInput
+} from './bot-items-owner-create-edit'
 import { siblingChatOfAsk } from './bot-item-chat-questions'
 import type { BotItemRecord } from './bot-items-schema'
 import { BotItemsTables } from './bot-items-tables'
@@ -178,6 +190,53 @@ export class BotItemsStore {
   orcaComment: BotItemOrcaWrites['orcaComment'] = (...args) => this.orcaWrites.orcaComment(...args)
 
   // The owner's writes
+  ownerAdd(
+    input: BotItemOwnerAddInput,
+    actor: BotItemOwnerActor,
+    now = Date.now()
+  ): BotItemWriteOutcome & { woke: boolean } {
+    assertBotItemAddable({
+      title: input.title,
+      description: input.description,
+      doneMeans: input.doneMeans,
+      links: []
+    })
+    return this.transactions.run(() => {
+      if (input.requestId !== undefined) {
+        const existing = findOwnerAddedItemByRequest(this.db, input.ownerBotId, input.requestId)
+        if (existing !== null) {
+          return { uid: existing.uid, eventId: existing.eventId, created: false, woke: false }
+        }
+      }
+      const outcome = this.edits.insertItem({ ...input, links: [] }, actor, now, {
+        mail: input.mail,
+        ...(input.requestId !== undefined ? { requestId: input.requestId } : {})
+      })
+      return { ...outcome, woke: input.mail }
+    })
+  }
+
+  ownerEdit(
+    uid: string,
+    changes: BotItemOwnerEditInput,
+    actor: BotItemOwnerActor,
+    now = Date.now()
+  ): BotItemWriteOutcome & { woke: boolean } {
+    assertOwnerEditInput(changes)
+    return this.transactions.run(() => {
+      const item = this.tables.requireItem(uid)
+      const fields = computeOwnerEditDiff(item, changes)
+      if (Object.keys(fields).length === 0) {
+        return { uid, eventId: null, unchanged: true, woke: false }
+      }
+      this.edits.writeFields(item, fields)
+      const mail =
+        item.status === 'working' || item.status === 'waiting' || item.status === 'needs_you'
+      const eventId = this.transactions.appendEvent(uid, 'edited', actor, { fields }, mail, now)
+      return { uid, eventId, woke: mail }
+    })
+  }
+
   ownerComment: BotItemsOwner['ownerComment'] = (...args) => this.ownerWrites.ownerComment(...args)
   ownerCommentByRequest: BotItemsOwner['ownerCommentByRequest'] = (...args) =>
     this.ownerWrites.ownerCommentByRequest(...args)

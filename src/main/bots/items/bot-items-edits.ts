@@ -2,7 +2,11 @@
 // must: it is the question); any other status clears that question. A closed item reopens here.
 import { randomUUID } from 'node:crypto'
 import type SyncDatabase from '../../sqlite/sync-database'
-import { BOT_ITEM_LIMITS, isOpenBotItemStatus } from '../../../shared/bots/items/bot-items'
+import {
+  BOT_ITEM_LIMITS,
+  isOpenBotItemStatus,
+  type BotItemActor
+} from '../../../shared/bots/items/bot-items'
 import { BotItemError } from './bot-item-error'
 import {
   assertBotItemAddable,
@@ -49,10 +53,11 @@ export class BotItemsEdits {
     return this.transactions.run(() => this.insertItem({ ...input, links }, actor, now))
   }
 
-  private insertItem(
+  insertItem(
     input: BotItemAddInput,
-    actor: BotItemBotActor,
-    now: number
+    actor: BotItemActor,
+    now: number,
+    options?: { mail?: boolean; requestId?: string }
   ): BotItemWriteOutcome {
     const uid = input.uid ?? randomUUID()
     const next = this.db.prepare('SELECT COALESCE(MAX(number), 0) + 1 AS next FROM items').get()
@@ -93,9 +98,10 @@ export class BotItemsEdits {
         ...(input.links.length > 0 ? { links: input.links.map(linkWords) } : {}),
         ...(input.startedIn ? { startedIn: input.startedIn } : {}),
         ...(input.slackOrigin ? { slackOrigin: input.slackOrigin } : {}),
-        ...(input.actsFor ? { actsFor: input.actsFor } : {})
+        ...(input.actsFor ? { actsFor: input.actsFor } : {}),
+        ...(options?.requestId !== undefined ? { requestId: options.requestId } : {})
       },
-      false,
+      options?.mail === true,
       now
     )
     this.steps.insertLinks(uid, input.links, eventId)
@@ -222,7 +228,7 @@ export class BotItemsEdits {
     return { uid, eventId }
   }
 
-  private writeFields(
+  writeFields(
     item: BotItemRecord,
     fields: Partial<Record<TextField, { to: string | null }>>
   ): void {
