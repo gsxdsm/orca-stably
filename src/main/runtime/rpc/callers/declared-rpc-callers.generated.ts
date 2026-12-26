@@ -4,6 +4,8 @@ import type { RpcMethodCallers } from './rpc-method-callers'
 
 // Why: a call is admitted by name before its lazy method loads, so the declarations are read from here.
 export const DECLARED_RPC_CALLERS: Readonly<Record<string, RpcMethodCallers>> = {
+  'agentPrompt.listPending': { phone: 'execution-host', teammate: 'refused' },
+  'agentPrompt.respond': { phone: 'execution-host', teammate: 'refused' },
   'bitbucket.connect': { phone: 'refused', teammate: 'refused' },
   'bitbucket.disconnect': { phone: 'refused', teammate: 'refused' },
   'bitbucket.status': { phone: 'refused', teammate: 'refused' },
