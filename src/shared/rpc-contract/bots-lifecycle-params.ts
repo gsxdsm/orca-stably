@@ -29,7 +29,7 @@ import {
   HandedWorkspaceSchema
 } from '../bots/workspaces/bot-made-for-workspaces'
 import { BotProposalSchema, BotProposalSeedSchema } from '../bots/create/bot-proposal'
-import { BotLookAroundSchema } from '../bots/look-around/bot-look-around'
+import { BotLookAroundPatchSchema } from '../bots/look-around/bot-look-around'
 import { BotLaunchSchema } from '../bots/chats/bot-launch'
 import {
   BOT_OFFER_ALREADY_ANSWERED,
@@ -220,7 +220,7 @@ export const BotUpdate = lazyZodSchema(() =>
         projectId: z.string().min(1).max(256).nullable().optional(),
         projectSecretGrants: z.array(z.string().min(1).max(128)).max(100).optional(),
         // Only the changed fields; the host merges them into the saved setting.
-        lookAround: BotLookAroundSchema.omit({ since: true }).partial().optional(),
+        lookAround: BotLookAroundPatchSchema.optional(),
         // Only the changed fields, like Look around.
         tidyUp: z
           .object({

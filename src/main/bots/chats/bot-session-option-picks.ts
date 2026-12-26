@@ -2,11 +2,14 @@
 import { botHomeOfSession } from '../../../shared/bots/chats/bot-home-of'
 import { botLaunchWithPicks } from '../../../shared/bots/chats/bot-launch'
 import type { NativeChatSessionOptionSettingsMutation } from '../../../shared/native-chat/input/native-chat-session-options'
-import type { StructuredAgentSessionHost } from '../../native-chat/agent-session-wire/host/structured-agent-session-host'
 import { getStructuredAgentSessionHost } from '../../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import type { BotController } from '../core/bot-controller'
+import type { BotLookAroundStore } from '../look-around/bot-look-around-store'
 import { botHomeRootOf } from '../workspaces/bot-home-chat-name'
 import { botOfSession } from './bot-session-tabs'
+
+type SessionOptionPicksHost = Parameters<typeof botOfSession>[2] &
+  Parameters<typeof botHomeRootOf>[0]
 
 /**
  * Keeps picks made in a bot's conversation from becoming the owner's default for every new chat.
@@ -17,10 +20,14 @@ import { botOfSession } from './bot-session-tabs'
 export async function keepSessionPicksOnBot(
   bots: Pick<BotController, 'enabled' | 'list' | 'update'>,
   mutation: NativeChatSessionOptionSettingsMutation,
-  host: StructuredAgentSessionHost | null = getStructuredAgentSessionHost()
+  host: SessionOptionPicksHost | null = getStructuredAgentSessionHost(),
+  lookAround?: Pick<BotLookAroundStore, 'botOfLook'>
 ): Promise<boolean> {
   if (mutation.type !== 'apply-picks' || !mutation.sessionId || !bots.enabled()) {
     return false
+  }
+  if (lookAround && lookAround.botOfLook(mutation.sessionId) !== null) {
+    return true
   }
   const bot = botOfSession(bots, mutation.sessionId, host)
   if (!bot) {

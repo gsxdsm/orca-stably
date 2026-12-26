@@ -8,6 +8,7 @@ import { randomUUID } from 'node:crypto'
 import { yieldToEventLoop } from '../../../shared/concurrency/event-loop-yield'
 import type { Bot } from '../../../shared/bot-types'
 import {
+  botForLookAround,
   botLookAround,
   lookAroundSupported
 } from '../../../shared/bots/look-around/bot-look-around'
@@ -129,7 +130,7 @@ export class BotLookAroundRunner {
           }
           continue
         }
-        const account = this.deps.selectedAccount?.(bot.agent)
+        const account = this.deps.selectedAccount?.(botForLookAround(bot).agent)
         const slot = lookAroundDueAt(bot, state, now, true, account)
         const limited = state.runs.findLast((run) => run.endedAt !== undefined)
         // Only the slot the limited look took finishes in its chat; later slots are their own.
@@ -209,10 +210,8 @@ export class BotLookAroundRunner {
       return false
     }
     const state = withoutBackgroundRun(this.deps.store.get(botId), sessionId)
-    return (
-      lookAroundDueAt(bot, state, this.deps.now(), true, this.deps.selectedAccount?.(bot.agent)) ===
-      slot
-    )
+    const account = this.deps.selectedAccount?.(botForLookAround(bot).agent)
+    return lookAroundDueAt(bot, state, this.deps.now(), true, account) === slot
   }
 
   /** `slot` is the scheduled slot it takes; Look now has none and is never held back. */
@@ -245,10 +244,11 @@ export class BotLookAroundRunner {
 
   private async runRegistered(bot: Bot, sessionId: string, slot?: number): Promise<boolean> {
     const startedAt = this.deps.now()
+    const lookBot = botForLookAround(bot)
     const text = lookAroundPrompt({
       focus: botLookAround(bot).focus,
       history: lookHistory(this.deps.store.get(bot.id), startedAt),
-      cliCommand: botOrcaCliCommand(bot.agent, { executionHostId: LOCAL_EXECUTION_HOST_ID })
+      cliCommand: botOrcaCliCommand(lookBot.agent, { executionHostId: LOCAL_EXECUTION_HOST_ID })
     })
     // Recorded before the session exists, so its launch already knows it only reads.
     let before: BotLookState | undefined
@@ -272,7 +272,7 @@ export class BotLookAroundRunner {
           setup: () => this.deps.watchTurns(),
           start: async () => {
             await gate.beforeFirstMessage()
-            const send = await this.deps.sessions.startConversation(bot, {
+            const send = await this.deps.sessions.startConversation(lookBot, {
               text,
               title: 'Look around',
               sessionId,

@@ -221,12 +221,12 @@ export const CLIENT_UI_METHODS = [
     permission: 'settings-write',
     share: 'not-shared',
     params: NativeChatSessionOptionsMutation,
-    handler: async (params, { runtime }) => {
+    handler: async (params, { runtime: { bots, lookAround, clientSettings } }) => {
       const mutation = withoutSendCheckedEffortPicks(params)
       if (mutation.type === 'apply-picks' && mutation.sessionId && mutation.picks.length) {
-        const bot = await keepSessionPicksOnBot(runtime.bots, mutation)
+        const bot = await keepSessionPicksOnBot(bots, mutation, undefined, lookAround)
         if (!bot && mutation.agent === 'codex') {
-          runtime.clientSettings.updateNativeChatSessionOptions(mutation)
+          clientSettings.updateNativeChatSessionOptions(mutation)
         }
       }
       return { ok: true as const }
