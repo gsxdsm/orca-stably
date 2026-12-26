@@ -5,10 +5,10 @@ import {
   MESSAGE_TEXT_INSET
 } from '../components/composer-input/composer-input-styles'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
+import { useKeyboardPersistingTaps } from '../platform/keyboard/keyboard-persisting-taps'
 import { radii, spacing, typography } from '../theme/mobile-theme'
 import { themedStyleSheet, useThemedStyles } from '../theme/themed-styles'
 import { useMobileColors } from '../theme/use-mobile-color-scheme'
-import { usageBandColor } from '../accounts/usage/UsageBar'
 import type { AccountsSnapshot } from '../accounts/accounts-snapshot'
 import { useAccountsSnapshot } from './accounts-snapshot-store'
 import {
@@ -30,7 +30,7 @@ import {
 } from './composer-usage-meter-readout'
 import { useComposerUsagePosition } from './composer-usage-position-preference'
 import { useComposerUsageWindow } from './composer-usage-window-preference'
-import { ComposerUsageSheet } from './ComposerUsageSheet'
+import { useComposerUsageSheetOpener } from './ComposerUsageSheetHost'
 import { composerUsageWideMeterLayout } from './composer-usage-wide-meter'
 import { ComposerUsageTrack, TRACK_MIN_WIDTH } from './ComposerUsageTrack'
 import {
@@ -38,10 +38,11 @@ import {
   ComposerUsageWideMeasure,
   ComposerUsageWideMeter
 } from './ComposerUsageWideMeter'
-import { usagePaceTone } from './usage-pace-color'
+import { usageWindowPaceColor } from './usage-pace-color'
+import { useUsagePaceColorThresholds } from './usage-pace-color-preference'
 import { usageResetLabel } from './usage-reset-label'
 import { useResetCountdownNow } from './use-reset-countdown-now'
-import { computeUsagePace, usagePaceMarkerPercent } from './usage-window-pace'
+import { usagePaceMarkerPercent } from './usage-window-pace'
 
 type Props = {
   agent: string | null | undefined
@@ -65,8 +66,8 @@ type Reading = {
 }
 
 function useComposerUsageReading(agent: string | null | undefined): Reading | null {
+  const colors = useMobileColors()
   const t = useMobileTranslation()
-  const palette = useMobileColors()
   const client = useContext(ComposerUsageClientContext)
   // Before a hook status names the agent, the host's own identification of the tab still does.
   const tabAgent = useContext(ComposerUsageTabAgentContext)
@@ -75,6 +76,7 @@ function useComposerUsageReading(agent: string | null | undefined): Reading | nu
   const snapshot = useAccountsSnapshot(usageProviderForAgent(usageAgent) ? client : null)
   const choice = useComposerUsageWindow()
   const display = useComposerUsageDisplay()
+  const thresholds = useUsagePaceColorThresholds()
   const usage = selectAgentUsage(snapshot, usageAgent)
   const now = useResetCountdownNow(usage?.windows.flatMap((e) => e.window.resetsAt ?? []) ?? [])
   // A missing chosen window (no 5-hour limit on the plan) falls back to the one the provider reports.
@@ -87,20 +89,11 @@ function useComposerUsageReading(agent: string | null | undefined): Reading | nu
   const provider = USAGE_PROVIDER_NAMES[usage.provider]
   const vars = { provider, window: length, percent: readout.shown }
   const remaining = display === 'remaining'
-  const paceTone = usagePaceTone(computeUsagePace(entry.window, now))
-  const color =
-    paceTone === 'under' || paceTone === 'on-pace'
-      ? palette.statusGreen
-      : paceTone === 'ahead'
-        ? palette.statusAmber
-        : paceTone === 'over'
-          ? palette.statusRed
-          : usageBandColor(readout.used, palette)
   return {
     usage,
     snapshot,
     readout,
-    color,
+    color: usageWindowPaceColor(entry.window, now, thresholds, colors),
     paceMarkerPercent: usagePaceMarkerPercent(entry.window, now, display),
     length,
     resetsIn: usageResetLabel(entry.window, now),
@@ -155,8 +148,10 @@ export function ComposerUsageMeter({
 }): React.JSX.Element | null {
   const styles = useThemedStyles(stylesSheet)
   const composerInputStyles = useThemedStyles(composerInputStylesSheet)
+  // Keep focus in the composer field so the idle-collapsible pill does not unmount the bar mid-tap.
+  const keepsFocus = useKeyboardPersistingTaps('always')
   const reading = useComposerUsageReading(agent)
-  const [open, setOpen] = useState(false)
+  const sheet = useComposerUsageSheetOpener(reading?.usage ?? null, reading?.snapshot ?? null)
   // The labels' own widths, measured off the row, so a dropped label still reports its need.
   const [resetWidth, setResetWidth] = useState<number | null>(null)
   const [compactWidth, setCompactWidth] = useState<number | null>(null)
@@ -191,14 +186,15 @@ export function ComposerUsageMeter({
           readout={reading.readout}
           color={reading.color}
           paceMarkerPercent={reading.paceMarkerPercent}
-          onPress={() => setOpen(true)}
+          onPress={sheet.open}
         />
       ) : fit.meter ? (
         <Pressable
+          ref={keepsFocus}
           accessibilityRole="button"
           accessibilityLabel={reading.accessibilityLabel}
           hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
-          onPress={() => setOpen(true)}
+          onPress={sheet.open}
           style={({ pressed }) => [styles.meter, pressed && composerInputStyles.pressed]}
           testID="composer-usage-meter"
         >
@@ -247,12 +243,7 @@ export function ComposerUsageMeter({
           onPercentWidth={setWidePercentWidth}
         />
       </View>
-      <ComposerUsageSheet
-        visible={open}
-        onClose={() => setOpen(false)}
-        usage={reading.usage}
-        snapshot={reading.snapshot}
-      />
+      {sheet.inlineSheet}
     </>
   )
 }
@@ -261,19 +252,21 @@ export function ComposerUsageMeter({
 export function ComposerUsageStrip({ agent }: Props): React.JSX.Element | null {
   const styles = useThemedStyles(stylesSheet)
   const composerInputStyles = useThemedStyles(composerInputStylesSheet)
+  const keepsFocus = useKeyboardPersistingTaps('always')
   const position = useComposerUsagePosition()
   const reading = useComposerUsageReading(agent)
-  const [open, setOpen] = useState(false)
+  const sheet = useComposerUsageSheetOpener(reading?.usage ?? null, reading?.snapshot ?? null)
   if (position !== 'above' || !reading) {
     return null
   }
   return (
     <>
       <Pressable
+        ref={keepsFocus}
         accessibilityRole="button"
         accessibilityLabel={reading.accessibilityLabel}
         hitSlop={4}
-        onPress={() => setOpen(true)}
+        onPress={sheet.open}
         style={({ pressed }) => [styles.strip, pressed && composerInputStyles.pressed]}
         testID="composer-usage-strip"
       >
@@ -285,12 +278,7 @@ export function ComposerUsageStrip({ agent }: Props): React.JSX.Element | null {
           {reading.percentLabel}
         </Text>
       </Pressable>
-      <ComposerUsageSheet
-        visible={open}
-        onClose={() => setOpen(false)}
-        usage={reading.usage}
-        snapshot={reading.snapshot}
-      />
+      {sheet.inlineSheet}
     </>
   )
 }

@@ -48,7 +48,9 @@ export const TERMINAL_SETTINGS_STORAGE_KEYS = [
   /** Composer & rail usage meter window, display and position, so open chats follow Settings and the rail sheet. */
   'orca:composerUsageWindow',
   'orca:composerUsageDisplay',
-  'orca:composerUsagePosition'
+  'orca:composerUsagePosition',
+  /** Pace-based color thresholds for composer meters and the usage sheet. */
+  'orca:usagePaceColorThresholds'
 ] as const
 
 // Terminal settings, Chat UI, the device-wide Duo chat width, and the pinched chat text size.
@@ -125,7 +127,9 @@ export const PAGE_STORAGE_EXACT_KEYS = [
   /** Task sources turned off in the Tasks filter. */
   'orca:hiddenTaskSources',
   /** Bot groups whose Items list was left on Everywhere. */
-  'orca:botGroupItemsEverywhere'
+  'orca:botGroupItemsEverywhere',
+  /** Green and yellow over-pace color thresholds for usage meters and rings. */
+  'orca:usagePaceColorThresholds'
 ] as const
 
 /**
@@ -154,7 +158,8 @@ export const NEGOTIATED_PAGE_STORAGE_KEYS = [
   'orca:nativeChat:recentMentions',
   'orca:hiddenTaskSources',
   'orca:botGroupItemsEverywhere',
-  CLOSED_BOT_GROUP_THREADS_PREFIX
+  CLOSED_BOT_GROUP_THREADS_PREFIX,
+  'orca:usagePaceColorThresholds'
 ] as const
 
 /** Whether a page that declared `storageKeys` (null: declared nothing) reads this key in `init`. */
