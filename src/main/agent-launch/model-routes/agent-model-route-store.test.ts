@@ -33,7 +33,7 @@ function createFakeStore(initial: Partial<FakeSettings> = {}) {
     workspaceDir: '',
     nestWorkspaces: false,
     refreshLocalBaseRefOnWorktreeCreate: false,
-    branchPrefix: '',
+    branchPrefix: 'git-username',
     branchPrefixCustom: '',
     ...initial
   }
