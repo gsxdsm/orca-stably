@@ -12,6 +12,12 @@ import {
   panView,
   zoomViewAt
 } from '../../../../../src/shared/document-preview/pan-zoom-view'
+import {
+  beginImageViewerSwipe,
+  imageViewerReleaseVelocity,
+  moveImageViewerSwipe,
+  type ImageViewerSwipe
+} from '../../../components/image-viewer-swipe'
 import { useBackClaim } from '../../../navigation/use-back-claim'
 
 const DOUBLE_TAP_MS = 300
@@ -36,6 +42,20 @@ type Swipe = { start: PanZoomPoint; sideways: boolean | null }
 
 /** In a set of images: what a sideways swipe at fit steps to. Null at that end. */
 export type MobilePanZoomSwipe = { onPrevious: (() => void) | null; onNext: (() => void) | null }
+
+/** A fitted image can follow the finger in any direction. Zoomed pans and pinches never report one. */
+export type MobilePanZoomDismiss = {
+  onMove: (translationX: number, translationY: number) => void
+  onRelease: (
+    translationX: number,
+    translationY: number,
+    velocityX: number,
+    velocityY: number
+  ) => void
+  onCancel: () => void
+  /** Fitted Back closes the viewer. While this is set, the claim also blocks the iOS edge swipe. */
+  onBack: () => void
+}
 
 export type MobilePanZoom = {
   setCanvas: (canvas: HTMLDivElement | null) => void
@@ -66,6 +86,7 @@ export function useMobilePanZoom(
   content: PanZoomSize | null,
   upscale: boolean,
   insets?: MobilePanZoomInsets,
+  dismiss?: MobilePanZoomDismiss | null,
   swipe?: MobilePanZoomSwipe | null
 ): MobilePanZoom {
   const [canvas, setCanvas] = useState<HTMLDivElement | null>(null)
@@ -79,15 +100,24 @@ export function useMobilePanZoom(
   const swiping = useRef<Swipe | null>(null)
   const [swipeX, setSwipeX] = useState(0)
   // Why a ref: callers pass fresh closures every render, and a step must not rebuild the handlers.
-  const swipeRef = useRef(swipe)
+  const galleryRef = useRef(swipe)
   useLayoutEffect(() => {
-    swipeRef.current = swipe
+    galleryRef.current = swipe
   }, [swipe])
+  // Keep the latest gesture view available between pointer events before React renders it.
+  const manualViewRef = useRef<PanZoomView | null>(null)
+  const dismissRef = useRef(dismiss)
+  dismissRef.current = dismiss ?? null
+  const swipeRef = useRef<ImageViewerSwipe | null>(null)
+  const updateView = (next: PanZoomView | null): void => {
+    manualViewRef.current = next
+    setManualView(next)
+  }
 
   const [viewContent, setViewContent] = useState(content)
   if (viewContent?.width !== content?.width || viewContent?.height !== content?.height) {
     setViewContent(content)
-    setManualView(null)
+    updateView(null)
   }
 
   useEffect(() => {
@@ -117,14 +147,24 @@ export function useMobilePanZoom(
   }, [content, viewport, upscale, insets])
   const view = geometry ? containedView(manualView, geometry) : null
 
-  // While zoomed, Back returns to fit; on iOS this also stops the full-screen back swipe from eating a pan.
+  // A dismissable viewer claims Back the whole time it is open, so the iOS edge swipe cannot pop the
+  // screen out from under a sideways drag. Zoomed Back still returns to fit before that claim closes it.
   useBackClaim(
-    manualView && manualView.zoom !== 1
+    dismiss
       ? () => {
-          setManualView(null)
+          if ((manualViewRef.current?.zoom ?? 1) !== 1) {
+            updateView(null)
+            return true
+          }
+          dismissRef.current?.onBack()
           return true
         }
-      : null
+      : manualView && manualView.zoom !== 1
+        ? () => {
+            updateView(null)
+            return true
+          }
+        : null
   )
 
   // A pinch can shrink past fit. Only zoomed-in images need the horizontal drag to pan.
@@ -138,15 +178,17 @@ export function useMobilePanZoom(
     const zoomAt = (from: PanZoomView, nextZoom: number, anchor: PanZoomPoint, g: Geometry) =>
       zoomViewAt({ ...g, view: from, nextZoom, anchor, contain: true })
     const toggleZoom = (point: PanZoomPoint, g: Geometry): void => {
-      setManualView((current) => {
-        // A drag at fit leaves a view at zoom 1; that still counts as fitted, so zoom in from where it sits.
-        if (current && current.zoom !== 1) {
-          return null
-        }
-        // Prefer actual size when it is a real step up from fit; otherwise a fixed magnification.
-        const actual = 1 / g.fitScale
-        return zoomAt(containedView(current, g), actual > 1.5 ? actual : DOUBLE_TAP_ZOOM, point, g)
-      })
+      const current = manualViewRef.current
+      // A drag at fit leaves a view at zoom 1; that still counts as fitted, so zoom in from where it sits.
+      if (current && current.zoom !== 1) {
+        updateView(null)
+        return
+      }
+      // Prefer actual size when it is a real step up from fit; otherwise a fixed magnification.
+      const actual = 1 / g.fitScale
+      updateView(
+        zoomAt(containedView(current, g), actual > 1.5 ? actual : DOUBLE_TAP_ZOOM, point, g)
+      )
     }
     const endPointer = (event: React.PointerEvent<HTMLDivElement>): void => {
       pointers.current.delete(event.pointerId)
@@ -158,10 +200,35 @@ export function useMobilePanZoom(
           setSwipeX(0)
           const dx = local(event).x - swiped.start.x
           if (event.type === 'pointerup' && Math.abs(dx) >= SWIPE_COMMIT_PX) {
-            const step = dx < 0 ? swipeRef.current?.onNext : swipeRef.current?.onPrevious
+            const step = dx < 0 ? galleryRef.current?.onNext : galleryRef.current?.onPrevious
             step?.()
           }
         }
+      }
+      const gesture = swipeRef.current
+      // A sideways gallery step owns the release. Any other tracked drag dismisses.
+      if (
+        gesture?.phase === 'tracking' &&
+        pointers.current.size === 0 &&
+        swiped?.sideways !== true
+      ) {
+        swipeRef.current = null
+        tap.current = null
+        if (event.type === 'pointercancel') {
+          dismissRef.current?.onCancel()
+        } else {
+          const velocity = imageViewerReleaseVelocity(gesture, event.timeStamp)
+          dismissRef.current?.onRelease(
+            gesture.translationX,
+            gesture.translationY,
+            velocity.x,
+            velocity.y
+          )
+        }
+        return
+      }
+      if (pointers.current.size === 0) {
+        swipeRef.current = null
       }
       if (event.type !== 'pointerup' || pointers.current.size > 0 || !tap.current) {
         return
@@ -187,7 +254,7 @@ export function useMobilePanZoom(
     return {
       onPointerDown: (event) => {
         // An image that has not loaded has no geometry, yet must still let the reader swipe away.
-        if (!geometry && !swipeable) {
+        if (!geometry && !swipeable && !dismissRef.current) {
           return
         }
         event.currentTarget.setPointerCapture(event.pointerId)
@@ -199,6 +266,24 @@ export function useMobilePanZoom(
         swiping.current =
           swipeable && pointers.current.size === 1 ? { start: point, sideways: null } : null
         setSwipeX(0)
+        if (!dismissRef.current) {
+          swipeRef.current = null
+          return
+        }
+        if (pointers.current.size >= 2) {
+          if (swipeRef.current?.phase === 'tracking') {
+            dismissRef.current.onCancel()
+          }
+          swipeRef.current = swipeRef.current
+            ? { ...swipeRef.current, phase: 'pinch', translationY: 0, velocityY: 0 }
+            : null
+          return
+        }
+        swipeRef.current = beginImageViewerSwipe(
+          point,
+          event.timeStamp,
+          (manualViewRef.current?.zoom ?? 1) === 1
+        )
       },
       onPointerMove: (event) => {
         const last = pointers.current.get(event.pointerId)
@@ -213,14 +298,40 @@ export function useMobilePanZoom(
         ) {
           tap.current.moved = true
         }
+        const drag = swiping.current
+        if (drag && drag.sideways === null) {
+          const dx = point.x - drag.start.x
+          const dy = point.y - drag.start.y
+          if (Math.hypot(dx, dy) > TAP_SLOP_PX) {
+            drag.sideways = Math.abs(dx) > Math.abs(dy)
+          }
+        }
+        // Sideways in a set steps to the next image. Every other fitted drag dismisses.
+        if (swipeRef.current && dismissRef.current && drag?.sideways !== true) {
+          const before = swipeRef.current.phase
+          const next = moveImageViewerSwipe(
+            swipeRef.current,
+            point,
+            event.timeStamp,
+            pointers.current.size
+          )
+          swipeRef.current = next
+          if (before === 'tracking' && next.phase !== 'tracking') {
+            dismissRef.current.onCancel()
+          }
+          if (next.phase === 'tracking') {
+            dismissRef.current.onMove(next.translationX, next.translationY)
+            return
+          }
+        }
         const previousPinch = pinch.current
         if (previousPinch && pointers.current.size === 2 && geometry) {
           const next = pinchOf([...pointers.current.values()])
           pinch.current = next
-          setManualView((current) => {
-            const from = containedView(current, geometry)
-            // Zoom by the spread and carry the content under the old midpoint to the new one.
-            return zoomViewAt({
+          const from = containedView(manualViewRef.current, geometry)
+          // Zoom by the spread and carry the content under the old midpoint to the new one.
+          updateView(
+            zoomViewAt({
               ...geometry,
               view: from,
               nextZoom: from.zoom * (next.distance / previousPinch.distance),
@@ -228,13 +339,12 @@ export function useMobilePanZoom(
               target: next.mid,
               contain: true
             })
-          })
+          )
           return
         }
         if (pointers.current.size !== 1) {
           return
         }
-        const drag = swiping.current
         if (drag) {
           const dx = point.x - drag.start.x
           const dy = point.y - drag.start.y
@@ -250,9 +360,9 @@ export function useMobilePanZoom(
           return
         }
         const delta = { x: point.x - last.x, y: point.y - last.y }
-        setManualView((current) => {
-          const from = containedView(current, geometry)
-          return panView(
+        const from = containedView(manualViewRef.current, geometry)
+        updateView(
+          panView(
             from,
             delta,
             geometry.fitScale * from.zoom,
@@ -260,7 +370,7 @@ export function useMobilePanZoom(
             geometry.viewport,
             geometry.insets
           )
-        })
+        )
       },
       onPointerUp: endPointer,
       onPointerCancel: endPointer
