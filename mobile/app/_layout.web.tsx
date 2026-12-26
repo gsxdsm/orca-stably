@@ -4,6 +4,7 @@ import { Slot, usePathname } from 'expo-router'
 import { SafeAreaFrameContext, SafeAreaInsetsContext } from 'react-native-safe-area-context'
 import { ZERO_SAFE_AREA_INSETS } from '../src/mobile-web-shell/bridge/page-geometry/bridge-safe-area-insets'
 import { SideSafeArea } from '../src/layout/side-safe-area'
+import { SessionListLongPressProvider } from '../src/navigation/session-list-long-press'
 import { usePageBridgeClient } from '../src/transport/connection/client-context.web'
 import { themedStyleSheet, useThemedStyles } from '../src/theme/themed-styles'
 import { isOverlayPageRoute } from '../src/new-workspace/overlay-page-route'
@@ -15,6 +16,14 @@ const SESSION_ROUTE = /^\/h\/[^/]+\/session\//
 
 // Provide shell insets below ExpoRoot (WebView CSS env insets are zero); pad only sides to avoid DefaultNavigator’s duplicate all-edge SafeAreaView.
 export default function PageRootLayout() {
+  return (
+    <SessionListLongPressProvider>
+      <PageRootLayoutContent />
+    </SessionListLongPressProvider>
+  )
+}
+
+function PageRootLayoutContent() {
   const styles = useThemedStyles(stylesSheet)
   const client = usePageBridgeClient()
   const insets = useSyncExternalStore(
