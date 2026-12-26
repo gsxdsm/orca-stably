@@ -9,7 +9,7 @@ import {
   type ExecutionHostId
 } from '../../../../../shared/execution-host/execution-host'
 import { useBotHostLabels } from '../../bots/hosts/use-bot-host-label'
-import { useBotItems, type BotItemsRead } from '../../bots/items/use-bot-items'
+import { useBotItems, type BotItemsRead } from '../../bots/items/list/use-bot-items'
 import { dedupeAndSortBotTasks, type BotTaskEntry } from './bot-tasks-filtering'
 
 type BotItemsReport = {

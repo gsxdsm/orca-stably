@@ -1,25 +1,26 @@
-import { botItemEventId } from '../../../../shared/bots/items/bot-items'
-import { SHARE_BY_BOT } from '../../../../shared/bots/sharing/bot-share-rpc-methods'
+import { botItemEventId } from '../../../../../../shared/bots/items/bot-items'
+import { SHARE_BY_BOT } from '../../../../../../shared/bots/sharing/bot-share-rpc-methods'
 import {
   BotItemsOwnerAdd,
   BotItemsOwnerEdit
-} from '../../../../shared/rpc-contract/bots-items-params'
-import { BotItemError } from '../../../bots/items/bot-item-error'
-import { botItemPeopleOfChat } from '../../../bots/items/bot-item-access'
-import { botHomeMailSession } from '../../../bots/chats/bot-mail-chat'
-import { isBotOwnChat } from '../../../bots/chats/bot-own-chat'
-import { actingTeammateOf } from '../../../bots/team-share/bot-share-chats'
-import { readAgentSessionRecordStore } from '../../orchestration/addressing/session-lineage/structured-session-lineage'
-import { defineMethod } from '../core'
-import { assertItemsOfBot, itemsViewerOf, ownerActor } from './bots-items-owner-person'
-import { botItemsForClient } from './bots-items-waiting-compat'
-import { resolveItem } from './bots-items-write-support'
-import { botChatAddress } from './orchestration/messaging/bot-chat-address'
+} from '../../../../../../shared/rpc-contract/bots-items-params'
+import { BotItemError } from '../../../../../bots/items/bot-item-error'
+import { botItemPeopleOfChat } from '../../../../../bots/items/bot-item-access'
+import { botHomeMailSession } from '../../../../../bots/chats/bot-mail-chat'
+import { isBotOwnChat } from '../../../../../bots/chats/bot-own-chat'
+import { actingTeammateOf } from '../../../../../bots/team-share/bot-share-chats'
+import { readAgentSessionRecordStore } from '../../../../orchestration/addressing/session-lineage/structured-session-lineage'
+import { defineMethod } from '../../../core'
+import { assertItemsOfBot, itemsViewerOf, ownerActor } from './owner-person'
+import { botItemsForClient } from './waiting-compat'
+import { resolveItem } from './write-support'
+import { botChatAddress } from '../../orchestration/messaging/bot-chat-address'
 
 export const BOT_ITEM_OWNER_ADD_METHOD = defineMethod({
   name: 'bots.items.owner.add',
   permission: 'workspace',
   share: SHARE_BY_BOT,
+  callers: { phone: 'execution-host', teammate: { class: 'scoped', hostWindow: 'none' } },
   params: BotItemsOwnerAdd,
   handler: async (params, context) => {
     const actor = ownerActor(context)
@@ -97,6 +98,7 @@ export const BOT_ITEM_OWNER_EDIT_METHOD = defineMethod({
   name: 'bots.items.owner.edit',
   permission: 'workspace',
   share: SHARE_BY_BOT,
+  callers: { phone: 'execution-host', teammate: { class: 'scoped', hostWindow: 'none' } },
   params: BotItemsOwnerEdit,
   handler: async (params, context) => {
     const actor = ownerActor(context)

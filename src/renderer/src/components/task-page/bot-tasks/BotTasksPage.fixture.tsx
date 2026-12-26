@@ -9,7 +9,7 @@ import {
 } from '../../../../../shared/execution-host/execution-host'
 import { BotAvatar } from '../../bots/avatars/BotAvatar'
 import { BotItemEditDialog } from '../../bots/items/BotItemEditDialog'
-import { BotItemStatusIcon } from '../../bots/items/BotItemStatusIcon'
+import { BotItemStatusIcon } from '../../bots/items/status/BotItemStatusIcon'
 import { buildBotHubRoster, buildNeedsYouDecisionCards } from './bot-hub-model'
 import { BotHubNeedsYouStrip } from './BotHubNeedsYouStrip'
 import { BotHubRosterStrip } from './BotHubRosterStrip'
