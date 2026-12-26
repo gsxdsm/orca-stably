@@ -16,7 +16,7 @@ const EXIT_CODE_LINE = '\n- **exit_code:** '
 // Hermes' own notice, never the model's words: it opens the reply of a prompt it refused.
 const NO_PROVIDER = /^(?:\u26A0\uFE0F )?Hermes is not connected to any AI provider yet\./u
 const COMPRESSION_SKIPPED =
-  /^(?:No changes from compression|Compression refused|Nothing to compress|Preview\b)/u
+  /^(?:No changes from compression|Compression refused|Compression skipped|Nothing to compress|Preview\b)/u
 const COMPRESSION_FAILED = /^(?:\u274C |\u26A0\uFE0F )?Compression (?:aborted|failed)\b/u
 // Questions and model-switch confirmations arrive as permission requests; only the person answers.
 const DECISION_REQUEST = /^(?:clarify|model-confirm)-/u
@@ -105,6 +105,14 @@ function requestEndsWithPrompt(method: string, params: unknown): boolean {
 }
 
 export const HERMES_ACP_DIALECT: AcpDialect = {
+  // Gateway reasoning effort is session-wide, so one menu applies to every model.
+  clampsUnlistedEffort: true,
+  // The ACP library turns a missing load (None) into {}. A real load always includes modes.
+  loadedSessionMissing: (response) =>
+    response.modes == null &&
+    response.models == null &&
+    response.configOptions == null &&
+    response._meta == null,
   steerCommand: {
     receipt(text) {
       // Match Python's 80-code-point preview, including astral characters and line breaks.

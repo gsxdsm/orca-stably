@@ -22,6 +22,8 @@ import type {
 import type { NativeChatMessage } from '../../../../../../src/shared/native-chat/native-chat-types'
 import type { MobileNativeChatRowKeys } from '../projection/mobile-native-chat-row-keys'
 import { MobileNativeChatPageScroll } from './MobileNativeChatPageScroll'
+import type { MobileNativeChatPinchAnchor } from './mobile-native-chat-pinch-anchor'
+import { guardMobileNativeChatAgainstPageZoom } from './mobile-native-chat-page-zoom-guard'
 import {
   mobileNativeChatRowBoxProps,
   type MobileNativeChatScrollNode
@@ -31,6 +33,7 @@ import type { MobileNativeChatListHandle } from './use-mobile-native-chat-tail-f
 import { useMobileNativeChatPreviousAlign } from '../use-mobile-native-chat-previous-align'
 import type { MobileNativeChatScrollRoots } from './mobile-native-chat-scroll-roots'
 import { scrollWritesStopMomentum } from './mobile-native-chat-scroll-motion'
+import { useMobileNativeChatSpacerSlack } from './use-mobile-native-chat-spacer-slack'
 import type { MobileNativeChatScrollEventTarget } from './mobile-native-chat-scroll-gesture'
 import {
   savedMobileNativeChatDrawn,
@@ -82,6 +85,7 @@ type Props = {
   emptyStateView: ReactElement | null
   onScroll: (event: NativeSyntheticEvent<NativeScrollEvent>) => void
   onNearTop?: () => void
+  pinchAnchor?: MobileNativeChatPinchAnchor
   /** The turn a send pinned is still running. */
   pinnedTurn?: () => boolean
   onSendPinned?: () => void
@@ -107,6 +111,7 @@ export function MobileNativeChatPageList({
   emptyStateView,
   onScroll,
   onNearTop,
+  pinchAnchor,
   pinnedTurn,
   onSendPinned
 }: Props): ReactElement {
@@ -171,6 +176,7 @@ export function MobileNativeChatPageList({
     [held, resolveRow, heldFrom, heldAt]
   )
   const bottomSpacerHeight = chatWindow.sumBottomSpacerHeight(keys, rows, last, rowHeights, resolve)
+  const slack = useMobileNativeChatSpacerSlack(bottomSpacerHeight)
   const own = useRef<number | null>(null)
   const scrollMotion = useRef<chatWindow.ScrollMotion>({ scope: '', top: 0, dir: 'idle', width: 0 })
   chatWindow.syncScrollMotion(scrollMotion.current, rowKeys.scope)
@@ -218,7 +224,6 @@ export function MobileNativeChatPageList({
         freshTail || isFollowing(),
         scrollMotion.current.dir,
         resting(),
-        !scrollWritesStopMomentum(),
         box
       )
       if (step.nextFirst !== cur.first || step.nextLast !== cur.last) {
@@ -251,21 +256,21 @@ export function MobileNativeChatPageList({
 
   useLayoutEffect(() => {
     onSettledRef.current = (s: Scroller) => {
-      if (sendPin.dropRoom(s)) {
+      const slackReleased = slack.release()
+      if (sendPin.dropRoom(s) || slackReleased) {
         keepPlace(s, true)
       }
       if (latest.current.last < latest.current.n) {
         drawAndFetch(s)
       }
     }
-  }, [drawAndFetch, keepPlace, sendPin])
+  }, [drawAndFetch, keepPlace, sendPin, slack])
 
-  const scope = useCallback(() => latest.current.rowKeys.scope, [])
   useMobileNativeChatPageListHandle(ref, {
     scroller,
     write,
     sendPin,
-    scope,
+    latest,
     setDrawn,
     touching,
     isFollowing,
@@ -284,9 +289,19 @@ export function MobileNativeChatPageList({
     write
   })
 
+  useEffect(() => {
+    pinchAnchor?.bindScroller(scroller)
+    const unguard = guardMobileNativeChatAgainstPageZoom(scroller())
+    return () => {
+      unguard()
+      pinchAnchor?.bindScroller(null)
+    }
+  }, [pinchAnchor, scroller])
+
+  const laidOut = useRef(layoutKey)
   const heldRenderItem = held?.renderItem
   const liveRenderInWindow = heldRenderItem && first >= heldFrom ? null : renderItem
-  const drawnBounds = useRef<{ h?: string; s: number }>({ s: bottomSpacerHeight })
+  const drawnBounds = useRef<{ h?: string }>({})
   const committedListRef = useRef<MobileNativeChatCommitStamp<
     ReactElement | null,
     ((row: Row) => ReactElement) | null
@@ -323,6 +338,9 @@ export function MobileNativeChatPageList({
     if (unchanged && heldRef.current !== null) {
       return
     }
+    // A pinch's mark is read as its size draws, before any place is read.
+    const pinched = laidOut.current === layoutKey ? null : (pinchAnchor?.settle() ?? null)
+    laidOut.current = layoutKey
     // Chromium keeps a touch scroll's offset from the top, so rows drawn or cut above would carry the reader with them; a write hands the scroll the end-anchored offset.
     if (!align.aligning.current && keys[first] !== drawnBounds.current.h) {
       drawnBounds.current.h = keys[first]
@@ -333,13 +351,15 @@ export function MobileNativeChatPageList({
       }
     }
     // Track bottom-spacer shrink (not `last` index) so history prepends do not look like below-viewport mounts.
-    const tailMounted = bottomSpacerHeight < drawnBounds.current.s
-    drawnBounds.current.s = bottomSpacerHeight
+    const force = slack.layout(rowsBoxRef.current, bottomSpacerHeight, !resting() && !isFollowing())
     // A send pin easing its row owns the scroll until it lands.
-    const freshTail =
-      align.aligning.current || sendPin.layout(s)
-        ? false
-        : keepPlace(s, tailMounted && !scrollWritesStopMomentum())
+    const freshTail = !align.aligning.current && !sendPin.layout(s) && keepPlace(s, force)
+    // Off the tail, the text under the fingers stays put through the rewrap.
+    const drift = pinched && !isFollowing() ? pinched() : 0
+    if (Math.abs(drift) >= 0.5) {
+      write(s, s.scrollTop + drift)
+      notePlace(s)
+    }
     drawAndFetch(s, freshTail, true)
     align.finishPendingAlign(s)
   })
@@ -380,6 +400,7 @@ export function MobileNativeChatPageList({
         sendPin.interrupt()
       }
       chatWindow.trackScrollMotion(scrollMotion.current, s.scrollTop, byReader)
+      slack.landAtEnd(s, write)
       if (byReader || !sendPin.easing()) {
         onEndDistance(Math.max(0, -s.scrollTop), byReader)
       }
@@ -403,7 +424,9 @@ export function MobileNativeChatPageList({
       notePlace,
       rowBox,
       drawAndFetch,
-      sendPin
+      sendPin,
+      slack,
+      write
     ]
   )
 

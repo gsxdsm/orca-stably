@@ -1,9 +1,9 @@
 import {
   antigravityChatAuthEnvironment,
   launchAntigravityChatAuth
-} from '../../antigravity/antigravity-chat-auth-environment'
+} from '../../antigravity/chat/antigravity-chat-auth-environment'
 import { resolveAcpVersionedSpec } from './acp-launch-version'
-import { botToolsOffInstruction } from '../../bots/bot-launch-tools'
+import { botToolsOffInstruction } from '../../bots/tools/bot-launch-tools'
 import { withSessionMcpToolsEnv } from '../../mcp-servers/session-mcp-tools'
 import { acpSpecRelays } from '../process/acp-relay-work-markers'
 import * as launchMcp from './acp-structured-launch-mcp'
@@ -37,6 +37,7 @@ import {
   canLoadAcpVisuals
 } from './acp-visuals-instructions'
 import { withAcpToolFreeFolder } from '../session/acp-tool-free-run'
+import { assertAcpDependency } from '../../hermes/hermes-acp-preflight'
 export type { AcpToolFreeStore } from '../session/acp-tool-free-run'
 export {
   acpProcessEnvironment,
@@ -78,9 +79,10 @@ async function readAcpLaunchInvocation(
   assertStructuredAgentResolutionCurrent(deps.operation)
   const base = await deps.resolveEnvironment()
   assertStructuredAgentResolutionCurrent(deps.operation)
+  const launchEnv = deps.resolveLaunchEnv?.(baseSpec.agent)
   const env: Record<string, string> = baseSpec.account.environment(
     accountHome,
-    overlayEnvironmentVariables(base, deps.resolveLaunchEnv?.(baseSpec.agent), process.platform)
+    overlayEnvironmentVariables(base, launchEnv, process.platform)
   )
   inheritWindowsDiscoveryPath(base, env)
   const commandSettings = deps.resolveCommandSettings?.()
@@ -93,7 +95,8 @@ async function readAcpLaunchInvocation(
   const spec = baseSpec.dialectForAuth
     ? { ...baseSpec, dialect: baseSpec.dialectForAuth(auth) }
     : baseSpec
-  const scrubbed = spec.scrubEnvironment?.(env, deps.inheritedEnv ?? process.env, auth) ?? []
+  const scrubbed =
+    spec.scrubEnvironment?.(env, deps.inheritedEnv ?? process.env, auth, launchEnv) ?? []
   const authEnv = auth ? await antigravityChatAuthEnvironment(auth, env) : undefined
   if (auth) {
     assertStructuredAgentResolutionCurrent(deps.operation)
@@ -158,6 +161,7 @@ export function acpStructuredLaunchPart(
     const { antigravityChatAuth } = invocation
     noteManagedServerUse(spec.agent, spec.managedRuntime, invocation.version)
     const cwd = await basis.launchDirectory()
+    await assertAcpDependency(spec.agent, { program: command, prefixArgs, cwd, env })
     const visuals = canLoadAcpVisuals(spec, basis) ? await basis.visuals() : null
     const linked = await basis.linkedSkills()
     // Only a folder with skills: these agents read it once, so a later link reaches them as a list.
@@ -199,7 +203,7 @@ export function acpStructuredLaunchPart(
     })
     const { tools, toolsOff } = mcp
     const unloaded = linkedRoot && loaded.includes(linkedRoot) ? [] : linked.projects
-    const own = await basis.instructions(linkedSkillsSection(linked.projects, unloaded))
+    const own = await basis.instructions(linkedSkillsSection(linked, unloaded))
     const delivered = await acpInstructionsWithVisuals(
       spec,
       deps,

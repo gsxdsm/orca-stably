@@ -2,6 +2,7 @@ import type { NativeChatLineDecoder } from './transcript-decoding/transcript-dec
 import { UNFLUSHED_SETTLE_MS } from './transcript-watching/transcript-watch-contract'
 import { subscribeOpenCodeNativeChatTranscript } from './transcript-history/opencode/transcript-opencode-subscribe'
 import { resolveNativeChatTranscriptAgent } from '../../shared/native-chat/native-chat-agent-support'
+import { canReadHermesTranscriptHere, hermesTranscriptDeps } from './transcript-hermes'
 import {
   needsWslHostResolution,
   toHostReadableTranscriptPath,
@@ -254,6 +255,11 @@ export async function subscribeNativeChatTranscript(
   setupSignal?: AbortSignal
 ): Promise<NativeChatTranscriptSubscription> {
   setupSignal?.throwIfAborted()
+  if (args.agent === 'hermes') {
+    return canReadHermesTranscriptHere(args)
+      ? subscribeOpenCodeNativeChatTranscript(args, setupSignal, hermesTranscriptDeps)
+      : { unsubscribe: () => {}, watching: false }
+  }
   if (resolveNativeChatTranscriptAgent(args.agent) === 'opencode') {
     return subscribeOpenCodeNativeChatTranscript(
       args,
