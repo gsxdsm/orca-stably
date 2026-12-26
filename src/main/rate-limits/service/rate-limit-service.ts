@@ -11,6 +11,10 @@ import type { UsageReadingsSnapshot } from '../../../shared/agent-usage/rate-lim
 import type { LocalAccountRuntimeTarget } from '../../../shared/agent-accounts/local-account-runtime'
 import type { ClaudeAccountSelectionTarget } from '../../claude-accounts/selection/runtime-selection'
 import type { AntigravityAccountUsageRecorder } from '../providers/antigravity/antigravity-account-usage'
+import {
+  USAGE_PROVIDER_KEYS,
+  type UsageLastGoodStore
+} from '../usage-last-good/usage-last-good-store'
 import type { InactiveClaudeAccount } from '../providers/claude/claude-managed-account-usage'
 import type { UsageReadingSource } from './usage-reading-source'
 import type { CodexAccountSelectionTarget } from '../../../shared/agent-accounts/codex/codex-selection-lane'
@@ -31,6 +35,7 @@ type Args<T, Method extends keyof T> = T[Method] extends (...args: infer A) => u
 export class RateLimitService {
   private networkProxySettingsResolver: (() => ClaudeUsageProxySettings) | null = null
   private usageHistory: UsageHistoryRecorder | null = null
+  private usageLastGood: UsageLastGoodStore | null = null
   private readonly parts = createRateLimitServiceParts({
     networkProxySettings: () => this.networkProxySettingsResolver?.()
   })
@@ -42,6 +47,7 @@ export class RateLimitService {
     let recordingChanges = false
     history.recordChanges = (previous, next) => {
       this.usageHistory?.record(next)
+      this.usageLastGood?.record(next)
       recordingChanges = true
       try {
         recordChanges(previous, next)
@@ -52,6 +58,7 @@ export class RateLimitService {
     history.record = (limits, explicitAccountKey) => {
       if (!recordingChanges && limits?.provider === 'claude' && !explicitAccountKey) {
         this.usageHistory?.record({ claude: limits })
+        this.usageLastGood?.record(this.parts.readings.current)
       }
       record(limits, explicitAccountKey)
     }
@@ -75,6 +82,19 @@ export class RateLimitService {
           }
         }
     this.parts.lifecycle.attach(mainWindow, publish)
+  }
+
+  /** Shows each provider's persisted last windows until a poll replaces them. Loads well inside
+   *  the deferred startup poll; a provider already read by then keeps its own reading. */
+  setUsageLastGoodStore(store: UsageLastGoodStore): Promise<void> {
+    this.usageLastGood = store
+    return store.loaded.then((restored) => {
+      const seeded = { ...this.parts.readings.current }
+      for (const key of USAGE_PROVIDER_KEYS) {
+        seeded[key] ??= restored[key] ?? null
+      }
+      this.parts.readings.update(seeded)
+    })
   }
 
   refreshOnOwnerReturn(): Promise<void> {
