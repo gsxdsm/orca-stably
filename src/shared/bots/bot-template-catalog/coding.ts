@@ -1,5 +1,5 @@
-import { LOOK_AROUND_DEFAULTS } from '../bot-look-around'
-import type { BotTemplate } from '../bot-templates'
+import type { BotTemplate } from '../create/bot-templates'
+import { LOOK_AROUND_DEFAULTS } from '../look-around/bot-look-around'
 
 export const BOT_TEMPLATES_CODING: readonly BotTemplate[] = [
   {

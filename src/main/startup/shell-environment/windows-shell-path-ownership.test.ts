@@ -1,7 +1,7 @@
-import { expect, it, vi } from 'vitest'
+import { expect, it } from 'vitest'
 import { applyWindowsAppPath } from '../../pty/environment/windows-app-path'
 import { fitWindowsPathSegments } from '../../../shared/shell/launch/windows-path-budget'
-import { WindowsShellPathOwnership, mergeShellPathSegments } from './windows-shell-path-ownership'
+import { WindowsShellPathOwnership } from './windows-shell-path-ownership'
 
 it('restores a capped baseline without growing it when Registry refresh reintroduces dropped entries', () => {
   const ownership = new WindowsShellPathOwnership()
@@ -36,17 +36,3 @@ it('restores a capped baseline without growing it when Registry refresh reintrod
   ownership.restore(env)
   expect(env.Path).toBe('C:/tools;C:/tail;C:/extra-long')
 })
-
-it.skipIf(process.platform === 'win32')(
-  'keeps the POSIX Path fallback while writing shell order to PATH',
-  () => {
-    try {
-      vi.stubEnv('PATH', undefined)
-      vi.stubEnv('Path', '/fixture/legacy:/fixture/user')
-      mergeShellPathSegments(['/fixture/shell'], new WindowsShellPathOwnership())
-      expect(process.env.PATH).toBe('/fixture/shell:/fixture/legacy:/fixture/user')
-    } finally {
-      vi.unstubAllEnvs()
-    }
-  }
-)

@@ -2,7 +2,7 @@
 // validation so subdirectories are created cleanly and Orca-owned generated files are never touched.
 import { dirname, join } from 'node:path'
 import type { Bot } from '../../shared/bot-types'
-import type { BotHomeFilesystem } from './bot-home'
+import type { BotHomeFilesystem } from './workspaces/bot-home'
 
 export type BotTemplateSeedFile = {
   path: string
