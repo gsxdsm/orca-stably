@@ -311,7 +311,7 @@ export function MobileNativeChatComposer({
             onLayout={collapse.onContentLayout}
           >
             {collapsed ? null : <MobileNativeChatContextLimitLine {...modes.context} />}
-            {editSession || collapsed ? null : <ComposerUsageStrip agent={agent} />}
+            {editSession || collapsed ? null : <ComposerUsageStrip agent={agent} spanSideStrip />}
             <MobileNativeChatComposerAttachments
               {...{ images: attachments, files, imageSource }}
               onRemoveImage={readOnly || editSession?.locked ? undefined : onRemoveAttachment}
