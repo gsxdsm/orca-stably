@@ -3,6 +3,8 @@ import {
   LOCAL_EXECUTION_HOST_ID,
   type ExecutionHostId
 } from '../../../src/shared/execution-host/execution-host'
+import { BOTS_GROUP_KEY } from '../../../src/shared/sidebar-list/sections/group-keys'
+import { useAlwaysShowAllBots } from './always-show-all-bots-preference'
 import type { RpcClient } from '../transport/rpc/rpc-client-contract'
 import type { WorkspaceSortBy } from '../../../src/shared/workspace-view/workspace-view-options'
 import type { Worktree } from '../worktree/workspace-list/workspace-list-types'
@@ -66,18 +68,36 @@ export function useHostBotSections(args: {
     [loading, paused, loadingKey]
   )
   const showLoading = useSlowPendingKeys(pendingLoadingKeys, BOTS_LOADING_DELAY_MS).has(loadingKey)
+  const alwaysShowAllBots = useAlwaysShowAllBots()
   const opens = useHostBotListOpens(args.hostId)
-  const pausedOpen = opens.has(HOST_BOTS_PAUSED_OPEN_KEY)
+  const pausedOpen = alwaysShowAllBots || opens.has(HOST_BOTS_PAUSED_OPEN_KEY)
   const searching = search.trim() !== ''
+  const effectiveListings = useMemo(
+    () =>
+      alwaysShowAllBots
+        ? listings.map((listing) =>
+            listing.kind === 'listed' && listing.view?.hidePausedBots
+              ? { ...listing, view: { ...listing.view, hidePausedBots: false } }
+              : listing
+          )
+        : listings,
+    [alwaysShowAllBots, listings]
+  )
   const folds = useMemo(
-    () => phoneBotFolds(collapsedGroups, listings, searching ? null : opens),
-    [collapsedGroups, listings, searching, opens]
+    () =>
+      phoneBotFolds(
+        collapsedGroups,
+        effectiveListings,
+        searching ? null : opens,
+        alwaysShowAllBots
+      ),
+    [collapsedGroups, effectiveListings, searching, opens, alwaysShowAllBots]
   )
   const chatInputs = useHostBotChatListInputs({
     client: args.client,
     pairedHostId: args.hostId,
     hostCapabilities: args.hostCapabilities,
-    listings,
+    listings: effectiveListings,
     opens,
     pausedOpen,
     paused
@@ -101,7 +121,7 @@ export function useHostBotSections(args: {
     () =>
       buildHostBotSections({
         rows,
-        listings,
+        listings: effectiveListings,
         loading: loading && !paused,
         showLoading,
         discoveryFailed: discoveryFailed && !paused,
@@ -119,7 +139,7 @@ export function useHostBotSections(args: {
       }),
     [
       rows,
-      listings,
+      effectiveListings,
       loading,
       paused,
       showLoading,
@@ -145,9 +165,13 @@ export function useHostBotSections(args: {
 function phoneBotFolds(
   collapsedGroups: ReadonlySet<string>,
   listings: readonly HostBotListing[],
-  opens: ReadonlySet<string> | null
+  opens: ReadonlySet<string> | null,
+  alwaysShowAllBots: boolean
 ): ReadonlySet<string> {
   const folds = new Set(collapsedGroups)
+  if (alwaysShowAllBots) {
+    folds.delete(BOTS_GROUP_KEY)
+  }
   for (const listing of listings) {
     if (listing.kind !== 'listed') {
       continue

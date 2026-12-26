@@ -29,6 +29,7 @@ import type { HostSidebarFeed } from '../sidebar-feed/use-host-sidebar-feed'
 import type { HostScreenState } from '../use-host-screen-state'
 import { isProjectListRow, type HostBotListing } from '../../bots/host-bot-sections'
 import { useHostBotSections } from '../../bots/use-host-bot-sections'
+import { useAlwaysShowAllBots } from '../../bots/always-show-all-bots-preference'
 import { useHostBotsShownAll } from '../../bots/host-bots-shown-all-store'
 import { drawnHostBotSections } from '../../bots/host-bots-cap'
 import type { LastVisitedWorktreeOnHost } from '../../worktree/row-presentation/host-list-highlight'
@@ -292,6 +293,7 @@ export function useHostListSections(inputs: HostListSectionsInputs): HostListSec
     lineageStores,
     paused: inputs.hidden
   })
+  const alwaysShowAllBots = useAlwaysShowAllBots()
   const shownAll = useHostBotsShownAll(inputs.hostId)
   const { search } = state
   const showPausedBots = useCallback(() => setShowPausedFor(search), [search])
@@ -320,12 +322,12 @@ export function useHostListSections(inputs: HostListSectionsInputs): HostListSec
       return { ...base, ...paused }
     }
     // Only what the list draws is capped; the full section keeps its counts and statuses.
-    const drawn = drawnHostBotSections(botSections, inputs.capBots, shownAll)
+    const drawn = drawnHostBotSections(botSections, inputs.capBots, alwaysShowAllBots || shownAll)
     return {
       ...base,
       ...paused,
       sections: [...drawn, ...base.sections],
       rawSections: [...botSections.sections, ...base.rawSections]
     }
-  }, [base, botSections, showPausedBots, inputs.capBots, shownAll])
+  }, [base, botSections, showPausedBots, inputs.capBots, alwaysShowAllBots, shownAll])
 }

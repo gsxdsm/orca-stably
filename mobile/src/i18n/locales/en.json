@@ -38,6 +38,11 @@
         "compactFolders": "Compact folders",
         "heading": "Files",
         "compactFoldersDescription": "Show nested folders in one row, like src/main/kotlin."
+      },
+      "bots": {
+        "heading": "Bots",
+        "alwaysShowAll": "Always show all bots",
+        "alwaysShowAllDescription": "Show every bot across all machines without hiding quiet or folded bots."
       }
     },
     "aboutScreen": {
@@ -1093,6 +1098,9 @@
       "pairComputer": "Pair a computer to see its bots here.",
       "needsNewerOrca": "Bots need a newer version.",
       "search": "Search bots",
+      "displayHeading": "Display",
+      "alwaysShowAll": "Always show all bots",
+      "alwaysShowAllDescription": "Show every bot across all machines without hiding quiet or folded bots.",
       "newGroupOn": "New group on",
       "new": "New bot or group",
       "loading": "Loading bots…",

@@ -1,13 +1,16 @@
-import { Plus, Users } from 'lucide-react-native'
+import { Eye, Plus, Users } from 'lucide-react-native'
 import { MobileBotFaceIcon } from '../../components/icons/MobileBotFaceIcon'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Animated as ScrollAnimated, View } from 'react-native'
 import type { HostInstance } from 'react-native'
+import {
+  setAlwaysShowAllBots,
+  useAlwaysShowAllBots
+} from '../../bots/always-show-all-bots-preference'
 import { BOT_HERO_FACE } from '../../bots/avatars/MobileBotAvatar'
 import { MobileBotFaceStack } from '../../bots/avatars/MobileBotFaceStack'
 import { MobileBotsListEnd } from '../../bots/MobileBotsSectionHeader'
 import { pairedHostIdOfBotsKey } from '../../bots/core/host-bots-read'
-import { ListGroup } from '../../components/list/ListGroup'
 import { HostUpdateNotice } from '../../host-update-notice/HostUpdateNotice'
 import {
   MobileNoMatchState,
@@ -22,9 +25,13 @@ import { useResponsiveLayout } from '../../layout/responsive-layout'
 import { layout, spacing } from '../../theme/mobile-theme'
 import { themedStyleSheet, useThemedStyles } from '../../theme/themed-styles'
 import type { ForceReconnect } from '../../transport/connection/rpc-client-context-contract'
-import type { HomeBotRow, HomeBotsUnavailable } from '../bots/home-bot-rows'
+import type { HomeBotRow } from '../bots/home-bot-rows'
 import { homeBotsNotice } from '../bots/home-bots-notice'
-import { HomeBotsReadFailure } from '../bots/HomeBotsReadFailure'
+import {
+  HomeBotsReadFailure,
+  HomeBotsUpdateRows,
+  homeBotsUpdateTarget
+} from '../bots/HomeBotsReadFailure'
 import { MobileHomeBotsList } from '../bots/MobileHomeBotsList'
 import { useHomeNewGroup } from '../bots/use-home-new-group'
 import {
@@ -38,8 +45,8 @@ import { useHomeBotAskLines } from '../bots/use-home-bot-ask-lines'
 import { useHomeBotPins } from '../bots/use-home-bot-pins'
 import { MobileHomeTabEmpty } from './MobileHomeTabEmpty'
 import { MobileHomeTabHeader, useMobileHomeTabTitle } from './MobileHomeTabHeader'
-import { FeedSkeletonRows } from './FeedSkeletonRows'
 import { useWhileActive } from './use-while-active'
+import { FeedSkeletonRows } from './FeedSkeletonRows'
 import { useMobileColors } from '../../theme/use-mobile-color-scheme'
 
 const LOADING_ROWS = Array.from({ length: 7 }, () => 62)
@@ -67,6 +74,10 @@ export function MobileHomeBotsTab(props: {
   const tabTitle = useMobileHomeTabTitle()
   const title = t('home.tabs.bots', 'Bots')
   const [query, setQuery] = useState('')
+  const alwaysShowAllBots = useAlwaysShowAllBots()
+  const handleAlwaysShowAllBotsChange = useCallback((next: boolean) => {
+    setAlwaysShowAllBots(next)
+  }, [])
   const [barHeight, setBarHeight] = useState(0)
   const [menuOpen, setMenuOpen] = useState(false)
   const newRef = useRef<HostInstance>(null)
@@ -93,11 +104,9 @@ export function MobileHomeBotsTab(props: {
   })
   const hostIds = useMemo(() => data.hostCatalog.map((host) => host.id), [data.hostCatalog])
   const requests = useSharedAgentRequests(hostIds)
-  const listed = requests.length > 0
-  const canCreate = props.onNewBot !== undefined
   const notice = useMemo(
-    () => homeBotsNotice(data.bots, t, listed, canCreate),
-    [data.bots, t, listed, canCreate]
+    () => homeBotsNotice(data.bots, t, requests.length > 0, props.onNewBot !== undefined),
+    [data.bots, t, requests.length, props.onNewBot]
   )
   const newActions: ActionSheetAction[] = [
     ...(props.onNewBot
@@ -124,12 +133,21 @@ export function MobileHomeBotsTab(props: {
       : [])
   ]
   // Home has no manual order, so Reorder… stays on the computer's page.
-  const header = (
-    <MobileHomeTabHeader
-      title={title}
-      tabTitle={tabTitle}
-      trailing={
-        newActions.length > 0 && notice.kind !== 'first' ? (
+  const showAlwaysAllToggle = notice.kind !== 'first' && notice.kind !== 'unavailable'
+  const showNewButton = newActions.length > 0 && notice.kind !== 'first'
+  const trailing =
+    showAlwaysAllToggle || showNewButton ? (
+      <>
+        {showAlwaysAllToggle ? (
+          <NavBarButton
+            icon={Eye}
+            accessibilityLabel={t('home.bots.alwaysShowAll', 'Always show all bots')}
+            active={alwaysShowAllBots}
+            iconColor={alwaysShowAllBots ? colors.accentBlue : undefined}
+            onPress={() => handleAlwaysShowAllBotsChange(!alwaysShowAllBots)}
+          />
+        ) : null}
+        {showNewButton ? (
           <NavBarButton
             ref={newRef}
             icon={Plus}
@@ -137,13 +155,12 @@ export function MobileHomeBotsTab(props: {
               newActions.length === 1 ? newActions[0].label : t('home.bots.new', 'New bot or group')
             }
             active={menuOpen}
-            // With one choice, + opens it straight away instead of a one-row menu.
             onPress={newActions.length === 1 ? newActions[0].onPress : () => setMenuOpen(true)}
           />
-        ) : undefined
-      }
-    />
-  )
+        ) : null}
+      </>
+    ) : undefined
+  const header = <MobileHomeTabHeader title={title} tabTitle={tabTitle} trailing={trailing} />
   const chrome = (
     <>
       <PullDownMenu
@@ -371,36 +388,14 @@ export function MobileHomeBotsTab(props: {
         <MobileHomeBotsBottomBar
           query={query}
           onQueryChange={setQuery}
+          alwaysShowAllBots={alwaysShowAllBots}
+          onAlwaysShowAllBotsChange={handleAlwaysShowAllBotsChange}
           onCoveredHeightChange={onBarHeight}
         />
       ) : null}
       {chrome}
       {overlay}
     </>
-  )
-}
-
-/** The paired computer, with its Update; a server is named and its computer updates it. */
-function homeBotsUpdateTarget(entry: HomeBotsUnavailable) {
-  const hostId = pairedHostIdOfBotsKey(entry.key)
-  return entry.desktopLabel === undefined && hostId
-    ? { hostId, hostName: entry.label }
-    : { serverName: entry.label }
-}
-
-function HomeBotsUpdateRows(props: { entries: readonly HomeBotsUnavailable[] }) {
-  const t = useMobileTranslation()
-  return (
-    <ListGroup>
-      {props.entries.map((entry) => (
-        <HostUpdateNotice
-          key={entry.key}
-          variant="row"
-          feature={t('home.bots.needsNewerOrca', 'Bots need a newer version.')}
-          {...homeBotsUpdateTarget(entry)}
-        />
-      ))}
-    </ListGroup>
   )
 }
 
