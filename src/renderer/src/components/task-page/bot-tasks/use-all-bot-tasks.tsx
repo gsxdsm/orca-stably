@@ -8,7 +8,7 @@ import {
   LOCAL_EXECUTION_HOST_ID,
   type ExecutionHostId
 } from '../../../../../shared/execution-host/execution-host'
-import { useBotHostLabels } from '../../bots/use-bot-host-label'
+import { useBotHostLabels } from '../../bots/hosts/use-bot-host-label'
 import { useBotItems, type BotItemsRead } from '../../bots/items/use-bot-items'
 import { dedupeAndSortBotTasks, type BotTaskEntry } from './bot-tasks-filtering'
 

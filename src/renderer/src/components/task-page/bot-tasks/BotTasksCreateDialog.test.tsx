@@ -13,11 +13,11 @@ vi.mock('../../bots/items/bot-item-owner-writes', () => ({
   createBotItem: mocks.createBotItem
 }))
 
-vi.mock('../../bots/bot-host-capability', () => ({
+vi.mock('../../bots/hosts/bot-host-capability', () => ({
   botHostTakes: mocks.botHostTakes
 }))
 
-vi.mock('../../bots/BotAvatar', () => ({
+vi.mock('../../bots/avatars/BotAvatar', () => ({
   BotAvatar: () => <span data-testid="bot-avatar" />
 }))
 

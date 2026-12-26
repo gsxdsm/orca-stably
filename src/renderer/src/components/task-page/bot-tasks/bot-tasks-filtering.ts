@@ -4,7 +4,7 @@ import {
   isBotItemSnoozed,
   isOpenBotItemStatus,
   type BotItem
-} from '../../../../../shared/bots/bot-items'
+} from '../../../../../shared/bots/items/bot-items'
 import type { ExecutionHostId } from '../../../../../shared/execution-host/execution-host'
 
 export type BotTasksStatusFilter =

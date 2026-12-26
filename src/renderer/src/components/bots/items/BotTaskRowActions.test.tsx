@@ -3,7 +3,7 @@ import React from 'react'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Bot } from '../../../../../shared/bot-types'
-import type { BotItem } from '../../../../../shared/bots/bot-items'
+import type { BotItem } from '../../../../../shared/bots/items/bot-items'
 import { LOCAL_EXECUTION_HOST_ID } from '../../../../../shared/execution-host/execution-host'
 import { countActiveBotItemWork } from './bot-item-close-work'
 import { BotTaskRowActionsMenu, useBotTaskQuickActions } from './BotTaskRowActions'
@@ -35,11 +35,11 @@ vi.mock('@/lib/bot-catalog', () => ({
   subscribeToBotChanges: () => () => {}
 }))
 
-vi.mock('../use-bot-host-label', () => ({
+vi.mock('../hosts/use-bot-host-label', () => ({
   useBotHostLabels: () => new Map([[LOCAL_EXECUTION_HOST_ID, 'Mac Studio']])
 }))
 
-vi.mock('../bot-host-capability', () => ({
+vi.mock('../hosts/bot-host-capability', () => ({
   botHostTakes: () => true
 }))
 

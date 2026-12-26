@@ -19,8 +19,8 @@ import {
   isOpenBotItemStatus,
   type BotItem,
   type BotItemStatus
-} from '../../../../../shared/bots/bot-items'
-import { botErrorMessage } from '../bot-presentation'
+} from '../../../../../shared/bots/items/bot-items'
+import { botErrorMessage } from '../core/bot-presentation'
 import { useBotItemStatusNotes } from './BotItemStatusNoteDialog'
 import { countActiveBotItemWork } from './bot-item-close-work'
 import { rereadBotItemView } from './use-bot-item-view'

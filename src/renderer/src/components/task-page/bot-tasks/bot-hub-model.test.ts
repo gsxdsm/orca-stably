@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { botRefKey } from '@/lib/bot-hosts'
 import type { Bot } from '../../../../../shared/bot-types'
-import type { BotItem } from '../../../../../shared/bots/bot-items'
+import type { BotItem } from '../../../../../shared/bots/items/bot-items'
 import {
   LOCAL_EXECUTION_HOST_ID,
   type ExecutionHostId

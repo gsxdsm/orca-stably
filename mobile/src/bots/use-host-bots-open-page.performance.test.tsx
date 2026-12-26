@@ -17,7 +17,7 @@ import {
   rpcSuccess,
   type FakeRpcClient
 } from '../mobile-web-shell/test-support/bridge-host-test-fakes'
-import type { PhoneBot } from './host-bots-operations'
+import type { PhoneBot } from './core/host-bots-operations'
 import { useHostBots } from './use-host-bots'
 
 vi.mock('react-native', () => ({
@@ -34,6 +34,12 @@ vi.mock('expo-secure-store', () => ({
 
 vi.mock('../i18n/use-mobile-translation', () => ({
   useMobileTranslation: () => (_key: string, fallback?: string) => fallback ?? ''
+}))
+
+vi.mock('../transport/connection/client-context', () => ({
+  useRpcClientContext: () => ({
+    getAllClients: () => []
+  })
 }))
 
 const CAPABILITIES = [

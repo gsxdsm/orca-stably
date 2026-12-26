@@ -1,4 +1,4 @@
-// The open item's top: number and title, when and where it was made, its status (and snooze) and its links. It
+// The open item's top: number and title, when it was made, its status (and snooze) and its links. It
 // stays at the top of the item's scroll the whole time (CSS sticky, nothing read on scroll), so the
 // links are in view while the owner reads the activity or answers a question below.
 import { useState } from 'react'
@@ -21,13 +21,13 @@ import {
   isOpenBotItemStatus,
   type BotItem,
   type BotItemStatus
-} from '../../../../../shared/bots/bot-items'
+} from '../../../../../shared/bots/items/bot-items'
 import { BotItemLinkChips } from './BotItemLinkChips'
 import { BotItemStatusIcon } from './BotItemStatusIcon'
 import { BotItemSnoozeMenuItems, type BotItemSnoozing } from './BotItemSnooze'
 import { formatBotItemSnoozeTime } from './bot-item-snooze-time'
 import { botItemPickName, botItemStatusName } from './bot-item-status-name'
-import { botHostTakes } from '../bot-host-capability'
+import { botHostTakes } from '../hosts/bot-host-capability'
 import {
   BOTS_ITEM_OWNER_EDIT_CAPABILITY,
   BOTS_ITEM_WAITING_CAPABILITY
@@ -36,6 +36,7 @@ import { BotItemEditDialog } from './BotItemEditDialog'
 import { NativeChatMessageTimestamp } from '../../native-chat/messages/rows/NativeChatMessageTimestamp'
 import { cn } from '@/lib/class-names'
 import { BOT_ITEM_GUTTER } from './bot-item-gutter'
+import { useBotItemOffline } from './bot-item-offline-context'
 
 export function BotItemHeader({
   bot,
@@ -57,11 +58,12 @@ export function BotItemHeader({
   headerRef: React.RefObject<HTMLDivElement | null>
 }): React.JSX.Element {
   const t = useTranslate()
+  const offline = useBotItemOffline()
   const now = useNow(60_000)
   const snoozed = isBotItemSnoozed(item, now)
   const [editOpen, setEditOpen] = useState(false)
   const open = isOpenBotItemStatus(item.status)
-  const canEdit = !deleted && botHostTakes(bot, BOTS_ITEM_OWNER_EDIT_CAPABILITY)
+  const canEdit = !deleted && !offline && botHostTakes(bot, BOTS_ITEM_OWNER_EDIT_CAPABILITY)
   return (
     <div
       ref={headerRef}
@@ -70,125 +72,124 @@ export function BotItemHeader({
         BOT_ITEM_GUTTER
       )}
     >
-      <div>
-        <div className="flex items-start justify-between gap-2">
-          <h2
-            title={item.title}
-            className="line-clamp-2 min-w-0 flex-1 break-words text-[15px] font-semibold leading-[21px] text-foreground [@media(max-height:620px)]:line-clamp-1"
-          >
-            <span className="font-normal tabular-nums text-muted-foreground">
-              {formatBotItemNumber(item.number)}
-            </span>{' '}
-            {item.title}
-          </h2>
-          {!deleted ? (
-            <div className="flex shrink-0 items-center gap-1" data-testid="bot-item-header-actions">
-              {canEdit ? (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="xs"
-                  className="h-6 shrink-0 gap-1 px-1.5 text-xs text-muted-foreground hover:text-foreground"
-                  onClick={() => setEditOpen(true)}
-                  aria-label={t('botTasks.edit.button', 'Edit task')}
-                  data-testid="bot-item-edit-button"
-                >
-                  <Pencil className="size-3" aria-hidden />
-                  <span>{t('common.edit', 'Edit')}</span>
-                </Button>
-              ) : null}
-              {open ? (
-                <>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="xs"
-                    className="h-6 shrink-0 gap-1 px-2 text-xs text-emerald-700 hover:bg-emerald-500/10 hover:text-emerald-800 dark:text-emerald-400 dark:hover:text-emerald-300"
-                    onClick={() => onStatus('done')}
-                    aria-label={t('botTasks.action.markDone', 'Mark Done')}
-                    data-testid="bot-item-mark-done-button"
-                  >
-                    <Check className="size-3" aria-hidden />
-                    <span>{t('bots.items.row.done', 'Done')}</span>
-                  </Button>
+      <fieldset disabled={offline} className="contents">
+        <div>
+          <div className="flex items-start justify-between gap-2">
+            <h2
+              data-bot-item-title=""
+              title={item.title}
+              className="line-clamp-2 min-w-0 flex-1 break-words text-[15px] font-semibold leading-[21px] text-foreground [@media(max-height:620px)]:line-clamp-1"
+            >
+              <span className="font-normal tabular-nums text-muted-foreground">
+                {formatBotItemNumber(item.number)}
+              </span>{' '}
+              {item.title}
+            </h2>
+            {!deleted ? (
+              <div
+                className="flex shrink-0 items-center gap-1"
+                data-testid="bot-item-header-actions"
+              >
+                {canEdit ? (
                   <Button
                     type="button"
                     variant="ghost"
                     size="xs"
-                    className="h-6 shrink-0 gap-1 px-1.5 text-xs text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-                    onClick={() => onStatus('canceled')}
-                    aria-label={t('botTasks.action.cancelTask', 'Cancel task')}
-                    data-testid="bot-item-cancel-button"
+                    className="h-6 shrink-0 gap-1 px-1.5 text-xs text-muted-foreground hover:text-foreground"
+                    onClick={() => setEditOpen(true)}
+                    aria-label={t('botTasks.edit.button', 'Edit task')}
+                    data-testid="bot-item-edit-button"
                   >
-                    <XCircle className="size-3" aria-hidden />
-                    <span>{t('common.cancel', 'Cancel')}</span>
+                    <Pencil className="size-3" aria-hidden />
+                    <span>{t('common.edit', 'Edit')}</span>
                   </Button>
-                </>
-              ) : (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="xs"
-                  className="h-6 shrink-0 gap-1 px-2 text-xs"
-                  onClick={() => onStatus('working')}
-                  aria-label={t('botTasks.action.reopen', 'Reopen')}
-                  data-testid="bot-item-reopen-button"
-                >
-                  <RotateCcw className="size-3" aria-hidden />
-                  <span>{t('botTasks.action.reopen', 'Reopen')}</span>
-                </Button>
-              )}
-            </div>
+                ) : null}
+                {open ? (
+                  <>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="xs"
+                      className="h-6 shrink-0 gap-1 px-2 text-xs text-emerald-700 hover:bg-emerald-500/10 hover:text-emerald-800 dark:text-emerald-400 dark:hover:text-emerald-300"
+                      onClick={() => onStatus('done')}
+                      aria-label={t('botTasks.action.markDone', 'Mark Done')}
+                      data-testid="bot-item-mark-done-button"
+                    >
+                      <Check className="size-3" aria-hidden />
+                      <span>{t('bots.items.row.done', 'Done')}</span>
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="xs"
+                      className="h-6 shrink-0 gap-1 px-1.5 text-xs text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                      onClick={() => onStatus('canceled')}
+                      aria-label={t('botTasks.action.cancelTask', 'Cancel task')}
+                      data-testid="bot-item-cancel-button"
+                    >
+                      <XCircle className="size-3" aria-hidden />
+                      <span>{t('common.cancel', 'Cancel')}</span>
+                    </Button>
+                  </>
+                ) : (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="xs"
+                    className="h-6 shrink-0 gap-1 px-2 text-xs"
+                    onClick={() => onStatus('working')}
+                    aria-label={t('botTasks.action.reopen', 'Reopen')}
+                    data-testid="bot-item-reopen-button"
+                  >
+                    <RotateCcw className="size-3" aria-hidden />
+                    <span>{t('botTasks.action.reopen', 'Reopen')}</span>
+                  </Button>
+                )}
+              </div>
+            ) : null}
+          </div>
+          {canEdit ? (
+            <BotItemEditDialog open={editOpen} onOpenChange={setEditOpen} bot={bot} item={item} />
           ) : null}
-        </div>
-        {!deleted ? (
-          <BotItemEditDialog open={editOpen} onOpenChange={setEditOpen} bot={bot} item={item} />
-        ) : null}
-        <div className="mt-1 flex min-w-0 items-center gap-2">
-          <StatusMenu
-            item={item}
-            waiting={botHostTakes(bot, BOTS_ITEM_WAITING_CAPABILITY)}
-            disabled={deleted}
-            onStatus={onStatus}
-            snoozing={snoozing}
-          />
-          {/* The date stays whole; the chat title truncates, and a narrow pane drops it (the title's
-              number and the Chat row already say both). */}
-          <p className="flex min-w-0 gap-1 text-xs text-muted-foreground">
-            <span className="min-w-0 truncate @max-[360px]:hidden">
-              {t('bots.items.view.subWhere', 'Item {{number}} · {{chat}}', {
-                number: item.number,
-                chat: chatTitle
-              })}
-              {Number.isNaN(new Date(item.createdAt).getTime()) ? null : ' ·'}
-            </span>
+          <div className="mt-1 flex min-w-0 flex-wrap items-center gap-x-2">
+            <StatusMenu
+              item={item}
+              waiting={botHostTakes(bot, BOTS_ITEM_WAITING_CAPABILITY)}
+              disabled={deleted || offline}
+              onStatus={onStatus}
+              snoozing={snoozing}
+            />
             <NativeChatMessageTimestamp
               timestamp={item.createdAt}
               className="shrink-0 text-muted-foreground"
             />
-          </p>
-        </div>
-        {snoozed && item.snoozedUntil !== null ? (
-          <div className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
-            <AlarmClock className="size-3 shrink-0" />
-            <span className="min-w-0 truncate">
-              {t('bots.items.snooze.until', 'Snoozed until {{when}}', {
-                when: formatBotItemSnoozeTime(item.snoozedUntil, now)
-              })}
-            </span>
-            <Button
-              variant="outline"
-              size="xs"
-              className="ml-auto h-[22px]"
-              disabled={deleted}
-              onClick={() => snoozing.snooze([item], null)}
-            >
-              {t('bots.items.snooze.unsnooze', 'Unsnooze')}
-            </Button>
           </div>
-        ) : null}
-      </div>
-      <BotItemLinkChips bot={bot} links={item.links} chat={chatTitle} />
+          {snoozed && item.snoozedUntil !== null ? (
+            <div className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+              <AlarmClock className="size-3 shrink-0" />
+              <span className="min-w-0 truncate">
+                {t('bots.items.snooze.until', 'Snoozed until {{when}}', {
+                  when: formatBotItemSnoozeTime(item.snoozedUntil, now)
+                })}
+              </span>
+              <Button
+                variant="outline"
+                size="xs"
+                className="ml-auto h-[22px]"
+                disabled={deleted || offline}
+                onClick={() => {
+                  if (!offline) {
+                    snoozing.snooze([item], null)
+                  }
+                }}
+              >
+                {t('bots.items.snooze.unsnooze', 'Unsnooze')}
+              </Button>
+            </div>
+          ) : null}
+        </div>
+        <BotItemLinkChips bot={bot} links={item.links} chat={chatTitle} />
+      </fieldset>
     </div>
   )
 }
@@ -208,8 +209,12 @@ function StatusMenu({
   snoozing: BotItemSnoozing
 }): React.JSX.Element {
   const t = useTranslate()
+  const [open, setOpen] = useState(false)
+  if (disabled && open) {
+    setOpen(false)
+  }
   return (
-    <DropdownMenu>
+    <DropdownMenu open={!disabled && open} onOpenChange={(next) => setOpen(!disabled && next)}>
       <DropdownMenuTrigger asChild>
         <Button variant="ghost" size="xs" className="-ml-1.5 shrink-0" disabled={disabled}>
           <BotItemStatusIcon status={item.status} />
@@ -222,11 +227,15 @@ function StatusMenu({
           <DropdownMenuItem
             key={status}
             // Waiting again edits what it waits on.
-            disabled={status === item.status && status !== 'waiting'}
-            onSelect={() => onStatus(status)}
+            disabled={disabled || (status === item.status && status !== 'waiting')}
+            onSelect={() => {
+              if (!disabled) {
+                onStatus(status)
+              }
+            }}
           >
             <span className="flex w-4 justify-center">
-              <BotItemStatusIcon status={status} />
+              <BotItemStatusIcon status={status} size="menu" />
             </span>
             <span className="flex-1">{botItemPickName(status, t)}</span>
             {status === item.status ? <Check className="size-3" /> : null}
@@ -235,7 +244,7 @@ function StatusMenu({
         {isOpenBotItemStatus(item.status) ? (
           <>
             <DropdownMenuSeparator />
-            <BotItemSnoozeMenuItems items={[item]} snoozing={snoozing} />
+            <BotItemSnoozeMenuItems items={[item]} snoozing={snoozing} disabled={disabled} />
           </>
         ) : null}
       </DropdownMenuContent>

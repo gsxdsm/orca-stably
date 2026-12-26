@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useQueries } from '@tanstack/react-query'
-import { DEFAULT_BOT_SIDEBAR_VIEW } from '../../../src/shared/bots/bot-sidebar-view'
+import { DEFAULT_BOT_SIDEBAR_VIEW } from '../../../src/shared/bots/sidebar/bot-sidebar-view'
 import { loadHosts, peekHosts } from '../host-catalog/host-store'
 import { useRpcClientContext } from '../transport/connection/client-context'
 import { toForeignPairedBotHostId } from './foreign-paired-bot-host-id'
 import * as botQueries from './host-bot-listing-query'
 import type { ListedHostBots } from './host-bot-listing'
 import type { ListingTarget } from './host-bot-listing-read'
-import { hostBotsKey } from './host-bots-read'
+import { hostBotsKey } from './core/host-bots-read'
 
 const NO_FOREIGN_LISTINGS: readonly ListedHostBots[] = []
 
@@ -26,24 +26,29 @@ export function useOtherPairedHostBotListings(args: {
     () => new Map((peekHosts() ?? []).map((host) => [host.id, host.name]))
   )
 
-  useEffect(() => {
-    let active = true
-    void loadHosts().then((hosts) => {
-      if (active) {
-        setHostNames(new Map(hosts.map((host) => [host.id, host.name])))
-      }
-    })
-    return () => {
-      active = false
-    }
-  }, [currentPairedHostId])
-
   const otherClients = useMemo(() => {
     if (!currentPairedHostId || paused) {
       return []
     }
     return clients.getAllClients().filter((entry) => entry.hostId !== currentPairedHostId)
   }, [clients, currentPairedHostId, paused])
+
+  useEffect(() => {
+    if (otherClients.length === 0) {
+      return
+    }
+    let active = true
+    void loadHosts()
+      .then((hosts) => {
+        if (active) {
+          setHostNames(new Map(hosts.map((host) => [host.id, host.name])))
+        }
+      })
+      .catch(() => {})
+    return () => {
+      active = false
+    }
+  }, [currentPairedHostId, otherClients.length])
 
   const targets: { pairedHostId: string; target: ListingTarget }[] = useMemo(
     () =>

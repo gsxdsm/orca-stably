@@ -2,7 +2,7 @@ import React, { memo } from 'react'
 import { Cpu, Filter } from 'lucide-react'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
-import { BotAvatar } from '../../bots/BotAvatar'
+import { BotAvatar } from '../../bots/avatars/BotAvatar'
 import type { BotHubRosterEntry } from './bot-hub-model'
 
 export const BotHubRosterStrip = memo(function BotHubRosterStrip({

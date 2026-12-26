@@ -2,12 +2,12 @@ import { useState } from 'react'
 import { List } from 'lucide-react'
 import { defineFixture } from '@/component-fixtures/component-fixture'
 import type { Bot } from '../../../../../shared/bot-types'
-import type { BotItem } from '../../../../../shared/bots/bot-items'
+import type { BotItem } from '../../../../../shared/bots/items/bot-items'
 import {
   LOCAL_EXECUTION_HOST_ID,
   type ExecutionHostId
 } from '../../../../../shared/execution-host/execution-host'
-import { BotAvatar } from '../../bots/BotAvatar'
+import { BotAvatar } from '../../bots/avatars/BotAvatar'
 import { BotItemEditDialog } from '../../bots/items/BotItemEditDialog'
 import { BotItemHeader } from '../../bots/items/BotItemHeader'
 import { useBotTaskQuickActions } from '../../bots/items/BotTaskRowActions'
