@@ -11,7 +11,7 @@ import type { BotItem } from '../../../../../shared/bots/items/bot-items'
 import { isPersonWorkspaceKey } from '../../../../../shared/workspace/identity/person-workspace-key'
 import { RIGHT_SIDEBAR_HEADER_NO_DRAG_CLASS_NAME } from '../../right-sidebar/layout/right-sidebar-titlebar-drag-regions'
 import { useWorkspaceAgent } from '@/lib/bots/workspaces/bot-workspace'
-import { useBotItems } from '../items/use-bot-items'
+import { useBotItems } from '../items/list/use-bot-items'
 import { bucketBotWorkspaceItems } from './bot-workspace-tasks-model'
 import {
   toggleBotWorkspaceTasksOpen,
