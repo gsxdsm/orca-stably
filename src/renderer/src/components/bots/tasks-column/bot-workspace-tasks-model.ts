@@ -4,7 +4,7 @@ import {
   isLiveBotItemWorker,
   isOpenBotItemStatus,
   type BotItem
-} from '../../../../../shared/bots/bot-items'
+} from '../../../../../shared/bots/items/bot-items'
 
 export const BOT_WORKSPACE_TASKS_MIN_WIDTH = 300
 export const BOT_WORKSPACE_TASKS_MAX_WIDTH = 560

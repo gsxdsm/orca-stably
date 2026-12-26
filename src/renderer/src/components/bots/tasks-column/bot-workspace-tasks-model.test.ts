@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { BotItem } from '../../../../../shared/bots/bot-items'
+import type { BotItem } from '../../../../../shared/bots/items/bot-items'
 import {
   BOT_WORKSPACE_TASKS_DEFAULT_WIDTH,
   BOT_WORKSPACE_TASKS_MAX_WIDTH,
