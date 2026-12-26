@@ -91,6 +91,43 @@ function item(path = ':memory:') {
   return { store, uid, ask, comment, view, lastComment }
 }
 
+it('offers no reply target for a Needs you comment that asks nothing after the questions were answered', () => {
+  const { store, uid, ask, comment, view } = item()
+  const asked = ask([HOSTS, GO])
+  // The held answers post together.
+  comment(`${HOSTS} → Yes\n${GO} → No`, asked)
+  expect(() => comment('Yes', asked)).toThrow('is no longer waiting on that question')
+  expect(store.get(uid)?.status).toBe('working')
+  store.set(
+    uid,
+    { status: 'needs_you', comment: 'Got it. Only the hostname question is left.' },
+    AGENT,
+    NOW
+  )
+  expect(view().replyingTo).toBeNull()
+})
+
+it('replaces an earlier set of questions when a later set is asked', () => {
+  const { store, uid, ask, comment, view } = item()
+  const first = ask([HOSTS, GO])
+  // Answered before the later set: it stands.
+  comment(`${HOSTS} → Yes`, first)
+  const second = ask([MERGE])
+  const { asks, replyingTo, waitingComments } = view()
+  expect(asks.get(botItemEventId(first))).toMatchObject({ waiting: false, ended: 'replaced' })
+  expect(asks.get(botItemEventId(first))?.answers.map(Boolean)).toEqual([true, false])
+  expect(asks.get(botItemEventId(second))).toMatchObject({ waiting: true, ended: null })
+  expect(replyingTo).toMatchObject({ eventId: botItemEventId(second), line: MERGE })
+  expect(waitingComments).toEqual([botItemEventId(second)])
+  expect(store.viewRows([uid], true).waitingAsks[uid]).toBe(botItemEventId(second))
+  // A reply to the replaced set is refused.
+  expect(() => comment(`${GO} → No`, first)).toThrow(/new question/)
+  // Words that name no question go to the later set.
+  comment('Yes')
+  expect(view().asks.get(botItemEventId(first))?.answers.map(Boolean)).toEqual([true, false])
+  expect(view().asks.get(botItemEventId(second))?.answers.every(Boolean)).toBe(true)
+})
+
 it('keeps a reply naming a replaced set off the later set, even with that set on an earlier page', () => {
   const { store, uid, ask } = item()
   const first = ask([HOSTS, GO])
