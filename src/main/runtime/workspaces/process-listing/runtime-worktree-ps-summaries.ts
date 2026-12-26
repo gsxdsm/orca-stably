@@ -27,7 +27,12 @@ import {
 } from '../../../../shared/execution-host/execution-host'
 import { isLocalOnlyWorktreeMetaId } from '../../../../shared/worktree/metadata/local-only-worktree-meta-ids'
 import type { WorktreeMeta } from '../../../../shared/worktree/meta-types'
-import { folderWorkspacePsSummary, sortStampSummaryFields } from './folder-workspace-ps-summary'
+import { ORCA_SIDEBAR_INPUTS_IS_MAIN } from '../../../../shared/sidebar-list/feed/sidebar-inputs-switch'
+import {
+  folderWorkspacePsSummary,
+  orderSummaryFields,
+  sortStampSummaryFields
+} from './folder-workspace-ps-summary'
 import { runtimeWorktreePsRowKey } from './runtime-worktree-summary-paths'
 
 function hasOwnEntries(record: Readonly<Record<string, unknown>> | undefined): boolean {
@@ -46,10 +51,14 @@ export function buildRuntimeWorktreePsSummaries(args: {
   store: RuntimeStore | null
   resolvedWorktrees: readonly ResolvedWorktree[]
   platformByRepoId: ReadonlyMap<string, NodeJS.Platform>
+  /** No window keeps its saved Smart order current, so Smart must fall to live status and Recent. */
+  windowless?: boolean
   /** Only this workspace's rows (every host's copy); PTY liveness still reads every worktree. */
   worktreeId?: string
   includeFloating?: boolean
 }): Map<string, RuntimeWorktreePsSummary> {
+  // Switch point: main's sort stamps rank Smart then, and readers ignore sortOrder.
+  const omitSavedSmartOrder = !ORCA_SIDEBAR_INPUTS_IS_MAIN && args.windowless === true
   const summaries = new Map<string, RuntimeWorktreePsSummary>()
   const botOf = botOwnerLookup(args.store, args.resolvedWorktrees)
   const metaByHost = new Map<ExecutionHostId, Record<string, WorktreeMeta>>()
@@ -157,8 +166,7 @@ export function buildRuntimeWorktreePsSummaries(args: {
         : {}),
       displayName: worktree.displayName,
       workspaceStatus: meta?.workspaceStatus ?? DEFAULT_WORKSPACE_STATUS_ID,
-      sortOrder: meta?.sortOrder ?? 0,
-      ...(meta?.manualOrder !== undefined ? { manualOrder: meta.manualOrder } : {}),
+      ...orderSummaryFields(meta?.sortOrder, meta?.manualOrder, omitSavedSmartOrder),
       lastActivityAt: worktree.lastActivityAt,
       ...sortStampSummaryFields(worktree),
       ...(worktree.createdAt !== undefined ? { createdAt: worktree.createdAt } : {}),
@@ -196,14 +204,17 @@ export function buildRuntimeWorktreePsSummaries(args: {
     }
     const worktree = folderWorkspaceToWorktree(folderWorkspace)
     setPsSummary(summaries, {
-      ...folderWorkspacePsSummary(worktree, projectGroup.name),
+      ...folderWorkspacePsSummary(worktree, projectGroup.name, omitSavedSmartOrder),
       ...botOf(key, worktree)
     })
   }
   if (args.includeFloating) {
     const floating = floatingWorkspaceToWorktree('')
     if (args.worktreeId === undefined || args.worktreeId === floating.id) {
-      setPsSummary(summaries, folderWorkspacePsSummary(floating, floating.displayName))
+      setPsSummary(
+        summaries,
+        folderWorkspacePsSummary(floating, floating.displayName, omitSavedSmartOrder)
+      )
     }
   }
   return summaries
