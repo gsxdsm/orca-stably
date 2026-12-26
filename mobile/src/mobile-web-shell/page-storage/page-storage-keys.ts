@@ -44,7 +44,11 @@ export const TERMINAL_SETTINGS_STORAGE_KEYS = [
   /** Per-page browser view mode choices from other pages, so mounted pages merge current choices. */
   'orca:browserViewModes',
   /** Groups left on Everywhere from other pages, so an open page adds to the current list. */
-  'orca:botGroupItemsEverywhere'
+  'orca:botGroupItemsEverywhere',
+  /** Composer & rail usage meter window, display and position, so open chats follow Settings and the rail sheet. */
+  'orca:composerUsageWindow',
+  'orca:composerUsageDisplay',
+  'orca:composerUsagePosition'
 ] as const
 
 // Terminal settings, Chat UI, the device-wide Duo chat width, and the pinched chat text size.
