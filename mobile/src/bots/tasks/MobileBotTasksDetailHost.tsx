@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useRouter } from 'expo-router'
 import { chatPaneKey } from '../../../../src/shared/agent-session/view/structured-agent-session-projection'
-import type { BotChatTreeWorker } from '../../../../src/shared/bots/bot-chat-tree'
-import type { BotItem } from '../../../../src/shared/bots/bot-items'
+import type { BotChatTreeWorker } from '../../../../src/shared/bots/chat-tree/bot-chat-tree'
+import type { BotItem } from '../../../../src/shared/bots/items/bot-items'
 import {
   LOCAL_EXECUTION_HOST_ID,
   parseExecutionHostId
@@ -124,9 +124,9 @@ export function MobileBotTasksDetailHost({
       cancelOpenRef.current = () => {
         live = false
       }
-      openBotItemWorker(worker, {
+      const workerDeps = {
         client: target.client,
-        loaded: [],
+        loaded: [] as readonly BotChatTreeWorker[],
         hostContext: {
           hostId: target.pairedHostId,
           ...(target.executionHost !== LOCAL_EXECUTION_HOST_ID
@@ -134,7 +134,10 @@ export function MobileBotTasksDetailHost({
             : {}),
           getAllClients: rpcClients.getAllClients
         },
-        open: (found, resolvedHost) => {
+        open: (
+          found: BotChatTreeWorker,
+          resolvedHost?: { hostId: string; executionHost?: typeof target.executionHost }
+        ) => {
           if (!found.worktreeId) {
             return
           }
@@ -176,7 +179,8 @@ export function MobileBotTasksDetailHost({
           ),
         current: () => live,
         showToast
-      })
+      }
+      openBotItemWorker(worker, workerDeps)
     },
     [target, openMobileSession, router, rpcClients.getAllClients, showToast]
   )

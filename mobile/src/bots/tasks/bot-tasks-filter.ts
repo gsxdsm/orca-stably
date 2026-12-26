@@ -3,7 +3,7 @@ import {
   groupBotsItems,
   type BotItemGroupId
 } from '../../../../src/shared/bots/bot-item-groups'
-import type { BotItem } from '../../../../src/shared/bots/bot-items'
+import type { BotItem } from '../../../../src/shared/bots/items/bot-items'
 import type { MobileBotTarget } from './all-mobile-bot-targets'
 
 export type BotTasksStatusFilter =
