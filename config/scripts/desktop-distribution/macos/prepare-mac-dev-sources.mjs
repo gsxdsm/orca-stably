@@ -3,13 +3,15 @@ import { readFileSync, writeFileSync } from 'node:fs'
 export function prepareMacDevSources() {
   // Only the disposable Mac worktree gets these changes.
   const edits = new Map()
-  function replace(path, before, after) {
+  function replace(path, before, after, expectedCount = 1) {
     const source = edits.get(path) ?? readFileSync(path, 'utf8')
-    const index = source.indexOf(before)
-    if (index === -1 || index !== source.lastIndexOf(before)) {
-      throw new Error(`Mac Dev source anchor missing or ambiguous in ${path}: ${before}`)
+    const parts = source.split(before)
+    if (parts.length - 1 !== expectedCount) {
+      throw new Error(
+        `Mac Dev source anchor count mismatch in ${path} (expected ${expectedCount}, found ${parts.length - 1}): ${before}`
+      )
     }
-    edits.set(path, source.slice(0, index) + after + source.slice(index + before.length))
+    edits.set(path, parts.join(after))
   }
 
   replace(
@@ -31,33 +33,23 @@ fi`
   )
 
   const updater = 'src/main/updater'
-  const state = `${updater}/lifecycle/updater-state.ts`
   replace(
-    state,
-    'export abstract class UpdaterState {',
-    `export abstract class UpdaterState {
-  protected isAutoUpdateDisabled(): boolean {
-    return true
-  }
-`
-  )
-  replace(
-    `${updater}/lifecycle/updater-download-install.ts`,
+    `${updater}/lifecycle/update-downloads.ts`,
     '      app.isPackaged &&',
-    '      app.isPackaged &&\n      !this.isAutoUpdateDisabled() &&'
+    '      app.isPackaged &&\n      Boolean(false) &&'
   )
-  for (const path of [
-    'lifecycle/updater-menu-checks.ts',
-    'lifecycle/updater-remote-status.ts',
-    'lifecycle/updater-scheduling.ts',
-    'lifecycle/updater-setup.ts',
-    'nudges/updater-nudge.ts',
-    'releases/updater-build-selection.ts'
+  for (const [path, expectedCount] of [
+    ['checks/chosen-build-checks.ts', 1],
+    ['checks/update-check-monitors.ts', 1],
+    ['checks/update-checks.ts', 2],
+    ['lifecycle/remote-server-updates.ts', 1],
+    ['lifecycle/updater-setup.ts', 1]
   ]) {
     replace(
       `${updater}/${path}`,
       'if (!app.isPackaged) {',
-      'if (!app.isPackaged || this.isAutoUpdateDisabled()) {'
+      'if (!app.isPackaged || Boolean(true)) {',
+      expectedCount
     )
   }
 
