@@ -40,6 +40,8 @@ import { projectClientReadableSettings } from './client-readable-settings'
 import { projectSourceControlLaunchRecipes } from './runtime-client-source-control-ai-projection'
 import * as hookReconcile from './runtime-client-settings-hook-reconcile'
 import { projectHostOwnedSettings } from '../../../../shared/settings/host-owned-settings'
+import { normalizeAgentModelRoutes } from '../../../../shared/agent-launch/model-routes/agent-model-routes'
+import { agentModelRouteLiveSync } from '../../../agent-launch/model-routes/agent-model-route-store'
 import { trackAutomaticAccountSwitchingSettingUpdate } from '../../../telemetry/automatic-account-switch-limit-telemetry'
 
 export class RuntimeClientSettingsController {
@@ -53,11 +55,24 @@ export class RuntimeClientSettingsController {
     private readonly isHeadless: () => boolean = () => false
   ) {}
 
-  get(): RuntimeClientSettings {
+  private readSettings() {
     if (!this.store?.getSettings) {
       throw new Error('runtime_unavailable')
     }
-    const settings = this.store.getSettings()
+    return this.store.getSettings()
+  }
+
+  private writeSettings(
+    updates: Parameters<NonNullable<hookReconcile.SettingsStore['updateSettings']>>[0]
+  ) {
+    if (!this.store?.updateSettings) {
+      throw new Error('runtime_unavailable')
+    }
+    this.store.updateSettings(updates, { notifyListeners: true })
+  }
+
+  get(): RuntimeClientSettings {
+    const settings = this.readSettings()
     // Older clients read permission from composed argument text, before a stored choice existed.
     const launchProfile = composeAgentLaunchProfile(settings, process.platform)
     // Pulled out only to keep its place later in the reply.
@@ -80,6 +95,7 @@ export class RuntimeClientSettingsController {
       agentDefaultEnv: launchProfile.agentDefaultEnv,
       ...clientReadableSettings,
       antigravityUsageSource: settings.antigravityUsageSource ?? 'both',
+      agentModelRoutes: normalizeAgentModelRoutes(settings.agentModelRoutes),
       ...(this.sharingServices?.artifacts() === false
         ? {}
         : {
@@ -148,6 +164,9 @@ export class RuntimeClientSettingsController {
     const settings = this.store.getSettings()
     hookReconcile.trackHookSetting(beforeSettings, settings, updates, hooks ? null : undefined)
     trackAutomaticAccountSwitchingSettingUpdate(beforeSettings, settings, updates)
+    if (updates.agentModelRouteSources !== undefined) {
+      await agentModelRouteLiveSync()?.refresh()
+    }
     await hookReconcile.reconcileAgentView(beforeSettings, settings, updates, this.store, heldProof)
     // Nesting or workspaceDir changes move the worktree roots the base-directory watcher follows.
     if (runtimeClientSettingsUpdateMovesWorktreeRoots(updates)) {
@@ -161,17 +180,11 @@ export class RuntimeClientSettingsController {
   }
 
   getTerminalQuickCommands(): TerminalQuickCommand[] {
-    if (!this.store?.getSettings) {
-      throw new Error('runtime_unavailable')
-    }
-    return this.store.getSettings().terminalQuickCommands ?? []
+    return this.readSettings().terminalQuickCommands ?? []
   }
 
   getAgentLaunch(): AgentLaunchSettings {
-    if (!this.store?.getSettings) {
-      throw new Error('runtime_unavailable')
-    }
-    return projectAgentLaunchSettings(this.store.getSettings(), process.platform)
+    return projectAgentLaunchSettings(this.readSettings(), process.platform)
   }
 
   async mutateAgentLaunch(mutation: AgentLaunchSettingsMutation): Promise<AgentLaunchSettings> {
@@ -223,37 +236,24 @@ export class RuntimeClientSettingsController {
   }
 
   updateTerminalQuickCommands(mutation: TerminalQuickCommandMutation): TerminalQuickCommand[] {
-    if (!this.store?.getSettings || !this.store.updateSettings) {
-      throw new Error('runtime_unavailable')
-    }
-    const current = this.getTerminalQuickCommands()
-    const next = applyTerminalQuickCommandMutation(current, mutation)
-    this.store.updateSettings({ terminalQuickCommands: next }, { notifyListeners: true })
+    const next = applyTerminalQuickCommandMutation(this.getTerminalQuickCommands(), mutation)
+    this.writeSettings({ terminalQuickCommands: next })
     return this.getTerminalQuickCommands()
   }
 
   updatePRBotAuthorOverride(args: { author: string; isBot: boolean }): RuntimeClientSettings {
-    if (!this.store?.getSettings || !this.store.updateSettings) {
-      throw new Error('runtime_unavailable')
-    }
-    const current = this.store.getSettings().prBotAuthorOverrides
-    this.store.updateSettings(
-      { prBotAuthorOverrides: applyPRBotAuthorOverride(current, args.author, args.isBot) },
-      { notifyListeners: true }
-    )
+    const current = this.readSettings().prBotAuthorOverrides
+    this.writeSettings({ prBotAuthorOverrides: applyPRBotAuthorOverride(current, args.author, args.isBot) })
     return this.get()
   }
 
   updateNativeChatSessionOptions(mutation: NativeChatSessionOptionSettingsMutation): void {
-    if (!this.store?.getSettings || !this.store.updateSettings) {
-      throw new Error('runtime_unavailable')
-    }
     const next = applyNativeChatSessionOptionSettingsMutation(
-      this.store.getSettings().nativeChatSessionOptions,
+      this.readSettings().nativeChatSessionOptions,
       mutation
     )
     if (next) {
-      this.store.updateSettings({ nativeChatSessionOptions: next }, { notifyListeners: true })
+      this.writeSettings({ nativeChatSessionOptions: next })
     }
   }
 

@@ -10,6 +10,7 @@ import type { Bot } from '../../../shared/bot-types'
 import {
   botForLookAround,
   botLookAround,
+  lookAroundAgent,
   lookAroundRuns
 } from '../../../shared/bots/look-around/bot-look-around'
 import type { BotTurnEnd } from '../runs/bot-run-turn-watch'
@@ -125,7 +126,7 @@ export class BotLookAroundRunner {
           }
           continue
         }
-        const account = this.deps.selectedAccount?.(botForLookAround(bot).agent)
+        const account = this.deps.selectedAccount?.(lookAroundAgent(bot))
         const slot = lookAroundDueAt(bot, state, now, true, account)
         const limited = state.runs.findLast((run) => run.endedAt !== undefined)
         // Only the slot the limited look took finishes in its chat; later slots are their own.
@@ -205,7 +206,7 @@ export class BotLookAroundRunner {
       return false
     }
     const state = withoutBackgroundRun(this.deps.store.get(botId), sessionId)
-    const account = this.deps.selectedAccount?.(botForLookAround(bot).agent)
+    const account = this.deps.selectedAccount?.(lookAroundAgent(bot))
     return lookAroundDueAt(bot, state, this.deps.now(), true, account) === slot
   }
 
@@ -267,7 +268,8 @@ export class BotLookAroundRunner {
           setup: () => this.deps.watchTurns(),
           start: async () => {
             await gate.beforeFirstMessage()
-            const send = await this.deps.sessions.startConversation(lookBot, {
+            const launchBot = botForLookAround(bot, this.deps.modelRouteSettings?.())
+            const send = await this.deps.sessions.startConversation(launchBot, {
               text,
               title: 'Look around',
               sessionId,

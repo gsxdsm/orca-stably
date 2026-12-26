@@ -227,16 +227,14 @@ export function piRpcLaunchPart(
     const botServers = piBotToolsConfig(botTools)
     const roster = preparePiChatRoster(deps, accountHome.path)
     const rosterExtension = roster && (await roster)
-    const backgroundWork = await (
-      deps.ensureBackgroundWorkBridge ??
-      (() =>
-        ensurePiBackgroundWorkBridge((error) =>
-          deps.logger?.warn('Pi chat starts without its background-work bridge', {
-            scope: 'pi-background-work',
-            error
-          })
-        ))
-    )()
+    const warnBridge = (error: unknown) =>
+      deps.logger?.warn('Pi chat starts without its background-work bridge', {
+        scope: 'pi-background-work',
+        error
+      })
+    const backgroundWork = basis.readOnly
+      ? null
+      : await (deps.ensureBackgroundWorkBridge ?? (() => ensurePiBackgroundWorkBridge(warnBridge)))()
     const bgCompaction = await piBackgroundCompactionLaunchFields({
       tools,
       hasBackgroundWork: backgroundWork !== null,
