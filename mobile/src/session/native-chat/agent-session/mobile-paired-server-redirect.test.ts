@@ -4,7 +4,7 @@ vi.mock('react-native', () => ({
   AppState: { currentState: 'active', addEventListener: () => ({ remove: () => {} }) }
 }))
 
-import type { BotChatTreeWorker } from '../../../../../src/shared/bots/bot-chat-tree'
+import type { BotChatTreeWorker } from '../../../../../src/shared/bots/chat-tree/bot-chat-tree'
 import { chatPaneKey } from '../../../../../src/shared/agent-session/view/structured-agent-session-projection'
 import { openBotItemWorker } from '../../../bots/items/bot-item-worker-open'
 import type { RpcClient } from '../../../transport/rpc/rpc-client-contract'
