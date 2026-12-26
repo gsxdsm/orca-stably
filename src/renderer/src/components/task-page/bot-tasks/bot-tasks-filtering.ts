@@ -2,8 +2,8 @@ import type { Bot } from '../../../../../shared/bot-types'
 import {
   botItemActivityAt,
   isBotItemSnoozed,
-  isOpenBotItemStatus,
-  type BotItem
+  type BotItem,
+  type BotItemStatus
 } from '../../../../../shared/bots/items/bot-items'
 import type { ExecutionHostId } from '../../../../../shared/execution-host/execution-host'
 
@@ -106,6 +106,21 @@ function matchesScope(
   )
 }
 
+type OpenBotTaskStatus = 'needs_you' | 'working' | 'waiting' | 'planned'
+
+function isOpenBotTaskStatus(status: BotItemStatus): status is OpenBotTaskStatus {
+  switch (status) {
+    case 'needs_you':
+    case 'working':
+    case 'waiting':
+    case 'planned':
+      return true
+    case 'done':
+    case 'canceled':
+      return false
+  }
+}
+
 /** Counts per status tab respecting active machine, bot, and search filters. */
 export function countBotTasksByStatus(
   entries: readonly BotTaskEntry[],
@@ -125,7 +140,7 @@ export function countBotTasksByStatus(
       continue
     }
     const { status } = entry.item
-    if (isOpenBotItemStatus(status)) {
+    if (isOpenBotTaskStatus(status)) {
       counts.open += 1
       if (!isBotItemSnoozed(entry.item, now)) {
         counts[status] += 1
@@ -150,9 +165,9 @@ export function filterBotTasks(
     const { status } = entry.item
     switch (filter.status) {
       case 'open':
-        return isOpenBotItemStatus(status)
+        return isOpenBotTaskStatus(status)
       case 'closed':
-        return !isOpenBotItemStatus(status)
+        return !isOpenBotTaskStatus(status)
       case 'needs_you':
       case 'working':
       case 'waiting':
@@ -177,7 +192,7 @@ export function groupBotTasks(
   }
   for (const entry of entries) {
     const { status } = entry.item
-    if (!isOpenBotItemStatus(status)) {
+    if (!isOpenBotTaskStatus(status)) {
       groups.closed.push(entry)
     } else if (isBotItemSnoozed(entry.item, now)) {
       groups.snoozed.push(entry)

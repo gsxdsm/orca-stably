@@ -23,10 +23,10 @@ import {
   type BotItem
 } from '../../../../../shared/bots/items/bot-items'
 import { BotAvatar } from '../avatars/BotAvatar'
-import { BotItemStatusIcon } from '../items/BotItemStatusIcon'
+import { BotItemStatusIcon } from '../items/status/BotItemStatusIcon'
 import { BotItemView } from '../items/BotItemView'
-import { BotItemSnoozeScope } from '../items/BotItemSnooze'
-import { BotItemStatusNoteScope } from '../items/BotItemStatusNoteDialog'
+import { BotItemSnoozeScope } from '../items/status/BotItemSnooze'
+import { BotItemStatusNoteScope } from '../items/status/BotItemStatusNoteDialog'
 
 export function BotWorkspaceTasksHeader({
   bot,

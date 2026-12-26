@@ -592,7 +592,15 @@ export const DECLARED_RPC_CALLERS: Readonly<Record<string, RpcMethodCallers>> = 
   'bots.items.done': { phone: 'refused', teammate: 'refused' },
   'bots.items.link': { phone: 'refused', teammate: 'refused' },
   'bots.items.list': { phone: 'refused', teammate: 'refused' },
+  'bots.items.owner.add': {
+    phone: 'execution-host',
+    teammate: { class: 'scoped', hostWindow: 'none' }
+  },
   'bots.items.owner.comment': {
+    phone: 'execution-host',
+    teammate: { class: 'scoped', hostWindow: 'none' }
+  },
+  'bots.items.owner.edit': {
     phone: 'execution-host',
     teammate: { class: 'scoped', hostWindow: 'none' }
   },
@@ -609,7 +617,7 @@ export const DECLARED_RPC_CALLERS: Readonly<Record<string, RpcMethodCallers>> = 
     teammate: { class: 'scoped', hostWindow: 'none' }
   },
   'bots.items.owner.reassign': {
-    phone: 'refused',
+    phone: 'execution-host',
     teammate: { class: 'scoped', hostWindow: 'none' }
   },
   'bots.items.owner.show': {
