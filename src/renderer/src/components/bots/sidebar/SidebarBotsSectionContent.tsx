@@ -387,9 +387,9 @@ export function SidebarBotsSectionContent({
                   {!grouped && draggingId !== null && drag.dropIndicatorY !== null ? (
                     <WorktreeSidebarDropIndicator y={drag.dropIndicatorY} />
                   ) : null}
+                  {searchOpen ? null : <PairedServerBotsList servers={paired} />}
                 </>
               )}
-              {collapsed || searchOpen ? null : <PairedServerBotsList servers={paired} />}
             </div>
           </BotsRevealProvider>
         </BotSidebarSearchHost>

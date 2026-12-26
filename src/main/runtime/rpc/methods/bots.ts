@@ -134,8 +134,8 @@ export const BOT_METHODS = [
   defineMethod({
     // A paired web window reaches only this host, so it reads this host's paired servers' bots here.
     name: PAIRED_SERVER_BOTS_METHOD,
-    permission: 'workspace',
-    share: 'not-shared',
+    ...notShared('workspace'),
+    callers: { phone: 'refused', teammate: 'refused' },
     params: null,
     handler: async (_params, { runtime }) => {
       const { answer, rosters } = await readPairedServerBots(runtime, runtime.getRuntimeId())
