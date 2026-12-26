@@ -1,9 +1,11 @@
+import { withoutBlockedFullAccessWords } from '../../../../shared/agent-launch/permissions/agent-full-access-args'
 import {
   claudeChatConnectionOpener,
   keptClaudeAgentRelay
 } from '../../relay/claude-kept-agent-connection'
 import { withAgentSessionCreatePhase } from '../../../observability/agent-session-instrumentation'
 import { withClaudeConfigDirEnv } from '../launch/claude-config-dir-pin'
+import { allowedClaudeLaunchOptions } from '../launch/claude-structured-permission-options'
 import {
   defaultClaudeConfigDirLaunchQueue,
   resolveClaudeLaunchConfigDirKey,
@@ -39,8 +41,15 @@ export function openLockedClaudeAcquisitionConnection(args: {
         openChat(
           {
             pathToClaudeCodeExecutable: launch.pathToClaudeCodeExecutable,
-            prefixArgs: launch.prefixArgs,
-            options: launch.options,
+            // Again after the waits: a team rule can arrive while the launch resolves.
+            prefixArgs:
+              launch.prefixArgs &&
+              withoutBlockedFullAccessWords(
+                'claude',
+                [...launch.prefixArgs],
+                launch.configuredProgram
+              ),
+            options: allowedClaudeLaunchOptions(launch.options),
             cwd: launch.cwd,
             env: spawnEnv,
             ...(launch.beforeSpawn ? { beforeSpawn: launch.beforeSpawn } : {}),
