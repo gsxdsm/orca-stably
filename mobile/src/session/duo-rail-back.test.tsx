@@ -13,8 +13,50 @@ import {
 import { getSideRailStrip } from '../layout/side-rail-strip'
 import { spacing } from '../theme/mobile-theme'
 import { DuoRailBackButton } from './DuoRailBackButton'
+import {
+  backSwitcherHoldDelayToMs,
+  normalizeBackSwitcherHoldDelay,
+  setBackSwitcherHoldDelay
+} from './back-switcher/back-switcher-hold-delay-preference'
 import { duoRailBackVisible, performSessionRailBack } from './duo-rail-back'
 import { useSessionRailBack } from './use-duo-rail-back.web'
+
+type CapturedPanGesture = {
+  enabledValue: boolean
+  longPressMs: number | null
+  minDistanceValue: number | null
+  onBegin?: (event: { absoluteX: number; absoluteY: number }) => void
+  onStart?: (event: { absoluteX: number; absoluteY: number }) => void
+  onUpdate?: (event: { absoluteX: number; absoluteY: number }) => void
+  onFinalize?: (event: unknown, success: boolean) => void
+}
+
+type CapturedTapGesture = {
+  enabledValue: boolean
+  maxDurationMs: number | null
+  onEnd?: (event: unknown, success: boolean) => void
+}
+
+type SwitcherEntry = {
+  kind: 'item'
+  item:
+    | {
+        id: string
+        kind: 'thread'
+        hostId: string
+        worktreeId: string
+        title: string
+      }
+    | {
+        id: string
+        kind: 'bot'
+        bot: { id: string; name: string; folderWorkspaceId: string }
+        place: { pairedHostId: string; executionHost: string }
+        title: string
+      }
+  top: number
+  height: number
+}
 
 const scene = vi.hoisted<{
   width: number
@@ -24,6 +66,13 @@ const scene = vi.hoisted<{
   expanded: boolean
   keyboardInset: number
   pressBack: (() => boolean) | null
+  lastPanGesture: CapturedPanGesture | null
+  lastTapGesture: CapturedTapGesture | null
+  triggerEdgeBump: ReturnType<typeof vi.fn<(...args: unknown[]) => void>>
+  triggerSelection: ReturnType<typeof vi.fn<(...args: unknown[]) => void>>
+  openBotHome: ReturnType<typeof vi.fn<(...args: unknown[]) => void>>
+  openMobileSession: ReturnType<typeof vi.fn<(...args: unknown[]) => void>>
+  switcherEntries: SwitcherEntry[]
 }>(() => ({
   width: 951,
   height: 669,
@@ -31,7 +80,27 @@ const scene = vi.hoisted<{
   occlusions: [{ x: 867, y: 0, width: 84, height: 124 }],
   expanded: false,
   keyboardInset: 0,
-  pressBack: null
+  pressBack: null,
+  lastPanGesture: null,
+  lastTapGesture: null,
+  triggerEdgeBump: vi.fn<(...args: unknown[]) => void>(),
+  triggerSelection: vi.fn<(...args: unknown[]) => void>(),
+  openBotHome: vi.fn<(...args: unknown[]) => void>(),
+  openMobileSession: vi.fn<(...args: unknown[]) => void>(),
+  switcherEntries: []
+}))
+
+const storageMap = vi.hoisted(() => new Map<string, string>())
+vi.mock('@react-native-async-storage/async-storage', () => ({
+  default: {
+    getItem: vi.fn(async (key: string) => storageMap.get(key) ?? null),
+    setItem: vi.fn(async (key: string, value: string) => {
+      storageMap.set(key, value)
+    }),
+    removeItem: vi.fn(async (key: string) => {
+      storageMap.delete(key)
+    })
+  }
 }))
 
 vi.mock('react-native', () => ({
@@ -59,6 +128,108 @@ vi.mock('../transport/connection/client-context.web', () => ({
   usePageBridgeClientIfPresent: () =>
     scene.pressBack === null ? null : { pressBack: scene.pressBack }
 }))
+vi.mock('react-native-gesture-handler', () => {
+  const panChain = () => {
+    const captured: CapturedPanGesture = {
+      enabledValue: true,
+      longPressMs: null,
+      minDistanceValue: null
+    }
+    scene.lastPanGesture = captured
+    const api = {
+      enabled: (value: boolean) => {
+        captured.enabledValue = value
+        return api
+      },
+      activateAfterLongPress: (ms: number) => {
+        captured.longPressMs = ms
+        return api
+      },
+      minDistance: (distance: number) => {
+        captured.minDistanceValue = distance
+        return api
+      },
+      shouldCancelWhenOutside: () => api,
+      runOnJS: () => api,
+      onBegin: (fn: (event: { absoluteX: number; absoluteY: number }) => void) => {
+        captured.onBegin = fn
+        return api
+      },
+      onStart: (fn: (event: { absoluteX: number; absoluteY: number }) => void) => {
+        captured.onStart = fn
+        return api
+      },
+      onUpdate: (fn: (event: { absoluteX: number; absoluteY: number }) => void) => {
+        captured.onUpdate = fn
+        return api
+      },
+      onFinalize: (fn: (event: unknown, success: boolean) => void) => {
+        captured.onFinalize = fn
+        return api
+      }
+    }
+    return api
+  }
+  const tapChain = () => {
+    const captured: CapturedTapGesture = {
+      enabledValue: true,
+      maxDurationMs: null
+    }
+    scene.lastTapGesture = captured
+    const api = {
+      enabled: (value: boolean) => {
+        captured.enabledValue = value
+        return api
+      },
+      maxDuration: (ms: number) => {
+        captured.maxDurationMs = ms
+        return api
+      },
+      shouldCancelWhenOutside: () => api,
+      runOnJS: () => api,
+      onEnd: (fn: (event: unknown, success: boolean) => void) => {
+        captured.onEnd = fn
+        return api
+      }
+    }
+    return api
+  }
+  return {
+    Gesture: {
+      Pan: panChain,
+      Tap: tapChain,
+      Exclusive: (...gestures: unknown[]) => ({ gestures })
+    },
+    GestureDetector: ({ children }: { children: unknown }) => children
+  }
+})
+vi.mock('../platform/haptics/haptics', () => ({
+  triggerEdgeBump: (...args: unknown[]) => scene.triggerEdgeBump(...args),
+  triggerSelection: (...args: unknown[]) => scene.triggerSelection(...args)
+}))
+vi.mock('./back-switcher/DuoRailBackQuickSwitcherCard', () => ({
+  BackSwitcherPopoverCard: 'BackSwitcherPopoverCard'
+}))
+vi.mock('../bots/avatars/MobileBotAvatar', () => ({ MobileBotAvatar: 'MobileBotAvatar' }))
+vi.mock('../bots/chats/use-open-bot-home', () => ({
+  useOpenBotHome: () => scene.openBotHome
+}))
+vi.mock('./use-open-mobile-session', () => ({
+  useOpenMobileSession: () => scene.openMobileSession
+}))
+vi.mock('./back-switcher/use-back-switcher-data', () => ({
+  useBackSwitcherData: () => ({
+    hostId: 'h1',
+    currentWorktreeId: undefined,
+    currentExecutionHost: undefined,
+    sections: [],
+    layout: {
+      entries: scene.switcherEntries,
+      contentHeight: Math.max(84, scene.switcherEntries.length * 42 + 12)
+    },
+    loading: false
+  })
+}))
 
 const RIGHT_RAIL = {
   windowWidth: 951,
@@ -68,6 +239,7 @@ const RIGHT_RAIL = {
 }
 
 function resetScene(): void {
+  storageMap.clear()
   scene.width = RIGHT_RAIL.windowWidth
   scene.height = RIGHT_RAIL.windowHeight
   scene.insets = { ...RIGHT_RAIL.insets }
@@ -75,6 +247,14 @@ function resetScene(): void {
   scene.expanded = false
   scene.keyboardInset = 0
   scene.pressBack = null
+  scene.lastPanGesture = null
+  scene.lastTapGesture = null
+  scene.triggerEdgeBump.mockReset()
+  scene.triggerSelection.mockReset()
+  scene.openBotHome.mockReset()
+  scene.openMobileSession.mockReset()
+  scene.switcherEntries = []
+  setBackSwitcherHoldDelay('500')
 }
 
 function railButton(chatVisible: boolean, onBack: () => void): ReactElement {
@@ -108,9 +288,18 @@ function backs(root: ReactTestRenderer) {
 }
 
 function railSlot(root: ReactTestRenderer) {
-  return root.root.find(
-    (node) => hostNamed(node.type, 'View') && node.props.pointerEvents === 'box-none'
-  )
+  let cursor = backs(root)[0]?.parent ?? null
+  while (cursor !== null) {
+    if (
+      hostNamed(cursor.type, 'View') &&
+      cursor.props.pointerEvents === 'box-none' &&
+      cursor.props.style?.position === 'absolute'
+    ) {
+      return cursor
+    }
+    cursor = cursor.parent
+  }
+  return undefined
 }
 
 function PageProbe({ nativeBack }: { nativeBack: () => void }) {
@@ -252,5 +441,269 @@ describe('the Duo rail back button', () => {
       native.root.findByProps({ accessibilityLabel: 'probe' }).props.onPress()
     })
     expect(took).toHaveBeenCalledTimes(2)
+  })
+
+  it('defaults the quick-switcher hold delay to 500 ms and honors configured presets live', () => {
+    expect(normalizeBackSwitcherHoldDelay(undefined)).toBe('500')
+    expect(normalizeBackSwitcherHoldDelay(null)).toBe('500')
+    expect(normalizeBackSwitcherHoldDelay('invalid')).toBe('500')
+    expect(normalizeBackSwitcherHoldDelay('0')).toBe('off')
+    expect(normalizeBackSwitcherHoldDelay('off')).toBe('off')
+    expect(normalizeBackSwitcherHoldDelay('250')).toBe('250')
+    expect(normalizeBackSwitcherHoldDelay('750')).toBe('750')
+    expect(normalizeBackSwitcherHoldDelay('1000')).toBe('1000')
+    expect(backSwitcherHoldDelayToMs('off')).toBe(0)
+    expect(backSwitcherHoldDelayToMs('500')).toBe(500)
+    expect(backSwitcherHoldDelayToMs('750')).toBe(750)
+
+    const onBack = vi.fn()
+    const mounted = mount(railButton(true, onBack))
+    const hasPopover = () =>
+      mounted.root.findAll((node) => node.props.accessibilityRole === 'menu').length > 0
+
+    // Default threshold is 500 ms, enabled, and minDistance cannot trigger before activateAfterLongPress.
+    expect(scene.lastPanGesture?.enabledValue).toBe(true)
+    expect(scene.lastPanGesture?.longPressMs).toBe(500)
+    expect(scene.lastPanGesture?.minDistanceValue).toBeGreaterThan(1000)
+    expect(scene.lastTapGesture?.maxDurationMs).toBe(499)
+    expect(hasPopover()).toBe(false)
+
+    // Holding shorter than 500 ms (e.g. 450 ms) never activates the gesture; releasing triggers normal back once.
+    const simulateHold = (heldMs: number) => {
+      const gesture = scene.lastPanGesture
+      const threshold = gesture?.longPressMs ?? 0
+      const activated = Boolean(gesture?.enabledValue) && threshold > 0 && heldMs >= threshold
+      act(() => {
+        if (activated) {
+          gesture?.onStart?.({ absoluteX: 900, absoluteY: 160 })
+        } else {
+          gesture?.onFinalize?.({}, false)
+          if (
+            scene.lastTapGesture?.enabledValue &&
+            heldMs <= (scene.lastTapGesture.maxDurationMs ?? 0)
+          ) {
+            scene.lastTapGesture.onEnd?.({}, true)
+          }
+          backs(mounted)[0]?.props.onPress()
+        }
+      })
+      return activated
+    }
+
+    expect(simulateHold(450)).toBe(false)
+    expect(hasPopover()).toBe(false)
+    expect(scene.triggerEdgeBump).not.toHaveBeenCalled()
+    expect(onBack).toHaveBeenCalledTimes(1)
+
+    // Holding >= 500 ms opens the popover, triggers haptics, and suppresses normal back on release.
+    expect(simulateHold(500)).toBe(true)
+    expect(hasPopover()).toBe(true)
+    expect(scene.triggerEdgeBump).toHaveBeenCalledTimes(1)
+    act(() => {
+      scene.lastPanGesture?.onFinalize?.({}, true)
+      backs(mounted)[0]?.props.onPress()
+    })
+    expect(hasPopover()).toBe(false)
+    expect(onBack).toHaveBeenCalledTimes(1)
+
+    // Changing to 750 ms takes effect immediately without remounting.
+    act(() => {
+      setBackSwitcherHoldDelay('750')
+    })
+    expect(scene.lastPanGesture?.enabledValue).toBe(true)
+    expect(scene.lastPanGesture?.longPressMs).toBe(750)
+
+    // Changing to 250 ms takes effect immediately.
+    act(() => {
+      setBackSwitcherHoldDelay('250')
+    })
+    expect(scene.lastPanGesture?.enabledValue).toBe(true)
+    expect(scene.lastPanGesture?.longPressMs).toBe(250)
+    expect(simulateHold(250)).toBe(true)
+    expect(hasPopover()).toBe(true)
+
+    // Changing to Off disables the gesture immediately and closes any open popover.
+    act(() => {
+      setBackSwitcherHoldDelay('off')
+    })
+    expect(scene.lastPanGesture?.enabledValue).toBe(false)
+    expect(hasPopover()).toBe(false)
+
+    // While Off, even a long hold never opens the popover and pressing triggers normal back.
+    const bumpCountBefore = scene.triggerEdgeBump.mock.calls.length
+    expect(simulateHold(1500)).toBe(false)
+    expect(hasPopover()).toBe(false)
+    expect(scene.triggerEdgeBump).toHaveBeenCalledTimes(bumpCountBefore)
+  })
+
+  it('never opens on touch-down or micro-movement before holdDelayMs and switches on hold + drag + release', () => {
+    vi.useFakeTimers()
+    try {
+      vi.setSystemTime(new Date('2026-12-17T10:00:00.000Z'))
+      scene.switcherEntries = [
+        {
+          kind: 'item',
+          item: {
+            id: 'thread:wt-a',
+            kind: 'thread',
+            hostId: 'h1',
+            worktreeId: 'wt-a',
+            title: 'Alpha'
+          },
+          top: 6,
+          height: 42
+        },
+        {
+          kind: 'item',
+          item: {
+            id: 'thread:wt-b',
+            kind: 'thread',
+            hostId: 'h1',
+            worktreeId: 'wt-b',
+            title: 'Beta'
+          },
+          top: 48,
+          height: 42
+        }
+      ]
+
+      const onBack = vi.fn()
+      const mounted = mount(railButton(true, onBack))
+      const hasPopover = () =>
+        mounted.root.findAll((node) => node.props.accessibilityRole === 'menu').length > 0
+
+      // 1. onBegin alone NEVER opens the popover.
+      act(() => {
+        scene.lastPanGesture?.onBegin?.({ absoluteX: 900, absoluteY: 160 })
+      })
+      expect(hasPopover()).toBe(false)
+      expect(scene.triggerEdgeBump).not.toHaveBeenCalled()
+
+      // 2. Even if Pan fires onStart immediately (0ms) with slight thumb wobble (5px), popover waits for holdDelayMs.
+      act(() => {
+        scene.lastPanGesture?.onStart?.({ absoluteX: 900, absoluteY: 160 })
+        vi.advanceTimersByTime(200)
+        scene.lastPanGesture?.onUpdate?.({ absoluteX: 904, absoluteY: 163 })
+      })
+      expect(hasPopover()).toBe(false)
+      expect(scene.triggerEdgeBump).not.toHaveBeenCalled()
+
+      // 3. Lifting before holdDelayMs cancels pending open and navigates back once with zero popover flash.
+      act(() => {
+        vi.advanceTimersByTime(150)
+        scene.lastPanGesture?.onFinalize?.({}, false)
+        scene.lastTapGesture?.onEnd?.({}, true)
+      })
+      expect(hasPopover()).toBe(false)
+      expect(scene.triggerEdgeBump).not.toHaveBeenCalled()
+      expect(onBack).toHaveBeenCalledTimes(1)
+
+      // 4. Holding >= 1000ms after switching to 1.0s opens popover only after 1000ms, then drag-highlights and switches.
+      act(() => {
+        setBackSwitcherHoldDelay('1000')
+      })
+      expect(scene.lastPanGesture?.longPressMs).toBe(1000)
+
+      act(() => {
+        scene.lastPanGesture?.onBegin?.({ absoluteX: 900, absoluteY: 160 })
+        scene.lastPanGesture?.onStart?.({ absoluteX: 900, absoluteY: 160 })
+        vi.advanceTimersByTime(950)
+      })
+      expect(hasPopover()).toBe(false)
+
+      act(() => {
+        vi.advanceTimersByTime(60)
+      })
+      expect(hasPopover()).toBe(true)
+      expect(scene.triggerEdgeBump).toHaveBeenCalledTimes(1)
+
+      // Drag onto the second row ('Beta') inside the popover (left ~600..864, top ~116+48..116+90) and release.
+      act(() => {
+        scene.lastPanGesture?.onUpdate?.({ absoluteX: 720, absoluteY: 185 })
+      })
+      expect(scene.triggerSelection).toHaveBeenCalledTimes(1)
+
+      act(() => {
+        scene.lastPanGesture?.onFinalize?.({}, true)
+      })
+      expect(hasPopover()).toBe(false)
+      expect(scene.openMobileSession).toHaveBeenCalledWith({
+        hostId: 'h1',
+        worktreeId: 'wt-b',
+        name: 'Beta'
+      })
+      expect(onBack).toHaveBeenCalledTimes(1)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('invokes openBotHome with the owning host place when releasing on a cross-host or relayed bot', () => {
+    const macBot = { id: 'mac-claude', name: 'Local Coding Claude', folderWorkspaceId: 'fw_claude' }
+    const relayedBot = {
+      id: 'ha-coord',
+      name: 'Orca Coordinator',
+      folderWorkspaceId: 'fw_coord'
+    }
+    scene.switcherEntries = [
+      {
+        kind: 'item',
+        item: {
+          id: 'bot:host-mac:local:mac-claude',
+          kind: 'bot',
+          bot: macBot,
+          place: { pairedHostId: 'host-mac', executionHost: 'local' },
+          title: macBot.name
+        },
+        top: 6,
+        height: 42
+      },
+      {
+        kind: 'item',
+        item: {
+          id: 'bot:host-mac:runtime:orca-ha:ha-coord',
+          kind: 'bot',
+          bot: relayedBot,
+          place: { pairedHostId: 'host-mac', executionHost: 'runtime:orca-ha' },
+          title: relayedBot.name
+        },
+        top: 48,
+        height: 42
+      }
+    ]
+
+    const onBack = vi.fn()
+    mount(railButton(true, onBack))
+
+    // Hold >= 500ms, drag to the first row (Local Coding Claude on host-mac), and release.
+    act(() => {
+      scene.lastPanGesture?.onStart?.({ absoluteX: 900, absoluteY: 160 })
+    })
+    act(() => {
+      scene.lastPanGesture?.onUpdate?.({ absoluteX: 720, absoluteY: 140 })
+    })
+    act(() => {
+      scene.lastPanGesture?.onFinalize?.({}, true)
+    })
+    expect(scene.openBotHome).toHaveBeenCalledWith(
+      { pairedHostId: 'host-mac', executionHost: 'local' },
+      macBot
+    )
+
+    // Hold >= 500ms, drag to the second row (relayed Orca Coordinator on runtime:orca-ha), and release.
+    act(() => {
+      scene.lastPanGesture?.onStart?.({ absoluteX: 900, absoluteY: 160 })
+    })
+    act(() => {
+      scene.lastPanGesture?.onUpdate?.({ absoluteX: 720, absoluteY: 185 })
+    })
+    act(() => {
+      scene.lastPanGesture?.onFinalize?.({}, true)
+    })
+    expect(scene.openBotHome).toHaveBeenCalledWith(
+      { pairedHostId: 'host-mac', executionHost: 'runtime:orca-ha' },
+      relayedBot
+    )
+    expect(onBack).not.toHaveBeenCalled()
   })
 })
