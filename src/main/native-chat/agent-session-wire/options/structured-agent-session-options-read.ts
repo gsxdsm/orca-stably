@@ -1,3 +1,4 @@
+import { mergeLiveRoutedModels } from '../../agent-model-catalog/agent-model-catalog-routed-models'
 import { supportsSessionAccountUsage } from '../../../../shared/agent-session/lifecycle/accounts/agent-session-account-usage'
 import { AGENT_MODEL_CATALOG_PICKER_WAIT_MS } from '../../agent-model-catalog/agent-model-catalog-listing-waiters'
 import {
@@ -95,20 +96,20 @@ export async function readStructuredAgentSessionOptions(
         : {})
     }
   }
-  const resting = live ? restingOptions : null
+  options = live ? await mergeLiveRoutedModels(agent, options) : options
   const definition = agents.definition(agent)
   const record = store.getConversation(sessionId)
   const permissionMode = record
     ? structuredAgentSessionImmediatePermission(context.deps, record)
     : null
   const phase = record?.rewind?.phase
-  const selected = resting ?? options
+  const selected = live ? restingOptions : options
   const independent = independentAgentModelCatalog(agent)
+  const { inventory, fallback } = restingOptions
   const displayDefault =
-    resting && independent
-      ? (resting.inventory.origin === 'unknown' ? resting.fallback : resting.inventory.models).find(
-          (row) => row.isDefault
-        )?.id
+    live && independent
+      ? (inventory.origin === 'unknown' ? fallback : inventory.models).find((row) => row.isDefault)
+          ?.id
       : undefined
   const { model, saved, current, acceptedInputSources, defaulted, confirmed, reportedEffort } =
     structuredAgentSessionCurrentOptions({
