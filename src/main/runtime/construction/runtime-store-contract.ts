@@ -16,6 +16,7 @@ export type RuntimeStoreParts = {
   sessions?: StorePart<'sessions'>
   orcadCatalogImports?: StorePart<'orcadCatalogImports'>
   orcadBlobInstalls?: StorePart<'orcadBlobInstalls'>
+  orcadStayedTabs?: StorePart<'orcadStayedTabs'>
   layoutCommands?: StorePart<'layoutCommands'>
   sparsePresets?: StorePart<'sparsePresets'>
   bots?: StorePart<'bots'>
@@ -273,6 +274,7 @@ export type RuntimeStore = {
     experimentalSharedCodexServers?: GlobalSettings['experimentalSharedCodexServers']
     experimentalSharedCodexServersUserSet?: GlobalSettings['experimentalSharedCodexServersUserSet']
     experimentalSlackQuestionCards?: GlobalSettings['experimentalSlackQuestionCards']
+    experimentalShallowCloneRepack?: GlobalSettings['experimentalShallowCloneRepack']
     nativeChatInheritShellEnvironment?: GlobalSettings['nativeChatInheritShellEnvironment']
     nativeChatShellEnvironmentVariables?: GlobalSettings['nativeChatShellEnvironmentVariables']
     aiVaultSearch?: GlobalSettings['aiVaultSearch']

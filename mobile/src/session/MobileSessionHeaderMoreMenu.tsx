@@ -40,7 +40,7 @@ import { AGENT_SESSION_PHONE_RENAME_RUNTIME_CAPABILITY } from '../../../src/shar
 import { HERMES_TRANSCRIPT_RUNTIME_CAPABILITY } from '../../../src/shared/native-chat/native-chat-hermes-capability'
 import { useRouteCapability } from '../worktree/execution-hosts/use-route-capability'
 import { useMobileStructuredChatLaunch } from './use-mobile-structured-chat-launch'
-import { isOwnBotHome } from '../../../src/shared/bots/bot-home-of'
+import { isOwnBotHome } from '../../../src/shared/bots/chats/bot-home-of'
 
 type Props = {
   controller: MobileSessionHeaderMoreMenuController

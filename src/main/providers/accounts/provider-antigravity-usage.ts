@@ -2,7 +2,7 @@ import { hasAppEnvironment } from '../../../shared/app-lifecycle/app-environment
 import type { GlobalSettings } from '../../../shared/settings/global-settings-types'
 import type { Store } from '../../persistence/loading-store/store'
 import type { RateLimitService } from '../../rate-limits/service/rate-limit-service'
-import { setAntigravityNativeCredentialChangeListener } from '../../antigravity/native-account-host'
+import { setAntigravityNativeCredentialChangeListener } from '../../antigravity/accounts/native-account-host'
 import { setAntigravityStatusLineListener } from '../../antigravity/statusline/antigravity-statusline-feed'
 import { syncAntigravityStatusLine } from '../../antigravity/statusline/antigravity-statusline-install'
 import {

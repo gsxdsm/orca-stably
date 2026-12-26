@@ -263,23 +263,21 @@ async function readAntigravityUsage(
     if (quotaPost) {
       const summaryPayload = await quotaPost(port, options.signal).catch(() => null)
       const summary = summaryPayload ? parseAntigravityQuotaSummary(summaryPayload) : null
-      if (summary) {
-        if (summary.noUsageYet || summary.buckets.length > 0) {
-          // Optionally grab account email/plan from GetUserStatus on the same local port if available.
-          const userStatusPayload = await userStatusPost(port, options.signal).catch(() => null)
-          const userStatus = userStatusPayload
-            ? parseAntigravityUserStatusQuota(userStatusPayload)
-            : null
-          return buildOkResult(
-            {
-              ...summary,
-              ...(userStatus?.email ? { email: userStatus.email } : {}),
-              ...(userStatus?.planType ? { planType: userStatus.planType } : {})
-            },
-            now(),
-            options.accountSwitchingEnabled?.() === true
-          )
-        }
+      if (summary && (summary.noUsageYet || summary.buckets.length > 0)) {
+        // Optionally grab account email/plan from GetUserStatus on the same local port if available.
+        const userStatusPayload = await userStatusPost(port, options.signal).catch(() => null)
+        const userStatus = userStatusPayload
+          ? parseAntigravityUserStatusQuota(userStatusPayload)
+          : null
+        return buildOkResult(
+          {
+            ...summary,
+            ...(userStatus?.email ? { email: userStatus.email } : {}),
+            ...(userStatus?.planType ? { planType: userStatus.planType } : {})
+          },
+          now(),
+          options.accountSwitchingEnabled?.() === true
+        )
       }
     }
     const payload = await userStatusPost(port, options.signal).catch(() => null)
