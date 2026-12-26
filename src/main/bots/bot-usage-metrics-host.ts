@@ -125,7 +125,10 @@ function parseProviderSessions(
     const newInputTokens = Math.max(totalInput - cacheReadTokens, 0)
     const outputTokens = asNumber(raw.totalOutputTokens)
     const reasoningTokens = asNumber(raw.totalReasoningOutputTokens)
-    const cacheWriteTokens = asNumber(raw.cacheWriteInputTokens)
+    const cacheWriteTokens =
+      provider === 'codex'
+        ? asNumber(raw.cacheWriteTokens ?? raw.cacheWriteInputTokens)
+        : asNumber(raw.cacheWriteInputTokens)
     const totalTokens =
       asNumber(raw.totalTokens) ||
       newInputTokens + cacheReadTokens + cacheWriteTokens + outputTokens
@@ -135,9 +138,11 @@ function parseProviderSessions(
       estimatedCostUsd = estimateCodexCostUsd(model, {
         inputTokens: totalInput,
         cachedInputTokens: cacheReadTokens,
+        cacheWriteTokens,
         outputTokens,
         longContextInputTokens: asNumber(raw.longContextInputTokens),
         longContextCachedInputTokens: asNumber(raw.longContextCachedInputTokens),
+        longContextCacheWriteTokens: asNumber(raw.longContextCacheWriteTokens),
         longContextOutputTokens: asNumber(raw.longContextOutputTokens)
       })
     } else if (provider === 'opencode' && typeof raw.estimatedCostUsd === 'number') {
