@@ -1,6 +1,13 @@
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
+import type { runProcess } from '@orca/process-host'
 import type { ProviderRateLimits } from '../../../../shared/agent-usage/rate-limits/rate-limit-types'
 import { ANTIGRAVITY_NO_USAGE_YET_NOTICE } from '../../../../shared/agent-usage/rate-limits/antigravity-statusline-usage'
+import {
+  ANTIGRAVITY_CLI_FALLBACK_CREDENTIAL_SOURCE,
+  ANTIGRAVITY_CLI_FALLBACK_INTERVAL_MS,
+  resetAntigravityCliFallbackStateForTests
+} from './antigravity-cli-usage-fallback'
+import { parseAntigravityCliUsageStdout } from './antigravity-cli-usage-response'
 import { fetchAntigravityRateLimits, selectAgyStatusPorts } from './antigravity-usage-fetcher'
 import { parseAntigravityUsageEnvelope } from './antigravity-usage-response'
 import {
@@ -110,6 +117,42 @@ describe('parseAntigravityQuotaSummary', () => {
       weekly: null,
       buckets: [],
       noUsageYet: true
+    })
+  })
+
+  it('ignores 1970-01-01 Unix-epoch sentinel reset times (antigravity-cli#2140)', () => {
+    const reading = parseAntigravityQuotaSummary({
+      groups: [
+        {
+          name: 'Claude and GPT models',
+          buckets: [
+            {
+              id: '3p-5h',
+              window: '5h',
+              remaining_fraction: 1,
+              reset_time: '1970-01-01T00:00:00Z'
+            },
+            {
+              id: '3p-weekly',
+              window: 'weekly',
+              remaining_fraction: 0.75,
+              reset_time: RESET_WEEKLY
+            }
+          ]
+        }
+      ]
+    })
+    expect(reading?.session).toEqual({
+      usedPercent: 0,
+      windowMinutes: 300,
+      resetsAt: null,
+      resetDescription: null
+    })
+    expect(reading?.weekly).toEqual({
+      usedPercent: 25,
+      windowMinutes: 10_080,
+      resetsAt: Date.parse(RESET_WEEKLY),
+      resetDescription: null
     })
   })
 })
@@ -383,4 +426,264 @@ it('derives session/weekly rollups from Gemini buckets without letting exhausted
     '3p-weekly',
     '3p-5h'
   ])
+})
+
+function cliUsageJson(options?: {
+  gemini5hRemaining?: number
+  geminiWeeklyRemaining?: number
+  reset5h?: string
+  resetWeekly?: string
+}): string {
+  return JSON.stringify({
+    conversation_id: '',
+    status: 'SUCCESS',
+    duration_seconds: 0,
+    num_turns: 0,
+    command: {
+      name: 'usage',
+      data: {
+        groups: [
+          {
+            name: 'Gemini Models',
+            buckets: [
+              {
+                id: 'gemini-weekly',
+                window: 'weekly',
+                remaining_fraction: options?.geminiWeeklyRemaining ?? 0.91,
+                reset_time: options?.resetWeekly ?? RESET_WEEKLY
+              },
+              {
+                id: 'gemini-5h',
+                window: '5h',
+                remaining_fraction: options?.gemini5hRemaining ?? 0.97,
+                reset_time: options?.reset5h ?? RESET_5H
+              }
+            ]
+          },
+          {
+            name: 'Claude and GPT models',
+            buckets: [
+              {
+                id: '3p-weekly',
+                window: 'weekly',
+                remaining_fraction: 1,
+                reset_time: '1970-01-01T00:00:00Z'
+              },
+              {
+                id: '3p-5h',
+                window: '5h',
+                remaining_fraction: 1,
+                reset_time: '1970-01-01T00:00:00Z'
+              }
+            ]
+          }
+        ]
+      }
+    }
+  })
+}
+
+describe('agy usage CLI fallback', () => {
+  beforeEach(() => {
+    resetAntigravityCliFallbackStateForTests()
+  })
+
+  it('parses `agy usage --output-format json` output and strips 1970-01-01 reset times', () => {
+    const parsed = parseAntigravityCliUsageStdout(`${cliUsageJson()}\n`)
+    expect(parsed.envelopeError).toBeNull()
+    expect(parsed.reading?.buckets).toEqual([
+      {
+        name: 'Gemini 5h',
+        usedPercent: 3,
+        windowMinutes: 300,
+        resetsAt: Date.parse(RESET_5H),
+        resetDescription: null
+      },
+      {
+        name: 'Gemini weekly',
+        usedPercent: 9,
+        windowMinutes: 10_080,
+        resetsAt: Date.parse(RESET_WEEKLY),
+        resetDescription: null
+      },
+      {
+        name: 'Claude/GPT 5h',
+        usedPercent: 0,
+        windowMinutes: 300,
+        resetsAt: null,
+        resetDescription: null
+      },
+      {
+        name: 'Claude/GPT weekly',
+        usedPercent: 0,
+        windowMinutes: 10_080,
+        resetsAt: null,
+        resetDescription: null
+      }
+    ])
+  })
+
+  it('gates fallback on agy >= 1.5.22, caches --version, sets AGY_CLI_DISABLE_AUTO_UPDATE, and never runs -p /usage', async () => {
+    let version = '1.5.21'
+    let mtimeMs = 1000
+    const calls: { args: readonly string[]; env?: NodeJS.ProcessEnv; timeoutMs?: number | null }[] =
+      []
+    const runCommand: typeof runProcess = async (spec) => {
+      calls.push({ args: [...(spec.args ?? [])], env: spec.env, timeoutMs: spec.timeoutMs })
+      if (spec.args?.[0] === '--version') {
+        return { code: 0, signal: null, stdout: `${version}\n`, stderr: '', timedOut: false }
+      }
+      return { code: 0, signal: null, stdout: `${cliUsageJson()}\n`, stderr: '', timedOut: false }
+    }
+    const baseOptions = {
+      allowCliFallback: true,
+      listListeners: async () => [],
+      resolveCommand: async () => '/usr/local/bin/agy',
+      resolveEnvironment: async () => ({ PATH: '/usr/local/bin' }),
+      resolveCwd: () => '/tmp',
+      statBinary: async () => ({ mtimeMs, size: 1234 }),
+      runCommand
+    }
+
+    // 1.5.21: checks --version once, never spawns `agy usage` or `-p /usage`.
+    const onOld = await fetchAntigravityRateLimits({ ...baseOptions, now: () => NOW })
+    expect(onOld.status).toBe('unavailable')
+    expect(calls.map((c) => c.args)).toEqual([['--version']])
+    expect(calls[0]?.env?.AGY_CLI_DISABLE_AUTO_UPDATE).toBe('true')
+
+    // Second call with unchanged binary stat hits the version cache (0 extra spawns).
+    await fetchAntigravityRateLimits({ ...baseOptions, now: () => NOW + 1000 })
+    expect(calls).toHaveLength(1)
+
+    // Binary updated to 1.5.22: cache invalidates, runs `agy usage --output-format json` without --print-timeout.
+    version = '1.5.22'
+    mtimeMs = 2000
+    const onNew = await fetchAntigravityRateLimits({ ...baseOptions, now: () => NOW + 2000 })
+    expect(onNew.status).toBe('ok')
+    expect(onNew.session?.usedPercent).toBe(3)
+    expect(onNew.weekly?.usedPercent).toBe(9)
+    expect(onNew.usageMetadata?.credentialSource).toBe(ANTIGRAVITY_CLI_FALLBACK_CREDENTIAL_SOURCE)
+    expect(calls.map((c) => c.args)).toEqual([
+      ['--version'],
+      ['--version'],
+      ['usage', '--output-format', 'json']
+    ])
+    expect(calls[2]?.env?.AGY_CLI_DISABLE_AUTO_UPDATE).toBe('true')
+    expect(calls[2]?.timeoutMs).toBeGreaterThan(0)
+  })
+
+  it('enforces a 15-minute cadence for automatic fallback polls and allows explicit manual refresh', async () => {
+    let usageRuns = 0
+    const runCommand: typeof runProcess = async (spec) => {
+      if (spec.args?.[0] === '--version') {
+        return { code: 0, signal: null, stdout: '1.5.22\n', stderr: '', timedOut: false }
+      }
+      usageRuns += 1
+      return {
+        code: 0,
+        signal: null,
+        stdout: `${cliUsageJson({ gemini5hRemaining: 1 - usageRuns * 0.1 })}\n`,
+        stderr: '',
+        timedOut: false
+      }
+    }
+    const baseOptions = {
+      allowCliFallback: true,
+      listListeners: async () => [],
+      resolveCommand: async () => '/usr/local/bin/agy',
+      resolveEnvironment: async () => ({ PATH: '/usr/local/bin' }),
+      resolveCwd: () => '/tmp',
+      statBinary: async () => ({ mtimeMs: 5000, size: 100 }),
+      runCommand
+    }
+
+    const first = await fetchAntigravityRateLimits({ ...baseOptions, now: () => NOW })
+    expect(first.status).toBe('ok')
+    expect(first.session?.usedPercent).toBe(10)
+    expect(usageRuns).toBe(1)
+
+    // Within 15 minutes, automatic poll is throttled and preserves `previous`.
+    const throttled = await fetchAntigravityRateLimits({
+      ...baseOptions,
+      now: () => NOW + ANTIGRAVITY_CLI_FALLBACK_INTERVAL_MS - 1_000,
+      previous: first
+    })
+    expect(throttled).toBe(first)
+    expect(usageRuns).toBe(1)
+
+    // Explicit manual refresh (`force: true`) runs immediately despite cadence.
+    const forced = await fetchAntigravityRateLimits({
+      ...baseOptions,
+      now: () => NOW + 60_000,
+      previous: first,
+      force: true
+    })
+    expect(forced.status).toBe('ok')
+    expect(forced.session?.usedPercent).toBe(20)
+    expect(usageRuns).toBe(2)
+
+    // After 15 minutes from the last run, automatic poll is allowed again.
+    const afterInterval = await fetchAntigravityRateLimits({
+      ...baseOptions,
+      now: () => NOW + 60_000 + ANTIGRAVITY_CLI_FALLBACK_INTERVAL_MS,
+      previous: forced
+    })
+    expect(afterInterval.status).toBe('ok')
+    expect(afterInterval.session?.usedPercent).toBe(30)
+    expect(usageRuns).toBe(3)
+  })
+
+  it('always prefers live ACP loopback over CLI fallback', async () => {
+    let cliCalled = false
+    const limits = await fetchAntigravityRateLimits({
+      allowCliFallback: true,
+      force: true,
+      now: () => NOW,
+      listListeners: async () => [
+        { host: '127.0.0.1', port: 4002, pid: 102, processName: 'agy', commandLine: 'agy acp' }
+      ],
+      postQuotaSummary: async () => quotaSummary,
+      postUserStatus: async () => null,
+      resolveCommand: async () => {
+        cliCalled = true
+        return '/usr/local/bin/agy'
+      },
+      runCommand: async () => {
+        cliCalled = true
+        return { code: 0, signal: null, stdout: `${cliUsageJson()}\n`, stderr: '', timedOut: false }
+      }
+    })
+    expect(limits.status).toBe('ok')
+    expect(limits.session?.usedPercent).toBe(100)
+    expect(limits.usageMetadata?.credentialSource).toBe('antigravity-cli')
+    expect(cliCalled).toBe(false)
+  })
+
+  it('surfaces redacted stderr errors when `agy usage` fails without stdout JSON', async () => {
+    const limits = await fetchAntigravityRateLimits({
+      allowCliFallback: true,
+      now: () => NOW,
+      listListeners: async () => [],
+      resolveCommand: async () => '/usr/local/bin/agy',
+      resolveEnvironment: async () => ({ PATH: '/usr/local/bin' }),
+      resolveCwd: () => '/tmp',
+      statBinary: async () => ({ mtimeMs: 9000, size: 100 }),
+      runCommand: async (spec) => {
+        if (spec.args?.[0] === '--version') {
+          return { code: 0, signal: null, stdout: '1.5.22\n', stderr: '', timedOut: false }
+        }
+        return {
+          code: 1,
+          signal: null,
+          stdout: '',
+          stderr:
+            'Error: retrieving quota summary: connection refused (Authorization: Bearer secret-token-123)\n',
+          timedOut: false
+        }
+      }
+    })
+    expect(limits.status).toBe('error')
+    expect(limits.error).toContain('agy reported: retrieving quota summary: connection refused')
+    expect(limits.error).not.toContain('secret-token-123')
+  })
 })

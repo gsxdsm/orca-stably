@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- Why: the fork's additions sit beside upstream's in this owner after the upstream merge. */
 import {
   localAccountRuntimeTargetKey,
   type LocalAccountRuntimeTarget
@@ -9,6 +10,14 @@ import type {
   ProviderRateLimits,
   RateLimitRuntimeTarget
 } from '../../../shared/agent-usage/rate-limits/rate-limit-types'
+import { hasUsageData } from '../../../shared/agent-usage/display/usage-provider-windows'
+import {
+  antigravityUsageAllowsCliFallback,
+  antigravityUsageReadsStatusLine,
+  pickFresherAntigravityReading,
+  type AntigravityUsageSource
+} from '../../../shared/agent-usage/rate-limits/antigravity-usage-source'
+import { ANTIGRAVITY_CLI_FALLBACK_INTERVAL_MS } from '../providers/antigravity/antigravity-cli-usage-fallback'
 import type {
   AntigravityAccountUsageRecorder,
   AntigravityRecorderSnapshot
@@ -18,6 +27,46 @@ import { withStrictMacOSProbeRunner } from '../../antigravity/credentials/native
 import { antigravityCredentialSlotOf } from '../../antigravity/credentials/native-credential-slot'
 import { runProcessSpecOnPosixWorkerStrict } from '../../git/command-runner/process-capture/strict-posix-worker-run'
 import { hostShellEnvironment } from '../../runtime/agent-session/environment/structured-agent-shell-environment'
+import { withoutResetWindows } from './service-result-policy'
+
+export function mergeAntigravityWithLiveReading(
+  source: AntigravityUsageSource,
+  liveUsage: ProviderRateLimits | null,
+  applied: ProviderRateLimits,
+  now: number = Date.now()
+): ProviderRateLimits {
+  const live =
+    antigravityUsageReadsStatusLine(source) && liveUsage
+      ? withoutResetWindows(liveUsage, now)
+      : null
+  return live && hasUsageData(live)
+    ? (pickFresherAntigravityReading(live, applied, now) ?? applied)
+    : applied
+}
+
+export function shouldAllowAntigravityCliFallback(options: {
+  source: AntigravityUsageSource
+  liveUsage: ProviderRateLimits | null
+  force: boolean
+  now?: number
+}): boolean {
+  if (!antigravityUsageAllowsCliFallback(options.source)) {
+    return false
+  }
+  if (options.force) {
+    return true
+  }
+  const now = options.now ?? Date.now()
+  const live =
+    antigravityUsageReadsStatusLine(options.source) && options.liveUsage
+      ? withoutResetWindows(options.liveUsage, now)
+      : null
+  const hasFreshStatusLine =
+    live !== null &&
+    hasUsageData(live) &&
+    now - live.updatedAt < ANTIGRAVITY_CLI_FALLBACK_INTERVAL_MS
+  return !hasFreshStatusLine
+}
 
 export type AntigravityUsageRefreshOrigin = 'default' | 'usage-menu'
 export type AntigravityQueuedFetch = AntigravityFetchOptions & { force: boolean }
@@ -252,10 +301,21 @@ export function fetchAntigravityReadingForTarget(options: {
   targetKey: string
   previous?: ProviderRateLimits | null
   networkProxySettings?: NetworkProxySettings
+  accountSwitchingEnabled?: () => boolean
+  source?: AntigravityUsageSource
+  liveUsage?: ProviderRateLimits | null
+  force?: boolean
   refreshProxy?: boolean
   isStillValid: () => boolean
   origin?: AntigravityUsageRefreshOrigin
 }): Promise<ProviderRateLimits | null> {
+  const allowCliFallback = options.source
+    ? shouldAllowAntigravityCliFallback({
+        source: options.source,
+        liveUsage: options.liveUsage ?? null,
+        force: options.force === true
+      })
+    : false
   const reducedDarwinHost =
     options.origin === 'usage-menu' &&
     options.target.runtime === 'host' &&
@@ -269,6 +329,9 @@ export function fetchAntigravityReadingForTarget(options: {
             target: options.target,
             previous: options.previous,
             networkProxySettings: options.networkProxySettings,
+            accountSwitchingEnabled: options.accountSwitchingEnabled,
+            allowCliFallback,
+            force: options.force,
             refreshProxy: options.refreshProxy,
             ...(reducedDarwinHost
               ? {

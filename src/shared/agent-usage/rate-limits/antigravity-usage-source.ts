@@ -26,6 +26,11 @@ export function antigravityUsageReadsStatusLine(source: AntigravityUsageSource):
   return source !== 'acp'
 }
 
+/** Whether Orca may fall back to `agy usage` (1.5.22+) when no live ACP or fresh status-line reading exists. */
+export function antigravityUsageAllowsCliFallback(source: AntigravityUsageSource): boolean {
+  return source === 'both'
+}
+
 function isWindowCurrent(window: RateLimitWindow | null | undefined, now: number): boolean {
   if (!window) {
     return false

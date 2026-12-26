@@ -18,6 +18,10 @@ import {
   parseAntigravityUserStatusQuota,
   type AntigravityQuotaReading
 } from './antigravity-user-status-quota'
+import {
+  fetchAntigravityCliUsageFallback,
+  type AntigravityCliFallbackDependencies
+} from './antigravity-cli-usage-fallback'
 
 // Why not `agy -p /usage`: headless agy runs outside ACP have been reported to get Google accounts
 // flagged (upstream #50137). A running `agy acp` already serves its own quota summary (weekly + 5h)
@@ -36,7 +40,7 @@ export function isAntigravityUsageRuntimeUnsupported(_runtimeKey: string): boole
 
 export function markAntigravityUsageRuntimeUnsupported(_runtimeKey: string): void {}
 
-export type AntigravityUsageDependencies = {
+export type AntigravityUsageDependencies = AntigravityCliFallbackDependencies & {
   /** Injected so tests skip the platform port scan. */
   listListeners?: () => Promise<RawListeningPort[]>
   /** Injected so tests answer RetrieveUserQuotaSummary without a running agy. */
@@ -55,17 +59,17 @@ export type FetchAntigravityRateLimitsOptions = AntigravityUsageDependencies & {
   target?: LocalAccountRuntimeTarget
   /** Returned as-is while no agy runs, so the last reading stays until its window resets. */
   previous?: ProviderRateLimits | null
+  /** When true, fall back to `agy usage --output-format json` (1.5.22+) if no live ACP loopback answers. */
+  allowCliFallback?: boolean
+  /** True on explicit user-triggered refresh; bypasses the 15-minute CLI fallback cadence gate. */
+  force?: boolean
   accountSwitchingEnabled?: () => boolean
   // Accepted for compatibility with upstream callers and tests; loopback reads ignore them.
   beforeUsage?: unknown
   refreshProxy?: boolean
-  resolveEnvironment?: unknown
-  runCommand?: unknown
   runWslCommand?: unknown
-  resolveCommand?: unknown
   isWslDistroRunning?: unknown
   checkCredentialPresence?: unknown
-  platform?: NodeJS.Platform
 }
 
 function unavailable(
@@ -231,6 +235,13 @@ async function readAntigravityUsage(
       now()
     )
   }
+  const tryCliFallback = async (): Promise<ProviderRateLimits | null> => {
+    if (!options.allowCliFallback) {
+      return null
+    }
+    return fetchAntigravityCliUsageFallback(options)
+  }
+
   options.signal?.throwIfAborted()
   let ports: number[]
   try {
@@ -239,6 +250,10 @@ async function readAntigravityUsage(
       options.allowedPids
     )
   } catch {
+    const fallback = await tryCliFallback()
+    if (fallback) {
+      return fallback
+    }
     return unavailable(
       'Antigravity usage is not available. Orca could not list running agy processes.',
       'cli-unavailable',
@@ -246,6 +261,10 @@ async function readAntigravityUsage(
     )
   }
   if (ports.length === 0) {
+    const fallback = await tryCliFallback()
+    if (fallback) {
+      return fallback
+    }
     return unavailable(
       'Antigravity usage updates while an Antigravity chat or interactive agy session is running.',
       'cli-unavailable',
@@ -289,6 +308,10 @@ async function readAntigravityUsage(
       return antigravityNoUsageYetReading(now(), 'cli')
     }
     return buildOkResult(reading, now())
+  }
+  const fallback = await tryCliFallback()
+  if (fallback) {
+    return fallback
   }
   return unavailable(
     'Antigravity usage is not available. The running agy did not report its quota.',

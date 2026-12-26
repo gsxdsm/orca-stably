@@ -1,10 +1,5 @@
 import { localAccountRuntimeTargetKey } from '../../../shared/agent-accounts/local-account-runtime'
-import { hasUsageData } from '../../../shared/agent-usage/display/usage-provider-windows'
-import {
-  antigravityUsageReadsAcp,
-  antigravityUsageReadsStatusLine,
-  pickFresherAntigravityReading
-} from '../../../shared/agent-usage/rate-limits/antigravity-usage-source'
+import { antigravityUsageReadsAcp } from '../../../shared/agent-usage/rate-limits/antigravity-usage-source'
 import { antigravityAccountUnconfirmedUsage } from '../../../shared/agent-usage/rate-limits/antigravity-unconfirmed-usage'
 import type {
   ProviderRateLimits,
@@ -22,8 +17,7 @@ import type { AntigravityUsageSourceOwner } from './service-antigravity-source'
 import {
   applyStalePolicy,
   hasKnownProvenanceChange,
-  withFetchingStatus,
-  withoutResetWindows
+  withFetchingStatus
 } from './service-result-policy'
 
 /** One read of the signed-in Antigravity account, credited to the account that answered. */
@@ -86,6 +80,9 @@ export class AntigravityUsageCycle {
       targetKey,
       previous: previousAntigravity,
       networkProxySettings: this.deps.networkProxySettings(),
+      source: usageSource,
+      liveUsage: source.liveUsage,
+      force: options?.force === true,
       refreshProxy: Boolean(options?.force),
       isStillValid,
       origin: options?.origin
@@ -102,15 +99,11 @@ export class AntigravityUsageCycle {
     const applied = hasKnownProvenanceChange(previousAntigravity, antigravity)
       ? antigravity
       : applyStalePolicy(antigravity, previousAntigravity)
-    const now = Date.now()
-    const live =
-      antigravityUsageReadsStatusLine(usageSource) && source.liveUsage
-        ? withoutResetWindows(source.liveUsage, now)
-        : null
-    const next =
-      live && hasUsageData(live)
-        ? (pickFresherAntigravityReading(live, applied, now) ?? applied)
-        : applied
+    const next = readingFetch.mergeAntigravityWithLiveReading(
+      usageSource,
+      source.liveUsage,
+      applied
+    )
     readings.set('antigravity', next)
   }
 

@@ -207,10 +207,13 @@ export class RateLimitService {
     this.refreshAndRead(this.parts.queue.fetchForced('deepSeek'))
   refreshCursor = (options?: { desktopPrompt: boolean }): Promise<RateLimitState> =>
     this.parts.cursorSignIn.refresh(options)
-  refreshAntigravity = (options?: { allowDisabled?: boolean }): Promise<RateLimitState> =>
+  refreshAntigravity = (options?: {
+    allowDisabled?: boolean
+    force?: boolean
+  }): Promise<RateLimitState> =>
     this.refreshAndRead(
       this.parts.antigravity.lane.fetch({
-        force: true,
+        force: options?.force ?? true,
         allowDisabled: options?.allowDisabled ?? true
       })
     )
