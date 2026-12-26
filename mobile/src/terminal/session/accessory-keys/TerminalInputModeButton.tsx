@@ -1,21 +1,26 @@
 import { Keyboard, PenLine } from 'lucide-react-native'
 import { Pressable, Text } from 'react-native'
 import { useMobileTranslation } from '../../../i18n/use-mobile-translation'
-import type { MobileSessionController } from '../../../session/use-mobile-session-controller'
+import type { MobileSessionGroups } from '../../../session/mobile-session-groups'
 import { useThemedStyles } from '../../../theme/themed-styles'
 import { useMobileColors } from '../../../theme/use-mobile-color-scheme'
 import { TERMINAL_KEY_HIT_SLOP, terminalDockStylesSheet } from './terminal-dock-styles'
 
+export type TerminalInputModeButtonController = Pick<
+  MobileSessionGroups,
+  'liveInput' | 'terminalMessageMode' | 'terminalSend'
+>
+
 export function TerminalInputModeButton({
-  controller: { canCompose, terminalMessageMode, toggleInputMode },
+  controller,
   iconOnly = false
 }: {
-  controller: Pick<
-    MobileSessionController,
-    'canCompose' | 'terminalMessageMode' | 'toggleInputMode'
-  >
+  controller: TerminalInputModeButtonController
   iconOnly?: boolean
 }) {
+  const { canCompose } = controller.liveInput
+  const { terminalMessageMode } = controller.terminalMessageMode
+  const { toggleInputMode } = controller.terminalSend
   const styles = useThemedStyles(terminalDockStylesSheet)
   const colors = useMobileColors()
   const t = useMobileTranslation()

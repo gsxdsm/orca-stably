@@ -8,25 +8,15 @@ import {
   isMobileTerminalTabRunningAgent,
   resolveMobileTerminalTabOwnedAgentId
 } from '../../../session/tabs/mobile-terminal-tab-agent'
-import type { MobileSessionController } from '../../../session/use-mobile-session-controller'
+import type { MobileSessionGroups } from '../../../session/mobile-session-groups'
 import { useThemedStyles } from '../../../theme/themed-styles'
 import { terminalDockStylesSheet } from '../accessory-keys/terminal-dock-styles'
 
 const ESC = '\x1b'
 
 export type TerminalMessageFieldController = Pick<
-  MobileSessionController,
-  | 'activeHandle'
-  | 'activeSessionTab'
-  | 'canCompose'
-  | 'canSend'
-  | 'terminalMessageMode'
-  | 'terminalDraft'
-  | 'setTerminalDraft'
-  | 'messageInputRef'
-  | 'handleSendTerminalMessage'
-  | 'handleAccessoryKey'
-  | 'dockKeys'
+  MobileSessionGroups,
+  'tabState' | 'selection' | 'liveInput' | 'terminalMessageMode' | 'terminalSend' | 'dockKeys'
 >
 
 // Message mode: a line written here goes to the terminal with Enter when Send is tapped.
@@ -43,19 +33,13 @@ export function TerminalMessageField({
 }) {
   const dockStyles = useThemedStyles(terminalDockStylesSheet)
   const t = useMobileTranslation()
-  const {
-    activeHandle,
-    activeSessionTab,
-    canCompose,
-    canSend,
-    terminalMessageMode,
-    terminalDraft,
-    setTerminalDraft,
-    messageInputRef,
-    handleSendTerminalMessage,
-    handleAccessoryKey,
-    dockKeys
-  } = controller
+  const { activeHandle } = controller.tabState
+  const { activeSessionTab } = controller.selection
+  const { canCompose, canSend } = controller.liveInput
+  const { terminalMessageMode, terminalDraft, setTerminalDraft, messageInputRef } =
+    controller.terminalMessageMode
+  const { handleSendTerminalMessage, handleAccessoryKey } = controller.terminalSend
+  const { dockKeys } = controller
   const draft = terminalDraft ?? ''
   const terminalTab = activeSessionTab?.type === 'terminal' ? activeSessionTab : null
   const runsAgent = terminalTab !== null && isMobileTerminalTabRunningAgent(terminalTab)

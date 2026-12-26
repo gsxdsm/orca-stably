@@ -1,8 +1,9 @@
+import type { MobileSessionGroups } from '../../../session/mobile-session-groups'
 import { useCallback, useRef } from 'react'
 import { Keyboard } from 'react-native'
 import { translate } from '../../../i18n/mobile-i18n'
 import { triggerError } from '../../../platform/haptics/haptics'
-import { currentSoftKeyboardHeight } from '../../../platform/keyboard/keyboard-occlusion'
+import { measuredSoftKeyboardHeight } from '../../../platform/keyboard/keyboard-occlusion'
 import type { createTerminalLiveAccessoryInput } from '../../live-input/terminal-live-accessory-input'
 import { sendTerminalLiveAccessoryRawBytes } from '../../live-input/terminal-live-accessory-raw-send'
 import {
@@ -20,44 +21,52 @@ import { encodeTerminalKeyForModes } from '../../key-input/terminal-key-mode-enc
 import { useTerminalTextFieldSubmitBinding } from '../../live-input/use-terminal-text-field-submit-binding'
 import { useAgentSendKeyboardDismissal } from './use-agent-send-keyboard-dismissal'
 import { useTerminalMessageSendAction } from './use-terminal-message-send-action'
-import type { MobileSessionTerminalWebviewModel } from '../use-mobile-session-terminal-webview'
 import type { TerminalLiveInputSender } from '../../live-input/terminal-live-input-sender'
 import { useOptionalHostProtocolGates } from '../../../components/host-connection/host-protocol-gates-context'
 import { classifyPredictiveInput } from '../../../../../src/shared/terminal/predictive-echo/policy'
-import type { MobileSessionTerminalSendActionsScope } from './mobile-session-terminal-send-actions-scope'
 
-const TAB_ACTION_SHEET_KEYBOARD_FALLBACK_MS = 450
+const TERMINAL_KEYBOARD_DISMISS_ACTION_SHEET_FALLBACK_MS = 450
+
+export type MobileSessionTerminalSendActionsScope = Pick<
+  MobileSessionGroups,
+  | 'connection'
+  | 'tabState'
+  | 'connectionRefs'
+  | 'streams'
+  | 'selection'
+  | 'liveInput'
+  | 'terminalMessageMode'
+  | 'deferredActions'
+  | 'feedback'
+  | 'nativeChat'
+  | 'terminalWebview'
+  | 'hostSettings'
+>
 
 export function useMobileSessionTerminalSendActions(scope: MobileSessionTerminalSendActionsScope) {
+  const { client } = scope.connection
+  const { sendTerminalOrderedInput } = scope.terminalWebview
+  const { terminalRefs, ptyModesRef } = scope.streams
+  const { activeHandle } = scope.tabState
+  const { activeSessionTab, activeHandleRef, activeSessionTabTypeRef } = scope.selection
+  const { deviceTokenRef, clientRef, connStateRef } = scope.connectionRefs
   const {
-    client,
-    sendTerminalOrderedInput,
-    terminalRefs,
-    activeHandle,
-    activeSessionTab,
-    deviceTokenRef,
-    clientRef,
-    connStateRef,
     liveInputRef,
     liveInputHiddenRef,
-    ptyModesRef,
     liveInputFocusTimerRef,
     sendLiveTerminalInputRef,
-    sessionTabActionSheetKeyboardHideSubRef,
-    sessionTabActionSheetRequestSeqRef,
-    activeHandleRef,
-    activeSessionTabTypeRef,
-    getSendCompletionGeneration,
     getLiveInteractionGeneration,
     handleLiveInputAccessoryBytes,
     handleLiveInputCompositionEnd,
     handleLiveInputSubmit,
-    canSend,
-    scheduleDelayedAction,
-    showToast,
-    messageInputRef,
-    terminalScrollOnUserInput
-  } = scope
+    canSend
+  } = scope.liveInput
+  const { messageInputRef } = scope.terminalMessageMode
+  const { sessionTabActionSheetKeyboardHideSubRef, sessionTabActionSheetRequestSeqRef } =
+    scope.deferredActions
+  const { getSendCompletionGeneration } = scope.nativeChat
+  const { scheduleDelayedAction, showToast } = scope.feedback
+  const { terminalScrollOnUserInput } = scope.hostSettings
   const hostPlatform = useOptionalHostProtocolGates()?.hostPlatform
   const predictiveSeqRef = useRef(0)
 
@@ -276,17 +285,18 @@ export function useMobileSessionTerminalSendActions(scope: MobileSessionTerminal
         open()
       }
 
-      if (currentSoftKeyboardHeight() > 0) {
-        sessionTabActionSheetKeyboardHideSubRef.current = Keyboard.addListener(
-          'keyboardDidHide',
-          openAfterDismiss
-        )
-        dismissSoftwareKeyboard()
-        scheduleDelayedAction(openAfterDismiss, TAB_ACTION_SHEET_KEYBOARD_FALLBACK_MS)
-      } else {
+      if ((measuredSoftKeyboardHeight() ?? 0) <= 0) {
         dismissSoftwareKeyboard()
         openAfterDismiss()
+        return
       }
+
+      sessionTabActionSheetKeyboardHideSubRef.current = Keyboard.addListener(
+        'keyboardDidHide',
+        openAfterDismiss
+      )
+      dismissSoftwareKeyboard()
+      scheduleDelayedAction(openAfterDismiss, TERMINAL_KEYBOARD_DISMISS_ACTION_SHEET_FALLBACK_MS)
     },
     [clearSessionTabActionSheetKeyboardListener, dismissSoftwareKeyboard, scheduleDelayedAction]
   )
@@ -304,6 +314,3 @@ export function useMobileSessionTerminalSendActions(scope: MobileSessionTerminal
     submitLiveInput
   }
 }
-
-export type MobileSessionTerminalSendActionsModel = MobileSessionTerminalWebviewModel &
-  ReturnType<typeof useMobileSessionTerminalSendActions>

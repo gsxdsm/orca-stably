@@ -8,29 +8,23 @@ import {
 } from '../../input-delivery/terminal-send-request'
 import { clearTerminalLiveInputFocusTimer } from '../../live-input/terminal-live-input'
 import { normalizeTerminalTextInput } from '../../live-input/terminal-text-input-normalization'
-import type { MobileSessionTerminalSendActionsScope } from './mobile-session-terminal-send-actions-scope'
+import type { MobileSessionTerminalSendActionsScope } from './use-mobile-session-terminal-send-actions'
 import type { useAgentSendKeyboardDismissal } from './use-agent-send-keyboard-dismissal'
 
 export function useTerminalMessageSendAction(
   scope: MobileSessionTerminalSendActionsScope,
   dismissKeyboardAfterAgentSend: ReturnType<typeof useAgentSendKeyboardDismissal>
 ) {
-  const {
-    client,
-    sendTerminalOrderedInput,
-    terminalRefs,
-    activeHandle,
-    activeSessionTab,
-    deviceTokenRef,
-    liveInputRef,
-    liveInputFocusTimerRef,
-    getSendCompletionGeneration,
-    canSend,
-    messageInputRef,
-    terminalDraft,
-    setTerminalDraft,
-    toggleTerminalMessageMode
-  } = scope
+  const { client } = scope.connection
+  const { sendTerminalOrderedInput } = scope.terminalWebview
+  const { terminalRefs } = scope.streams
+  const { activeHandle } = scope.tabState
+  const { activeSessionTab } = scope.selection
+  const { deviceTokenRef } = scope.connectionRefs
+  const { liveInputRef, liveInputFocusTimerRef, canSend } = scope.liveInput
+  const { getSendCompletionGeneration } = scope.nativeChat
+  const { messageInputRef, terminalDraft, setTerminalDraft, toggleTerminalMessageMode } =
+    scope.terminalMessageMode
   const sendingMessageRef = useRef(false)
 
   // Message mode: the composed line plus Enter; a refused send keeps the text to retry.

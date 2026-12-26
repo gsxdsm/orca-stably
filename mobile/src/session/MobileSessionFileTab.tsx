@@ -1,22 +1,12 @@
 import type { useWorkspaceExecutionHost } from '../navigation/workspace-execution-host'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
-import type { MobileSessionController } from './use-mobile-session-controller'
+import type { MobileSessionGroups } from './mobile-session-groups'
 import { FileReader } from '../files/session-documents/MobileSessionFileReader'
 import { workspaceDraftRowKey } from '../drafts/durable-draft-rows'
 
 export type MobileSessionFileTabController = Pick<
-  MobileSessionController,
-  | 'hostId'
-  | 'worktreeId'
-  | 'client'
-  | 'fileDocs'
-  | 'diffComments'
-  | 'sendingDiffCommentIds'
-  | 'diffCommentBusy'
-  | 'addDiffCommentForFile'
-  | 'deleteDiffCommentForFile'
-  | 'copyDiffCommentsToClipboard'
-  | 'sendDiffCommentsToAgent'
+  MobileSessionGroups,
+  'route' | 'connection' | 'documents' | 'diffNotes' | 'diffNoteActions'
 >
 
 export function MobileSessionFileTab({
@@ -25,11 +15,20 @@ export function MobileSessionFileTab({
   executionHost
 }: {
   controller: MobileSessionFileTabController
-  tab: NonNullable<MobileSessionController['activeFileTab']>
+  tab: NonNullable<MobileSessionGroups['bulkClose']['activeFileTab']>
   executionHost: ReturnType<typeof useWorkspaceExecutionHost>
 }) {
   const t = useMobileTranslation()
-  const { hostId, worktreeId, client } = controller
+  const { hostId, worktreeId } = controller.route
+  const { client } = controller.connection
+  const { diffComments, diffCommentBusy } = controller.diffNotes
+  const {
+    sendingDiffCommentIds,
+    addDiffCommentForFile,
+    deleteDiffCommentForFile,
+    copyDiffCommentsToClipboard,
+    sendDiffCommentsToAgent
+  } = controller.diffNoteActions
   // Review notes are for working-tree diffs only.
   const fileTabTakesNotes = tab.diffSource === 'staged' || tab.diffSource === 'unstaged'
   return (
@@ -37,7 +36,7 @@ export function MobileSessionFileTab({
       documentId={JSON.stringify([hostId, executionHost, worktreeId, tab.id])}
       client={client}
       worktreeId={worktreeId}
-      doc={controller.fileDocs.get(tab.id)}
+      doc={controller.documents.fileDocs.get(tab.id)}
       title={tab.title || t('session.activeContent.fileTitle', 'File')}
       relativePath={tab.relativePath}
       language={tab.language}
@@ -53,13 +52,13 @@ export function MobileSessionFileTab({
       diffCommentActions={
         fileTabTakesNotes
           ? {
-              comments: controller.diffComments,
-              sendingCommentIds: controller.sendingDiffCommentIds,
-              busy: controller.diffCommentBusy,
-              onAdd: controller.addDiffCommentForFile,
-              onDelete: controller.deleteDiffCommentForFile,
-              onCopyAll: controller.copyDiffCommentsToClipboard,
-              onSendAll: controller.sendDiffCommentsToAgent
+              comments: diffComments,
+              sendingCommentIds: sendingDiffCommentIds,
+              busy: diffCommentBusy,
+              onAdd: addDiffCommentForFile,
+              onDelete: deleteDiffCommentForFile,
+              onCopyAll: copyDiffCommentsToClipboard,
+              onSendAll: sendDiffCommentsToAgent
             }
           : undefined
       }
