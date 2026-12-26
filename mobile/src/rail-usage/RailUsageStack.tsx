@@ -13,6 +13,9 @@ import { useMobileColors } from '../theme/use-mobile-color-scheme'
 import { useHostClient } from '../transport/connection/host-client-hooks'
 import {
   DUO_RAIL_CONTROL_SIZE,
+  DUO_STATUS_COLUMN_SLACK_FOLDED,
+  DUO_STATUS_COLUMN_SLACK_UNFOLDED,
+  DUO_STATUS_FOCUS_ROW_MARGIN,
   DUO_STATUS_RING_DIAMETER,
   duoStatusGlyphMidX
 } from '../layout/duo-status-row'
@@ -33,17 +36,6 @@ const RING_LABEL_OVERHANG = 5
 const LEADING_VISUAL_SLACK = 3
 const MIN_RING_GAP = 6
 const CUT_FADE = spacing.md
-/**
- * How far the reported status column runs below the Wi-Fi ring's page dots (iOS 27.1 simulator).
- * iOS reports no frame for what the column draws, so these are calibrated, not measured.
- */
-const STATUS_COLUMN_SLACK_FOLDED = 23
-const STATUS_COLUMN_SLACK_UNFOLDED = 26
-/**
- * Kept below the dots on top of the column gap: a Focus icon above the clock pushes the
- * dots ~10pt into the slack, leaving the same gap as between rings.
- */
-const FOCUS_ROW_MARGIN = 13
 
 /** The rings in a rail of their own (a tablet's), sized for its larger screen. */
 export const STANDALONE_RING_DIAMETER = 60
@@ -87,8 +79,8 @@ function useStatusColumnLift(atStripTop: boolean): number {
   if (!atStripTop) {
     return 0
   }
-  const slack = hasFoldDivision ? STATUS_COLUMN_SLACK_UNFOLDED : STATUS_COLUMN_SLACK_FOLDED
-  return slack - FOCUS_ROW_MARGIN
+  const slack = hasFoldDivision ? DUO_STATUS_COLUMN_SLACK_UNFOLDED : DUO_STATUS_COLUMN_SLACK_FOLDED
+  return slack - DUO_STATUS_FOCUS_ROW_MARGIN
 }
 
 /** A scrolling column of usage rings with an optional Items button above them; tapping a ring opens the usage sheet. */
