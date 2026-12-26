@@ -2,7 +2,10 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { prepareClaudeLaunchAccount } from './claude-launch-account'
-import { claudeLaunchResumesTranscript } from './claude-structured-launch-home'
+import {
+  claudeDeathEvidenceProvesExistingSession,
+  claudeLaunchResumesTranscript
+} from './claude-structured-launch-home'
 
 describe('Claude chat resume on a desktop-managed WSL host', () => {
   const savedHome = '/home/wsl/.local/share/orca/claude-profiles/previous/home'
@@ -54,5 +57,70 @@ describe('Claude structured launch account auth', () => {
     const systemEnv = { ...inherited }
     await prepareClaudeLaunchAccount(router('system'), systemEnv, '/saved')
     expect(systemEnv).toEqual(inherited)
+  })
+})
+
+describe('Claude resume recovery after Session ID already-in-use collision', () => {
+  const sessionId = '5677ea2f-21c9-474c-9e5f-042092ce90b1'
+
+  it('recognizes Claude session-id collision evidence only for the matching session id', () => {
+    const detail = `claude stream-json exited (code 1): Error: Session ID ${sessionId} is already in use.`
+    expect(claudeDeathEvidenceProvesExistingSession(detail, sessionId)).toBe(true)
+    expect(
+      claudeDeathEvidenceProvesExistingSession(detail, '116bcc06-2ebf-483b-90bd-698bf9c46b0a')
+    ).toBe(false)
+    expect(claudeDeathEvidenceProvesExistingSession('process exited (code 1)', sessionId)).toBe(
+      false
+    )
+    expect(claudeDeathEvidenceProvesExistingSession(null, sessionId)).toBe(false)
+  })
+
+  it('switches to --resume when leafUuid is null and prior startup saw Session ID already in use', async () => {
+    const detail = `claude stream-json exited (code 1): Error: Session ID ${sessionId} is already in use.`
+    const base = {
+      router: undefined,
+      leafUuid: null,
+      providerSessionId: sessionId,
+      claudeConfigDir: '/Users/dev/.claude',
+      recordHome: '/Users/dev/.claude',
+      hasTranscript: async () => false
+    }
+
+    await expect(claudeLaunchResumesTranscript(base)).resolves.toBe(false)
+    await expect(
+      claudeLaunchResumesTranscript({ ...base, deathEvidenceDetail: detail })
+    ).resolves.toBe(true)
+    await expect(
+      claudeLaunchResumesTranscript({ ...base, deathEvidenceDetail: detail, ephemeral: true })
+    ).resolves.toBe(false)
+  })
+
+  it('still refuses history found in another managed account when deathEvidenceDetail proves existing session', async () => {
+    const router = {
+      accountHomes: () => ['/homes/other'],
+      systemDefaultHome: () => '/homes/system'
+    } as Parameters<typeof claudeLaunchResumesTranscript>[0]['router']
+    const base = {
+      router,
+      leafUuid: null,
+      providerSessionId: sessionId,
+      claudeConfigDir: '/homes/selected',
+      recordHome: '/homes/selected',
+      deathEvidenceDetail: `claude stream-json exited (code 1): Error: Session ID ${sessionId} is already in use.`
+    }
+
+    await expect(
+      claudeLaunchResumesTranscript({
+        ...base,
+        hasTranscript: async ({ claudeConfigDir }) => claudeConfigDir === '/homes/other'
+      })
+    ).rejects.toThrow('claude transcript is not in the selected account')
+
+    await expect(
+      claudeLaunchResumesTranscript({
+        ...base,
+        hasTranscript: async () => false
+      })
+    ).resolves.toBe(true)
   })
 })
