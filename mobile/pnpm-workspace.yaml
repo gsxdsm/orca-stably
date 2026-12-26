@@ -37,3 +37,13 @@ patchedDependencies:
   picomatch@2.3.2: patches/picomatch@2.3.2.patch
   picomatch@4.0.7: patches/picomatch@4.0.7.patch
   react-native-gesture-handler@3.4.0: patches/react-native-gesture-handler@3.4.0.patch
+
+packageExtensions:
+  '@bacons/apple-targets':
+    dependencies:
+      '@expo/image-utils': '^0.8.17'
+      '@expo/plist': '^0.5.4'
+      chalk: '^4.1.2'
+  '@bacons/xcode':
+    dependencies:
+      '@xmldom/xmldom': '^0.7.13'

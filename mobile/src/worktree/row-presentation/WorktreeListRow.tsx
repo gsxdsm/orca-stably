@@ -1,6 +1,13 @@
 /* eslint-disable max-lines -- Why: the fork's additions sit beside upstream's in this owner after the upstream merge. */
 import { memo } from 'react'
-import { Bell, Eye, EyeOff, GitBranch, Pin, PinOff } from 'lucide-react-native'
+import {
+  Bell,
+  Eye,
+  EyeOff,
+  GitBranch,
+  Pin,
+  PinOff
+} from 'lucide-react-native'
 import { Pressable, Text, View } from 'react-native'
 import type { MobileRenderableRepoIcon } from '../../host-screen/host-screen-reply-schema'
 import { triggerMediumImpact } from '../../platform/haptics/haptics'

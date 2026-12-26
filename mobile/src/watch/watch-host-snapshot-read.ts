@@ -227,22 +227,19 @@ function mapChats(
 }
 
 export function assembleWatchSources(input: {
-  hosts: Iterable<{ hostId: string; client: RpcClient }>
+  hosts: Iterable<{ hostId: string; client?: RpcClient }>
   rows: ReadonlyMap<string, WatchWorktreeRow[]>
   prompts: ReadonlyMap<string, WatchStoredPrompt[]>
   feed: readonly WatchFeedItem[]
-}): {
-  chats: WatchSnapshotChat[]
-  terminals: WatchSnapshotTerminal[]
-  prompts: WatchPrompt[]
-  feed: WatchFeedItem[]
-} {
+}) {
   const chats: WatchSnapshotChat[] = []
   const terminals: WatchSnapshotTerminal[] = []
   for (const host of input.hosts) {
-    const hostRows = input.rows.get(host.hostId) ?? []
-    chats.push(...mapChats(host.hostId, host.client, hostRows))
-    terminals.push(...mapTerminals(host.hostId, hostRows))
+    if (host.client) {
+      const hostRows = input.rows.get(host.hostId) ?? []
+      chats.push(...mapChats(host.hostId, host.client, hostRows))
+      terminals.push(...mapTerminals(host.hostId, hostRows))
+    }
   }
   const targets = new Map<string, string>()
   for (const chat of chats) {

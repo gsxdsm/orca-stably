@@ -19,6 +19,7 @@ export const SubagentEntry = lazyZodSchema(() =>
     activity: z.string().optional()
   })
 )
+
 export const CodexSpawn = lazyZodSchema(() =>
   z.object({ id: z.string().min(1), label: z.string().nullable() })
 )

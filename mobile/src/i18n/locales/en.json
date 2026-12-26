@@ -92,7 +92,6 @@
       "chat": "Chat",
       "updateAvailable": "Update available"
     },
-
     "defaultAgentView": {
       "title": "Default agent view",
       "chat": "Chat UI",
@@ -4201,8 +4200,6 @@
       "attachImage": "Attach image",
       "askAnything": "Ask anything",
       "cancelEditing": "Cancel editing",
-      "keepChatClear": "Keep chat clear of the side column",
-      "expandChat": "Expand chat into the side column",
       "saveEditedMessage": "Save edited message",
       "sendMessage": "Send message",
       "sendQueue": "Queue",

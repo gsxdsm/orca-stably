@@ -93,6 +93,10 @@
     "../cloud/packages/connector-contract/src/wake-messages.ts",
     "../cloud/packages/relay-contract/src/admission-budgets.ts",
     "../src/packages/process-host/src/__fixtures__/**/*",
+    "../mobile/src/host-credentials/pairing-keychain-accessibility.ts",
+    "../mobile/src/notifications/payload-identity/push-payload.ts",
+    "../mobile/src/notifications/reply/notification-reply-draft-record.ts",
+    "../mobile/src/notifications/reply/notification-reply-terminal-input.ts",
     "../src/wsl-guest/**/*",
     "../src/types/**/*"
   ],

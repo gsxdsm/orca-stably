@@ -63,12 +63,12 @@ export function openHostLogicalClient(
     if (state === 'background') {
       wasBackgrounded = true
     }
-    const active = state === 'active'
+    const active = options?.backgroundSend === true || state === 'active'
     const fromBackground = active && wasBackgrounded
     if (active) {
       wasBackgrounded = false
     }
-    endpointLifecycle.setForeground(options?.backgroundSend === true || active, fromBackground)
+    endpointLifecycle.setForeground(active, fromBackground)
   })
   // A definite revocation: cached screens go at once and stay gone until the desktop accepts this
   // phone again; drafts stay until the host is removed.

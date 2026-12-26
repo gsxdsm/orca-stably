@@ -43,6 +43,7 @@ struct WatchPageHeader: View {
 struct WatchEmptyState: View {
   let title: String
   let symbol: String
+  var detail: String? = nil
   @Environment(\.orcaPalette) private var palette
 
   var body: some View {
@@ -53,6 +54,12 @@ struct WatchEmptyState: View {
           .foregroundStyle(palette.mutedForeground)
           .accessibilityHidden(true)
         Text(title).font(.footnote.weight(.medium)).multilineTextAlignment(.center)
+        if let detail {
+          Text(detail)
+            .font(.caption2)
+            .foregroundStyle(palette.mutedForeground)
+            .multilineTextAlignment(.center)
+        }
       }
       .padding(10)
       .frame(maxWidth: .infinity)
@@ -156,10 +163,12 @@ struct NeedsYouView: View {
       }
       if model.snapshot == nil {
         WatchEmptyState(title: "Open Orca on iPhone", symbol: "iphone")
-      } else if model.snapshot?.hosts.isEmpty == true {
-        WatchEmptyState(title: "Connect a computer in Orca on iPhone", symbol: "desktopcomputer")
       } else if rows.isEmpty {
-        WatchEmptyState(title: "You’re all caught up", symbol: "checkmark.circle")
+        if let emptyState = model.emptyState, WatchHostAvailability.of(model.snapshot) != .connected {
+          WatchEmptyState(title: emptyState.title, symbol: "wifi.slash", detail: emptyState.detail)
+        } else {
+          WatchEmptyState(title: "You’re all caught up", symbol: "checkmark.circle")
+        }
       } else {
         WatchOrderedList(rows: rows, id: \.hostIdAndKey) { row in
           VStack(alignment: .leading, spacing: 6) {
@@ -259,7 +268,15 @@ struct BotsView: View {
           .buttonStyle(.plain)
         }
       } else {
-        WatchEmptyState(title: model.snapshot == nil ? "Open Orca on iPhone" : "No bots", symbol: "sparkles")
+        if WatchHostAvailability.of(model.snapshot) == .connected {
+          WatchEmptyState(title: "No bots", symbol: "sparkles")
+        } else {
+          WatchEmptyState(
+            title: model.emptyState?.title ?? "Open Orca on iPhone",
+            symbol: model.snapshot == nil ? "iphone" : "wifi.slash",
+            detail: model.emptyState?.detail
+          )
+        }
       }
     }.background(palette.background)
   }
