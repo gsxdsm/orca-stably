@@ -2,6 +2,7 @@ import { realpath } from 'node:fs/promises'
 import { isLegacyAgentSessionAccountHome } from '../../../../shared/agent-session/lifecycle/accounts/agent-session-account-home'
 import type { AgentSessionRecord } from '../../../../shared/agent-session/lifecycle/agent-session-record'
 import { isWslUncPath } from '../../../../shared/file-access/wsl-paths'
+import { readEnvironmentVariable } from '../../../../shared/shell/launch/environment-overlay'
 import type { ClaudeProfileRouter } from '../../../claude-accounts/profiles/routing/claude-profile-router'
 import { AgentSessionPreSpawnError } from '../../../native-chat/agent-session-wire/providers/structured-agent-session-adapter-errors'
 import { resolveSessionFilePath } from '../../../native-chat/session-file-resolver'
@@ -21,6 +22,13 @@ export async function resolveClaudeStructuredLaunchHome(
 export function claudeLastLaunchedHome(record: AgentSessionRecord): string | undefined {
   const launched = record.launchedAccount?.accountHome
   return launched && isLegacyAgentSessionAccountHome(launched) ? launched.path : undefined
+}
+
+/** Custom CLAUDE_CONFIG_DIR supplied via route/launch overlay env, if any. */
+export function claudeOverlayConfigDir(
+  overlay: Readonly<Record<string, string>> | undefined
+): string | undefined {
+  return overlay ? readEnvironmentVariable(overlay, 'CLAUDE_CONFIG_DIR')?.trim() : undefined
 }
 
 async function claudeTranscriptExists(input: {
@@ -67,6 +75,8 @@ export async function claudeLaunchResumesTranscript(input: {
   /** Ephemeral runs write no transcript, so a missing file starts fresh even with a saved leaf. */
   ephemeral?: boolean
   followDesktopSelection?: boolean
+  /** Custom CLAUDE_CONFIG_DIR supplied via route/launch env (e.g. omlx-claude-config). */
+  envClaudeConfigDir?: string | null
   /** Prior startup exit detail; a Session ID already-in-use exit proves the transcript exists. */
   deathEvidenceDetail?: string | null
   hasTranscript?: typeof claudeTranscriptExists
@@ -81,6 +91,15 @@ export async function claudeLaunchResumesTranscript(input: {
   }
   const hasTranscript = input.hasTranscript ?? claudeTranscriptExists
   if (await hasTranscript({ providerSessionId, claudeConfigDir, cwd, cwdBucketOnly })) {
+    return true
+  }
+  const envConfigDir = input.envClaudeConfigDir?.trim()
+  if (
+    !router &&
+    envConfigDir &&
+    envConfigDir !== claudeConfigDir &&
+    (await hasTranscript({ providerSessionId, claudeConfigDir: envConfigDir, cwd, cwdBucketOnly }))
+  ) {
     return true
   }
   if (!hasHistory && !input.followDesktopSelection) {

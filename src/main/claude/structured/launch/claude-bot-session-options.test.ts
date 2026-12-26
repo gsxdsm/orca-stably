@@ -116,3 +116,31 @@ it('switches from --session-id to --resume after a Session ID already-in-use exi
   expect(recovered.launch.options.resume).toBe(savedSessionId)
   expect(recovered.launch.options.sessionId).toBeUndefined()
 })
+
+it('chooses --resume directly when route launchEnv supplies a custom CLAUDE_CONFIG_DIR with an existing transcript', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'claude-custom-config-dir-resume-'))
+  roots.push(root)
+  const accountHome = join(root, 'default-claude')
+  const customConfigDir = join(root, 'omlx-claude-config')
+  const repo = join(root, 'repo')
+  const savedSessionId = '5677ea2f-21c9-474c-9e5f-042092ce90b1'
+  const handle = claudeProviderHandle(savedSessionId, null)
+  const base = agentSessionRecordFixture()
+  const record = {
+    ...base,
+    provider: 'claude' as const,
+    providerHandleChain: [
+      { linkId: 'link-1', handle, origin: 'created' as const, mintedAtFence: 1, observedAt: 1 }
+    ],
+    accountHome: { variable: 'CLAUDE_CONFIG_DIR', path: accountHome }
+  }
+  const result = await resolveClaudeLaunchPartFixture(
+    record,
+    { cwd: repo, providerHandle: handle, launchEnv: { CLAUDE_CONFIG_DIR: customConfigDir } },
+    { hasTranscript: async ({ claudeConfigDir }) => claudeConfigDir === customConfigDir }
+  )
+
+  expect(result.launch.resumesTranscript).toBe(true)
+  expect(result.launch.options.resume).toBe(savedSessionId)
+  expect(result.launch.options.sessionId).toBeUndefined()
+})

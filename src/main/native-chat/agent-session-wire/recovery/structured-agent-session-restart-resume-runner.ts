@@ -13,6 +13,9 @@ export const STRUCTURED_AGENT_SESSION_RESUME_CONCURRENCY = Math.max(
   Math.min(6, availableParallelism())
 )
 
+/** Spacing between successive batch restart launches to prevent simultaneous provider startup collisions. */
+export const DEFAULT_RESTART_RESUME_STAGGER_MS = 2_500
+
 export const STRUCTURED_AGENT_SESSION_RESUME_IN_PROGRESS =
   'agent_session_resume_already_in_progress'
 
@@ -88,6 +91,10 @@ export type StructuredAgentSessionResumeRunnerDeps = {
   consumeMarker: (sessionId: string) => Promise<boolean>
   /** Resolve at handover/start failure, before the provider’s final answer. */
   resume: (sessionId: string) => Promise<void>
+  /** Per-candidate launch stagger delay in ms (defaults to DEFAULT_RESTART_RESUME_STAGGER_MS; 0 disables). */
+  staggerDelayMs?: number
+  /** Sleep implementation for stagger delays; injectable in tests. */
+  sleep?: (ms: number) => Promise<void>
 }
 
 export async function resumeStructuredAgentSessionsFromRestart(
@@ -97,20 +104,30 @@ export async function resumeStructuredAgentSessionsFromRestart(
 ): Promise<StructuredAgentSessionResumeOutcome[]> {
   const leadFinished = (candidate: StructuredAgentSessionResumeCandidate) =>
     candidate.activity?.state === 'done'
+  const staggerMs = Math.max(0, deps.staggerDelayMs ?? DEFAULT_RESTART_RESUME_STAGGER_MS)
+  const sleep =
+    deps.sleep ??
+    ((ms: number) =>
+      new Promise<void>((resolve) => {
+        const timer = setTimeout(resolve, ms)
+        timer.unref?.()
+      }))
   const runs: Promise<StructuredAgentSessionResumeOutcome>[] = []
   // Chats cut mid-turn ask for start slots first; outcomes keep the candidates' order.
   const byStart = candidates
     .map((candidate, index) => ({ candidate, index }))
     .sort((a, b) => Number(leadFinished(a.candidate)) - Number(leadFinished(b.candidate)))
-  for (const { candidate, index } of byStart) {
-    runs[index] = resumeOne(deps, candidate.sessionId, owner, leadFinished(candidate)).then(
-      (outcome) => {
+  for (let startPosition = 0; startPosition < byStart.length; startPosition += 1) {
+    const { candidate, index } = byStart[startPosition]!
+    const delayMs = startPosition * staggerMs
+    const start = () =>
+      resumeOne(deps, candidate.sessionId, owner, leadFinished(candidate)).then((outcome) => {
         if (outcome.outcome === 'refused') {
           deps.onRefused?.(candidate.sessionId)
         }
         return outcome
-      }
-    )
+      })
+    runs[index] = delayMs > 0 ? sleep(delayMs).then(start) : start()
   }
   return Promise.all(runs)
 }

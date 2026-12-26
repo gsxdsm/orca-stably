@@ -7,6 +7,7 @@ import type {
 } from '../cli-capabilities/claude-cli-flag-support'
 import type { StructuredAgentSessionLogger } from '../../native-chat/agent-session-wire/host/structured-agent-session-logger'
 import type { StructuredAgentSessionEventSink } from '../../native-chat/agent-session-wire/journal-ingress/structured-agent-session-event-sink'
+import type { ClaudeConfigDirLaunchQueue } from './launch/claude-config-dir-launch-queue'
 import type {
   ClaudeStreamJsonConnection,
   openClaudeStreamJsonConnection
@@ -52,6 +53,13 @@ export type ClaudeAutoUnsettled =
   | { kind: 'time'; retryAt: number }
   | { kind: 'model'; model: string | undefined }
   | { kind: 'fast-mode'; fastMode: string | undefined }
+type ClaudePersistInput<Leaf extends string | null> = {
+  sessionId: string
+  providerSessionId: string
+  leafUuid: Leaf
+  fence: number
+}
+
 export type ClaudeStructuredSessionAdapterDeps = {
   namingInputs?: (record: AgentSessionRecord) => Promise<ClaudeNamingInputs>
   namingRecord?: (sessionId: string) => AgentSessionRecord | null | undefined
@@ -72,27 +80,19 @@ export type ClaudeStructuredSessionAdapterDeps = {
   /** Delivered after journaling; producer writes corrections to the reporting child's rows. */
   onChildWorkEvidence?: PublishChildWorkEvidence
   openConnection?: typeof openClaudeStreamJsonConnection
+  /** Per-CLAUDE_CONFIG_DIR launch serializer; defaults to the process-wide queue. */
+  launchQueue?: ClaudeConfigDirLaunchQueue
   readProcessStartTime?: (pid: number) => Promise<number | null>
   mintLinkId?: () => string
   mintAcquisitionGeneration?: () => string
   now?: () => number
   requestTimeoutMs?: number
-  persistHandle?: (input: {
-    sessionId: string
-    providerSessionId: string
-    leafUuid: string | null
-    fence: number
-  }) => Promise<void>
+  persistHandle?: (input: ClaudePersistInput<string | null>) => Promise<void>
   logger?: StructuredAgentSessionLogger
   /** Host opt-in for Claude native precompute compaction; read at startup and before fresh turns. */
   backgroundCompaction?: () => boolean
   /** Advance the durable resume point in place at a turn end; bookkeeping, never a turn failure. */
-  persistResumePoint?: (input: {
-    sessionId: string
-    providerSessionId: string
-    leafUuid: string
-    fence: number
-  }) => Promise<void>
+  persistResumePoint?: (input: ClaudePersistInput<string>) => Promise<void>
 }
 
 export type ClaudeSession = ClaudeHeldSendState & {

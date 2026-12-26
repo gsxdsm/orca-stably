@@ -123,4 +123,19 @@ describe('Claude resume recovery after Session ID already-in-use collision', () 
       })
     ).resolves.toBe(true)
   })
+
+  it('chooses --resume directly when a custom route CLAUDE_CONFIG_DIR holds the transcript', async () => {
+    const customDir = '/Users/dev/.omlx-claude-config'
+    await expect(
+      claudeLaunchResumesTranscript({
+        router: undefined,
+        leafUuid: null,
+        providerSessionId: sessionId,
+        claudeConfigDir: '/Users/dev/.claude',
+        recordHome: '/Users/dev/.claude',
+        envClaudeConfigDir: customDir,
+        hasTranscript: async ({ claudeConfigDir }) => claudeConfigDir === customDir
+      })
+    ).resolves.toBe(true)
+  })
 })

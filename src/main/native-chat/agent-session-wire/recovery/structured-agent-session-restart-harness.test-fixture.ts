@@ -204,7 +204,8 @@ export async function createRestartHarness(input: Parameters<typeof seedRestartS
           publishedPhases.set(sessionId, list)
         }
       },
-      answerWaitMs: input.answerWaitMs
+      answerWaitMs: input.answerWaitMs,
+      staggerDelayMs: 0
     }
   )
 

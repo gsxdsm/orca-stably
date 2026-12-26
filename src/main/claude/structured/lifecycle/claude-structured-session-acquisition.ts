@@ -1,8 +1,6 @@
-import { withoutBlockedFullAccessWords } from '../../../../shared/agent-launch/permissions/agent-full-access-args'
 import type { ClaudeLateDispatchOutcome } from '../claude-structured-dispatch-state'
 import type { AgentSessionAcquisition } from '../../../native-chat/agent-session-wire/providers/structured-agent-session-adapter'
-import { claudeChatConnectionOpener } from '../../relay/claude-kept-agent-connection'
-import { allowedClaudeLaunchOptions } from '../launch/claude-structured-permission-options'
+import { openLockedClaudeAcquisitionConnection } from './claude-structured-acquisition-spawn'
 import { claudeLaunchPermissions } from '../permissions/claude-structured-inbound-control'
 import * as replay from '../turns/claude-replay-turn-resolution'
 import { claudeFrameSendFacts } from '../turns/claude-command-lifecycle'
@@ -10,7 +8,6 @@ import { claudeSessionStateEndsTurn } from '../turns/claude-session-state-turn-o
 import { reportClaudeHeldSends } from '../dispatch/claude-held-send-reports'
 import { settleClaudeTurnEndWaiters } from '../turns/claude-request-end-wait'
 import * as proof from '../startup/claude-structured-init-proof'
-import { withClaudeConfigDirEnv } from '../launch/claude-config-dir-pin'
 import { claudeProcessIdentity } from './claude-structured-owner-identity'
 import { ClaudePromptRegistry } from '../permissions/claude-prompt-registry'
 import { adoptClaudeStructuredSpawnOptions } from '../launch/claude-structured-spawn-options'
@@ -22,7 +19,6 @@ import { resolveClaudeAcquisitionError } from './claude-structured-session-close
 import * as startupExit from '../startup/claude-structured-session-startup-exit'
 import { readClaudeTranscriptEntryUuid } from '../../transcripts/claude-transcript-entry-uuid'
 import { claudeTurnResumePointWriter } from '../turns/claude-structured-resume-point'
-import { withAgentSessionCreatePhase } from '../../../observability/agent-session-instrumentation'
 import {
   resolveClaudeAcquisitionLaunch,
   verifyClaudeTargetAuth
@@ -177,56 +173,43 @@ export async function acquireClaudeSession(
     naming?.launch(launch)
     attempt.launch = launch
     observedLeafUuid = launch.resumeLeafUuid
-    const openChat = claudeChatConnectionOpener(sessionId, deps.openConnection, launch)
-    const connection = await withAgentSessionCreatePhase('spawn', input.recordPhase, () =>
-      openChat(
-        {
-          pathToClaudeCodeExecutable: launch.pathToClaudeCodeExecutable,
-          // Again after the waits: a team rule can arrive while the launch resolves.
-          prefixArgs:
-            launch.prefixArgs &&
-            withoutBlockedFullAccessWords(
-              'claude',
-              [...launch.prefixArgs],
-              launch.configuredProgram
-            ),
-          options: allowedClaudeLaunchOptions(launch.options),
-          cwd: launch.cwd,
-          env: withClaudeConfigDirEnv(launch.env, launch.claudeConfigDir),
-          ...(launch.beforeSpawn ? { beforeSpawn: launch.beforeSpawn } : {}),
-          ...(launch.envToDelete ? { envToDelete: launch.envToDelete } : {})
-        },
-        {
-          onMessage,
-          ...withoutKeptClaudeUsage(permissions.handlers, launched),
-          onFault: childFailed,
-          onExit: permissions.closeThen((error, exit) => {
-            if (exit?.expected) {
-              naming?.failed()
-              callbacks.finishClose(sessionId, attempt)
-              return
-            }
-            childFailed(...startupExit.claudeStartupExit(error, attempt, input.events))
-            if (exits.get(sessionId)?.connection === attempt.connection) {
-              callbacks.finishClose(sessionId, attempt)
-            } else {
-              callbacks.handleExit(sessionId, attempt, error)
-            }
-          })
-        }
-      )
-    )
-    attempt.connection = connection
-    naming?.attach(connection)
-    unbindReadingControl = journal.bindClaudeConnectionJournalControls(
-      input.events,
-      connection,
-      translator,
-      deps.now ? { now: deps.now } : {},
-      attempt.delivery
-    )
-    acquisitions.assertCurrent(sessionId, attempt)
-    await connection.spawned
+    const connection = await openLockedClaudeAcquisitionConnection({
+      sessionId,
+      input,
+      deps,
+      acquisitions,
+      attempt,
+      launch,
+      ...(naming ? { naming } : {}),
+      initProof,
+      handlers: {
+        onMessage,
+        ...withoutKeptClaudeUsage(permissions.handlers, launched),
+        onFault: childFailed,
+        onExit: permissions.closeThen((error, exit) => {
+          if (exit?.expected) {
+            naming?.failed()
+            callbacks.finishClose(sessionId, attempt)
+            return
+          }
+          childFailed(...startupExit.claudeStartupExit(error, attempt, input.events))
+          if (exits.get(sessionId)?.connection === attempt.connection) {
+            callbacks.finishClose(sessionId, attempt)
+          } else {
+            callbacks.handleExit(sessionId, attempt, error)
+          }
+        })
+      },
+      bindJournal: (conn) => {
+        unbindReadingControl = journal.bindClaudeConnectionJournalControls(
+          input.events,
+          conn,
+          translator,
+          deps.now ? { now: deps.now } : {},
+          attempt.delivery
+        )
+      }
+    })
     if (connection.pid === undefined) {
       await initProof.promise
     }

@@ -46,6 +46,8 @@ export type StructuredAgentSessionRestartResumeSurfaces = {
   publishStatus?: (sessionId: string) => void
   /** Override the post-handover answer deadline (defaults to RESTART_ANSWER_WAIT_MS). */
   answerWaitMs?: number
+  /** Override stagger delay between batch restart launches (defaults to DEFAULT_RESTART_RESUME_STAGGER_MS). */
+  staggerDelayMs?: number
   now: () => number
 }
 

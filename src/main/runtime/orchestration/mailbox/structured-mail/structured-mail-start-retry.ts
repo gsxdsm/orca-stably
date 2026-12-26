@@ -1,8 +1,14 @@
 import { scheduleMailRecheck, type MailDatabaseOwner } from './structured-mail-recheck'
+import {
+  DEFAULT_STRUCTURED_MAIL_RETRY_STAGGER_MS,
+  staggerStructuredMailRetryDeadline
+} from './structured-mail-retry-stagger'
 import type { StructuredMailSendRow } from '../../db/messages/structured-mail-send-store'
 import type { StructuredMailboxPointerHost } from '../structured-pointer/structured-mailbox-pointer-host-contract'
 import { restoredMailHeld } from '../structured-pointer/restored-mail-admission'
 import { StructuredMailAgentCameUp } from './structured-mail-agent-came-up'
+
+export { DEFAULT_STRUCTURED_MAIL_RETRY_STAGGER_MS }
 
 /** Bounded exponential backoff for transient start/transport rejections (0 steady-idle wakeups once settled or capped). */
 export const DEFAULT_STRUCTURED_MAIL_START_RETRY_DELAYS_MS: readonly number[] = [
@@ -38,7 +44,8 @@ export class StructuredMailStartRetry {
       StructuredMailboxPointerHost,
       'mailHeld' | 'agentReady' | 'agentStartedFor' | 'takesRestoredMail'
     >,
-    private readonly getDb?: MailDatabaseOwner
+    private readonly getDb?: MailDatabaseOwner,
+    private readonly staggerMs: number = DEFAULT_STRUCTURED_MAIL_RETRY_STAGGER_MS
   ) {
     this.delays = delaysMs
   }
@@ -58,7 +65,7 @@ export class StructuredMailStartRetry {
     if (state.attempts >= this.delays.length) {
       return false
     }
-    state.deadline = now + this.delays[state.attempts]!
+    state.deadline = this.nextDeadline(row.mailbox_handle, now + this.delays[state.attempts]!)
     state.attempts += 1
     state.mode = 'rejected'
     this.armTimer(row.mailbox_handle, state.deadline, now)
@@ -117,7 +124,7 @@ export class StructuredMailStartRetry {
       this.clearTimer(mailboxHandle)
       return false
     }
-    state.deadline = now + this.delays[state.attempts]!
+    state.deadline = this.nextDeadline(mailboxHandle, now + this.delays[state.attempts]!)
     state.attempts += 1
     state.mode = 'refused'
     this.armTimer(mailboxHandle, state.deadline, now)
@@ -301,6 +308,10 @@ export class StructuredMailStartRetry {
     const fresh: MailboxRetryState = { sessionId, attempts: 0, deadline: null, mode: null }
     this.states.set(mailboxHandle, fresh)
     return fresh
+  }
+
+  private nextDeadline(mailboxHandle: string, base: number): number {
+    return staggerStructuredMailRetryDeadline(this.states, mailboxHandle, base, this.staggerMs)
   }
 
   private clearTimer(mailboxHandle: string): void {
