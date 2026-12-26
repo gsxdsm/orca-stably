@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- Why: the fork's additions sit beside upstream's in this owner after the upstream merge. */
 import type { AgentSessionHostStatusPresentation } from '../../../shared/agent-session/view/agent-session-host-status-rows'
 import type { AgentSessionAccountKind } from '../../../shared/agent-session/failures/agent-session-availability'
 import type {
@@ -346,6 +347,8 @@ export type AcpDialect = AcpDialectBase & {
   switchedEffort?: StructuredAgentSwitchedEffort
   /** Native thinking choices remain valid across models; the agent clamps unsupported levels. */
   clampsUnlistedEffort?: true
+  /** session/load answered, but this body means the session is gone. */
+  loadedSessionMissing?(response: AcpLoadedSessionBody): boolean
   /** Requests that name no session; they belong to the chat's own. */
   sessionlessRequests?: readonly string[]
   /** Claimed permission requests are never auto-approved. */
@@ -446,6 +449,13 @@ export type AcpDialect = AcpDialectBase & {
   interactionModes?: Readonly<Record<AgentSessionInteractionMode, string>>
   /** Translate ACP `plan`, `plan_update` and `plan_removed` into structured task lists. */
   structuredPlanTasks?: true
+}
+
+export type AcpLoadedSessionBody = {
+  modes?: unknown
+  models?: unknown
+  configOptions?: unknown
+  _meta?: unknown
 }
 
 export type AcpChildStops = { subagents: boolean; backgroundTasks: boolean }

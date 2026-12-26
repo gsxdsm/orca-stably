@@ -154,6 +154,7 @@ export const TERMINAL_INPUT_API = [
   'composerHoldsUnsentText',
   'evaluateLaunchDraftPluginHook',
   'forgetTerminalAgentPromptRequest',
+  'getHermesChatActivity',
   'getTerminalInteractiveWait',
   'getTerminalPromptRequestBinding',
   'noteRuntimeTerminalInput',

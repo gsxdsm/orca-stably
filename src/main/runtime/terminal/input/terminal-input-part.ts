@@ -1,4 +1,5 @@
 import type { TerminalAgent } from '#shared/agent-status/identity/terminal-agent'
+import type { NativeChatTerminalActivity } from '#shared/native-chat/native-chat-terminal-queue'
 import type {
   TerminalLimitStatus,
   TerminalLimitUpdate
@@ -9,6 +10,7 @@ import type {
   RuntimeTerminalWaitBlockedReason
 } from '#shared/terminal/runtime/runtime-terminal-contracts'
 import type { RuntimeTerminalSend } from '#shared/terminal/runtime/runtime-terminal-send-contract'
+import { readHermesChatActivity } from '../../../native-chat/terminal-chat-activity'
 import type { LazyRuntimeTerminalWait } from '../../construction/lazy-runtime-terminal-io'
 import { RuntimeMessageWaiters } from '../../orchestration/mailbox/runtime-message-waiters'
 import type {
@@ -242,6 +244,22 @@ export class TerminalInputPart implements TerminalInput {
 
   releaseScreenIdle(ptyId: string, inFront: TerminalAgent | null): void {
     this.deps.agents.screenIdle.release(ptyId, inFront)
+  }
+
+  getHermesChatActivity(handle: string): NativeChatTerminalActivity {
+    const ptyId = this.deps.agents.terminalAgentStatus.getPtyId(handle)
+    const pty = this.deps.records.ptysById.get(ptyId)
+    const titleEntry = this.deps.output.titleTrackers.get(ptyId)
+    return readHermesChatActivity({
+      agent: this.deps.agents.getPaneAgentForTuiIdle(ptyId),
+      title: titleEntry?.lastTitle?.raw ?? pty?.lastOscTitle ?? null,
+      programActivity: titleEntry?.programActivity,
+      titleObservedAt: pty?.lastOscTitleEpochMs ?? null,
+      observedLive: pty?.lastAgentStatusObservedLive === true,
+      lastInputAt: this.deps.records.terminalRunFacts.readLastInputAt(ptyId),
+      workingSequence: this.agentPromptLifecycles.get(ptyId)?.workingSequence ?? 0,
+      screen: this.deps.screens.terminalScreens.readCaughtUpRuled(ptyId)
+    })
   }
 
   getTerminalInteractiveWait(

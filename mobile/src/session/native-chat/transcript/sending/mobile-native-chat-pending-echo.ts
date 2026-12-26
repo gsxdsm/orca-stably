@@ -170,3 +170,12 @@ export function rememberMobileSkillEchoes(
     }
   }
 }
+
+export function discardOptimisticMobileNativeChatSend(
+  id: string | void,
+  discard?: (id: string) => void
+): void {
+  if (id) {
+    discard?.(id)
+  }
+}
