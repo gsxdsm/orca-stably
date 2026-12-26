@@ -1,5 +1,8 @@
-import type { BotOthersWork } from '../../../../src/shared/bots/bot-others-work'
-import { foldBotStatus, type BotRowStatus } from '../../../../src/shared/bots/bot-row-status'
+import type { BotOthersWork } from '../../../../src/shared/bots/sharing/bot-others-work'
+import {
+  foldBotStatus,
+  type BotRowStatus
+} from '../../../../src/shared/bots/sidebar/bot-row-status'
 import {
   LOCAL_EXECUTION_HOST_ID,
   type ExecutionHostId

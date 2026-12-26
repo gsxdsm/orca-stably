@@ -1,4 +1,4 @@
-import type { BotSidebarView } from '../../../src/shared/bots/bot-sidebar-view'
+import type { BotSidebarView } from '../../../src/shared/bots/sidebar/bot-sidebar-view'
 import {
   LOCAL_EXECUTION_HOST_ID,
   type ExecutionHostId
