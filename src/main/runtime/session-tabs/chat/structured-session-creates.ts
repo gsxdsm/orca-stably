@@ -22,7 +22,6 @@ import {
   requireRegisteredStructuredAgent,
   structuredAgentRuntimeMetadata
 } from '../../agent-session/installation/structured-agent-runtime-metadata'
-import { withHermesLoadSessionId } from '../../agent-session/structured-agent-hermes-replay'
 import type { StructuredChatHost } from './structured-chat-host-contract'
 import {
   structuredAgentCreateSupportAt,
@@ -36,6 +35,7 @@ import {
   structuredAgentSessionAdoptAttach,
   type StructuredAgentSessionCreateIntentInput
 } from '../../agent-session/ownership/structured-agent-session-create-adoption'
+import { withHermesLoadSessionId } from '../../agent-session/structured-agent-hermes-replay'
 import type { RuntimeStore } from '../../construction/runtime-store-contract'
 import type { StructuredAgentAccountHomes } from './structured-session-account-home'
 import type { StructuredSessionCliWriterGuard } from './structured-session-cli-writer-guard'

@@ -23,6 +23,8 @@ import type {
 import type { NativeChatMessage } from '../../../../../../src/shared/native-chat/native-chat-types'
 import type { MobileNativeChatRowKeys } from '../projection/mobile-native-chat-row-keys'
 import { MobileNativeChatPageScroll } from './MobileNativeChatPageScroll'
+import type { MobileNativeChatPinchAnchor } from './mobile-native-chat-pinch-anchor'
+import { guardMobileNativeChatAgainstPageZoom } from './mobile-native-chat-page-zoom-guard'
 import {
   mobileNativeChatRowBoxProps,
   type MobileNativeChatScrollNode
@@ -84,6 +86,7 @@ type Props = {
   emptyStateView: ReactElement | null
   onScroll: (event: NativeSyntheticEvent<NativeScrollEvent>) => void
   onNearTop?: () => void
+  pinchAnchor?: MobileNativeChatPinchAnchor
   /** The turn a send pinned is still running. */
   pinnedTurn?: () => boolean
   onSendPinned?: () => void
@@ -109,6 +112,7 @@ export function MobileNativeChatPageList({
   emptyStateView,
   onScroll,
   onNearTop,
+  pinchAnchor,
   pinnedTurn,
   onSendPinned
 }: Props): ReactElement {
@@ -313,6 +317,16 @@ export function MobileNativeChatPageList({
     keepDrawn: (at) => setDrawn(chatWindow.drawnStateFor(rowKeys.scope, keys, at, last))
   })
 
+  useEffect(() => {
+    pinchAnchor?.bindScroller(scroller)
+    const unguard = guardMobileNativeChatAgainstPageZoom(scroller())
+    return () => {
+      unguard()
+      pinchAnchor?.bindScroller(null)
+    }
+  }, [pinchAnchor, scroller])
+
+  const laidOut = useRef(layoutKey)
   const heldRenderItem = held?.renderItem
   const liveRenderInWindow = heldRenderItem && first >= heldFrom ? null : renderItem
   const drawnBounds = useRef<{ h?: string }>({})
@@ -352,6 +366,9 @@ export function MobileNativeChatPageList({
     if (unchanged && heldRef.current !== null) {
       return
     }
+    // A pinch's mark is read as its size draws, before any place is read.
+    const pinched = laidOut.current === layoutKey ? null : (pinchAnchor?.settle() ?? null)
+    laidOut.current = layoutKey
     // Chromium keeps a touch scroll's offset from the top, so rows drawn or cut above would carry the reader with them; a write hands the scroll the end-anchored offset.
     if (!aligning.current && keys[first] !== drawnBounds.current.h) {
       drawnBounds.current.h = keys[first]
@@ -366,6 +383,12 @@ export function MobileNativeChatPageList({
     // A send pin or previous-message jump easing its row owns the scroll until it lands.
     const pinOwned = sendPin.layout(s)
     const freshTail = !pinOwned && !aligning.current && keepPlace(s, force)
+    // Off the tail, the text under the fingers stays put through the rewrap.
+    const drift = !pinOwned && !aligning.current && pinched && !isFollowing() ? pinched() : 0
+    if (Math.abs(drift) >= 0.5) {
+      write(s, s.scrollTop + drift)
+      notePlace(s)
+    }
     drawAndFetch(s, freshTail, true)
     if (!pinOwned) {
       finishPendingAlign(s)
