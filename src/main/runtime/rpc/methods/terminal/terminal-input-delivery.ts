@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- Why: the fork's additions sit beside upstream's in this owner after the upstream merge. */
 import {
   isTerminalInputPaused,
   TerminalInputPausedError,
@@ -311,4 +312,25 @@ export function assertTerminalSendExactPtyBinding(
     // Fall through to the stable guarded-send result below.
   }
   throw new Error('terminal_guard_not_writable')
+}
+
+export function reserveTerminalSendInput(
+  runtime: Pick<OrcaRuntimeService, 'beginMobileInputFloor'>,
+  claim: MobileInputFloorClaimHolder,
+  mobileClientId: string | null | undefined,
+  reserveReply?: (ptyId: string) => void
+): ((ptyId: string) => void) | undefined {
+  if (!reserveReply && !mobileClientId) {
+    return undefined
+  }
+  return (ptyId) => {
+    reserveReply?.(ptyId)
+    if (mobileClientId) {
+      const next = runtime.beginMobileInputFloor(ptyId, mobileClientId)
+      if (!next) {
+        throw new Error('mobile_input_floor_unavailable')
+      }
+      claim.current = next
+    }
+  }
 }

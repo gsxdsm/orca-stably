@@ -1,6 +1,5 @@
 /* eslint-disable max-lines -- Why: the fork's additions sit beside upstream's in this owner after the upstream merge. */
 // Send background push after socket fan-out without making sockets wait or fail on gateway results.
-import type { MobilePushPrompt } from '../../../shared/notifications/mobile-push-contract'
 import {
   allowsMobilePushDelivery,
   mobilePushAlertContent
@@ -16,8 +15,8 @@ import {
   type MirrorCoverage,
   type ExecutionHostPushCoverage
 } from './push-burst-slots'
+import { captureNotificationReplyTarget } from './notification-reply-target'
 import type { PushSendResult, PushGatewayClient, PushSendNotification } from './push-gateway-client'
-import type { PushPromptCategoryGate } from './push-prompt-category-gate'
 import {
   capturePushPrompt,
   notificationForSound,
@@ -28,6 +27,11 @@ import type {
   PushCoverageRequest,
   PushCoverageResult
 } from '../../../shared/rpc-contract/notifications/notifications-params'
+import {
+  notificationReplyFields,
+  type NotificationReplyTarget
+} from '../../../shared/notifications/notification-reply'
+import type { PushDispatcherOptions } from './push-dispatch-contract'
 import {
   buildMobilePushNotificationPayload,
   redactedMobilePushNotificationId,
@@ -51,19 +55,6 @@ const PUSH_RETRY_DELAY_MS = 2_000
 // Split requests at the gateway's per-send limit so extra paired phones still receive notifications.
 export const MAX_REGISTRATIONS_PER_SEND = 20
 
-type PushDispatcherOptions = {
-  client: Pick<PushGatewayClient, 'send'>
-  registry: PushDispatcherRegistry
-  deliveryMode?: MobilePushDeliveryMode
-  /** Test seam: lets a suite drive the single retry without real time. */
-  scheduleRetry?: (run: () => void, delayMs: number) => void
-  /** Absent, or a gate that has not seen support, keeps today's notification bytes. */
-  promptCategory?: Pick<PushPromptCategoryGate, 'allows' | 'refresh'>
-  promptFor?: (event: MobileNotificationEvent) => MobilePushPrompt | null
-  coverage?: ExecutionHostPushCoverage
-  onRegistrationsDropped?: () => void
-}
-
 export type { PushCoverageRequest }
 
 const NOTHING_QUEUED: ReadonlyMap<string, PushSendResult> = new Map()
@@ -77,18 +68,22 @@ export class PushDispatcher {
   private readonly registry: PushDispatcherRegistry
   private readonly deliveryMode: MobilePushDeliveryMode
   private readonly scheduleRetry: (run: () => void, delayMs: number) => void
+  private readonly coverage: ExecutionHostPushCoverage | undefined
   private readonly promptCategory: PushDispatcherOptions['promptCategory']
   private readonly promptFor: PushDispatcherOptions['promptFor']
-  private readonly coverage: ExecutionHostPushCoverage | undefined
+  private readonly replyFor: PushDispatcherOptions['replyFor']
+  private readonly replyCategory: PushDispatcherOptions['replyCategory']
   private readonly onRegistrationsDropped: (() => void) | undefined
 
   constructor(options: PushDispatcherOptions) {
+    this.promptCategory = options.promptCategory
+    this.promptFor = options.promptFor
     this.coverage = options.coverage
+    this.replyFor = options.replyFor
+    this.replyCategory = options.replyCategory
     this.onRegistrationsDropped = options.onRegistrationsDropped
     this.client = options.client
     this.registry = options.registry
-    this.promptCategory = options.promptCategory
-    this.promptFor = options.promptFor
     this.deliveryMode = options.deliveryMode ?? 'full'
     this.scheduleRetry =
       options.scheduleRetry ??
@@ -114,17 +109,18 @@ export class PushDispatcher {
     }
     // Before the coverage wait, so a newer prompt in this pane cannot replace the one that raised the alert.
     capturePushPrompt(event, { gate: this.promptCategory, promptFor: this.promptFor })
+    const replyTarget = captureNotificationReplyTarget(event, this.replyFor)
     const answer =
       event.type === 'notification' && this.coverage
         ? mirrorCoverage(this.registry, event, this.coverage)
         : undefined
     if (!answer) {
-      this.send(event)
+      this.send(event, undefined, replyTarget)
       return
     }
     void answer.then((covered) => {
       if (!this.stopped) {
-        this.send(event, covered)
+        this.send(event, covered, replyTarget)
       }
     })
   }
@@ -135,9 +131,13 @@ export class PushDispatcher {
       : { coveredTokenDigests: [] }
   }
 
-  private send(event: MobileNotificationEvent, covered?: MirrorCoverage): void {
+  private send(
+    event: MobileNotificationEvent,
+    covered: MirrorCoverage | undefined,
+    replyTarget: NotificationReplyTarget | null
+  ): void {
     try {
-      const plan = this.planSend(event, covered)
+      const plan = this.planSend(event, covered, replyTarget)
       if (!plan) {
         return
       }
@@ -178,7 +178,8 @@ export class PushDispatcher {
 
   private planSend(
     event: MobileNotificationEvent,
-    covered?: MirrorCoverage
+    covered: MirrorCoverage | undefined,
+    capturedReplyTarget: NotificationReplyTarget | null
   ): { targets: PushTarget[]; notification: PushSendNotification } | null {
     if (event.type === 'dismiss') {
       const target = event.dismissedDelivery ?? event
@@ -227,20 +228,28 @@ export class PushDispatcher {
     if (targets.length === 0) {
       return null
     }
+    const redacted =
+      this.deliveryMode === 'redacted' || isAgentSessionQuestionAttentionKey(event.notificationId)
     // Question previews cannot be recalled while gateway delivery is disabled.
-    const effectiveMode = isAgentSessionQuestionAttentionKey(event.notificationId)
-      ? 'redacted'
-      : this.deliveryMode
-    const notification = buildMobilePushNotificationPayload(effectiveMode, event, content)
+    const notification = buildMobilePushNotificationPayload(
+      redacted ? 'redacted' : this.deliveryMode,
+      event,
+      content
+    )
+    if (redacted) {
+      return { targets, notification }
+    }
+    this.replyCategory?.refresh()
+    const replyTarget = this.replyCategory?.allows()
+      ? captureNotificationReplyTarget(event, this.replyFor, capturedReplyTarget)
+      : null
+    const withPrompt = notificationWithAgentPrompt(notification, event, {
+      gate: this.promptCategory,
+      promptFor: this.promptFor
+    })
     return {
       targets,
-      notification:
-        effectiveMode === 'redacted'
-          ? notification
-          : notificationWithAgentPrompt(notification, event, {
-              gate: this.promptCategory,
-              promptFor: this.promptFor
-            })
+      notification: { ...withPrompt, ...notificationReplyFields(withPrompt, replyTarget) }
     }
   }
 
