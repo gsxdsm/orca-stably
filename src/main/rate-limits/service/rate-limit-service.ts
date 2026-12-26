@@ -1,4 +1,6 @@
+/* eslint-disable max-lines -- Why: the fork's additions sit beside upstream's in this owner after the upstream merge. */
 import type { BrowserWindow } from 'electron'
+import type { AntigravityUsageSource } from '../../../shared/agent-usage/rate-limits/antigravity-usage-source'
 import type { ClaudeStatusLineRateLimits } from '../../../shared/agent-usage/rate-limits/claude-statusline-rate-limits'
 import type {
   AntigravityAccountUsage,
@@ -8,11 +10,14 @@ import type {
   RuntimeTargetUsageProvider
 } from '../../../shared/agent-usage/rate-limits/rate-limit-types'
 import type { UsageReadingsSnapshot } from '../../../shared/agent-usage/rate-limits/usage-readings-types'
-import type { LocalAccountRuntimeTarget } from '../../../shared/agent-accounts/local-account-runtime'
+import {
+  localAccountRuntimeTargetKey,
+  type LocalAccountRuntimeTarget
+} from '../../../shared/agent-accounts/local-account-runtime'
 import type { ClaudeAccountSelectionTarget } from '../../claude-accounts/selection/runtime-selection'
 import type { AntigravityAccountUsageRecorder } from '../providers/antigravity/antigravity-account-usage'
 import {
-  USAGE_PROVIDER_KEYS,
+  mergeRestoredUsageLastGood,
   type UsageLastGoodStore
 } from '../usage-last-good/usage-last-good-store'
 import type { InactiveClaudeAccount } from '../providers/claude/claude-managed-account-usage'
@@ -36,8 +41,21 @@ export class RateLimitService {
   private networkProxySettingsResolver: (() => ClaudeUsageProxySettings) | null = null
   private usageHistory: UsageHistoryRecorder | null = null
   private usageLastGood: UsageLastGoodStore | null = null
+  /** Set when startup picks a target other than the host default before last-good loads. */
+  private antigravityTargetMoved = false
   private readonly parts = createRateLimitServiceParts({
-    networkProxySettings: () => this.networkProxySettingsResolver?.()
+    networkProxySettings: () => this.networkProxySettingsResolver?.(),
+    usageHistory: () => this.usageHistory,
+    onStateUpdated: (next) => {
+      this.usageHistory?.record(next)
+      this.usageLastGood?.record(
+        next,
+        localAccountRuntimeTargetKey(this.parts.antigravity.accounts.target)
+      )
+    },
+    onAntigravityTargetMoved: () => {
+      this.antigravityTargetMoved = true
+    }
   })
 
   constructor() {
@@ -46,8 +64,6 @@ export class RateLimitService {
     const record = history.record.bind(history)
     let recordingChanges = false
     history.recordChanges = (previous, next) => {
-      this.usageHistory?.record(next)
-      this.usageLastGood?.record(next)
       recordingChanges = true
       try {
         recordChanges(previous, next)
@@ -58,7 +74,10 @@ export class RateLimitService {
     history.record = (limits, explicitAccountKey) => {
       if (!recordingChanges && limits?.provider === 'claude' && !explicitAccountKey) {
         this.usageHistory?.record({ claude: limits })
-        this.usageLastGood?.record(this.parts.readings.current)
+        this.usageLastGood?.record(
+          this.parts.readings.current,
+          localAccountRuntimeTargetKey(this.parts.antigravity.accounts.target)
+        )
       }
       record(limits, explicitAccountKey)
     }
@@ -89,11 +108,19 @@ export class RateLimitService {
   setUsageLastGoodStore(store: UsageLastGoodStore): Promise<void> {
     this.usageLastGood = store
     return store.loaded.then((restored) => {
-      const seeded = { ...this.parts.readings.current }
-      for (const key of USAGE_PROVIDER_KEYS) {
-        seeded[key] ??= restored[key] ?? null
-      }
-      this.parts.readings.update(seeded)
+      const target = localAccountRuntimeTargetKey(this.parts.antigravity.accounts.target)
+      const filtered = this.parts.gate.isEnabled('antigravity')
+        ? restored
+        : { ...restored, antigravity: undefined }
+      this.parts.readings.update(
+        mergeRestoredUsageLastGood(
+          this.parts.readings.current,
+          filtered,
+          store.savedAntigravityTarget,
+          target,
+          this.antigravityTargetMoved
+        )
+      )
     })
   }
 
@@ -109,8 +136,8 @@ export class RateLimitService {
     return (await this.getStateForAccountStream()).rateLimits
   }
 
-  async getStateForAccountStream(): Promise<AccountStreamUsage> {
-    return this.withUsageHistory(await this.parts.readState())
+  getStateForAccountStream(): Promise<AccountStreamUsage> {
+    return this.parts.readState()
   }
 
   onStateChange(listener: (state: AccountStreamUsage) => void): () => void {
@@ -322,6 +349,22 @@ export class RateLimitService {
     this.parts.antigravity.accounts.setTarget(target)
   }
 
+  setAntigravityUsageSourceResolver(resolver: config.AntigravityUsageSourceResolver): void {
+    this.parts.antigravity.source.setResolver(resolver)
+  }
+
+  invalidateAntigravityCredentialState(): void {
+    this.parts.antigravity.source.invalidateCredentialState()
+  }
+
+  applyAntigravityUsageSourceChange(source: AntigravityUsageSource): void {
+    this.parts.antigravity.source.applySourceChange(source)
+  }
+
+  ingestLiveAntigravityRateLimits(reading: ProviderRateLimits): void {
+    this.parts.antigravity.source.ingestLiveRateLimits(reading)
+  }
+
   cachedAntigravityAccounts(): AntigravityAccountUsage[] {
     return this.parts.antigravity.accounts.list
   }
@@ -419,7 +462,11 @@ export class RateLimitService {
   }
 
   private withUsageHistoryState(state: RateLimitState): RateLimitState {
-    return this.usageHistory ? { ...state, usageHistory: this.usageHistory.snapshot() } : state
+    if (!this.usageHistory || state.usageHistory !== undefined) {
+      return state
+    }
+    const omitHistory = this.parts.gate.isEnabled('antigravity') ? undefined : 'antigravity'
+    return { ...state, usageHistory: this.usageHistory.snapshot(Date.now(), omitHistory) }
   }
 
   private withUsageHistory(state: AccountStreamUsage): AccountStreamUsage {

@@ -4,9 +4,13 @@ import { errorMessage } from '../../../shared/errors/error-message'
 import {
   parseAntigravityNativeCredential,
   resolveAntigravityLoginEmail,
-  resolveStoredAntigravityEmail,
   type AntigravityNativeCredential
 } from '../credentials/native-credential-codec'
+import {
+  ANTIGRAVITY_USAGE_HOST_TARGET,
+  antigravityAccountSummariesWithUsage,
+  type RateLimitRuntimeTarget
+} from './native-account-usage-reading'
 import type { AntigravityLoginResolver } from './native-account-match'
 export { resolveAntigravityLogin, type AntigravityLoginResolver } from './native-account-match'
 import { rememberRemovedLogin } from './native-account-removed-logins'
@@ -224,21 +228,11 @@ export function antigravityAccountState(
   vault: AntigravityAccountVault,
   login: AntigravityLoginView | 'unread' | null,
   restoresSelectionAtLaunch: boolean,
-  now: number
+  now: number,
+  target: RateLimitRuntimeTarget = ANTIGRAVITY_USAGE_HOST_TARGET
 ): AntigravityAccountState {
   const known = login === 'unread' ? null : login
-  const accounts = vault.accounts.map((account) => {
-    const {
-      credentials: _credentials,
-      usage: _usage,
-      signedOutAt: _signedOutAt,
-      ...summary
-    } = account
-    return {
-      ...summary,
-      email: resolveStoredAntigravityEmail(account)
-    }
-  })
+  const accounts = antigravityAccountSummariesWithUsage(vault.accounts, target)
   const activeAccount = known?.accountId
     ? accounts.find((entry) => entry.id === known.accountId)
     : undefined

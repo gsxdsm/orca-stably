@@ -198,6 +198,7 @@ export function createBridgeClientNotifications(
         })
       }
     },
+
     notifyConnectorReturnClaim: (sources, reassert) => {
       if (deps.hasGrant(BRIDGE_CONNECTOR_RETURN_GRANT)) {
         post({

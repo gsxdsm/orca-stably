@@ -149,10 +149,6 @@ export const BridgeNotifySchema = z.discriminatedUnion('name', [
     inputOwner: z.string().min(1).max(128).optional(),
     toolbar: BridgeTerminalToolbarSchema.optional()
   }),
-  // Whole-state claim of connector sources this page awaits, behind the `connectorReturn` grant.
-  z.object({ v: versionSchema, ...BRIDGE_CONNECTOR_RETURN_CLAIM_NOTIFY_FIELDS }),
-  // Active chat composer bar bounds for native interactive drag-down keyboard dismissal.
-  z.object({ v: versionSchema, ...BRIDGE_CHAT_DISMISS_ZONE_NOTIFY_FIELDS }),
   // Behind the `sideStripCover` grant, so a shell that never asked refuses nothing.
   z.object({
     v: versionSchema,
@@ -161,5 +157,9 @@ export const BridgeNotifySchema = z.discriminatedUnion('name', [
     covered: z.boolean(),
     // Optional, so older shells read it as a plain cover.
     free: BridgeSideStripFreeSchema.optional()
-  })
+  }),
+  // Whole-state claim of connector sources this page awaits, behind the `connectorReturn` grant.
+  z.object({ v: versionSchema, ...BRIDGE_CONNECTOR_RETURN_CLAIM_NOTIFY_FIELDS }),
+  // Active chat composer bar bounds for native interactive drag-down keyboard dismissal.
+  z.object({ v: versionSchema, ...BRIDGE_CHAT_DISMISS_ZONE_NOTIFY_FIELDS })
 ])

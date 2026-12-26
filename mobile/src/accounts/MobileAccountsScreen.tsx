@@ -44,7 +44,8 @@ import { ListGroup, SectionHeader, ListRow } from '../components/list/ListGroup'
 import { useRouteHandoff } from '../navigation/route-handoff'
 import { useMobileAccountsSnapshot } from './use-mobile-accounts-snapshot'
 import { ProviderAccountSections } from './provider-account-sections'
-import { ProviderUsageSection } from './provider-usage-section'
+import { AntigravityUsageSection } from './antigravity-account-section'
+import { DedicatedProviderUsageSections, withoutDedicatedUsage } from './provider-usage-section'
 import { requestProviderAccountSelect } from './provider-account-select'
 import type { AccountsSnapshot } from './accounts-snapshot'
 import {
@@ -127,16 +128,7 @@ export function MobileAccountsScreen() {
   })
   // Stored accounts wait on the stream's first answer for their usage.
   const showRefreshLine = useRefreshHint(showsAccounts && !live && offlineBanner === null)
-  const {
-    supported: codexResetSupported,
-    resetting: resettingCodex,
-    resetScope,
-    scopeLabel: resetScopeLabel,
-    confirmReset: confirmCodexReset,
-    confirmation: codexResetConfirmation,
-    acceptReset: acceptCodexReset,
-    cancelReset: cancelCodexReset
-  } = useCodexResetCreditAction({
+  const codexReset = useCodexResetCreditAction({
     client,
     connected: connState === 'connected',
     snapshot,
@@ -144,6 +136,7 @@ export function MobileAccountsScreen() {
     onSnapshot: acceptSnapshot,
     onNotice: setNotice
   })
+  const switchBlocked = busyAccountId !== null || codexReset.resetting || !live
 
   useFocusEffect(
     useCallback(() => {
@@ -177,11 +170,8 @@ export function MobileAccountsScreen() {
 
   const selectAccount = useCallback(
     async (provider: ProviderKey, accountId: string | null) => {
-      if (!client) {
-        return
-      }
       const codexTarget = provider === 'codex' ? snapshot?.rateLimits.codexTarget : null
-      if (provider === 'codex' && !codexTarget) {
+      if (!client || (provider === 'codex' && !codexTarget)) {
         return
       }
       setBusyAccountId(accountId ?? `${provider}:default`)
@@ -200,10 +190,7 @@ export function MobileAccountsScreen() {
     [client, refresh, snapshot, t]
   )
 
-  const renderProviderSection = (provider: ProviderKey) => {
-    if (!snapshot) {
-      return null
-    }
+  const renderProviderSection = (provider: ProviderKey, snapshot: AccountsSnapshot) => {
     const state = provider === 'claude' ? snapshot.claude : snapshot.codex
     const activeAccountId =
       provider === 'codex' && snapshot.codex.activeAccountIdsByRuntime
@@ -215,9 +202,8 @@ export function MobileAccountsScreen() {
     const activeAcct = state.accounts.find((a) => a.id === activeAccountId) ?? null
     const sel = activeAcct ? readingFor(activeAcct) : sysUsage.limits
     const resetCredit = provider === 'codex' ? getCodexResetCreditSummary(sel, now, t) : null
+    const canReset = codexReset.supported && codexReset.resetScope && connState === 'connected'
     const Icon = provider === 'claude' ? ClaudeIcon : OpenAIIcon
-    // Stored rows may name a selection or Codex target the desktop has since changed.
-    const switchBlocked = busyAccountId !== null || resettingCodex || !live
     const spinner = <ActivityIndicator size="small" color={colors.textSecondary} />
     return (
       <View>
@@ -304,19 +290,29 @@ export function MobileAccountsScreen() {
             )
           })}
           {signIn.addRow(provider, state.accounts)}
-          {resetCredit && codexResetSupported && resetScope && connState === 'connected' ? (
+          {resetCredit && canReset ? (
             <CodexResetCreditAction
               key="codex-reset"
               summary={resetCredit}
-              scopeLabel={resetScopeLabel}
-              busy={resettingCodex}
-              disabled={resettingCodex || busyAccountId !== null || connState !== 'connected'}
-              onPress={confirmCodexReset}
+              scopeLabel={codexReset.scopeLabel}
+              busy={codexReset.resetting}
+              disabled={codexReset.resetting || busyAccountId !== null || connState !== 'connected'}
+              onPress={codexReset.confirmReset}
             />
           ) : null}
         </ListGroup>
       </View>
     )
+  }
+  const providerProps = {
+    client,
+    live,
+    snapshot,
+    now,
+    reloadKey: providerAccountsReload,
+    switchBlocked,
+    onSwitched: refresh,
+    onNotice: setNotice
   }
 
   return (
@@ -372,43 +368,29 @@ export function MobileAccountsScreen() {
                 onRetry={offlineBanner.retry}
               />
             ) : null}
-            {renderProviderSection('claude')}
-            {renderProviderSection('codex')}
+            {renderProviderSection('claude', snapshot)}
+            {renderProviderSection('codex', snapshot)}
             <ProviderAccountSections
-              client={client}
-              live={live}
-              snapshot={snapshot ? withoutDedicatedUsage(snapshot) : null}
-              now={now}
-              reloadKey={providerAccountsReload}
+              {...providerProps}
+              snapshot={withoutDedicatedUsage(snapshot)}
               busyAccountId={busyAccountId}
-              switchBlocked={busyAccountId !== null || resettingCodex || !live}
               onBusyAccountId={setBusyAccountId}
-              onSwitched={refresh}
-              onNotice={setNotice}
               onToast={showToast}
             />
-            {snapshot ? (
-              <>
-                <ProviderUsageSection provider="gemini" snapshot={snapshot} now={now} />
-                <ProviderUsageSection provider="opencodeGo" snapshot={snapshot} now={now} />
-                <ProviderUsageSection provider="minimax" snapshot={snapshot} now={now} />
-                <ProviderUsageSection provider="grok" snapshot={snapshot} now={now} />
-                <ProviderUsageSection provider="cursor" snapshot={snapshot} now={now} />
-                <ProviderUsageSection provider="zcode" snapshot={snapshot} now={now} />
-              </>
-            ) : null}
+            <AntigravityUsageSection {...providerProps} snapshot={snapshot} />
+            <DedicatedProviderUsageSections snapshot={snapshot} now={now} />
             {signIn.supported ? null : <ManageOnDesktopHint />}
           </>
         )}
       </ScrollView>
       {signIn.overlay}
       <ConfirmModal
-        visible={codexResetConfirmation !== null}
-        title={codexResetConfirmation?.title ?? ''}
-        message={codexResetConfirmation?.message}
+        visible={codexReset.confirmation !== null}
+        title={codexReset.confirmation?.title ?? ''}
+        message={codexReset.confirmation?.message}
         confirmLabel={t('accounts.screen.useReset', 'Use reset')}
-        onConfirm={acceptCodexReset}
-        onCancel={cancelCodexReset}
+        onConfirm={codexReset.acceptReset}
+        onCancel={codexReset.cancelReset}
       />
       <TransientToast message={toastMessage} bottomInset={insets.bottom} />
       <ConfirmModal
@@ -421,22 +403,6 @@ export function MobileAccountsScreen() {
       />
     </SafeAreaView>
   )
-}
-
-// These providers have their own usage sections. Leave them out of Other agents.
-function withoutDedicatedUsage(snapshot: AccountsSnapshot): AccountsSnapshot {
-  return {
-    ...snapshot,
-    rateLimits: {
-      ...snapshot.rateLimits,
-      gemini: null,
-      opencodeGo: null,
-      minimax: null,
-      grok: null,
-      cursor: null,
-      zcode: null
-    }
-  }
 }
 
 function RefreshingIcon({ color }: { color?: string }) {

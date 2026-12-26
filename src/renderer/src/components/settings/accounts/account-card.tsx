@@ -65,6 +65,7 @@ export function AccountCard({
   tags,
   stateLabel,
   active = false,
+  activeLabel,
   paused = false,
   editing = false,
   renaming = false,
@@ -86,6 +87,7 @@ export function AccountCard({
   /** The state shown in `tags`, for the details button's accessible name. */
   stateLabel?: string
   active?: boolean
+  activeLabel?: string
   paused?: boolean
   editing?: boolean
   renaming?: boolean
@@ -119,7 +121,7 @@ export function AccountCard({
         {title}
       </span>
       {renaming && !editing ? <LoadingSpinner className="size-3" /> : null}
-      {active && <Badge variant="accountTag">{currentText}</Badge>}
+      {active && <Badge variant="accountTag">{activeLabel ?? currentText}</Badge>}
       {tags}
       {typeof attention === 'string' ? (
         <AccountCardTag tone="attention">{attention}</AccountCardTag>

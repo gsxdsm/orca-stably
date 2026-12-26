@@ -2,6 +2,11 @@ import type { AntigravityAccountState } from '../../../shared/agent-accounts/ant
 import { orderedAntigravityVault, reorderAntigravityVault } from './native-account-order'
 import { createVaultMutationLock, renameAntigravityVaultAccount } from './native-account-rename'
 import {
+  ANTIGRAVITY_USAGE_HOST_TARGET,
+  type AntigravityUsageReadDeps,
+  type RateLimitRuntimeTarget
+} from './native-account-usage-reading'
+import {
   parseAntigravityNativeCredential,
   type AntigravityNativeCredential
 } from '../credentials/native-credential-codec'
@@ -15,7 +20,6 @@ import * as loginView from './native-account-login-view'
 import * as stateHelpers from './native-account-state'
 import { isRemovedLogin } from './native-account-removed-logins'
 import * as launch from './native-account-launch-restore'
-import type { AntigravityUsageReadDeps } from './native-account-usage-reading'
 import * as commit from '../credentials/native-account-selection-commit'
 
 export type { AntigravityLaunchRestore } from './native-account-launch-restore'
@@ -40,7 +44,8 @@ export class AntigravityAccountService {
     private readonly now: () => number = Date.now,
     // Only the host's service restores at launch; absent, launches still refuse a moved login.
     private readonly launchRestore?: launch.AntigravityLaunchRestore,
-    private readonly accountSwitchingEnabled = () => false
+    private readonly accountSwitchingEnabled = () => false,
+    private readonly target: RateLimitRuntimeTarget = ANTIGRAVITY_USAGE_HOST_TARGET
   ) {
     this.logins = new loginView.AntigravityLoginReader(
       backend,
@@ -106,13 +111,8 @@ export class AntigravityAccountService {
     if (signal?.aborted || (this.prompting > 0 && duringPrompt === 'skip')) {
       return Promise.resolve(undefined)
     }
-    if (this.prompting > 0) {
-      return operation(this.usageReadDeps(), false)
-    }
-    return this.serialize(
-      async () => (signal?.aborted ? undefined : operation(this.usageReadDeps(), true)),
-      false
-    )
+    const run = async () => (signal?.aborted ? undefined : operation(this.usageReadDeps(), true))
+    return this.prompting > 0 ? operation(this.usageReadDeps(), false) : this.serialize(run, false)
   }
 
   private usageReadDeps = (): AntigravityUsageReadDeps => ({
@@ -328,7 +328,8 @@ export class AntigravityAccountService {
       orderedAntigravityVault(vault, this.accountSwitchingEnabled()),
       login,
       launch.restoresAtLaunch(this.launchRestore, vault, login),
-      this.now()
+      this.now(),
+      this.target
     )
 
   private readonly serialize = <T>(operation: () => Promise<T>, mayPrompt = true): Promise<T> => {

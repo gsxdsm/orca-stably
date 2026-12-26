@@ -1,5 +1,6 @@
 import type { RateLimitState } from '../../../shared/agent-usage/rate-limits/rate-limit-types'
 import type { ClaudeUsageProxySettings } from '../providers/claude/claude-settings-proxy'
+import type { UsageHistoryRecorder } from '../usage-history/usage-history-recorder'
 import { AccountUsageRequests } from './account-usage-requests'
 import { ActiveReadings } from './active-readings'
 import { AntigravityUsage } from './antigravity-usage'
@@ -23,6 +24,7 @@ import { FullUsageCycle } from './service-full-cycle-application'
 import { FullCyclePreparation } from './service-full-cycle-preparation'
 import { createInactiveClaudeCoord } from './service-inactive-claude-coordination'
 import { applyStalePolicy, withFetchingStatus } from './service-result-policy'
+import type { InternalRateLimitState } from './service-types'
 import { SharedFetchQueue } from './shared-fetch-queue'
 import { CursorSignInRefresh } from './sibling-providers/cursor-sign-in-refresh'
 import { createSiblingProviders } from './sibling-providers/sibling-providers'
@@ -37,10 +39,14 @@ import { UsageWindow } from './usage-window'
 /** Builds the service's collaborators and hands each one the others it needs. */
 export function createRateLimitServiceParts(host: {
   networkProxySettings: () => ClaudeUsageProxySettings | undefined
+  usageHistory?: () => UsageHistoryRecorder | null
+  onStateUpdated?: (next: InternalRateLimitState) => void
+  onAntigravityTargetMoved?: () => void
 }) {
   const { networkProxySettings } = host
   const isStopped = (): boolean => lifecycle.stopped
-  const readState = (): Promise<AccountStreamUsage> => readUsageState(parts)
+  const readState = (): Promise<AccountStreamUsage> =>
+    readUsageState({ ...parts, usageHistory: () => host.usageHistory?.() ?? null })
   const getState = async (): Promise<RateLimitState> => (await readState()).rateLimits
 
   const gate = new ProviderUsageGate()
@@ -59,7 +65,8 @@ export function createRateLimitServiceParts(host: {
         ? claude.target.runtime
         : provider === 'codex'
           ? codex.target.runtime
-          : undefined
+          : undefined,
+    host.onStateUpdated
   )
   const publisher: UsageStatePublisher = new UsageStatePublisher({
     window,
@@ -110,7 +117,8 @@ export function createRateLimitServiceParts(host: {
   const antigravity: AntigravityUsage = new AntigravityUsage({
     ...shared,
     isDue: (now) => plan.isDue('antigravity', now),
-    onLaneSettled: () => polling.sync()
+    onLaneSettled: () => polling.sync(),
+    onTargetMoved: host.onAntigravityTargetMoved
   })
   const claudeCycle = new ClaudeUsageCycle(shared)
   const codexCycle = new CodexUsageCycle(shared)

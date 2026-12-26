@@ -1,4 +1,10 @@
 import { localAccountRuntimeTargetKey } from '../../../shared/agent-accounts/local-account-runtime'
+import { hasUsageData } from '../../../shared/agent-usage/display/usage-provider-windows'
+import {
+  antigravityUsageReadsAcp,
+  antigravityUsageReadsStatusLine,
+  pickFresherAntigravityReading
+} from '../../../shared/agent-usage/rate-limits/antigravity-usage-source'
 import { antigravityAccountUnconfirmedUsage } from '../../../shared/agent-usage/rate-limits/antigravity-unconfirmed-usage'
 import type {
   ProviderRateLimits,
@@ -12,10 +18,12 @@ import type { AntigravityUsageAccounts } from './antigravity-usage-accounts'
 import { providerDisabledUsageSnapshot } from './disabled-usage-snapshot'
 import { shouldSkipAutomatedFetch, type FailureBackoff } from './failure-backoff'
 import type { ProviderUsageGate } from './provider-usage-gate'
+import type { AntigravityUsageSourceOwner } from './service-antigravity-source'
 import {
   applyStalePolicy,
   hasKnownProvenanceChange,
-  withFetchingStatus
+  withFetchingStatus,
+  withoutResetWindows
 } from './service-result-policy'
 
 /** One read of the signed-in Antigravity account, credited to the account that answered. */
@@ -27,12 +35,13 @@ export class AntigravityUsageCycle {
       backoff: FailureBackoff
       lane: AntigravityFetchLane
       accounts: AntigravityUsageAccounts
+      source: AntigravityUsageSourceOwner
       networkProxySettings: () => ClaudeUsageProxySettings | undefined
     }
   ) {}
 
   async run(signal: AbortSignal, options?: readingFetch.AntigravityFetchOptions): Promise<void> {
-    const { gate, readings, accounts, lane, backoff } = this.deps
+    const { gate, readings, accounts, lane, backoff, source } = this.deps
     if (signal.aborted) {
       return
     }
@@ -47,6 +56,11 @@ export class AntigravityUsageCycle {
     const antigravitySignal = allowDisabled
       ? signal
       : AbortSignal.any([signal, gate.signal('antigravity')])
+    const usageSource = source.getSource()
+    if (!antigravityUsageReadsAcp(usageSource)) {
+      readings.set('antigravity', source.usageWithoutAcp())
+      return
+    }
     if (!options?.force && shouldSkipAutomatedFetch('antigravity', readings.current.antigravity)) {
       return
     }
@@ -57,6 +71,7 @@ export class AntigravityUsageCycle {
     const isStillValid = (): boolean =>
       !antigravitySignal.aborted &&
       (allowDisabled || gate.isEnabled('antigravity')) &&
+      usageSource === source.getSource() &&
       accounts.ownsTarget(generation, targetKey)
     lane.startedAt = Date.now()
     const read = await this.beginAccountRead(target, antigravitySignal, isStillValid)
@@ -69,6 +84,7 @@ export class AntigravityUsageCycle {
       beforeUsage: readingFetch.beforeUsage(read),
       target,
       targetKey,
+      previous: previousAntigravity,
       networkProxySettings: this.deps.networkProxySettings(),
       refreshProxy: Boolean(options?.force),
       isStillValid,
@@ -77,17 +93,25 @@ export class AntigravityUsageCycle {
     if (!raw || !isStillValid()) {
       return
     }
-    const antigravity = await this.attributeReading(read, raw, options)
+    const antigravity =
+      raw === previousAntigravity ? raw : await this.attributeReading(read, raw, options)
     if (!antigravity || !isStillValid()) {
       return
     }
     backoff.track('antigravity', antigravity)
-    readings.set(
-      'antigravity',
-      hasKnownProvenanceChange(previousAntigravity, antigravity)
-        ? antigravity
-        : applyStalePolicy(antigravity, previousAntigravity)
-    )
+    const applied = hasKnownProvenanceChange(previousAntigravity, antigravity)
+      ? antigravity
+      : applyStalePolicy(antigravity, previousAntigravity)
+    const now = Date.now()
+    const live =
+      antigravityUsageReadsStatusLine(usageSource) && source.liveUsage
+        ? withoutResetWindows(source.liveUsage, now)
+        : null
+    const next =
+      live && hasUsageData(live)
+        ? (pickFresherAntigravityReading(live, applied, now) ?? applied)
+        : applied
+    readings.set('antigravity', next)
   }
 
   private async beginAccountRead(

@@ -20,7 +20,7 @@ export const COMPOSER_PILL_GAP = COMPOSER_PILL_INSET
 const PILL_FIELD_TOP = COMPOSER_PILL_GAP + (COMPOSER_CONTROL_SIZE - COMPOSER_LINE_HEIGHT) / 2 - 2
 
 const composerInset = {
-  paddingHorizontal: spacing.lg,
+  paddingHorizontal: spacing.md,
   paddingTop: COMPOSER_INSET_TOP,
   paddingBottom: spacing.sm
 }

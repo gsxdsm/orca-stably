@@ -129,7 +129,7 @@ export type MobileWebShellBridgeArgs = {
   onPageBackClaim: (claimed: boolean) => void
   onPageLocation: (href: string, trail?: string[]) => void
   onPageSwapSafe: (safe: boolean, round: number) => void
-  onSideStripCover: (covered: boolean, free: BridgeSideStripFree | null) => void
+  onSideStripCover?: (covered: boolean, free: BridgeSideStripFree | null) => void
   /** The page shows a terminal with its key row, or stopped; false again on each new document. */
   onTerminalKeyRailClaim: (
     claimed: boolean,

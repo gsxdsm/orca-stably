@@ -280,8 +280,7 @@ export function MobileSessionActiveContent(props: {
       // Why: one frame under every branch; react-native-web observes onLayout only on a View that mounts with it.
       style={styles.contentFrame}
       onLayout={(e) => {
-        const { height } = e.nativeEvent.layout
-        const width = e.nativeEvent.layout.width - (stripInset?.width ?? 0)
+        const { width, height } = e.nativeEvent.layout
         notifyTerminalFrame({ width, height })
         onTerminalHeightChange(Math.floor(height))
         setPaneFrame((previous) =>

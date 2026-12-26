@@ -192,8 +192,12 @@ export const getAccountsAntigravitySearchEntries = createLocalizedCatalog(() => 
       ['accounts.antigravity.keyword.google', 'google'],
       ['accounts.antigravity.keyword.accounts', 'accounts'],
       ['auto.components.settings.accounts.search.a9f3d7b5c8', 'login'],
+      ['auto.components.settings.accounts.search.cursor.kw.usage', 'usage'],
       ['accounts.antigravity.chatTitle', 'Antigravity Chat'],
-      ['accounts.antigravity.terminalTitle', 'agy in the terminal']
+      ['accounts.antigravity.terminalTitle', 'agy in the terminal'],
+      ['accounts.antigravity.usageSource.title', 'Usage source'],
+      ['accounts.antigravity.keyword.statusline', 'statusline'],
+      ['accounts.antigravity.keyword.acp', 'acp']
     ])
   },
   {

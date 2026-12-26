@@ -2,6 +2,7 @@ import type {
   ProviderRateLimits,
   UsageReadingAccount
 } from '../../../shared/agent-usage/rate-limits/rate-limit-types'
+import type { AntigravityUsageSource } from '../../../shared/agent-usage/rate-limits/antigravity-usage-source'
 import type { ZcodePlanSite } from '../../../shared/agent-accounts/usage-credentials/zcode-plan-sites'
 import type { ClaudeRuntimeAuthPreparation } from '../../claude-accounts/runtime-auth/runtime-auth-types'
 import type { ClaudeAccountSelectionTarget } from '../../claude-accounts/selection/runtime-selection'
@@ -74,6 +75,8 @@ export type ZcodePlanResolvedConfig = {
   config: ZcodePlanRateLimitConfig
   error: string | null
 }
+
+export type AntigravityUsageSourceResolver = () => AntigravityUsageSource
 
 export type DeepSeekRateLimitConfig = {
   apiKey: string
@@ -151,9 +154,9 @@ export type InternalRateLimitState = {
   gemini: ProviderRateLimits | null
   opencodeGo: ProviderRateLimits | null
   kimi: ProviderRateLimits | null
+  antigravity: ProviderRateLimits | null
   minimax: ProviderRateLimits | null
   grok: ProviderRateLimits | null
-  antigravity: ProviderRateLimits | null
   cursor: ProviderRateLimits | null
   copilot: ProviderRateLimits | null
   zcode: ProviderRateLimits | null

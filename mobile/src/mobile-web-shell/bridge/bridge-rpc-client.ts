@@ -1,8 +1,5 @@
 /* eslint-disable max-lines -- Why: the fork's additions sit beside upstream's in this owner after the upstream merge. */
-import type {
-  BridgeRpcClient,
-  BridgeRpcClientOptions
-} from './client-state/bridge-rpc-client-contract'
+import type * as BridgeContract from './client-state/bridge-rpc-client-contract'
 import type { RpcClient } from '../../transport/rpc/rpc-client-contract'
 import {
   createPageConnectorReturnClaims,
@@ -27,10 +24,7 @@ import {
   createBridgeClientShellSession,
   shellSessionListeners
 } from './client-state/bridge-client-shell-session'
-import {
-  createBridgeInitHandshake,
-  createPageReadyFrame
-} from './client-state/bridge-client-init-handshake'
+import * as initHandshake from './client-state/bridge-client-init-handshake'
 import {
   BridgeClientCapExceededError,
   BridgeClientClosedError,
@@ -61,7 +55,9 @@ const BRIDGE_ID_CHARS = 22
 
 // Expose synchronous RpcClient getters from init-primed state so first renders match native clients. Page close settles its own work, never the native client shared by other screens.
 // Ungated calls before init throw for mount-order bugs; after close, teardown calls are inert and getters retain a disconnected snapshot. Stream failures notify listeners.
-export function createBridgeRpcClient(options: BridgeRpcClientOptions): BridgeRpcClient {
+export function createBridgeRpcClient(
+  options: BridgeContract.BridgeRpcClientOptions
+): BridgeContract.BridgeRpcClient {
   const requests = new BridgeClientRequests()
   const cache = new BridgeConnectionCache()
   let closed = false
@@ -103,8 +99,8 @@ export function createBridgeRpcClient(options: BridgeRpcClientOptions): BridgeRp
     onDroppedBinaryFrame: () => report({ kind: 'binary-frame-dropped' })
   })
 
-  const handshake = createBridgeInitHandshake(() => {
-    sendFrame(createPageReadyFrame())
+  const handshake = initHandshake.createBridgeInitHandshake(() => {
+    sendFrame(initHandshake.createPageReadyFrame())
   })
 
   // Before-init calls expose mount-order bugs; after-close calls stay inert because teardown callers generally have no catch.
@@ -141,13 +137,14 @@ export function createBridgeRpcClient(options: BridgeRpcClientOptions): BridgeRp
     }
   })
 
+  // The last cover the page reported, resent to each new init like the rail claim.
+  let sideStripCover: Parameters<BridgeContract.BridgeRpcClient['notifySideStripCover']> | null =
+    null
   const appPresence = createBridgeAppPresence({
     requestIds: () => requests.ids(),
     hasRequest: (id) => requests.has(id),
     notifySwapSafe: (safe, round) => notifications.notifySwapSafe(safe, round)
   })
-  // The last cover the page reported, resent to each new init like the rail claim.
-  let sideStripCover: Parameters<BridgeRpcClient['notifySideStripCover']> | null = null
   const readInboundFrame = createBridgeInboundFrameReader({
     requests,
     subscriptions,

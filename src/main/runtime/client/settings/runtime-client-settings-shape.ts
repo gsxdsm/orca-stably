@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- Why: the fork's additions sit beside upstream's in this owner after the upstream merge. */
 // What a paired client reads and may write of this host's settings.
 
 import type * as z from 'zod'
@@ -51,6 +52,7 @@ export type RuntimeClientSettings = Pick<
   | 'agentCmdOverrides'
   | 'agentDefaultArgs'
   | 'agentDefaultEnv'
+  | 'antigravityUsageSource'
   | 'worktreeVisibilityDefaults'
   | 'machineName'
   | 'nativeChatPermissionMode'
@@ -183,6 +185,27 @@ export type RuntimeHostDisplayLabelOverrides = Partial<
 
 /** What `settings.update` accepts: its schema is the list. */
 export type RuntimeClientSettingsUpdate = z.output<typeof SettingsUpdate>
+
+export function projectRuntimeUsageSettings(
+  settings: Partial<
+    Pick<
+      GlobalSettings,
+      | 'minimaxGroupId'
+      | 'minimaxUsageModels'
+      | 'minimaxEndpoint'
+      | 'zcodePlanSite'
+      | 'antigravityUsageSource'
+    >
+  >
+) {
+  return {
+    minimaxGroupId: settings.minimaxGroupId ?? '',
+    minimaxUsageModels: settings.minimaxUsageModels ?? 'general',
+    minimaxEndpoint: settings.minimaxEndpoint ?? 'overseas',
+    zcodePlanSite: settings.zcodePlanSite ?? 'zai',
+    antigravityUsageSource: settings.antigravityUsageSource ?? 'both'
+  }
+}
 
 export function projectHostNotificationSettings(
   settings: NotificationSettings = getDefaultNotificationSettings()

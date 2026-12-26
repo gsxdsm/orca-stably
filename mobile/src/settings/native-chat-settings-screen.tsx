@@ -5,6 +5,13 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler'
 import { ComposerUsageDisplayPicker } from '../composer-usage/ComposerUsageDisplayPicker'
 import { ComposerUsagePositionPicker } from '../composer-usage/ComposerUsagePositionPicker'
 import { ComposerUsageWindowPicker } from '../composer-usage/ComposerUsageWindowPicker'
+import {
+  AntigravityUsageSourcePicker,
+  useHostAntigravityUsageSource
+} from '../accounts/AntigravityUsageSourcePicker'
+import { peekHosts } from '../host-catalog/host-store'
+import { useRpcClientContext } from '../transport/connection/client-context'
+import type { RpcClient } from '../transport/rpc/rpc-client-contract'
 import { ListRow } from '../components/list/ListGroup'
 import { MobileSegmentedControl } from '../components/controls/MobileSegmentedControl'
 import { MobileSwitch } from '../components/controls/MobileSwitch'
@@ -17,6 +24,7 @@ import {
   useNativeChatTextSettingsSnapshot,
   type NativeChatFont
 } from '../session/native-chat/preferences/native-chat-text-settings'
+import { useMobileDefaultSessionViewPreference } from '../session/use-mobile-default-session-view-preference'
 import { useSideRailStrip } from '../layout/side-rail'
 import {
   setRailRingsDuringChats,
@@ -61,8 +69,18 @@ export default function NativeChatSettingsScreen({ onBack }: { onBack?: () => vo
   const settingsScreenStyles = useThemedStyles(settingsScreenStylesSheet)
   const t = useMobileTranslation()
   const router = useRouter()
+  const clients = useRpcClientContext()
+  const connectedHosts = clients
+    .getAllClients()
+    .filter((entry) => clients.getKnownState(entry.hostId) === 'connected')
+    .map((entry) => ({
+      hostId: entry.hostId,
+      client: entry.client,
+      name: peekHosts()?.find((host) => host.id === entry.hostId)?.name ?? null
+    }))
   const { settings, stored } = useNativeChatTextSettingsSnapshot()
   const [fontPickerOpen, setFontPickerOpen] = useState(false)
+  // The preview follows a drag; the size saves once when it ends.
   const [draggedSize, setDraggedSize] = useState<number | null>(null)
   const size = draggedSize ?? settings.size
   const fonts = fontOptions(t)
@@ -72,6 +90,9 @@ export default function NativeChatSettingsScreen({ onBack }: { onBack?: () => vo
     'Enter to send (hardware keyboard)'
   )
 
+  const { defaultView, setDefaultView } = useMobileDefaultSessionViewPreference()
+  const chatDefault = defaultView === 'chat'
+  const label = t('settings.nativeChatSettingsScreen.openInChat', 'Open agent sessions in chat')
   // Only a window with a side rail (the iPhone Duo's status column) has rings to show.
   const hasSideRail = useSideRailStrip() !== null
   const ringsDuringChats = useRailRingsDuringChats()
@@ -100,7 +121,10 @@ export default function NativeChatSettingsScreen({ onBack }: { onBack?: () => vo
         <SettingsSection
           first
           title={t('settings.nativeChatText.heading', 'Text')}
-          footer={t('settings.nativeChatText.footer', 'Pinch to resize text in chat.')}
+          footer={t(
+            'settings.nativeChatText.footer',
+            'Pinch in a chat to change it; it saves here.'
+          )}
         >
           <StackedRow
             key="size"
@@ -141,6 +165,25 @@ export default function NativeChatSettingsScreen({ onBack }: { onBack?: () => vo
         </SettingsSection>
 
         <SettingsSection
+          footer={t(
+            'settings.nativeChatSettingsScreen.defaultViewFooter',
+            'Switch one session from its long-press menu.'
+          )}
+        >
+          <ListRow
+            key="chatDefault"
+            title={label}
+            accessory={
+              <MobileSwitch
+                accessibilityLabel={label}
+                value={chatDefault}
+                onValueChange={(next) => setDefaultView(next ? 'chat' : 'terminal')}
+              />
+            }
+          />
+        </SettingsSection>
+
+        <SettingsSection
           title={t('settings.nativeChatSettingsScreen.composerUsageHeading', 'COMPOSER USAGE')}
           footer={t(
             'settings.nativeChatSettingsScreen.composerUsageDescription',
@@ -150,6 +193,13 @@ export default function NativeChatSettingsScreen({ onBack }: { onBack?: () => vo
           <ComposerUsageWindowPicker inSettings />
           <ComposerUsageDisplayPicker inSettings />
           <ComposerUsagePositionPicker inSettings />
+          {connectedHosts.map((entry) => (
+            <ConnectedHostAntigravityUsageSourceRow
+              key={`antigravity-source-${entry.hostId}`}
+              client={entry.client}
+              hostName={connectedHosts.length > 1 ? entry.name : null}
+            />
+          ))}
           {hasSideRail ? (
             <ListRow
               key="railRings"
@@ -202,5 +252,26 @@ export default function NativeChatSettingsScreen({ onBack }: { onBack?: () => vo
         ) : null}
       </SettingsScreen>
     </GestureHandlerRootView>
+  )
+}
+
+function ConnectedHostAntigravityUsageSourceRow({
+  client,
+  hostName
+}: {
+  client: RpcClient
+  hostName: string | null
+}) {
+  const usageSource = useHostAntigravityUsageSource({ client, connected: true })
+  return (
+    <AntigravityUsageSourcePicker
+      source={usageSource.source}
+      saving={usageSource.saving}
+      inSettings
+      hostName={hostName}
+      onSelect={(next) => {
+        void usageSource.select(next)
+      }}
+    />
   )
 }

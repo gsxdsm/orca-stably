@@ -79,6 +79,7 @@ export class RuntimeClientSettingsController {
       agentDefaultArgs: launchProfile.agentDefaultArgs,
       agentDefaultEnv: launchProfile.agentDefaultEnv,
       ...clientReadableSettings,
+      antigravityUsageSource: settings.antigravityUsageSource ?? 'both',
       ...(this.sharingServices?.artifacts() === false
         ? {}
         : {

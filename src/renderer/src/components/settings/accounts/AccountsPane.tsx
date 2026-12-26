@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- Why: the fork's additions sit beside upstream's in this owner after the upstream merge. */
 import { useLayoutEffect, useMemo, useRef, useState, type SetStateAction } from 'react'
 import { withManagedAccountDisplayNames } from '../../../../../shared/agent-accounts/managed-account-display-names'
 import { useObservedAccountUsage } from './use-observed-account-usage'
@@ -337,6 +338,8 @@ export function AccountsPane({
           renameHostLabel={usageCredentialHostNamed ? remoteServerLabel : null}
           {...usage.antigravity}
           ownerPlatform={accountOwnerPlatform}
+          usageSettings={usageHostSettings}
+          recordFeatureInteraction={recordFeatureInteraction}
         />
       </SettingsSearchScope>
     ) : null,

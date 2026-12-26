@@ -299,7 +299,8 @@ export function MobileNativeChatPageList({
         cancelAlign()
         listHandleRef.current?.scrollToOffset(params)
       },
-      hasPreviousMessage: (stopKeys) => alignHandleRef.current?.hasPreviousMessage?.(stopKeys) ?? false,
+      hasPreviousMessage: (stopKeys) =>
+        alignHandleRef.current?.hasPreviousMessage?.(stopKeys) ?? false,
       revealPreviousMessage: (stopKeys, animated) => {
         sendPin.interrupt()
         alignHandleRef.current?.revealPreviousMessage?.(stopKeys, animated)

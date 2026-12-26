@@ -311,6 +311,7 @@ function MobileNativeChatNativeRowList({
       <MobileNativeChatPinchZoom gesture={pinchGesture}>
         <NativeJumpContext.Provider value={jump}>
           <FlatList
+            {...tail.listProps}
             ref={flatRef}
             // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: The cell forwards the native VirtualizedList style, layout, and focus props.
             CellRendererComponent={PreviousMessageCell as never}
@@ -328,7 +329,8 @@ function MobileNativeChatNativeRowList({
             onScroll={(event) => {
               const y = event.nativeEvent.contentOffset.y
               jump.contentOffsetY = y
-              jump.viewportHeight = event.nativeEvent.layoutMeasurement?.height || jump.viewportHeight
+              jump.viewportHeight =
+                event.nativeEvent.layoutMeasurement?.height || jump.viewportHeight
               jump.offsetTrusted ||= y > 0
               onScroll(event)
             }}
