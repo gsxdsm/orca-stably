@@ -29,7 +29,7 @@ it('does not acknowledge a durable handoff when fitting discards the receiving d
     files: [],
     inFlight: []
   })
-  setMobileNativeChatDraftSource({ saved: () => drafts, restore: () => {} })
+  setMobileNativeChatDraftSource({ saved: () => drafts, restore: () => {}, move: () => {} })
   await loadMobileNativeChatDrafts('paired', 'workspace')
   drafts.set('paired\0workspace\0first', row('first draft'))
   drafts.set('paired\0workspace\0reply', row('r'.repeat(PAGE_STORAGE_MAX_VALUE_CHARS)))
