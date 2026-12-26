@@ -12,9 +12,9 @@ import {
   type BotMigrationTool,
   type BotMigrationWarning
 } from '../../shared/bots/bot-migration-bundle'
-import { redactBotText } from '../../shared/bots/bot-text-scan'
-import { botToolCredentialHeaderNames } from './bot-tool-credentials'
-import { readRawBotToolsSnapshot } from './bot-tools-snapshot'
+import { redactBotText } from '../../shared/bots/sharing/bot-text-scan'
+import { botToolCredentialHeaderNames } from './tools/bot-tool-credentials'
+import { readRawBotToolsSnapshot } from './tools/bot-tools-snapshot'
 
 const REFUSED_SECRET_FILE =
   /^(\.env.*|auth\.json|(openclaw|clawdbot|moltbot)\.json|auth-profiles.*|.*\.(pem|key|p12|keychain|keychain-db|sqlite|db|db-wal|db-shm)|.*(secret|token|credential|password).*)$/i

@@ -3,7 +3,7 @@ import {
   BotMigrationExportParams,
   BotMigrationImportParams
 } from '../../../../shared/rpc-contract/bots-migration-params'
-import { botsRootFolder } from '../../../bots/bot-home'
+import { botsRootFolder } from '../../../bots/workspaces/bot-home'
 import { exportBotMigrationBundle } from '../../../bots/bot-migration-export'
 import { importBotMigrationBundle } from '../../../bots/bot-migration-import'
 import { defineMethod, InvalidArgumentError } from '../core'

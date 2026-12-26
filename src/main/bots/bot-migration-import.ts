@@ -13,12 +13,12 @@ import {
   type BotMigrationImportReport,
   type BotMigrationSkippedEntry
 } from '../../shared/bots/bot-migration-bundle'
-import type { BotController } from './bot-controller'
-import { botHomeFolder } from './bot-home'
-import type { BotItemLinkInput } from './bot-items-input'
-import type { BotItemsStore } from './bot-items-store'
+import type { BotController } from './core/bot-controller'
+import { botHomeFolder } from './workspaces/bot-home'
+import type { BotItemLinkInput } from './items/bot-items-input'
+import type { BotItemsStore } from './items/bot-items-store'
 import { buildMigrationDryRunReport, resolveTargetResultsTo } from './bot-migration-dry-run'
-import { changeBotToolServers } from './bot-tools-file'
+import { changeBotToolServers } from './tools/bot-tools-file'
 
 type MaybePromise<T> = T | Promise<T>
 

@@ -7,7 +7,7 @@ import {
   BOT_TOOL_HEADER_NAME_PATTERN,
   BOT_TOOL_NAME_PATTERN
 } from '../bot-tools'
-import { BOT_ITEM_OPEN_STATUSES } from './bot-items'
+import { BOT_ITEM_OPEN_STATUSES } from './items/bot-items'
 import { lazyZodSchema } from '../schema/lazy-zod-schema'
 
 export const BOT_MIGRATION_SCHEMA_VERSION = 1 as const
@@ -70,6 +70,7 @@ export const BotMigrationResultsTargetSchema = lazyZodSchema(() =>
   z.union([
     z.literal('chat'),
     z.literal('none'),
+    z.literal('owner'),
     z.literal('thread'),
     z.object({
       kind: z.enum(['slack', 'linear']),

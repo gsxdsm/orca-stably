@@ -30,8 +30,8 @@ import {
   type BotMigrationSecretRequirement,
   type BotMigrationWarning
 } from '../../shared/bots/bot-migration-bundle'
-import { redactBotText } from '../../shared/bots/bot-text-scan'
-import { botHomeFolder } from './bot-home'
+import { redactBotText } from '../../shared/bots/sharing/bot-text-scan'
+import { botHomeFolder } from './workspaces/bot-home'
 import {
   addSecretRequirement,
   exportMigrationTools,
