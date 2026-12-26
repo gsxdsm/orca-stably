@@ -9,39 +9,25 @@ import {
 import { MountedTerminalPanes } from '../terminal/session/pane-layout/mounted-terminal-lru'
 import { TerminalPaneView } from '../terminal/session/pane-layout/TerminalPaneView'
 import { sideStripOffset } from './session-side-strip-inset'
-import type { MobileSessionController } from './use-mobile-session-controller'
+import type { MobileSessionGroups } from './mobile-session-groups'
 
 export type MobileSessionTerminalPanesController = Pick<
-  MobileSessionController,
-  | 'terminals'
-  | 'terminalTextScale'
-  | 'commitPinchedTextScale'
-  | 'terminalFontStyle'
-  | 'activeHandle'
-  | 'terminalSplitActive'
-  | 'visibleTerminalHandles'
-  | 'notifyTerminalPaneFrame'
-  | 'handleTerminalInteraction'
-  | 'handleTerminalTap'
-  | 'handleTerminalSwipeDown'
-  | 'setTerminalWebViewRef'
-  | 'releaseTerminalDocument'
-  | 'handleTerminalWebReady'
-  | 'notifyTerminalCellBoxChange'
-  | 'handleFileTap'
-  | 'handleTerminalInput'
-  | 'handleTerminalQueryReply'
-  | 'handleSelectionMode'
-  | 'handleSelectionCopy'
-  | 'handleSelectionEvicted'
-  | 'handleClipboardWrite'
-  | 'handleModesChanged'
-  | 'handleKeyboardAvoidanceMetrics'
-  | 'handleHaptic'
-  | 'terminalKeyboardMetrics'
-  | 'getTerminalPaneViewport'
-  | 'terminalHostSettings'
-  | 'requestLeaveSession'
+  MobileSessionGroups,
+  | 'terminalState'
+  | 'terminalPreferences'
+  | 'preferenceFocus'
+  | 'tabState'
+  | 'terminalWebview'
+  | 'visiblePanes'
+  | 'liveInput'
+  | 'subscriptions'
+  | 'keyboardState'
+  | 'fileActions'
+  | 'terminalInput'
+  | 'accessorySelection'
+  | 'panes'
+  | 'hostSettings'
+  | 'markdownActions'
 >
 
 export function MobileSessionTerminalPanes({
@@ -61,25 +47,25 @@ export function MobileSessionTerminalPanes({
   activeTerminalKeyboardLift: number
   onOpenUrl: ComponentProps<typeof TerminalPaneView>['onOpenUrl']
 }) {
+  const { terminals, terminalKeyboardMetrics } = controller.terminalState
+  const { terminalTextScale, terminalFontStyle } = controller.terminalPreferences
+  const { commitPinchedTextScale } = controller.preferenceFocus
+  const { activeHandle } = controller.tabState
   const {
-    terminals,
-    terminalTextScale,
-    commitPinchedTextScale,
-    terminalFontStyle,
-    activeHandle,
     terminalSplitActive,
-    visibleTerminalHandles,
     notifyTerminalPaneFrame,
     handleTerminalInteraction,
     handleTerminalTap,
-    handleTerminalSwipeDown,
     setTerminalWebViewRef,
-    releaseTerminalDocument,
-    handleTerminalWebReady,
-    notifyTerminalCellBoxChange,
-    handleFileTap,
-    handleTerminalInput,
-    handleTerminalQueryReply,
+    handleTerminalWebReady
+  } = controller.terminalWebview
+  const { visibleTerminalHandles } = controller.visiblePanes
+  const { handleTerminalSwipeDown } = controller.liveInput
+  const { releaseTerminalDocument } = controller.subscriptions
+  const { notifyTerminalCellBoxChange } = controller.keyboardState
+  const { handleFileTap } = controller.fileActions
+  const { handleTerminalInput, handleTerminalQueryReply } = controller.terminalInput
+  const {
     handleSelectionMode,
     handleSelectionCopy,
     handleSelectionEvicted,
@@ -87,7 +73,10 @@ export function MobileSessionTerminalPanes({
     handleModesChanged,
     handleKeyboardAvoidanceMetrics,
     handleHaptic
-  } = controller
+  } = controller.accessorySelection
+  const { getTerminalPaneViewport } = controller.panes
+  const { terminalHostSettings } = controller.hostSettings
+  const { requestLeaveSession } = controller.markdownActions
   return (
     <View style={[StyleSheet.absoluteFill, sideStripOffset(stripInset)]}>
       <MountedTerminalPanes terminals={terminals} visibleHandles={visibleTerminalHandles}>
@@ -119,15 +108,15 @@ export function MobileSessionTerminalPanes({
                         visibleTerminalHandles.indexOf(terminal.handle),
                         keyboardLift
                       ).occlusion,
-                      metrics: controller.terminalKeyboardMetrics.get(terminal.handle),
+                      metrics: terminalKeyboardMetrics.get(terminal.handle),
                       terminalFrameHeight:
-                        controller.getTerminalPaneViewport(terminal.handle).terminalFrameRef.current
-                          ?.height ?? 0
+                        getTerminalPaneViewport(terminal.handle).terminalFrameRef.current?.height ??
+                        0
                     })
                   : activeTerminalKeyboardLift
             }
             terminalTheme={terminal.terminalTheme}
-            hostSettings={controller.terminalHostSettings}
+            hostSettings={terminalHostSettings}
             textScale={terminalTextScale}
             fontStyle={terminalFontStyle}
             onTextScaleChange={commitPinchedTextScale}
@@ -147,7 +136,7 @@ export function MobileSessionTerminalPanes({
             onTerminalInteraction={handleTerminalInteraction}
             onTerminalTap={handleTerminalTap}
             onTerminalSwipeDown={handleTerminalSwipeDown}
-            onTerminalSwipeBack={controller.requestLeaveSession}
+            onTerminalSwipeBack={requestLeaveSession}
             onFileTap={handleFileTap}
             onOpenUrl={onOpenUrl}
           />
