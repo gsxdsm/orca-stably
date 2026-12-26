@@ -1,22 +1,21 @@
 // The card a bot shows with `orca bot create --offer`: a new bot it proposes. Nothing is made until
 // the owner presses Create bot (or creates from Edit); a line then says so, from the bots there are.
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { recomputeOn } from '../../../../hooks/recompute-on'
 import { Bot } from 'lucide-react-native'
 import { isBotMascotId } from '../../../../../../src/shared/bot-avatar'
-import { botInitial } from '../../../../../../src/shared/bots/bot-avatar-fallback'
+import { botInitial } from '../../../../../../src/shared/bots/avatars/bot-avatar-fallback'
 import {
   botCreateOfferAgent,
   botCreateOfferOrigin,
   botCreateOfferView
-} from '../../../../../../src/shared/bots/bot-create-offer-view'
-import { botTemplateText } from '../../../../../../src/shared/bots/bot-template-text'
+} from '../../../../../../src/shared/bots/create/bot-create-offer-view'
+import { botTemplateText } from '../../../../../../src/shared/bots/create/bot-template-text'
 import {
   botCreateOfferState,
   proposalCreateParams,
   type BotCreateOfferRecord
-} from '../../../../../../src/shared/bots/bot-proposal'
+} from '../../../../../../src/shared/bots/create/bot-proposal'
 import {
   BOTS_REMOTE_OFFER_ACCEPT_RUNTIME_CAPABILITY,
   BOTS_TEMPLATES_RUNTIME_CAPABILITY
@@ -32,7 +31,6 @@ import type { PhoneBot } from '../../../../bots/core/host-bots-operations'
 import { MobileBotAvatar } from '../../../../bots/avatars/MobileBotAvatar'
 import { mobileBotAvatarSource } from '../../../../bots/host-bot-row-facts'
 import { useMobileTranslation } from '../../../../i18n/use-mobile-translation'
-import type { RpcClient } from '../../../../transport/rpc/rpc-client-contract'
 import { useRouteCapability } from '../../../../worktree/execution-hosts/use-route-capability'
 import { mobileNativeChatSessionOptionSay } from '../../input/session-options/native-chat-session-option-copy'
 import { mobileBotCreateOfferSay } from './mobile-bot-card-copy'
@@ -44,11 +42,6 @@ import { MobileNativeChatCard, mobileNativeChatSavedForLater } from '../kit/Mobi
 import { useMobileNativeChatDetailsSheet } from '../kit/MobileNativeChatDetailsSheet'
 import { NOTIFICATION_MARK } from '../kit/MobileNativeChatNotificationRow'
 import { MobileNativeChatSettledLine } from '../kit/MobileNativeChatSettledLine'
-import { useNewBotAgentChoices } from '../../../../bots/create/MobileNewBotPickers'
-import {
-  forgetOfferAgentChoices,
-  readOfferAgentChoices
-} from '../../../../bots/create/new-bot-host-reads'
 import { botAgentLabel } from '../../../../bots/core/mobile-bot-sheet-copy'
 import {
   MobileBotCreateOfferDetailsSheet,
@@ -63,6 +56,7 @@ import {
 import {
   offerAgentCheck,
   useMobileBotCreateOfferRemote,
+  useOfferAgentChoices,
   useTakenOver
 } from './use-mobile-bot-create-offer-remote'
 
@@ -148,18 +142,16 @@ function MobileInteractiveBotOfferCard({
   const asked =
     offer.proposal.agent ??
     (destination && proposer && isBotAgent(proposer.agent) ? proposer.agent : undefined)
-  // Tapping a card that can't run its agent asks again (an agent installed, a computer back since).
-  const [askedAgain, setAskedAgain] = useState(0)
-  const read = useMemo(
-    () => recomputeOn([askedAgain], () => (from: RpcClient) => readOfferAgentChoices(from)),
-    [askedAgain]
-  )
-  const choices = useNewBotAgentChoices(
-    !teammate && asked && !remote.pending && (state?.kind === 'open' || state?.kind === 'nameTaken')
-      ? targetClient
-      : null,
-    read
-  )
+  const { choices, recheck } = useOfferAgentChoices({
+    asked,
+    enabled: Boolean(
+      !teammate &&
+      asked &&
+      !remote.pending &&
+      (state?.kind === 'open' || state?.kind === 'nameTaken')
+    ),
+    targetClient
+  })
   if (!proposer || !state || !host) {
     return (
       <MobileBotCardFallback
@@ -307,11 +299,8 @@ function MobileInteractiveBotOfferCard({
   )
   const more = () => {
     sheet.show()
-    if (runs?.create === 'unavailable') {
-      if (targetClient && choices?.unavailable?.[runs.agent] === 'check-failed') {
-        forgetOfferAgentChoices(targetClient, choices)
-      }
-      setAskedAgain(askedAgain + 1)
+    if (runs) {
+      recheck(runs.agent, runs.create === 'ready')
     }
   }
   const openCreated = () => {

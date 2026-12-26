@@ -4,13 +4,13 @@ import {
   botProposalDetails,
   botCreateOfferAgent,
   type BotCreateOfferAgent
-} from '../../../../../../src/shared/bots/bot-create-offer-view'
-import { botTemplateText } from '../../../../../../src/shared/bots/bot-template-text'
+} from '../../../../../../src/shared/bots/create/bot-create-offer-view'
+import { botTemplateText } from '../../../../../../src/shared/bots/create/bot-template-text'
 import type {
   BotOfferDestination,
   BotProposal
-} from '../../../../../../src/shared/bots/bot-proposal'
-import { botInitial } from '../../../../../../src/shared/bots/bot-avatar-fallback'
+} from '../../../../../../src/shared/bots/create/bot-proposal'
+import { botInitial } from '../../../../../../src/shared/bots/avatars/bot-avatar-fallback'
 import { BOTS_REMOTE_OFFER_ACCEPT_RUNTIME_CAPABILITY } from '../../../../../../src/shared/bot-runtime-capabilities'
 import { MobileBotAvatar } from '../../../../bots/avatars/MobileBotAvatar'
 import { botAgentLabel } from '../../../../bots/core/mobile-bot-sheet-copy'

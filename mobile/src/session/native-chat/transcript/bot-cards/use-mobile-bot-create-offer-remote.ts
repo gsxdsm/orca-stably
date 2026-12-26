@@ -1,17 +1,23 @@
 // Remote-destination reservation state, agent availability check, and takeover count for mobile bot-create offer cards.
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import type { BotAgent } from '../../../../../../src/shared/bot-types'
 import {
   botCreateOfferTakenOver,
   type BotOfferAgentCheck
-} from '../../../../../../src/shared/bots/bot-create-offer-view'
+} from '../../../../../../src/shared/bots/create/bot-create-offer-view'
 import type {
   BotCreateOfferRecord,
   BotOfferDestination
-} from '../../../../../../src/shared/bots/bot-proposal'
+} from '../../../../../../src/shared/bots/create/bot-proposal'
 import type { BotOfferSourceState } from '../../../../../../src/shared/rpc-contract/bot-remote-offer-params'
 import { workspaceLineageRead } from '../../../../bots/core/host-bots-operations'
-import type { NewBotAgentChoices } from '../../../../bots/create/new-bot-host-reads'
+import { useNewBotAgentChoices } from '../../../../bots/create/MobileNewBotPickers'
+import {
+  forgetOfferAgentChoices,
+  readOfferAgentChoices,
+  type NewBotAgentChoices
+} from '../../../../bots/create/new-bot-host-reads'
+import { recomputeOn } from '../../../../hooks/recompute-on'
 import type { Translate } from '../../../../i18n/mobile-i18n'
 import type { RpcClient } from '../../../../transport/rpc/rpc-client-contract'
 import {
@@ -46,6 +52,50 @@ export function offerAgentCheck(
           ? t('chat.botCards.offer.notOnComputer', 'Not on {{computer}}', { computer })
           : t('chat.botCards.offer.cantRunOn', 'Can’t run on {{computer}}', { computer })
   return { kind: 'unavailable', reason }
+}
+
+/** Reads whether `targetClient` can run `asked`, preserving a known-ready answer across rechecks. */
+export function useOfferAgentChoices(args: {
+  asked: BotAgent | undefined
+  enabled: boolean
+  targetClient: RpcClient | null
+}): {
+  choices: NewBotAgentChoices | null
+  recheck: (agent: BotAgent, keepReady: boolean) => void
+} {
+  const { asked, enabled, targetClient } = args
+  // Tapping a card asks again (its agent installed, removed or turned off, a computer back since).
+  // `ready` is the answer it could run on: a read that can't tell takes nothing back.
+  const [{ askedAgain, ready }, setRecheck] = useState<{
+    askedAgain: number
+    ready: { client: RpcClient; choices: NewBotAgentChoices } | null
+  }>({ askedAgain: 0, ready: null })
+  const read = useMemo(
+    () =>
+      recomputeOn([askedAgain], () => async (from: RpcClient) => {
+        const readyHere = ready?.client === from ? ready.choices : null
+        const next = await readOfferAgentChoices(from, readyHere !== null)
+        const couldNotTell = next.failed || (asked && next.unavailable?.[asked] === 'check-failed')
+        return couldNotTell && readyHere ? readyHere : next
+      }),
+    [asked, askedAgain, ready]
+  )
+  const choices = useNewBotAgentChoices(enabled ? targetClient : null, read)
+  return {
+    choices,
+    recheck: (agent, keepReady) => {
+      if (!targetClient || !choices) {
+        return
+      }
+      if (choices.unavailable?.[agent] === 'check-failed') {
+        forgetOfferAgentChoices(targetClient, choices)
+      }
+      setRecheck({
+        askedAgain: askedAgain + 1,
+        ready: keepReady ? { client: targetClient, choices } : null
+      })
+    }
+  }
 }
 
 /** How many of the asked-for workspaces are under the new bot now; read once it exists. */
