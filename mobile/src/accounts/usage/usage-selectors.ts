@@ -171,7 +171,7 @@ export function getWindowResetLabel(
   const at = typeof windowKeyOrNow === 'number' ? windowKeyOrNow : now
   const resetsAt =
     window && typeof window === 'object' && 'resetsAt' in window ? window.resetsAt : null
-  return typeof resetsAt === 'number' && at !== undefined
+  return typeof resetsAt === 'number' && at !== undefined && resetsAt > at
     ? formatResetCountdown(resetsAt - at)
     : null
 }

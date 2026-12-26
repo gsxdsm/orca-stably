@@ -1,5 +1,5 @@
 import type { AgentSessionConversationView } from '../../../../shared/agent-session/lifecycle/leases/agent-session-conversation-view'
-import type { JournalSqlForkCopy } from '../../agent-session-journal/journal-sql-fork-copy'
+import type { JournalSqlForkCopy } from '../../agent-session-journal/forks/journal-sql-fork-copy'
 import type { NativeCopyOrigin } from '../../agent-session-journal/context-epochs/journal-history-origin'
 import { activeProviderContext } from '../../../../shared/agent-session/conversation-context/agent-session-provider-context'
 // Store CAS and idempotency rows make retried create/ensure replay instead of reserving another owner.
@@ -37,9 +37,10 @@ import {
   agentSessionFingerprintConflict,
   computeAgentSessionPayloadFingerprint
 } from '../../../../shared/agent-session/lifecycle/operations/agent-session-mutation-envelope'
+import { errorMessage } from '../../../../shared/errors/error-message'
 import { agentSessionProviderHandleLinkId } from '../../../runtime/agent-session/ownership/agent-session-provider-handle-link-id'
 import type { AgentSessionRecordStore } from '../../../runtime/agent-session/records/agent-session-record-store'
-import type { SqlAgentSessionJournal as AgentSessionJournal } from '../../agent-session-journal/journal-sql-store'
+import type { SqlAgentSessionJournal as AgentSessionJournal } from '../../agent-session-journal/store/journal-sql-store'
 import type { AdoptedTranscriptSource } from '../../agent-session-journal/history-import/adopted-transcript-source'
 import { structuredAgentSessionRefusalMessage } from '../operations/structured-agent-session-refusal-message'
 
@@ -60,6 +61,7 @@ export type AgentSessionAttachParams = {
     prepared: JournalSqlForkCopy
     withAdmission: <T>(run: () => Promise<T>) => Promise<T>
     historyOrigin?: NativeCopyOrigin
+    sourceKeepsSchedules?: true
     /** A portable fork's name; a native one names the chat through `adopt`. */
     conversationName?: string
   }
@@ -80,6 +82,11 @@ export type AgentSessionAttachParams = {
     /** The source conversation's title; derived, so not part of the attach fingerprint. */
     conversationName?: string
   }
+  /**
+   * Host-only Hermes ACP `session/load` id. Seeds an adopted handle without a transcript.
+   * Absent from the fingerprint when unset so other creates keep their identity.
+   */
+  acpLoadSessionId?: string
 }
 
 export type AgentSessionAttachAuthority = {
@@ -103,6 +110,7 @@ export function attachFingerprintFields(params: AgentSessionAttachParams): Recor
     providerHandle: params.providerHandle,
     // Adoption changes identity; transcript location is transient and excluded.
     adoptedProviderHandle: params.adopt?.providerHandle,
+    ...(params.acpLoadSessionId ? { acpLoadSessionId: params.acpLoadSessionId } : {}),
     expectedRuntimeFence: params.envelope.expectedRuntimeFence
   }
 }
@@ -224,6 +232,15 @@ function adoptedProviderHandleLink(
   }
 }
 
+/** Open the chain as adopted so a missing Hermes load warns instead of silently starting over. */
+function acpLoadProviderHandleLink(
+  agent: StructuredAgentId,
+  nativeId: string,
+  observedAt: number
+): AgentSessionProviderHandleLink {
+  return adoptedProviderHandleLink({ transport: 'acp', agent, nativeId }, observedAt)
+}
+
 export function reserveRequestFor(input: {
   sessionId: string
   params: AgentSessionAttachParams
@@ -253,7 +270,15 @@ export function reserveRequestFor(input: {
           // New records begin at fence 1, matching the owner probe’s required head fence.
           adoptedHandleLink: adoptedProviderHandleLink(params.adopt.providerHandle, input.now)
         }
-      : {}),
+      : params.acpLoadSessionId
+        ? {
+            adoptedHandleLink: acpLoadProviderHandleLink(
+              params.agent,
+              params.acpLoadSessionId,
+              input.now
+            )
+          }
+        : {}),
     ...(input.userConversationName === undefined
       ? { conversationName: params.adopt?.conversationName ?? params.fork?.conversationName }
       : { conversationName: input.userConversationName, conversationNameSource: 'user' }),
@@ -277,7 +302,7 @@ export function classifyStoreFailure(
   currentFence: number | null,
   record: AgentSessionRecord | null = null
 ): AgentSessionWireRefusal {
-  const rawCode = error instanceof Error ? error.message : String(error)
+  const rawCode = errorMessage(error)
   if (!isAgentSessionWireRefusalCode(rawCode)) {
     throw error
   }

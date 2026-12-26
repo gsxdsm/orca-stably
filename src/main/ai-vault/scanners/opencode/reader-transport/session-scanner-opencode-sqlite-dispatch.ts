@@ -15,6 +15,7 @@ import {
   readOpenCodeTranscriptSignal
 } from '../../../../native-chat/transcript-history/opencode/transcript-opencode-sqlite-query'
 import type { AiVaultScanIssue } from '../../../../../shared/ai-vault/contracts/ai-vault-types'
+import { errorMessage } from '../../../../../shared/errors/error-message'
 import { captureOpenCodeSqliteSession } from '../sqlite/session-scanner-opencode-sqlite-capture'
 import {
   listOpenCodeSqliteSessions,
@@ -41,6 +42,10 @@ import type {
 } from './session-scanner-opencode-sqlite-worker-protocol'
 
 import { withFullFirstUserPromptCapture } from '../../../prompts/session-scanner-first-user-prompt-capture'
+import {
+  readHermesTranscriptPage,
+  readHermesTranscriptSignal
+} from '../../../../native-chat/transcript-hermes-sqlite'
 
 const historyReaders = {
   opencode: {
@@ -99,10 +104,21 @@ export async function handleOpenCodeSqliteRequest(
       return { id: request.id, ok: true, value: { exists: hasHermesSession(request) } }
     }
     if (request.kind === 'native-page' || request.kind === 'native-signal') {
+      if (request.agent === 'hermes') {
+        const value =
+          request.kind === 'native-signal'
+            ? readHermesTranscriptSignal(request.dbPath, request.sessionId)
+            : readHermesTranscriptPage({ ...request, limit: request.limit ?? 50 })
+        return { id: request.id, ok: true, value }
+      }
       const value =
         request.kind === 'native-signal'
           ? readOpenCodeTranscriptSignal(request.dbPath, request.sessionId, request.agent)
-          : readOpenCodeTranscriptPage({ ...request, limit: request.limit ?? 50 })
+          : readOpenCodeTranscriptPage({
+              ...request,
+              agent: request.agent === 'zcode' ? 'zcode' : undefined,
+              limit: request.limit ?? 50
+            })
       return { id: request.id, ok: true, value }
     }
     const agent = request.agent === 'zcode' ? 'zcode' : 'opencode'
@@ -131,6 +147,6 @@ export async function handleOpenCodeSqliteRequest(
       : await parse()
     return { id: request.id, ok: true, value: session }
   } catch (err) {
-    return { id: request.id, ok: false, error: err instanceof Error ? err.message : String(err) }
+    return { id: request.id, ok: false, error: errorMessage(err) }
   }
 }

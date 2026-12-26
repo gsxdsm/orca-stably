@@ -32,7 +32,6 @@ import {
 const STORED_SESSION_ID_REQUEST_CHUNK = 2000
 
 export type SqliteParseArgs = Omit<Parameters<OpenCodeSqliteWorkerClient['parse']>[0], 'agent'>
-export type SqliteCaptureArgs = Omit<Parameters<OpenCodeSqliteWorkerClient['capture']>[0], 'agent'>
 export type SqliteListArgs = Omit<Parameters<OpenCodeSqliteWorkerClient['list']>[0], 'agent'>
 
 export const listOpenCodeSqliteSessionsViaWorker = (args: SqliteListArgs) => listForHost(args)
@@ -240,7 +239,7 @@ export async function readOpenCodeTranscriptPageViaWorker(
     sessionId: string
     limit: number
     beforeMessageRowId?: number
-    agent?: 'zcode'
+    agent?: 'zcode' | 'hermes'
   },
   signal?: AbortSignal
 ) {
@@ -258,7 +257,7 @@ export async function readOpenCodeTranscriptSignalViaWorker(
   args: {
     dbPath: string
     sessionId: string
-    agent?: 'zcode'
+    agent?: 'zcode' | 'hermes'
   },
   signal?: AbortSignal
 ) {

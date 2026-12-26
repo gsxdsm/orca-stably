@@ -1,4 +1,4 @@
-import { readNativeChatComposerDraft } from '../../drafts/native-chat-composer-draft-store'
+import { readNativeChatComposerDraft } from '@/store/native-chat/drafts/native-chat-composer-draft-store'
 import { formatAgentTypeLabel } from '../../../../../../shared/agent-status/presentation/agent-type-label'
 import { serializeNativeChatAgentReferences } from '../pickers/native-chat-agent-reference-send'
 import {
@@ -6,21 +6,21 @@ import {
   readNativeChatReplyTarget,
   restoreNativeChatReplyTarget,
   settleNativeChatReplySend
-} from '../reply/native-chat-reply-target'
+} from '@/store/native-chat/replies/native-chat-reply-target'
 import {
   nativeChatSendCarriesReply,
   withNativeChatReplyContext
-} from '../reply/native-chat-reply-quote'
+} from '@/store/native-chat/replies/native-chat-reply-quote'
 import {
   admitNativeChatPastedText,
   resolveNativeChatPastedText
 } from '../../paste/native-chat-composer-pasted-text-references'
 import { useCallback, type Dispatch, type SetStateAction } from 'react'
 import type { AgentType } from '../../../../../../shared/agent-status/contracts/agent-status-types'
-import type { NativeChatLaunchDraft } from '@/components/native-chat/drafts/native-chat-launch-prompt'
+import type { NativeChatLaunchDraft } from '@/lib/agent-session/launch/prompt/native-chat-launch-prompt'
 import { translate } from '@/i18n/i18n'
 import { useAppStore } from '../../../../store/index'
-import { emitNativeChatMessageSent } from '@/components/native-chat/telemetry/native-chat-telemetry'
+import { emitNativeChatMessageSent } from '@/lib/agent-session/telemetry/native-chat-telemetry'
 import {
   sendNativeChatMessage,
   sendNativeChatTypedCommand,
@@ -65,6 +65,7 @@ export function useNativeChatPtyComposerSend(args: {
   resolveTarget: () => NativeChatResolvedTarget | null
   classifySend: NativeChatPickerState['classifySend']
   onOptimisticSend?: (text: string, imagePaths?: string[], recovery?: boolean) => string | undefined
+  enqueueTerminalMessage?: (text: string) => Promise<boolean>
   optimisticSendOutcome?: NativeChatOptimisticSendOutcome
   onSlashCommand?: (command: string, output?: string) => void
   onCommandSent?: (command: string, delivery: NativeChatSendHandle) => void
@@ -117,6 +118,42 @@ export function useNativeChatPtyComposerSend(args: {
       if (reply) {
         text = withNativeChatReplyContext(text, reply, formatAgentTypeLabel(args.agent))
       }
+      if (
+        !retry &&
+        args.enqueueTerminalMessage &&
+        classification === 'chat' &&
+        imagePaths.length === 0
+      ) {
+        args.setDraft('')
+        args.setCaret(0)
+        args.clearSkillOrigin()
+        args.onSubmitted?.()
+        const replyTaken = reply !== null && settleNativeChatReplySend(args.draftScopeKey, reply.id)
+        const takenAt = nativeChatReplyCustody(args.draftScopeKey)
+        void args
+          .enqueueTerminalMessage(text)
+          .then((accepted) => {
+            if (accepted) {
+              return
+            }
+            if (readNativeChatComposerDraft(args.draftScopeKey).text === '') {
+              args.setDraft(submitted.text)
+            }
+            if (replyTaken && reply) {
+              restoreNativeChatReplyTarget(args.draftScopeKey, reply, takenAt)
+            }
+            args.setNotice(translate('components.native-chat.messageNotSent', 'Message not sent'))
+          })
+          .catch(() => {
+            args.setNotice(
+              translate(
+                'components.native-chat.deliveryUnconfirmed',
+                'Delivery unconfirmed — check chat before retrying'
+              )
+            )
+          })
+        return true
+      }
       const { sendOptions: launchSendOptions } = resolveNativeChatLaunchDraftSend({
         launchDraft: args.launchDraft,
         launchDraftResolved: args.launchDraftResolved,
@@ -128,12 +165,14 @@ export function useNativeChatPtyComposerSend(args: {
         return false
       }
       let pendingId: string | undefined
+      let pendingHandle: NativeChatSendHandle | null = null
       const sendOptions =
         args.agent === 'claude' && classification === 'chat'
           ? {
               ...launchSendOptions,
               onWriteRejected: () => {
-                if (pendingId) {
+                // A retry can still be uncertain if only Enter failed. Let its outcome settle it once.
+                if (pendingId && !(retry && pendingHandle?.outcome)) {
                   args.optimisticSendOutcome?.reject(pendingId)
                 }
               },
@@ -144,7 +183,6 @@ export function useNativeChatPtyComposerSend(args: {
               }
             }
           : launchSendOptions
-      let pendingHandle: NativeChatSendHandle | null = null
       // Why: slash-like text must not silently drop its attached images.
       if (route === 'command') {
         pendingHandle =

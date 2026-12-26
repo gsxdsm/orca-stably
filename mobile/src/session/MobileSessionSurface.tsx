@@ -1,8 +1,8 @@
+import type { MobileSessionGroups } from './mobile-session-groups'
 import { useCallback, useEffect, useMemo, useRef, type ComponentProps } from 'react'
 import { View } from 'react-native'
 import { stylesSheet } from './mobile-session-styles'
 import { useThemedStyles } from '../theme/themed-styles'
-import type { MobileSessionController } from './use-mobile-session-controller'
 import {
   MobileSessionContentRow,
   type MobileSessionContentRowController
@@ -55,23 +55,16 @@ function KeyboardDuoRailBackButton(
 }
 
 type MobileSessionSurfaceController = Pick<
-  MobileSessionController,
-  | 'setMobileSessionRootRef'
-  | 'itemsOnPhone'
-  | 'openBotPanel'
-  | 'routeBot'
-  | 'openItemNumber'
-  | 'sessionTabs'
-  | 'activeSessionTabId'
-  | 'switchSessionTab'
-  | 'openNativeSession'
-  | 'worktreeId'
-  | 'presentedConnState'
-  | 'connectionEscalated'
-  | 'showConnectionRetry'
-  | 'activeSessionTab'
-  | 'worktreeName'
-  | 'terminalSummary'
+  MobileSessionGroups,
+  | 'route'
+  | 'workspace'
+  | 'tabState'
+  | 'selection'
+  | 'tabSwitching'
+  | 'accessorySelection'
+  | 'presentation'
+  | 'bot'
+  | 'nativeSessions'
 > &
   MobileSessionSidebarController &
   MobileSessionHeaderController &
@@ -86,17 +79,17 @@ export function MobileSessionSurface({
 }) {
   const styles = useThemedStyles(stylesSheet)
   const releasedStrip = useReleasedSideInset()
-  const { setMobileSessionRootRef } = controller
+  const { setMobileSessionRootRef } = controller.accessorySelection
   const layout = useResponsiveLayout()
-  const { itemsOnPhone, openBotPanel, routeBot, openItemNumber } = controller
+  const { itemsOnPhone, openBotPanel, routeBot, openItemNumber } = controller.bot
   const latestChatTabScope: BotChatTabScope = {
-    client: controller.client,
+    client: controller.connection.client,
     routeBot,
-    sessionTabs: controller.sessionTabs,
-    activeSessionTabId: controller.activeSessionTabId,
-    switchSessionTab: controller.switchSessionTab,
-    openNativeSession: controller.openNativeSession,
-    worktreeId: controller.worktreeId
+    sessionTabs: controller.tabState.sessionTabs,
+    activeSessionTabId: controller.tabState.activeSessionTabId,
+    switchSessionTab: controller.tabSwitching.switchSessionTab,
+    openNativeSession: controller.nativeSessions.openNativeSession,
+    worktreeId: controller.route.worktreeId
   }
   const chatTabScopeRef = useRef(latestChatTabScope)
   useEffect(() => {
@@ -117,9 +110,9 @@ export function MobileSessionSurface({
     }
   }, [paneRequest])
   const connectionIssue =
-    controller.presentedConnState !== 'connected' ||
-    controller.connectionEscalated ||
-    controller.showConnectionRetry
+    controller.presentation.presentedConnState !== 'connected' ||
+    controller.presentation.connectionEscalated ||
+    controller.presentation.showConnectionRetry
   const openItem = useMemo(
     () =>
       itemsOnPhone ? (itemUid: string) => openBotPanel({ item: itemUid, fromChat: true }) : null,
@@ -141,19 +134,21 @@ export function MobileSessionSurface({
         : null,
     [itemsOnPhone, routeBotId, openBotPanel, automationIds]
   )
-  const onRailBack = useSessionRailBack(controller.requestLeaveSession)
+  const onRailBack = useSessionRailBack(controller.markdownActions.requestLeaveSession)
   return (
-    <KeyboardDuoRailJumpHost chatVisible={controller.showNativeChat}>
+    <KeyboardDuoRailJumpHost chatVisible={controller.nativeChat.showNativeChat}>
       <View ref={setMobileSessionRootRef} style={styles.container}>
         <MobileSessionSidebarStage
           sidebar={sidebar}
-          cardLabel={controller.activeSessionTab?.title || controller.worktreeName}
+          cardLabel={
+            controller.selection.activeSessionTab?.title || controller.workspace.worktreeName
+          }
           panel={
             <MobileSessionSidebar
               controller={controller}
               sidebar={sidebar}
               summaries={summaries}
-              place={controller.terminalSummary}
+              place={controller.presentation.terminalSummary}
               connectionIssue={connectionIssue}
             />
           }
@@ -188,7 +183,10 @@ export function MobileSessionSurface({
             </BotItemOpenContext.Provider>
           </View>
         </MobileSessionSidebarStage>
-        <KeyboardDuoRailBackButton chatVisible={controller.showNativeChat} onBack={onRailBack} />
+        <KeyboardDuoRailBackButton
+          chatVisible={controller.nativeChat.showNativeChat}
+          onBack={onRailBack}
+        />
         <DuoRailJumpOverlay />
         <MobileSessionSheets controller={controller} />
       </View>

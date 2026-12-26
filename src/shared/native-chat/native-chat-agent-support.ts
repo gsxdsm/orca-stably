@@ -8,6 +8,7 @@ export type NativeChatTranscriptAgent =
   | 'muse'
   | 'omp'
   | 'opencode'
+  | 'hermes'
 
 /** Agents whose transcripts the native chat view can parse and render. */
 export const NATIVE_CHAT_SUPPORTED_AGENT_LIST: readonly TuiAgent[] = [
@@ -19,7 +20,8 @@ export const NATIVE_CHAT_SUPPORTED_AGENT_LIST: readonly TuiAgent[] = [
   'omp',
   'opencode',
   'opencode2',
-  'zcode'
+  'zcode',
+  'hermes'
 ]
 
 export const NATIVE_CHAT_SUPPORTED_AGENTS: ReadonlySet<string> = new Set(
@@ -39,7 +41,8 @@ export function nativeChatRequiresLocalTranscript(agent: string | null | undefin
     transcriptAgent === 'grok' ||
     transcriptAgent === 'muse' ||
     transcriptAgent === 'omp' ||
-    transcriptAgent === 'opencode'
+    transcriptAgent === 'opencode' ||
+    transcriptAgent === 'hermes'
   )
 }
 
@@ -79,7 +82,8 @@ export function resolveNativeChatTranscriptAgent(
     agent === 'copilot' ||
     agent === 'grok' ||
     agent === 'muse' ||
-    agent === 'omp'
+    agent === 'omp' ||
+    agent === 'hermes'
   ) {
     return agent
   }

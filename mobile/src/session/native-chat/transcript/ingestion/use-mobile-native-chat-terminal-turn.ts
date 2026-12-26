@@ -11,9 +11,8 @@ import { shouldClearNativeChatWorkingSuppression } from '../../../../../../src/s
 import {
   nativeChatHookLatestTurnWorkedSeconds,
   nativeChatHookTurnStartedAt,
-  nativeChatLatestTurnId,
+  createNativeChatTurnTimingSelector,
   nativeChatTerminalSettledTurns,
-  nativeChatTranscriptSettledTurns,
   resolveNativeChatTerminalTurn,
   type NativeChatTerminalTurn
 } from '../../../../../../src/shared/native-chat/transcript/turns/native-chat-terminal-turn'
@@ -21,8 +20,10 @@ import { deriveNativeChatStreamingText } from '../../../../../../src/shared/nati
 import { useThrottledLatestValue } from './use-throttled-latest-value'
 import type { MobileNativeChatSession } from '../../conversation/use-mobile-native-chat-session'
 import type { MobileNativeChatResolution } from '../../conversation/mobile-native-chat-eligibility'
+import type { NativeChatTerminalActivity } from '../../../../../../src/shared/native-chat/native-chat-terminal-queue'
 
 import {
+  nativeChatPendingSendPlacement,
   pendingSendsAsMessages,
   type NativeChatPendingSend
 } from '../../../../../../src/shared/native-chat/transcript/pending-sends/native-chat-pending-sends'
@@ -42,6 +43,7 @@ export type MobileNativeChatTerminalTurn = NativeChatTerminalTurn & {
 export function useMobileNativeChatTerminalTurn(args: {
   /** The terminal chat's hook row; null for structured chats or when no chat shows. */
   status: AgentStatusEntry | null | undefined
+  terminalActivity?: NativeChatTerminalActivity
   resolution: Pick<MobileNativeChatResolution, 'agent' | 'sessionId'> | null
   /** The terminal chat's transcript; null for structured chats. */
   session: Pick<MobileNativeChatSession, 'messages' | 'transcriptLifecycle'> | null
@@ -63,6 +65,7 @@ export function useMobileNativeChatTerminalTurn(args: {
     sessionId: resolution?.sessionId ?? null,
     agent: resolution?.agent ?? '',
     hookState,
+    terminalActivity: args.terminalActivity,
     stateStartedAt,
     transcriptLifecycle,
     hookHasWorkingSubagents: nativeChatHookHasWorkingSubagents(status)
@@ -71,12 +74,22 @@ export function useMobileNativeChatTerminalTurn(args: {
   const turnStartedAt = nativeChatHookTurnStartedAt(status ?? undefined)
   const workingEpoch =
     liveWorking || live.hookAwaitingInput ? (status?.turnStartedAt ?? null) : undefined
-  const messagesWithPending = useMemo(
-    () => [...messages, ...pendingSendsAsMessages(args.pending ?? [], messages, workingEpoch)],
-    [messages, args.pending, workingEpoch]
-  )
   const previewText = status?.lastAssistantMessage
   const previewIsToolOutput = status?.lastAssistantMessageIsToolOutput === true
+  const previewPending =
+    liveWorking && !previewIsToolOutput && previewText ? args.pending : undefined
+  const messagesWithPending = useMemo(() => {
+    // Preview matching skips queued echoes without starting a new turn.
+    if (
+      !previewPending?.some(
+        (send) => nativeChatPendingSendPlacement(send, workingEpoch) === 'active'
+      )
+    ) {
+      return messages
+    }
+    const echoes = pendingSendsAsMessages(previewPending, messages, workingEpoch)
+    return echoes.length ? [...messages, ...echoes] : messages
+  }, [messages, previewPending, workingEpoch])
   const derivedStreamingText = useMemo(
     () =>
       deriveNativeChatStreamingText({
@@ -95,12 +108,19 @@ export function useMobileNativeChatTerminalTurn(args: {
     scopeKey: string
     epoch: number | null
     latestPendingId: string | null
+    workingSequence: number | null
   } | null>(null)
   const suppressed = suppression?.scopeKey === scopeKey ? suppression : null
   const sentSince = hasPending && latestPendingId !== suppressed?.latestPendingId
+  const workingSequence = args.terminalActivity?.workingSequence
+  const sequenceAdvanced =
+    suppressed?.workingSequence != null &&
+    workingSequence != null &&
+    workingSequence > suppressed.workingSequence
   if (
     suppressed &&
     (sentSince ||
+      sequenceAdvanced ||
       shouldClearNativeChatWorkingSuppression({
         working: liveWorking,
         interrupted: true,
@@ -114,14 +134,19 @@ export function useMobileNativeChatTerminalTurn(args: {
   }
   const interrupted = suppressed !== null
   const stopTurn = useCallback(() => {
-    const pressed = { scopeKey, epoch: stateStartedAt, latestPendingId }
+    const pressed = {
+      scopeKey,
+      epoch: stateStartedAt,
+      latestPendingId,
+      workingSequence: args.terminalActivity?.workingSequence ?? null
+    }
     setSuppression(pressed)
     void stop().then((sent) => {
       if (!sent) {
         setSuppression((current) => (current === pressed ? null : current))
       }
     })
-  }, [latestPendingId, scopeKey, stateStartedAt, stop])
+  }, [args.terminalActivity?.workingSequence, latestPendingId, scopeKey, stateStartedAt, stop])
 
   const turn = resolveNativeChatTerminalTurn({
     isConversation: messages.length > 0 || hasPending || streamingText !== undefined,
@@ -135,8 +160,11 @@ export function useMobileNativeChatTerminalTurn(args: {
     status ?? undefined,
     hookState === null
   )
-  const transcriptSettled = useMemo(() => nativeChatTranscriptSettledTurns(messages), [messages])
-  const latestTurnId = useMemo(() => nativeChatLatestTurnId(messages), [messages])
+  const selectTiming = useMemo(() => createNativeChatTurnTimingSelector(), [])
+  const { transcriptSettled, latestTurnId } = useMemo(
+    () => selectTiming(messages),
+    [selectTiming, messages]
+  )
   const settledTurns = useMemo(
     () =>
       nativeChatTerminalSettledTurns({

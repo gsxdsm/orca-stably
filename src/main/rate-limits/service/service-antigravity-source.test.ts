@@ -53,12 +53,7 @@ describe('RateLimitService Antigravity usage sources', () => {
   })
 
   it('suppresses a disabled meter and discards an in-flight ACP result when policy disables it', async () => {
-    class TestRateLimitService extends RateLimitService {
-      fetchAntigravity(options?: { force?: boolean }): Promise<void> {
-        return this.fetchAntigravityOnly(options)
-      }
-    }
-    const service = new TestRateLimitService()
+    const service = new RateLimitService()
     let visible = false
     service.setProviderUsagePolicyResolver((provider, { hasPairedViewer }) =>
       provider === 'antigravity' && !visible && !hasPairedViewer ? 'disabled' : 'enabled'
@@ -79,13 +74,13 @@ describe('RateLimitService Antigravity usage sources', () => {
 
     try {
       service.ingestLiveAntigravityRateLimits(reading)
-      await service.fetchAntigravity({ force: true })
+      await service.refreshAntigravity({ allowDisabled: false })
       expect((await service.getState()).antigravity?.status).toBe('unavailable')
       expect(fetchSpy).not.toHaveBeenCalled()
 
       visible = true
       service.reconcileProviderUsage({ triggerRefresh: false })
-      const refresh = service.fetchAntigravity({ force: true })
+      const refresh = service.refreshAntigravity({ allowDisabled: false })
       const signal = await started.promise
       visible = false
       service.reconcileProviderUsage({ triggerRefresh: false })
@@ -129,13 +124,8 @@ describe('RateLimitService Antigravity usage sources', () => {
   })
 
   it('enables CLI fallback under both mode only when no fresh status-line reading exists (or on manual refresh) and never in acp-only mode', async () => {
-    class TestRateLimitService extends RateLimitService {
-      fetchAntigravity(options?: { force?: boolean }): Promise<void> {
-        return this.fetchAntigravityOnly(options)
-      }
-    }
     let mode: AntigravityUsageSource = 'both'
-    const service = new TestRateLimitService()
+    const service = new RateLimitService()
     service.setAntigravityUsageSourceResolver(() => mode)
 
     const seen: { allowCliFallback?: boolean; force?: boolean }[] = []
@@ -160,7 +150,7 @@ describe('RateLimitService Antigravity usage sources', () => {
 
     try {
       // Both mode, no status-line reading: automated fetch allows CLI fallback.
-      await service.fetchAntigravity({ force: false })
+      await service.refreshAntigravity({ force: false })
       expect(seen.at(-1)).toEqual({ allowCliFallback: true, force: false })
 
       // Ingest a fresh status-line reading: automated fetch skips CLI fallback.
@@ -175,7 +165,7 @@ describe('RateLimitService Antigravity usage sources', () => {
       )!
       service.ingestLiveAntigravityRateLimits(freshStatusLine)
       vi.setSystemTime(NOW + 5 * 60_000)
-      await service.fetchAntigravity({ force: false })
+      await service.refreshAntigravity({ force: false })
       expect(seen.at(-1)).toEqual({ allowCliFallback: false, force: false })
 
       // Explicit manual refresh still allows CLI fallback in both mode.

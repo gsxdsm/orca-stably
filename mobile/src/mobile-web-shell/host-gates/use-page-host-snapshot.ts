@@ -11,6 +11,7 @@ import {
 } from '../../storage/mirrored-storage-keys'
 import {
   isHostWorkspaceStorageKey,
+  isNativePagePreferenceKey,
   isPageStorageKeyForRoute,
   pageStorageEntriesForInit,
   pageStorageKeysForRoute,
@@ -123,6 +124,10 @@ export function usePageHostSnapshot(
 
   const readWorkspaceKey = useCallback(
     async (key: string): Promise<string | null> => {
+      // Chat UI is an exact preference. Session pages do not own the host area, so it is not a workspace key.
+      if (isNativePagePreferenceKey(key)) {
+        return readMirroredKeyOrStore(key)
+      }
       if (!hostArea || !isHostWorkspaceStorageKey(key, hostId)) {
         throw new Error('this page may not read that key')
       }
@@ -143,7 +148,7 @@ export function usePageHostSnapshot(
       if (dropped.length > 0) {
         console.warn('[web-shell] a stored value is too large for the page', { keys: dropped })
       }
-      // Tell the page which oversized values are missing so it cannot replace unseen contents (ruling 33.6).
+      // Tell the page which oversized values are missing so it cannot replace unseen contents.
       return { storage: entries, storageOversize: oversize }
     }, [hostId, routePathname]),
     refreshStorage,

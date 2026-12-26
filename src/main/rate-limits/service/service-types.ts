@@ -88,6 +88,15 @@ export type DeepSeekResolvedConfig = {
   error: string | null
 }
 
+export type OpenCodeGoConfigResolver = () => OpenCodeGoRateLimitConfig
+export type OpenCodeGoApiKeyResolver = () => string | null | Promise<string | null>
+export type MiniMaxConfigResolver = () => MiniMaxRateLimitConfig | Promise<MiniMaxRateLimitConfig>
+export type ZcodePlanConfigResolver = () =>
+  | ZcodePlanRateLimitConfig
+  | Promise<ZcodePlanRateLimitConfig>
+export type DeepSeekConfigResolver = () =>
+  | DeepSeekRateLimitConfig
+  | Promise<DeepSeekRateLimitConfig>
 export type GeminiCliOAuthEnabledResolver = () => boolean
 export type ClaudeOAuthUsageEnabledResolver = () => boolean
 export type MuseUsageEnabledResolver = () => boolean
@@ -172,10 +181,6 @@ export function isSystemDefaultClaudeAuth(
   }
   const provenance = authPreparation?.provenance
   return provenance === 'system' || Boolean(provenance?.endsWith(':system'))
-}
-
-export function toErrorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
 }
 
 export function normalizeClaudeConfigDir(dir: string | null | undefined): string | null {

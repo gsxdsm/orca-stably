@@ -1,7 +1,8 @@
-import { useEffect, useLayoutEffect } from 'react'
+/* eslint-disable max-lines -- Why: the fork's additions sit beside upstream's in this owner after the upstream merge. */
+import { useCallback, useEffect, useLayoutEffect, useState } from 'react'
 import { Alert, Linking, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { useNavigation, useNavigationContainerRef, useRouter } from 'expo-router'
+import { useFocusEffect, useNavigation, useNavigationContainerRef, useRouter } from 'expo-router'
 import { OrcaMobileWebShellView } from '../../modules/orca-mobile-web-shell/src/index'
 import { parseMobileWebShellLoadState } from '../../modules/orca-mobile-web-shell/src/load-state'
 import { HostRouteNoticeBanner } from '../components/host-connection/HostRouteNoticeBanner'
@@ -33,7 +34,7 @@ import { useShellPageBack } from './routing/use-shell-page-back'
 import { useShellConnectorReturnOwner } from './session/shell-connector-returns'
 import { useShellStackPop } from './routing/use-shell-stack-pop'
 import { usePageLocationOnFold } from './page-geometry/page-location-on-fold'
-import { stripOpenIntentParam, usePageOpenTarget } from './routing/page-open-target'
+import { usePageOpenTarget } from './routing/page-open-target'
 import { useMobileWebShellSession } from './session/use-mobile-web-shell-session'
 import { useShellBanner } from './session/use-shell-update-check'
 import { useShellPageStorageRefresh } from './page-storage/use-shell-page-storage-refresh'
@@ -48,6 +49,9 @@ import { usePeerBoundPageRoute } from './routing/use-peer-bound-page-route'
 import { isStandaloneSessionHref } from '../navigation/host-stack-navigation'
 import { nativeSessionReturn, nativeStackReturn } from './routing/native-stack-return'
 import { useResponsiveLayout } from '../layout/responsive-layout'
+import { useSideRailStrip } from '../layout/side-rail'
+import { useClaimSideRelease } from '../layout/released-side-inset'
+import { BRIDGE_TERMINAL_KEY_RAIL_GRANT } from './bridge/native-capabilities/bridge-terminal-key'
 import {
   isBridgeHostFileVerb,
   storageReadParamsSchema,
@@ -81,7 +85,7 @@ export type MobileWebShellScreenProps = {
   // The served document lives at / and cannot derive the native screen’s route.
   route: BridgeInitRoute
   appNamesRoute?: boolean
-  // The caller compares the consumed one-shot value before clearing it; a newer tap may already have replaced it (ruling 34).
+  // The caller compares the consumed one-shot value before clearing it; a newer tap may already have replaced it.
   onRouteParamClear?: (param: BridgeClearableRouteParam, value: string) => void
   // Where the page has navigated inside its own document; without it the location is only held for a fold.
   onPageLocation?: (href: string) => void
@@ -155,6 +159,21 @@ export function MobileWebShellScreen({
   })
   const readySessionId = state.kind === 'ready' ? state.sessionId : null
   const keyRail = useShellKeyRail({ sessionId: readySessionId, overlay, routeGrants })
+  // The session page lays its chat across the status column, so this screen gives up its padding while focused.
+  const [shellFocused, setShellFocused] = useState(false)
+  useFocusEffect(
+    useCallback(() => {
+      setShellFocused(true)
+      return () => setShellFocused(false)
+    }, [])
+  )
+  const strip = useSideRailStrip()
+  useClaimSideRelease(
+    shellFocused &&
+      strip !== null &&
+      !overlay &&
+      routeGrants.includes(BRIDGE_TERMINAL_KEY_RAIL_GRANT)
+  )
   const connectorReturn = useShellConnectorReturnOwner(!overlay, readySessionId)
   const {
     snapshot,
@@ -276,6 +295,7 @@ export function MobileWebShellScreen({
     // Never throw from the page error boundary/native frame callback.
     onPageFault: (error, stacks) => {
       recordShellPageFault(hostId, error, stacks, state, pageRoutes, pageRoute.pathname)
+      openTarget.pageLost(false)
       reportShellFailure('page-fault', false, pageFaultSummary(error))
     },
     // init already sees app writes in the map; refresh from persisted storage afterward on every ready, including document reloads.
@@ -287,11 +307,9 @@ export function MobileWebShellScreen({
     onPagePainted: reportPagePainted,
     onPageBackClaim: reportPageBackClaim,
     // A caller that tracks the location takes it; pages from #34484 desktops report it only for a fold to reopen.
-    onPageLocation: (href) => {
-      openTarget.recordLocation(href)
-      return onPageLocation === undefined
-        ? holdPageLocation(stripOpenIntentParam(href), ownsHostArea)
-        : onPageLocation(href)
+    onPageLocation: (href, trail) => {
+      const place = openTarget.recordLocation(href, trail)
+      return onPageLocation ? onPageLocation(href) : holdPageLocation(place, ownsHostArea)
     },
     // A newer build swaps in only on a resume where the page has nothing to lose (no draft, upload or open sheet).
     onPageSwapSafe: reportSwapSafe,
@@ -424,6 +442,7 @@ export function MobileWebShellScreen({
         onLoadState={(event) => {
           const parsed = parseMobileWebShellLoadState(event.nativeEvent)
           if (parsed?.state === 'failed') {
+            openTarget.pageLost(parsed.offScreen === true)
             reportShellFailure(parsed.reason, parsed.reclaimed === true)
           } else if (parsed?.state === 'ready') {
             // Load completion proves only response commit; start waiting for the page’s own first paint here.
