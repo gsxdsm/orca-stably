@@ -1,12 +1,11 @@
 import { AppState } from 'react-native'
 import { chatPaneKeySessionId } from '../../../../src/shared/agent-session/view/chat-pane-address'
 import { toRuntimeExecutionHostId } from '../../../../src/shared/execution-host/execution-host'
-
-type ViewedWorkspace =
-  | { worktreeId: string; executionHost?: string }
-  | { sharedSessionId: string; executionHost: string }
+import type { ViewedWorkspace as PageViewedWorkspace } from '../../navigation/page-location-session'
 
 // `executionHost` is the route's server; absent for the desktop's own workspaces.
+type ViewedWorkspace = PageViewedWorkspace | { sharedSessionId: string; executionHost: string }
+
 // A host document shows sessions inside itself, so on its route the session comes from what its page reports.
 type Viewing = ({ hostId: string } & (ViewedWorkspace | { hostDocument: true })) | null
 let viewing: Viewing = null

@@ -11,6 +11,7 @@ import type { BridgeClearableRouteParam } from '../page-lifecycle/bridge-route-u
 import type { createBridgeClientTerminalKeys } from './bridge-client-terminal-keys'
 import type { ConnectorLinkSource } from '../../../../../src/shared/connectors/connector-return-link-url'
 import type { BridgeChatDismissZone } from '../page-geometry/bridge-chat-dismiss-zone'
+import type { BridgeSideStripFree } from '../page-geometry/bridge-side-strip-cover'
 
 export type BridgeRpcClientOptions = {
   send: (json: string) => void
@@ -47,6 +48,8 @@ export type BridgeRpcClient = RpcClient &
     notifyPagePainted: () => void
     // Where the page has navigated inside its document, so the shell knows which session it shows; `trail` is its whole stack.
     notifyPageLocation: (href: string, trail?: string[]) => void
+    // Whether the page lays itself across the side strip, and any span of it left empty; resent on each init.
+    notifySideStripCover: (covered: boolean, free?: BridgeSideStripFree | null) => void
     // Claim Back until disposal; invoke consumers newest-first with false fallthrough. Return unhandled presses to the shell so a race with sheet closure cannot swallow navigation.
     claimBack: (consumer: PageBackConsumer, hold?: PageBackHold) => () => void
     // The page's own Back control. True when a claim took it or the shell accepted the pop; false leaves the caller its header path.

@@ -7,6 +7,7 @@ import { ComposerUsagePositionPicker } from '../composer-usage/ComposerUsagePosi
 import { ComposerUsageWindowPicker } from '../composer-usage/ComposerUsageWindowPicker'
 import { ListRow } from '../components/list/ListGroup'
 import { MobileSegmentedControl } from '../components/controls/MobileSegmentedControl'
+import { MobileSwitch } from '../components/controls/MobileSwitch'
 import { PickerModal, type PickerOption } from '../components/sheets/PickerModal'
 import type { Translate } from '../i18n/mobile-i18n'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
@@ -16,6 +17,11 @@ import {
   useNativeChatTextSettingsSnapshot,
   type NativeChatFont
 } from '../session/native-chat/preferences/native-chat-text-settings'
+import { useSideRailStrip } from '../layout/side-rail'
+import {
+  setRailRingsDuringChats,
+  useRailRingsDuringChats
+} from '../rail-usage/rail-rings-during-chats-preference'
 import {
   nativeChatLineSpacingSegments,
   NativeChatTextSizeSlider,
@@ -56,6 +62,14 @@ export default function NativeChatSettingsScreen({ onBack }: { onBack?: () => vo
   const [draggedSize, setDraggedSize] = useState<number | null>(null)
   const size = draggedSize ?? settings.size
   const fonts = fontOptions(t)
+
+  // Only a window with a side rail (the iPhone Duo's status column) has rings to show.
+  const hasSideRail = useSideRailStrip() !== null
+  const ringsDuringChats = useRailRingsDuringChats()
+  const ringsLabel = t(
+    'settings.nativeChatSettingsScreen.railRingsDuringChats',
+    'Show usage rings in the side rail during chats'
+  )
 
   // The slider's gesture needs a root here, as Terminal settings has.
   return (
@@ -127,6 +141,24 @@ export default function NativeChatSettingsScreen({ onBack }: { onBack?: () => vo
           <ComposerUsageWindowPicker inSettings />
           <ComposerUsageDisplayPicker inSettings />
           <ComposerUsagePositionPicker inSettings />
+          {hasSideRail ? (
+            <ListRow
+              key="railRings"
+              title={ringsLabel}
+              subtitle={t(
+                'settings.nativeChatSettingsScreen.railRingsDuringChatsHint',
+                'When a chat leaves the status column free. A chat that fills the column always hides them.'
+              )}
+              accessory={
+                <MobileSwitch
+                  accessibilityLabel={ringsLabel}
+                  value={ringsDuringChats}
+                  onValueChange={setRailRingsDuringChats}
+                  testID="rail-rings-during-chats"
+                />
+              }
+            />
+          ) : null}
         </SettingsSection>
 
         {stored ? (

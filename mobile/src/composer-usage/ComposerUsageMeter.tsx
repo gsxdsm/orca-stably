@@ -1,6 +1,5 @@
 import { useContext, useEffect, useState } from 'react'
 import { Pressable, Text, View } from 'react-native'
-import { usageBandColor } from '../accounts/usage/UsageBar'
 import {
   composerInputStylesSheet,
   MESSAGE_TEXT_INSET
@@ -9,6 +8,7 @@ import { useMobileTranslation } from '../i18n/use-mobile-translation'
 import { radii, spacing, typography } from '../theme/mobile-theme'
 import { themedStyleSheet, useThemedStyles } from '../theme/themed-styles'
 import { useMobileColors } from '../theme/use-mobile-color-scheme'
+import { usageBandColor } from '../accounts/usage/UsageBar'
 import { useAccountsSnapshot } from './accounts-snapshot-store'
 import {
   formatUsageWindowLength,
@@ -30,8 +30,10 @@ import {
 import { useComposerUsagePosition } from './composer-usage-position-preference'
 import { useComposerUsageWindow } from './composer-usage-window-preference'
 import { ComposerUsageSheet } from './ComposerUsageSheet'
+import { usagePaceTone } from './usage-pace-color'
 import { usageResetLabel } from './usage-reset-label'
 import { useResetCountdownNow } from './use-reset-countdown-now'
+import { computeUsagePace } from './usage-window-pace'
 
 type Props = {
   agent: string | null | undefined
@@ -42,6 +44,8 @@ type Props = {
 type Reading = {
   usage: AgentUsage
   readout: ComposerUsageMeterReadout
+  /** The bar's fill, by pace like the rail rings and the pop-up. */
+  color: string
   length: string
   /** Time left until reset ("3d 2h"), and its largest unit alone ("3d") for a tight row. */
   resetsIn: string
@@ -53,6 +57,7 @@ type Reading = {
 
 function useComposerUsageReading(agent: string | null | undefined): Reading | null {
   const t = useMobileTranslation()
+  const palette = useMobileColors()
   const client = useContext(ComposerUsageClientContext)
   // Before a hook status names the agent, the host's own identification of the tab still does.
   const tabAgent = useContext(ComposerUsageTabAgentContext)
@@ -73,9 +78,19 @@ function useComposerUsageReading(agent: string | null | undefined): Reading | nu
   const provider = USAGE_PROVIDER_NAMES[usage.provider]
   const vars = { provider, window: length, percent: readout.shown }
   const remaining = display === 'remaining'
+  const paceTone = usagePaceTone(computeUsagePace(entry.window, now))
+  const color =
+    paceTone === 'under' || paceTone === 'on-pace'
+      ? palette.statusGreen
+      : paceTone === 'ahead'
+        ? palette.statusAmber
+        : paceTone === 'over'
+          ? palette.statusRed
+          : usageBandColor(readout.used, palette)
   return {
     usage,
     readout,
+    color,
     length,
     resetsIn: usageResetLabel(entry.window, now),
     resetsInCompact: usageResetLabel(entry.window, now, 'compact'),
@@ -175,7 +190,7 @@ export function ComposerUsageMeter({
                 {fit.label === 'full' ? reading.resetsIn : reading.resetsInCompact}
               </Text>
             ) : null}
-            <ComposerUsageTrack readout={reading.readout} />
+            <ComposerUsageTrack readout={reading.readout} color={reading.color} />
           </View>
         </Pressable>
       ) : null}
@@ -241,7 +256,7 @@ export function ComposerUsageStrip({
         <Text style={[styles.text, styles.window]} numberOfLines={1}>
           {`${reading.provider} · ${reading.resetsIn}`}
         </Text>
-        <ComposerUsageTrack readout={reading.readout} />
+        <ComposerUsageTrack readout={reading.readout} color={reading.color} />
         <Text style={styles.text} numberOfLines={1}>
           {reading.percentLabel}
         </Text>
@@ -257,20 +272,16 @@ export function ComposerUsageStrip({
 }
 
 function ComposerUsageTrack({
-  readout
+  readout,
+  color
 }: {
   readout: ComposerUsageMeterReadout
+  color: string
 }): React.JSX.Element {
-  const palette = useMobileColors()
   const styles = useThemedStyles(stylesSheet)
   return (
     <View style={styles.track}>
-      <View
-        style={[
-          styles.fill,
-          { width: `${readout.shown}%`, backgroundColor: usageBandColor(readout.used, palette) }
-        ]}
-      />
+      <View style={[styles.fill, { width: `${readout.shown}%`, backgroundColor: color }]} />
     </View>
   )
 }
