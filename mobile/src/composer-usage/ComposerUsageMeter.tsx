@@ -9,6 +9,7 @@ import { radii, spacing, typography } from '../theme/mobile-theme'
 import { themedStyleSheet, useThemedStyles } from '../theme/themed-styles'
 import { useMobileColors } from '../theme/use-mobile-color-scheme'
 import { usageBandColor } from '../accounts/usage/UsageBar'
+import type { AccountsSnapshot } from '../accounts/accounts-snapshot'
 import { useAccountsSnapshot } from './accounts-snapshot-store'
 import {
   formatUsageWindowLength,
@@ -43,6 +44,7 @@ type Props = {
 
 type Reading = {
   usage: AgentUsage
+  snapshot: AccountsSnapshot
   readout: ComposerUsageMeterReadout
   /** The bar's fill, by pace like the rail rings and the pop-up. */
   color: string
@@ -70,7 +72,7 @@ function useComposerUsageReading(agent: string | null | undefined): Reading | nu
   const now = useResetCountdownNow(usage?.windows.flatMap((e) => e.window.resetsAt ?? []) ?? [])
   // A missing chosen window (no 5-hour limit on the plan) falls back to the one the provider reports.
   const entry = usage ? pickComposerUsageWindow(usage.windows, choice) : null
-  if (!usage || !entry) {
+  if (!snapshot || !usage || !entry) {
     return null
   }
   const readout = composerUsageMeterReadout(entry.window.usedPercent, display)
@@ -89,6 +91,7 @@ function useComposerUsageReading(agent: string | null | undefined): Reading | nu
           : usageBandColor(readout.used, palette)
   return {
     usage,
+    snapshot,
     readout,
     color,
     length,
@@ -224,6 +227,7 @@ export function ComposerUsageMeter({
         visible={open}
         onClose={() => setOpen(false)}
         usage={reading.usage}
+        snapshot={reading.snapshot}
         spanSideStrip={spanSideStrip}
       />
     </>
@@ -265,6 +269,7 @@ export function ComposerUsageStrip({
         visible={open}
         onClose={() => setOpen(false)}
         usage={reading.usage}
+        snapshot={reading.snapshot}
         spanSideStrip={spanSideStrip}
       />
     </>
