@@ -30,6 +30,8 @@ import { MobileBotUpNextCount } from './MobileBotRowBadges'
 import type { MobileBotGroupRowFacts } from './host-bot-row-facts'
 import { useMobileColors } from '../theme/use-mobile-color-scheme'
 
+const FOLD_HIT_SLOP = { top: 0, bottom: 0, left: 12, right: 12 } as const
+
 function BotActivityAge({ at }: { at: number }) {
   const t = useMobileTranslation()
   return useTimeAgo(at, t)
@@ -176,8 +178,11 @@ export function MobileBotHomeRow({
       titleTrailing={
         <>
           {bot.upNext ? <MobileBotUpNextCount count={bot.upNext} /> : null}
+          {/* Every online bot keeps a fold chevron to collapse or expand its chats and workspaces. */}
           {fold ? (
             <Pressable
+              disabled={isReadOnly}
+              hitSlop={FOLD_HIT_SLOP}
               onPress={(event) => {
                 event.stopPropagation()
                 fold.toggle()
@@ -281,7 +286,7 @@ export function MobileBotGroupRow({
 
 const stylesSheet = themedStyleSheet((colors) => ({
   fold: {
-    minWidth: 44,
+    minWidth: 24,
     minHeight: 44,
     marginVertical: -12,
     flexDirection: 'row',
