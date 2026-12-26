@@ -4,6 +4,7 @@ import {
   Fragment,
   useCallback,
   useEffect,
+  useImperativeHandle,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -27,6 +28,7 @@ import {
 } from './mobile-native-chat-reading-place'
 import * as chatWindow from './mobile-native-chat-windowing'
 import type { MobileNativeChatListHandle } from './use-mobile-native-chat-tail-follow'
+import { useMobileNativeChatPreviousAlign } from '../use-mobile-native-chat-previous-align'
 import type { MobileNativeChatScrollRoots } from './mobile-native-chat-scroll-roots'
 import { scrollWritesStopMomentum } from './mobile-native-chat-scroll-motion'
 import { useMobileNativeChatSpacerSlack } from './use-mobile-native-chat-spacer-slack'
@@ -236,19 +238,35 @@ export function MobileNativeChatPageList({
     [isFollowing, redraw, resting, rowBox, stepGate]
   )
 
+  const listHandleRef = useRef<MobileNativeChatListHandle | null>(null)
+  const alignHandleRef = useRef<MobileNativeChatListHandle | null>(null)
+
+  const { aligning, cancelAlign, finishPendingAlign } = useMobileNativeChatPreviousAlign({
+    ref: alignHandleRef,
+    scroller,
+    write,
+    notePlace,
+    keepPlace,
+    latest,
+    revealUndrawn: (index) => {
+      const { keys: rowKeysList, n, rowKeys: scoped } = latest.current
+      setDrawn({ scope: scoped.scope, firstKey: rowKeysList[index]!, count: n - index })
+    }
+  })
+
   useLayoutEffect(() => {
     onSettledRef.current = (s: Scroller) => {
       const slackReleased = slack.release()
-      if (sendPin.dropRoom(s) || slackReleased) {
+      if ((sendPin.dropRoom(s) || slackReleased) && !aligning.current) {
         keepPlace(s, true)
       }
       if (latest.current.last < latest.current.n) {
         drawAndFetch(s)
       }
     }
-  }, [drawAndFetch, keepPlace, sendPin, slack])
+  }, [aligning, drawAndFetch, keepPlace, sendPin, slack])
 
-  useMobileNativeChatPageListHandle(ref, {
+  useMobileNativeChatPageListHandle(listHandleRef, {
     scroller,
     write,
     sendPin,
@@ -258,6 +276,32 @@ export function MobileNativeChatPageList({
     isFollowing,
     unhold
   })
+
+  useImperativeHandle(
+    ref,
+    () => ({
+      scrollToEnd: (params) => {
+        cancelAlign()
+        listHandleRef.current?.scrollToEnd(params)
+      },
+      easeToEnd: () => {
+        cancelAlign()
+        listHandleRef.current?.easeToEnd?.()
+      },
+      expectSentRow: () => listHandleRef.current?.expectSentRow?.(),
+      forgetSentRow: () => listHandleRef.current?.forgetSentRow?.(),
+      scrollToOffset: (params) => {
+        cancelAlign()
+        listHandleRef.current?.scrollToOffset(params)
+      },
+      hasPreviousMessage: (stopKeys) => alignHandleRef.current?.hasPreviousMessage?.(stopKeys) ?? false,
+      revealPreviousMessage: (stopKeys, animated) => {
+        sendPin.interrupt()
+        alignHandleRef.current?.revealPreviousMessage?.(stopKeys, animated)
+      }
+    }),
+    [cancelAlign, sendPin]
+  )
 
   useMobileNativeChatPageItemJump({
     itemJump,
@@ -308,7 +352,7 @@ export function MobileNativeChatPageList({
       return
     }
     // Chromium keeps a touch scroll's offset from the top, so rows drawn or cut above would carry the reader with them; a write hands the scroll the end-anchored offset.
-    if (keys[first] !== drawnBounds.current.h) {
+    if (!aligning.current && keys[first] !== drawnBounds.current.h) {
       drawnBounds.current.h = keys[first]
       if (!resting() && !scrollWritesStopMomentum()) {
         const top = s.scrollTop
@@ -318,9 +362,13 @@ export function MobileNativeChatPageList({
     }
     // Track bottom-spacer shrink (not `last` index) so history prepends do not look like below-viewport mounts.
     const force = slack.layout(rowsBoxRef.current, bottomSpacerHeight, !resting() && !isFollowing())
-    // A send pin easing its row owns the scroll until it lands.
-    const freshTail = !sendPin.layout(s) && keepPlace(s, force)
+    // A send pin or previous-message jump easing its row owns the scroll until it lands.
+    const pinOwned = sendPin.layout(s)
+    const freshTail = !pinOwned && !aligning.current && keepPlace(s, force)
     drawAndFetch(s, freshTail, true)
+    if (!pinOwned) {
+      finishPendingAlign(s)
+    }
   })
 
   // Content and viewport resizes (e.g. the composer growing) bypass commits; restore nested scroll boxes first.
@@ -334,9 +382,30 @@ export function MobileNativeChatPageList({
       scroll.current?.getInnerViewNode(),
       roots,
       (width) => chatWindow.syncViewportWidth(scrollMotion.current, width, latest.current, redraw),
-      () => drawAndFetch(s, !sendPin.layout(s) && keepPlace(s))
+      () => {
+        const pinOwned = sendPin.layout(s)
+        const freshTail = !pinOwned && !aligning.current && keepPlace(s)
+        drawAndFetch(s, freshTail)
+        if (!pinOwned) {
+          finishPendingAlign(s)
+        }
+      }
     )
-  }, [scroller, roots, keepPlace, drawAndFetch, redraw, sendPin])
+  }, [scroller, roots, keepPlace, drawAndFetch, redraw, sendPin, aligning, finishPendingAlign])
+
+  useEffect(() => {
+    const s = scroller()
+    if (!s) {
+      return
+    }
+    const options = { capture: true, passive: true }
+    // Listen to both touch and pointer events because either can arrive first or be missing.
+    const downs = ['touchstart', 'pointerdown']
+    downs.forEach((type) => s.addEventListener(type, cancelAlign, options))
+    return () => {
+      downs.forEach((type) => s.removeEventListener(type, cancelAlign, options))
+    }
+  }, [cancelAlign, scroller])
 
   const scrolled = useCallback(
     (event: NativeSyntheticEvent<NativeScrollEvent>) => {
@@ -345,8 +414,10 @@ export function MobileNativeChatPageList({
       if (!s) {
         return
       }
-      const byReader = own.current === null || Math.abs(s.scrollTop - own.current) >= 1
       // RN Web repeats the last scroll event 100 ms after scrolling stops; keep our write so that repeat is ours too.
+      const byReader =
+        !aligning.current &&
+        (own.current === null || Math.abs(s.scrollTop - own.current) >= 1)
       if (byReader) {
         own.current = null
         readerScrolledAt.current = Date.now()
@@ -379,7 +450,8 @@ export function MobileNativeChatPageList({
       drawAndFetch,
       sendPin,
       slack,
-      write
+      write,
+      aligning
     ]
   )
 
