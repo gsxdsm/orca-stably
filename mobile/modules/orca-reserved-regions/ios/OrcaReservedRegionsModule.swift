@@ -78,12 +78,23 @@ public class OrcaReservedRegionsModule: Module {
 }
 
 #if canImport(UIKit, _version: 9127.0.85)
-  /// Laid out on every window resize and safe-area change, and UIKit lays it out again when the
-  /// reserved regions it read change (a fold that keeps the size).
+  /// Invisible full-window view: laid out on resize, safe-area and keyboard moves, and again when
+  /// reserved regions change without a size change. Not keyboardLayoutGuide: constraints on it crash
+  /// UIKit's split keyboard on an unfolded Duo.
   @available(iOS 27.1, *)
   private final class ReservedRegionsProbe: UIView {
     var onChange: (([String: Any]) -> Void)?
     private var reported: ReservedRegionsSnapshot?
+    private var keyboardObservers: [NSObjectProtocol] = []
+    private var keyboardFrame: CGRect?
+    private var keyboardObserved = false
+
+    override init(frame: CGRect) {
+      super.init(frame: frame)
+      autoresizingMask = [.flexibleWidth, .flexibleHeight]
+      isUserInteractionEnabled = false
+      isAccessibilityElement = false
+    }
 
     // A hinge interaction in the window crashes UIKit's split keyboard on an unfolded Duo when a web
     // view takes focus (iOS 27.2), so a fold that keeps the window size is caught by re-reading here.
@@ -93,11 +104,36 @@ public class OrcaReservedRegionsModule: Module {
       super.willMove(toWindow: newWindow)
       regionsTimer?.invalidate()
       regionsTimer = nil
+      keyboardObservers.forEach { NotificationCenter.default.removeObserver($0) }
+      keyboardObservers = []
+      keyboardFrame = nil
+      keyboardObserved = false
       guard newWindow != nil else { return }
+      for name in [UIResponder.keyboardWillChangeFrameNotification, UIResponder.keyboardDidChangeFrameNotification,
+                   UIResponder.keyboardWillHideNotification, UIResponder.keyboardDidHideNotification] {
+        keyboardObservers.append(NotificationCenter.default.addObserver(
+          forName: name, object: nil, queue: .main
+        ) { [weak self] notification in
+          guard let self, let window = self.window else { return }
+          if let screen = notification.object as? UIScreen, screen !== window.screen { return }
+          if name == UIResponder.keyboardWillHideNotification || name == UIResponder.keyboardDidHideNotification {
+            self.keyboardFrame = nil
+          } else {
+            guard let frame = notification.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect else { return }
+            self.keyboardFrame = frame
+          }
+          self.keyboardObserved = true
+          self.setNeedsLayout()
+        })
+      }
       regionsTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
         guard let self, UIApplication.shared.applicationState == .active else { return }
         self.setNeedsLayout()
       }
+    }
+
+    required init?(coder: NSCoder) {
+      fatalError("init(coder:) is not supported")
     }
 
     override func safeAreaInsetsDidChange() {
@@ -108,6 +144,14 @@ public class OrcaReservedRegionsModule: Module {
     override func layoutSubviews() {
       super.layoutSubviews()
       guard let window else { return }
+      let keyboardInset: CGFloat?
+      if let keyboardFrame {
+        let frame = window.convert(keyboardFrame, from: window.screen.coordinateSpace)
+        let overlap = frame.intersection(window.bounds)
+        keyboardInset = overlap.isNull || frame.maxY < window.bounds.maxY ? 0 : overlap.height
+      } else {
+        keyboardInset = keyboardObserved ? 0 : nil
+      }
       // Same top as the root's (OrcaWindowControlsInset), so pages clear iPad window controls too.
       var safeAreaInsets = window.safeAreaInsets
       safeAreaInsets.top = max(
@@ -117,7 +161,8 @@ public class OrcaReservedRegionsModule: Module {
         hasFoldDivision: !window.reservedRegions(kind: .division, options: .includeInactive).isEmpty,
         occlusions: window.reservedRegions(kind: .occlusion).map(\.frame),
         windowBounds: window.bounds,
-        windowSafeAreaInsets: safeAreaInsets
+        windowSafeAreaInsets: safeAreaInsets,
+        keyboardInset: keyboardInset
       )
       // The first layout always reports, so a listener starts from the real state.
       guard snapshot != reported else { return }
@@ -132,9 +177,10 @@ public class OrcaReservedRegionsModule: Module {
     let occlusions: [CGRect]
     let windowBounds: CGRect
     let windowSafeAreaInsets: UIEdgeInsets
+    let keyboardInset: CGFloat?
 
     var payload: [String: Any] {
-      [
+      var result: [String: Any] = [
         "divisions": divisions.map(Self.rectPayload),
         "hasFoldDivision": hasFoldDivision,
         "occlusions": occlusions.map(Self.rectPayload),
@@ -148,6 +194,10 @@ public class OrcaReservedRegionsModule: Module {
           ],
         ],
       ]
+      if let keyboardInset {
+        result["keyboardInset"] = Double(keyboardInset)
+      }
+      return result
     }
 
     private static func rectPayload(_ rect: CGRect) -> [String: Double] {
