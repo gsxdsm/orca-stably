@@ -6,6 +6,7 @@ import { OrchestrationError } from '../../../orchestration/orchestration-error'
 import type { RpcContext } from '../../core'
 import { requireStructuredAgentAudience } from '../structured-sessions/creation/structured-agent-session-gate'
 import { readInstalledAgentsOnHost, readOnWorkspaceAgentHost } from './installed-agents'
+import { enrichGooseModelOptionsForHost } from '../../../../goose/goose-model-labels'
 
 export function readWorkspaceAgentModels(
   params: z.infer<typeof PreflightAgentModels>,
@@ -40,9 +41,16 @@ export function readWorkspaceAgentModels(
         throw new OrchestrationError(refusal.code, refusal.message, refusal.data)
       }
       const catalog = await ctx.runtime.structuredAgentModelCatalog()
-      return catalog
-        ? catalog.read({ agent, workspacePath, waitForListing: true, progress: false })
-        : { origin: 'unknown' }
+      const result = catalog
+        ? await catalog.read({ agent, workspacePath, waitForListing: true, progress: false })
+        : ({ origin: 'unknown' } as const)
+      if (agent === 'goose' && result.origin !== 'unknown' && result.models.length > 0) {
+        return {
+          ...result,
+          models: await enrichGooseModelOptionsForHost(result.models, settings)
+        }
+      }
+      return result
     }
   )
 }

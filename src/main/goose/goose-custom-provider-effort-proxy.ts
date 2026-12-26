@@ -5,9 +5,11 @@ import { Readable } from 'node:stream'
 import type { AddressInfo } from 'node:net'
 import {
   loadGooseCustomProviderConfig,
+  loadGooseCustomProviderModelLabels,
   mapGooseEffortToReasoningEffort,
   type GooseProxyEffort
 } from './goose-custom-provider-config'
+import type { GooseModelRouteLabel } from './goose-model-labels'
 import {
   wrapGooseAcpConnection,
   type GooseEffortState,
@@ -191,6 +193,7 @@ export async function prepareGooseCustomProviderConnection(input: {
   env: Readonly<Record<string, string>>
   mode: 'chat' | 'listing'
   homePath?: string
+  routeLabels?: readonly GooseModelRouteLabel[]
 }): Promise<{
   envOverlay?: Readonly<Record<string, string>>
   wrapConnection: <C extends object>(connection: C) => C
@@ -198,14 +201,25 @@ export async function prepareGooseCustomProviderConnection(input: {
 } | null> {
   const homePath = input.homePath ?? homedir()
   const provider = await loadGooseCustomProviderConfig(input.env, homePath)
-  if (!provider || (!provider.hasReasoningModels && !provider.hasModelLabels)) {
+  const customProviderModels = await loadGooseCustomProviderModelLabels(
+    input.env,
+    homePath,
+    provider
+  )
+  const routeLabels = input.routeLabels ?? []
+  if (
+    !provider?.hasReasoningModels &&
+    !provider?.hasModelLabels &&
+    customProviderModels.size === 0 &&
+    routeLabels.length === 0
+  ) {
     return null
   }
 
   let proxy: GooseEffortProxyHandle | undefined
   if (
     input.mode === 'chat' &&
-    provider.hasReasoningModels &&
+    provider?.hasReasoningModels &&
     provider.isOpenAiCompatible &&
     /^https?:\/\//i.test(provider.baseUrl)
   ) {
@@ -243,11 +257,10 @@ export async function prepareGooseCustomProviderConnection(input: {
   return {
     ...(proxy ? { envOverlay: proxy.envOverlay } : {}),
     wrapConnection: <C extends object>(connection: C): C =>
-      wrapGooseAcpConnection(
-        connection as unknown as GooseWrappableConnection,
-        provider,
-        proxy
-      ) as unknown as C,
+      wrapGooseAcpConnection(connection as unknown as GooseWrappableConnection, provider, proxy, {
+        routeLabels,
+        customProviderModels
+      }) as unknown as C,
     ...(proxy ? { close: proxy.close } : {})
   }
 }

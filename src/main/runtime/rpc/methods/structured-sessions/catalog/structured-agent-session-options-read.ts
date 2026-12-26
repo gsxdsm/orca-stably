@@ -29,6 +29,7 @@ import {
   clientReadsOptionsWithoutModel,
   clientReadsStructuredSessionAgent
 } from '../structured-agent-session-policy'
+import { enrichGooseModelOptionsForHost } from '../../../../../goose/goose-model-labels'
 import type {
   AgentSessionCommandsResult,
   AgentSessionModelCatalogResult,
@@ -122,7 +123,14 @@ export const STRUCTURED_AGENT_SESSION_OPTIONS_READ_METHODS = [
       const host = await requireInstalledStructuredHost(ctx, params.sessionId)
       const options = await host.readOptions(params.sessionId, { readsWithoutModel })
       const conversation = host.deps.store.getConversation(params.sessionId)
-      const result = { ...options, sessionNeverStarted: conversation?.neverStarted }
+      const models =
+        conversation?.provider === 'goose' && options.models.length > 0
+          ? await enrichGooseModelOptionsForHost(
+              options.models,
+              ctx.runtime.requireStore?.().getSettings()
+            )
+          : options.models
+      const result = { ...options, models, sessionNeverStarted: conversation?.neverStarted }
       if (result.current.model === undefined && !readsWithoutModel) {
         return {
           ...result,
@@ -216,7 +224,17 @@ export const STRUCTURED_AGENT_SESSION_OPTIONS_READ_METHODS = [
             : await catalog.read(request)
         return follows ? { ...result, listingInProgress: true } : result
       }
-      const listing = await read()
+      const rawListing = await read()
+      const listing =
+        params.agent === 'goose' && rawListing.origin !== 'unknown' && rawListing.models.length > 0
+          ? {
+              ...rawListing,
+              models: await enrichGooseModelOptionsForHost(
+                rawListing.models,
+                ctx.runtime.requireStore?.().getSettings()
+              )
+            }
+          : rawListing
       const own = record?.provider === params.agent ? record : null
       // Preserve a reopened chat's own model even if unlisted; new-chat reads instead seed the next picker.
       return !coherent &&
