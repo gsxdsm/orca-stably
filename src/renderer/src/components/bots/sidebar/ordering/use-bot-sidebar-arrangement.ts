@@ -12,6 +12,7 @@ import {
 import {
   useBotStoreInstallations,
   useBotLineageChildren,
+  useBotWorkerRouteFacts,
   useStampedBotWorktrees,
   workerStampsFor,
   useLiveWorkspaceStatuses
@@ -19,7 +20,10 @@ import {
 import { useAllBotOthersWorkPaneKeys, useBotsStatusWorkers } from '@/lib/bot-own-work'
 import type { BotRef } from '@/lib/bot-hosts'
 import { useOrderHeldWhileEngaged } from '@/components/sidebar/worktree-list/listing/use-order-hold'
-import { getBotWorkerWorktrees } from '../../../../../../shared/bots/workspaces/bot-homes'
+import {
+  createBotWorkerDedupe,
+  getBotWorkerWorktrees
+} from '../../../../../../shared/bots/workspaces/bot-homes'
 import type { FolderWorkspace } from '../../../../../../shared/folder-workspaces/folder-workspace-types'
 import { folderWorkspaceKey } from '../../../../../../shared/workspace/identity/workspace-scope'
 import type { Worktree } from '../../../../../../shared/worktree/types'
@@ -77,6 +81,7 @@ export function useBotHomeWorkers(homes: readonly BotHomeWorkerInput[]): BotHome
   const childrenByParent = useBotLineageChildren(homes.length > 0)
   const stampedRows = useStampedBotWorktrees(homes.some(({ bot }) => bot !== null))
   const installations = useBotStoreInstallations(homes, ({ bot }) => bot?.hostId)
+  const routeFacts = useBotWorkerRouteFacts()
   const workersByHome = useMemo(
     () =>
       homes.map(
@@ -90,10 +95,11 @@ export function useBotHomeWorkers(homes: readonly BotHomeWorkerInput[]): BotHome
                   hostId: bot.hostId,
                   installationId: installations.get(bot.hostId)
                 })
-              : undefined
+              : undefined,
+            createBotWorkerDedupe({ ...routeFacts, preferredHostId: bot?.hostId })
           ).childWorktrees
       ),
-    [homes, childrenByParent, stampedRows, installations]
+    [homes, childrenByParent, stampedRows, installations, routeFacts]
   )
   const statusInputs = useMemo(
     () => homes.map(({ bot }, index) => ({ bot, workers: workersByHome[index]! })),

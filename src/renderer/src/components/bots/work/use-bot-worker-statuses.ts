@@ -25,6 +25,7 @@ import {
   selectSidebarChildrenByParentIdentity
 } from '@/store/slices/worktrees/metadata/cross-store-lineage-parents'
 import {
+  createBotWorkerDedupe,
   createBotWorkerStampsLookup,
   getBotWorkerWorktrees,
   type BotOwnerMatchTarget,
@@ -43,6 +44,13 @@ import { lineageStoreKeyOfRow } from '../../../../../shared/worktree/lineage/cro
 import type { Worktree } from '../../../../../shared/worktree/types'
 import { useBotStatusWorkers } from '@/lib/bot-own-work'
 import type { BotRef } from '@/lib/bot-hosts'
+import {
+  selectBotWorkerRouteFacts,
+  useBotWorkerRouteFacts,
+  type BotWorkerRouteFacts
+} from './use-bot-worker-route-facts'
+
+export { selectBotWorkerRouteFacts, useBotWorkerRouteFacts, type BotWorkerRouteFacts }
 
 const EMPTY_STAMPED_ROWS: readonly Worktree[] = []
 
@@ -189,7 +197,8 @@ export function useBotStoreInstallations<T>(
   )
 }
 
-/** The bot's worker workspaces, as its sidebar lists them: home lineage plus stamped rows. */
+/** The bot's worker workspaces, as its sidebar lists them: home lineage plus stamped rows,
+ *  deduplicating dual-routed (direct + relayed) copies of the same remote server workspace. */
 export function useBotWorkerWorkspaces(
   bot: BotRef | null,
   home: FolderWorkspace
@@ -216,9 +225,16 @@ export function useBotWorkerWorkspaces(
       owner ? workerStampsFor(selectStampedBotWorktrees(s), owner).rows : EMPTY_STAMPED_ROWS
     )
   )
+  const routeFacts = useBotWorkerRouteFacts()
   return useMemo(
-    () => getBotWorkerWorktrees(home, childrenByParent, owner ? { rows, owner } : undefined),
-    [home, childrenByParent, rows, owner]
+    () =>
+      getBotWorkerWorktrees(
+        home,
+        childrenByParent,
+        owner ? { rows, owner } : undefined,
+        createBotWorkerDedupe({ ...routeFacts, preferredHostId: bot?.hostId })
+      ),
+    [home, childrenByParent, rows, owner, routeFacts, bot?.hostId]
   )
 }
 
