@@ -19,6 +19,7 @@ import {
   MAX_ZSTD_TRANSCRIPT_DECOMPRESSED_BYTES,
   zstdTranscriptStream
 } from './transcript-streaming/transcript-zstd-decompression'
+import { attachResolvedToolImages } from './tool-result-images'
 
 export type ReadTranscriptResult =
   | {
@@ -104,7 +105,7 @@ async function readTranscript(
       options.sourceOrder ?? false
     )
     options.onDecodedBytes?.(decoded.consumedBytes)
-    return decoded.messages
+    return attachResolvedToolImages(decoded.messages)
   } finally {
     stream.destroy()
     raw.destroy()

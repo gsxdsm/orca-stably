@@ -119,6 +119,9 @@ const Question = z.object({
   skippable: z.literal(true).optional()
 })
 
+const OptionalText = z.string().optional()
+const ToolResultImageRef = z.object({ path: OptionalText, url: OptionalText, alt: OptionalText })
+
 const Resolution = unwrapLazyZodSchema(AgentJournalResolutionSchema)
 
 const MessageBody = z.object({
@@ -178,7 +181,8 @@ const KnownItemBody = z.discriminatedUnion('kind', [
     incompletePrEvidence: z.literal(true).optional(),
     verifiedPushEdges: z.literal(true).optional(),
     mcpApp: JournalMcpApp.optional(),
-    editPatch: EditPatch.optional()
+    editPatch: EditPatch.optional(),
+    images: z.array(ToolResultImageRef).optional()
   }),
   z.object({
     kind: z.literal('diff'),

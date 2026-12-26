@@ -22,6 +22,7 @@ import {
 } from './acp-tool-call-body'
 import { toolCompanionEvents } from './acp-tool-companion-events'
 import { acpToolImagePaths } from './acp-tool-images'
+import { acpToolImageRefs } from '../../native-chat/tool-result-images'
 
 const rawStreamsSchema = z.object({ stdout: z.string().optional(), stderr: z.string().optional() })
 
@@ -165,6 +166,15 @@ export class AcpToolTimeline {
     } else {
       this.whole.delete(update.toolCallId)
     }
+    const discovered = update.content == null ? null : acpToolImageRefs(update)
+    const images =
+      discovered && discovered.length > 0
+        ? discovered.map((image) => ({
+            ...(image.path ? { path: image.path } : {}),
+            ...(image.url ? { url: image.url } : {}),
+            ...(image.alt ? { alt: image.alt } : {})
+          }))
+        : previous?.body.images
     const body: AgentJournalToolCallItem = {
       kind: 'tool-call',
       callId: update.toolCallId,
@@ -178,7 +188,8 @@ export class AcpToolTimeline {
       input: toolCallInput(input, update.rawInput !== undefined, state, previous),
       state,
       ...toolCallExitCode(update.rawOutput),
-      ...toolCallOutput(output, suppliedOutput !== undefined, state, previous)
+      ...toolCallOutput(output, suppliedOutput !== undefined, state, previous),
+      ...(images && images.length > 0 ? { images } : {})
     }
     // Content replaces the call's snapshot; an update without it keeps the images it had.
     // A read's image is saved too: its file may be on the agent's own machine, or deleted later.
