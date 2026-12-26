@@ -29,7 +29,7 @@ describe('railRingStackFit', () => {
       clearGap: 12,
       gap: 17,
       paddingBottom: 21,
-      height: null,
+      scrollable: false,
       pitch: 58
     })
     const laid = rings(fit, 5)
@@ -41,7 +41,7 @@ describe('railRingStackFit', () => {
     expect(laid[4].labelBottom + fit.paddingBottom - base.overhang).toBe(306)
   })
 
-  it('tightens the gaps before cutting any ring, and never below the minimum', () => {
+  it('tightens the gaps before scrolling, and never below the minimum', () => {
     // 12 + 5*46 + 4*9 + 2 = 280
     const fit = railRingStackFit({ ...base, count: 5, room: 280 })
     expect(fit).toEqual({
@@ -49,7 +49,7 @@ describe('railRingStackFit', () => {
       clearGap: 9,
       gap: 14,
       paddingBottom: 7,
-      height: null,
+      scrollable: false,
       pitch: 55
     })
     const laid = rings(fit, 5)
@@ -57,24 +57,19 @@ describe('railRingStackFit', () => {
     expect(laid[4].labelBottom + fit.paddingBottom - base.overhang).toBeLessThanOrEqual(280)
   })
 
-  it('shows only whole rings, labels included, cut in the gap after the last one', () => {
+  it('fills the full band and scrolls smoothly when rings do not fit, reserving end padding for the bottom fade', () => {
     const fit = railRingStackFit({ ...base, count: 5, room: 200 })
-    // Three rings at pitch 54 end their labels at 12 + 2*54 + 46 = 166; a fourth would need 220 + peek.
     expect(fit).toEqual({
       paddingTop: 12,
       clearGap: 8,
       gap: 13,
       paddingBottom: 17,
-      height: 179,
+      scrollable: true,
       pitch: 54
     })
     const laid = rings(fit, 5)
     expect(laid[1].top - laid[0].labelBottom).toBe(8)
-    expect(fit.height!).toBeLessThanOrEqual(200)
-    // The fade starts below the third label and above the fourth ring's top.
-    expect(fit.height! - base.peek).toBeGreaterThanOrEqual(laid[2].labelBottom)
-    expect(fit.height! - base.peek).toBeLessThanOrEqual(laid[3].top)
-    // Scrolled to the end, the last percent finishes at or above the fade.
+    // Scrolled to the end, the last percent finishes at or above the bottom fade.
     const contentEnd = laid[4].labelBottom + fit.paddingBottom - base.overhang
     expect(laid[4].labelBottom).toBeLessThanOrEqual(contentEnd - base.peek)
   })
@@ -87,7 +82,7 @@ describe('railRingStackFit', () => {
       clearGap: 12,
       gap: 17,
       paddingBottom: 21,
-      height: null,
+      scrollable: false,
       pitch: 58
     })
 
@@ -98,26 +93,26 @@ describe('railRingStackFit', () => {
       clearGap: 9,
       gap: 14,
       paddingBottom: 7,
-      height: null,
+      scrollable: false,
       pitch: 55
     })
 
-    // Cut/scroll: fixed header takes 12 + 41 + 8 = 61; remaining 200 - 61 = 139 fits 2 whole rings + peek.
+    // Overflow: keeps full 41pt rings at minGap and scrolls across the full remaining band.
     const cut = railRingStackFit({ ...base, count: 5, room: 200, leadingHeight: 41 })
     expect(cut).toEqual({
       paddingTop: 12,
       clearGap: 8,
       gap: 13,
       paddingBottom: 17,
-      height: 113,
+      scrollable: true,
       pitch: 54
     })
-    expect(12 + 41 + cut.clearGap + cut.height!).toBeLessThanOrEqual(200)
+    expect(cut.diameter).toBeUndefined()
 
     // One ring has no gap. Room 50 cannot hold the 74pt natural stack, so the ring scales to minRing.
     const one = railRingStackFit({ ...base, count: 1, room: 50, minRing: 31 })
     expect(one.diameter).toBe(32)
-    expect(one.height).toBeNull()
+    expect(one.scrollable).toBe(false)
     const oneOverhang = base.overhang * ((one.diameter ?? 0) / base.ring)
     const oneUsed =
       one.paddingTop + (one.diameter ?? 0) + oneOverhang + (one.paddingBottom - oneOverhang)
@@ -154,7 +149,7 @@ describe('railRingStackFit', () => {
       leadingHeight: 44,
       tightenTop: true
     })
-    expect(coverFit.height).toBeNull()
+    expect(coverFit.scrollable).toBe(false)
     expect(coverFit.paddingTop).toBe(12)
     expect(coverFit.clearGap).toBe(12)
 
@@ -177,11 +172,11 @@ describe('railRingStackFit', () => {
       leadingHeight: 44,
       tightenTop: true
     })
-    expect(oneArrowFit.height).toBeNull()
+    expect(oneArrowFit.scrollable).toBe(false)
     expect(oneArrowFit.paddingTop).toBeGreaterThanOrEqual(6)
     expect(oneArrowFit.clearGap).toBeGreaterThanOrEqual(6)
 
-    // 2 jump arrows (↑ and ↓): falls back cleanly to whole-ring scroll/fade within the band.
+    // 2 jump arrows (↑ and ↓): scrolls across the full band at full 41pt ring size.
     const twoArrowBand = duoRailFreeBand({
       ...cover,
       strip: coverStrip,
@@ -200,10 +195,43 @@ describe('railRingStackFit', () => {
       leadingHeight: 44,
       tightenTop: true
     })
-    expect(twoArrowFit.height).not.toBeNull()
-    expect(
-      twoArrowFit.paddingTop + 44 + twoArrowFit.clearGap + twoArrowFit.height!
-    ).toBeLessThanOrEqual(twoArrowRoom)
+    expect(twoArrowFit.scrollable).toBe(true)
+    expect(twoArrowFit.diameter).toBeUndefined()
+    expect(twoArrowFit.clearGap).toBe(6)
+
+    // Expanded Dynamic Island Live Activity + 1 jump arrow (owner repro): scrolls full-size rings across the full band.
+    const liveActivityCover = {
+      ...cover,
+      occlusions: [
+        { x: 399.67, y: 155, width: 37, height: 37 },
+        { x: 382, y: 0, width: 84, height: 295 }
+      ]
+    }
+    const liveStrip = getSideRailStrip(liveActivityCover)!
+    const liveBand = duoRailFreeBand({
+      ...liveActivityCover,
+      strip: liveStrip,
+      composerTop: 580,
+      backShown: true,
+      visibleJumpButtons: 1
+    })!
+    const liveRoom =
+      Math.min(liveBand.bottom, liveActivityCover.windowHeight - liveStrip.bottom) -
+      Math.max(liveBand.top, liveStrip.top)
+    const liveFit = railRingStackFit({
+      ...base,
+      minGap: 6,
+      peek: 8,
+      count: 4,
+      room: liveRoom,
+      leadingHeight: 44,
+      tightenTop: true
+    })
+    expect(liveFit.scrollable).toBe(true)
+    expect(liveFit.diameter).toBeUndefined()
+    expect(liveFit.paddingTop).toBe(6)
+    expect(liveFit.clearGap).toBe(6)
+    expect(liveFit.paddingBottom).toBe(8 + base.overhang)
 
     const inner = {
       windowWidth: 951,
@@ -229,7 +257,7 @@ describe('railRingStackFit', () => {
       room: innerRoom,
       leadingHeight: 44
     })
-    expect(innerFit.height).toBeNull()
+    expect(innerFit.scrollable).toBe(false)
     expect(innerFit.clearGap).toBe(12)
   })
 })
