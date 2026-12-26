@@ -39,6 +39,7 @@ export function registerBotDeepLinkIpcBridge(unsubs: (() => void)[]): void {
   // Links arrive rarely; their openers stay out of the boot graph until one does.
   let disposed = false
   const handlers = createLazyEventBridge(() => import('./bot-deep-link-open'))
+  const itemNoticeHandlers = createLazyEventBridge(() => import('@/lib/bot-item-notice-open'))
   const deliverConsumed = (outcome: BotDeepLinkOutcome): void => {
     handlers.runConsumed((module) => module.openBotLink(outcome), showOpenRequestFailedToast)
   }
@@ -46,6 +47,7 @@ export function registerBotDeepLinkIpcBridge(unsubs: (() => void)[]): void {
   unsubs.push(() => {
     disposed = true
     handlers.dispose()
+    itemNoticeHandlers.dispose()
   })
   unsubs.push(watchAccessRequests())
   // Load first: if that reloads the window, main still holds the link for the next mount.
@@ -53,6 +55,14 @@ export function registerBotDeepLinkIpcBridge(unsubs: (() => void)[]): void {
     window.api.ui.onBotLinkPending(
       () => void handlers.preload().then(() => pullBotLink(deliverConsumed, isDisposed))
     )
+  )
+  unsubs.push(
+    window.api.ui.onOpenBotItemNotice((target) => {
+      itemNoticeHandlers.runConsumed(
+        (module) => void module.openBotItemNotice(target),
+        showOpenRequestFailedToast
+      )
+    })
   )
   pullBotLink(deliverConsumed, isDisposed)
 }

@@ -22,9 +22,10 @@ import {
 } from '../ipc/notifications/macos-notification-center'
 import { botItemUidOfPaneKey } from '../../shared/bots/chats/bot-notification-pane-keys'
 import {
-  type OwnerNoticeClickTarget,
   dismissWorkspaceOverlaysIn,
+  openBotItemNoticeClickRoute,
   openNotificationClickRoute,
+  resolveBotItemNoticeClickRoute,
   resolveOwnerNoticeClickTarget
 } from '../ipc/notifications/notification-click-route'
 import { screencastHostDisplay } from '../browser/cdp/screencast/browser-screencast-host-scale'
@@ -33,12 +34,10 @@ import { routeBotOpenInMain } from '../window/ownership/bot-open-routing'
 // Shown banners about a bot's item: once it is answered they are closed here.
 const itemBanners = new Map<Notification, { paneKey: string; release: () => void }>()
 
-function openOnClick(notification: Notification, target: OwnerNoticeClickTarget): () => void {
+function openOnClick(notification: Notification, open: () => void): () => void {
   const click = (): void => {
     release()
-    void (target.kind === 'bot'
-      ? routeBotOpenInMain(target.request, dismissWorkspaceOverlaysIn)
-      : openNotificationClickRoute(target.route))
+    open()
   }
   // Retained so the click listener outlives garbage collection until the banner leaves.
   const release = retainNotificationUntilRelease(notification, () => {
@@ -54,11 +53,24 @@ function openOnClick(notification: Notification, target: OwnerNoticeClickTarget)
 export const electronRuntimeDesktopSurface: RuntimeDesktopSurface = {
   translateNotification: translateMain,
   isAwayForMobileNotifications: () => readDesktopAwayState(powerMonitor),
-  showNotification: ({ id, title, body, sound, worktreeId, paneKey, botId }) => {
+  showNotification: ({ id, title, body, sound, worktreeId, paneKey, botId, executionHost }) => {
     if (!Notification.isSupported()) {
       return false
     }
-    const clickTarget = resolveOwnerNoticeClickTarget({ worktreeId, paneKey, botId })
+    const clickTarget = executionHost
+      ? null
+      : resolveOwnerNoticeClickTarget({ worktreeId, paneKey, botId })
+    const itemRoute = clickTarget
+      ? null
+      : resolveBotItemNoticeClickRoute(worktreeId, paneKey, executionHost)
+    const open = clickTarget
+      ? () =>
+          void (clickTarget.kind === 'bot'
+            ? routeBotOpenInMain(clickTarget.request, dismissWorkspaceOverlaysIn)
+            : openNotificationClickRoute(clickTarget.route))
+      : itemRoute
+        ? () => openBotItemNoticeClickRoute(itemRoute)
+        : null
     const show = ({ silent, play }: ChosenNotificationSound): void => {
       const itemPaneKey = botItemUidOfPaneKey(paneKey) ? paneKey : undefined
       const notification = new Notification({
@@ -67,8 +79,8 @@ export const electronRuntimeDesktopSurface: RuntimeDesktopSurface = {
         silent,
         ...(itemPaneKey ? macosPaneNotificationGroup(itemPaneKey, id) : {})
       })
-      if (clickTarget) {
-        const release = openOnClick(notification, clickTarget)
+      if (open) {
+        const release = openOnClick(notification, open)
         if (itemPaneKey) {
           itemBanners.set(notification, { paneKey: itemPaneKey, release })
         }

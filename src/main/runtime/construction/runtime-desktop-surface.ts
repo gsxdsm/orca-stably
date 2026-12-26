@@ -37,6 +37,8 @@ export type RuntimeDesktopSurface = {
     worktreeId?: string
     paneKey?: string
     botId?: string
+    /** The paired server the target lives on; absent for this computer's own. */
+    executionHost?: `runtime:${string}`
   }): boolean
   /** Takes down a bot item's banners; on macOS also those from before a restart, only `ids` when given. */
   removeNotifications?(paneKey: string, ids?: readonly string[]): void
