@@ -14,8 +14,8 @@ import { toForeignPairedBotHostId } from './foreign-paired-bot-host-id'
 import { drawBotRow } from './host-bot-row-draw'
 import { buildHostBotSections, type HostBotListing } from './host-bot-sections'
 import { mergeMultiHostBotListings } from './host-bot-multi-host'
-import { hostBotsKey } from './host-bots-read'
-import { phoneBotSchema, type PhoneBot } from './host-bots-operations'
+import { hostBotsKey } from './core/host-bots-read'
+import { phoneBotSchema, type PhoneBot } from './core/host-bots-operations'
 
 const t = ((_key: string, fallback?: string) => fallback ?? _key) as Translate
 

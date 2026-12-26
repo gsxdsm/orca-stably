@@ -7,10 +7,10 @@ import { keepPaneFocusPressProps } from '@/lib/overlay-interaction/focus-keeping
 import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { useNow } from '@/lib/window-activity/use-now'
 import type { Bot } from '../../../../../shared/bot-types'
-import type { BotItem } from '../../../../../shared/bots/bot-items'
+import type { BotItem } from '../../../../../shared/bots/items/bot-items'
 import { isPersonWorkspaceKey } from '../../../../../shared/workspace/identity/person-workspace-key'
 import { RIGHT_SIDEBAR_HEADER_NO_DRAG_CLASS_NAME } from '../../right-sidebar/layout/right-sidebar-titlebar-drag-regions'
-import { useWorkspaceAgent } from '../bot-workspace'
+import { useWorkspaceAgent } from '@/lib/bots/workspaces/bot-workspace'
 import { useBotItems } from '../items/use-bot-items'
 import { bucketBotWorkspaceItems } from './bot-workspace-tasks-model'
 import {

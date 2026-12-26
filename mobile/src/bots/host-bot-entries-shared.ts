@@ -4,7 +4,7 @@ import type {
   Worktree
 } from '../worktree/workspace-list/workspace-list-types'
 import type { Translate } from '../i18n/mobile-i18n'
-import type { BotSidebarEntryActivity } from '../../../src/shared/bots/bot-sidebar-view'
+import type { BotSidebarEntryActivity } from '../../../src/shared/bots/sidebar/bot-sidebar-view'
 import type { WorktreeStatus } from '../../../src/shared/worktree/row-display/worktree-status-rollup'
 import {
   LOCAL_EXECUTION_HOST_ID,
@@ -12,10 +12,13 @@ import {
 } from '../../../src/shared/execution-host/execution-host'
 import type { MobileLineageStores } from '../worktree/agent-lineage/mobile-workspace-lineage'
 import type { HostBotListing } from './host-bot-listing'
-import type { BotChatFold } from '../../../src/shared/bots/bot-chat-tree'
-import type { HostBotChatTrees } from './bot-chat-tree-reads'
-import { botStatusNeedsAttention } from '../../../src/shared/bots/bot-collapsed-preview'
-import { botPurposeSnippet, type BotSearchRange } from '../../../src/shared/bots/bot-sidebar-search'
+import type { BotChatFold } from '../../../src/shared/bots/chat-tree/bot-chat-tree'
+import type { HostBotChatTrees } from './chat-tree/bot-chat-tree-reads'
+import { botStatusNeedsAttention } from '../../../src/shared/bots/sidebar/bot-collapsed-preview'
+import {
+  botPurposeSnippet,
+  type BotSearchRange
+} from '../../../src/shared/bots/sidebar/bot-sidebar-search'
 import {
   type ComposedSearchQuery,
   includesComposedSearchText
@@ -111,5 +114,40 @@ export function placeWorkerLine(
   return {
     row: line.row,
     view: { ...line.view, ...named, ...(host?.offline ? { dimmed: true as const } : {}) }
+  }
+}
+
+/** Each bot or group after the first draws the divider above it. */
+export function withBotDividers(
+  entries: readonly DrawnBotEntry[]
+): { entry: DrawnBotEntry; items: WorkspaceListItem[] }[] {
+  return entries.map((entry, index) => ({
+    entry,
+    items: entry.items.map((item, at) =>
+      index > 0 && at === 0
+        ? { row: item.row, view: { ...item.view, botDivider: true as const } }
+        : item
+    )
+  }))
+}
+
+/** The Paused section's header: how many, the first few faces, and what they need. */
+export function pausedHeader(paused: readonly DrawnBotEntry[], open: boolean): WorkspaceListItem {
+  const first = paused[0].items[0]
+  return {
+    // The row it borrows is never drawn; not active, so the list's scroll never targets it.
+    row: { ...first.row, isActive: false },
+    view: {
+      sectionListKey: 'bots-paused',
+      botsPaused: {
+        count: paused.length,
+        open,
+        faces: paused.slice(0, 3).flatMap(({ items }) => {
+          const facts = items[0]?.view.botFacts
+          return facts ? [{ id: facts.botId, avatar: facts.avatar }] : []
+        }),
+        needs: paused.flatMap(({ preview }) => (preview ? [preview.needs] : []))
+      }
+    }
   }
 }

@@ -10,7 +10,7 @@ import {
   arrangeBotSidebarEntries,
   DEFAULT_BOT_SIDEBAR_VIEW,
   type BotSidebarEntryActivity
-} from './bot-sidebar-view'
+} from './sidebar/bot-sidebar-view'
 
 type TestBot = {
   id: string

@@ -1,6 +1,6 @@
 import { callBotRpc } from '@/lib/bot-hosts'
 import type { Bot } from '../../../../../shared/bot-types'
-import type { BotItem } from '../../../../../shared/bots/bot-items'
+import type { BotItem } from '../../../../../shared/bots/items/bot-items'
 import { createBotItem, type BotItemOwnerAddResult } from './bot-item-owner-writes'
 
 export type CrossHostMoveInput = {

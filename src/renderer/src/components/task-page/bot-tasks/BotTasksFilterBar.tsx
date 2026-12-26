@@ -18,7 +18,7 @@ import {
   LOCAL_EXECUTION_HOST_ID,
   type ExecutionHostId
 } from '../../../../../shared/execution-host/execution-host'
-import { BotAvatar } from '../../bots/BotAvatar'
+import { BotAvatar } from '../../bots/avatars/BotAvatar'
 import type {
   BotTasksFilterState,
   BotTasksStatusCounts,

@@ -21,8 +21,8 @@ import {
   isBotItemLive,
   isLiveBotItemWorker,
   type BotItem
-} from '../../../../../shared/bots/bot-items'
-import { BotAvatar } from '../BotAvatar'
+} from '../../../../../shared/bots/items/bot-items'
+import { BotAvatar } from '../avatars/BotAvatar'
 import { BotItemStatusIcon } from '../items/BotItemStatusIcon'
 import { BotItemView } from '../items/BotItemView'
 import { BotItemSnoozeScope } from '../items/BotItemSnooze'
