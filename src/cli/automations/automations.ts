@@ -3,7 +3,6 @@ import type {
   AutomationUpdateInput
 } from '../../shared/automations/automation-definition'
 import type { AutomationRun } from '../../shared/automations/history/automation-run'
-import type { WorkspaceRunContext } from '../../shared/work-items/task-source-context'
 import type { CommandHandler } from '../dispatch/dispatch'
 import {
   formatAutomationList,
@@ -28,6 +27,7 @@ import { getOptionalPositiveIntegerValueFlag } from '../orchestration/numeric-fl
 import {
   createRepoAutomation,
   resolveAutomationDestination,
+  resolveAutomationMutationState,
   type AutomationCreateParams
 } from './automation-destination'
 import {
@@ -37,8 +37,7 @@ import {
   readAutomationRunsPage
 } from './automation-runs-paging'
 import { RuntimeClientError } from '../runtime/connection/types'
-import { resolveCurrentWorktreeSelector } from '../workspace-selection/workspace-selector'
-import { getExplicitTarget } from './automation-target-flags'
+import { getExplicitTarget, resolveDefaultTarget } from './automation-target-flags'
 import {
   getBaseBranchFlag,
   getEnabledFlag,
@@ -61,7 +60,8 @@ import {
   editNeedsBot,
   getBotAgentSetupEdit,
   getBotTargetEditFlags,
-  getBotTargetFlags
+  getBotTargetFlags,
+  recordRemoteAutomationSavedCard
 } from './automation-bot-create'
 import { findBot } from '../bots/bot'
 import { writeStdoutLine } from '../output/stdout-line'
@@ -79,34 +79,6 @@ import { watchPrCreateFlags } from './automation-watch-pr'
 type AutomationUpdateParams = AutomationUpdateInput & {
   repo?: string
   workspace?: string
-}
-
-async function resolveDefaultTarget(
-  flags: Map<string, string | boolean>,
-  cwd: string,
-  client: Parameters<CommandHandler>[0]['client']
-): Promise<{ repo?: string; workspace?: string; runContext?: WorkspaceRunContext }> {
-  const target = await getExplicitTarget(flags, cwd, client)
-  if (target.repo || target.workspace || client.isRemote) {
-    return target
-  }
-  try {
-    return { workspace: await resolveCurrentWorktreeSelector(cwd, client, 'workspace') }
-  } catch (error) {
-    if (error instanceof RuntimeClientError && error.code === 'selector_ambiguous') {
-      throw error
-    }
-    return {}
-  }
-}
-
-// Read the authoritative owner for fencing; older hosts omit it and impose no precondition.
-async function resolveAutomationMutationState(
-  client: Parameters<CommandHandler>[0]['client'],
-  id: string
-): Promise<AutomationShowPayload> {
-  const result = await client.call<AutomationShowPayload>('automation.show', { id })
-  return result.result
 }
 
 export const AUTOMATION_HANDLERS: Record<string, CommandHandler> = {
@@ -238,6 +210,9 @@ export const AUTOMATION_HANDLERS: Record<string, CommandHandler> = {
       },
       ...callerChat()
     })
+    await recordRemoteAutomationSavedCard(client, 'updated', result.result.automation, {
+      botName: liveBot?.name
+    })
     printSavedAutomation(result, json, on, current)
     const pinned = result.result.automation.bot?.agentSetup
     // Only a setup taken from the bot's current agent is a pin; another agent was asked for.
@@ -250,11 +225,12 @@ export const AUTOMATION_HANDLERS: Record<string, CommandHandler> = {
   'automations remove': async ({ flags, client, json }) => {
     const id = getRequiredStringFlag(flags, 'id')
     const { owner: expectedOwner } = await resolveAutomationMutationState(client, id)
-    const result = await client.call<{ removed: boolean; id: string }>('automation.delete', {
-      id,
-      ...(expectedOwner ? { expectedOwner } : {})
-    })
-    printResult(result, json, formatAutomationRemoved)
+    const params = expectedOwner ? { id, expectedOwner } : { id }
+    printResult(
+      await client.call<{ removed: boolean; id: string }>('automation.delete', params),
+      json,
+      formatAutomationRemoved
+    )
   },
   'automations run': async ({ flags, client, json }) => {
     const id = getRequiredStringFlag(flags, 'id')

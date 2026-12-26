@@ -19,6 +19,18 @@ export type AgentJournalAgentStartItem = PublicAgentStartItem & {
   agent?: AgentType
 }
 
+/** Target paired host where a saved automation lives, when created from a chat on another host. */
+export type AgentJournalAutomationSavedHost = {
+  /** Saved paired environment id on the host whose chat ran the CLI command. */
+  environmentId?: string
+  /** Target host's Orca installation id, so any paired desktop/web/mobile client can route to it. */
+  installationId?: string
+  /** Display name of the target host (e.g. `orca-ha`), for offline/unreachable messages. */
+  label?: string
+  /** Name of the target bot on that host, for error messages. */
+  botName?: string
+}
+
 /** Display-only: this chat's agent created or edited an automation; what it saved, never its prompt. */
 export type AgentJournalAutomationSavedItem = {
   kind: 'automation-saved'
@@ -28,6 +40,8 @@ export type AgentJournalAutomationSavedItem = {
   resultsTo?: AutomationBotResultsTo
   /** A bot automation's own agent for its runs; absent on the bot's. */
   agentSetup?: BotAgentSetup
+  /** Present only when the automation was saved on a different paired host than this chat's host. */
+  host?: AgentJournalAutomationSavedHost
 }
 
 /** Display-only: this chat's bot gave itself a tool; the card offers its sign-in and removing it. */

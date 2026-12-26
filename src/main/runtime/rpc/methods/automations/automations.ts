@@ -11,12 +11,16 @@ import {
   AutomationCreate,
   AutomationId,
   AutomationList,
+  AutomationRecordSavedCard,
   AutomationRunNow,
   AutomationRunRef,
   AutomationRuns,
   AutomationUpdate
 } from '../../../../../shared/rpc-contract/automations/automation-params'
-import { recordAutomationSavedCard } from '../../../automation-saved-card'
+import {
+  recordAutomationSavedCard,
+  recordRemoteAutomationSavedCardParams
+} from '../../../automation-saved-card'
 import { deleteAutomationRecordingCancelledWait } from '../../../../bots/automations/bot-wait-cancel'
 import { LOOK_AROUND_REFUSAL } from '../../../../bots/bot-look-around-policy'
 import { automationForClient } from '../../google-rules-for-client'
@@ -169,6 +173,18 @@ export const AUTOMATION_METHODS = [
         ...(await triggerOmissions(context, [automation]))
       }
     }
+  }),
+  defineMethod({
+    name: 'automation.recordSavedCard',
+    permission: 'workspace',
+    share: 'not-shared',
+    params: AutomationRecordSavedCard,
+    handler: ({ callerSessionId, ...params }, context) => ({
+      recorded: recordRemoteAutomationSavedCardParams(
+        chatOfCaller(callerSessionId, context),
+        params
+      )
+    })
   }),
   defineMethod({
     name: 'automation.delete',
