@@ -1210,7 +1210,12 @@
       "handOff": "Hand off",
       "handOffToAgent": "To an agent",
       "handOffToBot": "To a bot",
-      "workspaceKept": "Kept \"{{name}}\""
+      "workspaceKept": "Kept \"{{name}}\"",
+      "sessions": "Sessions",
+      "openSession": "Open {{name}}",
+      "closeSessionConfirm": "Close \"{{name}}\"?",
+      "closeSessionMissing": "This session is no longer open.",
+      "closeSessionFailed": "This session could not be closed."
     },
     "workspaceRenameSheet": {
       "title": "Rename Workspace",
@@ -1298,7 +1303,10 @@
       "showNoBranch": "No branch",
       "saving": "Saving…",
       "stillSaving": "Still saving…",
-      "clearProjectFilter": "Clear project filter"
+      "clearProjectFilter": "Clear project filter",
+      "onThisPhone": "On this phone",
+      "selectSessions": "Select sessions",
+      "selectSessionsDetail": "Taller rows you can tap to open that session."
     },
     "hostBottomBar": {
       "workspaceOptions": "Workspace options",
@@ -2300,6 +2308,9 @@
       "shortcuts": "Shortcuts",
       "paste": "Paste",
       "history": "History"
+    },
+    "worktreeAgentRow": {
+      "sessionActions": "Actions for {{name}}"
     }
   },
   "pullRequest": {

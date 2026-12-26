@@ -29,7 +29,7 @@ type ListRowProps = {
   titleContent?: ReactNode
   /** The title is a sentence (a fact, a message) and wraps rather than cutting off. */
   wrapTitle?: boolean
-  /** With wrapTitle, the most lines it wraps to before it cuts off. */
+  /** Lines the title may take before it cuts. Defaults to one, or unlimited with wrapTitle. */
   titleLines?: number
   /** A long title loses its middle; 'email' keeps the name before "@", which tells same-domain accounts apart. */
   titleEllipsis?: 'middle' | 'email'
@@ -166,7 +166,7 @@ export function ListRow({
       {titleEllipsis && !wrapTitle && titlePrefix === undefined ? (
         <MiddleEllipsisText style={titleStyle} text={title} email={titleEllipsis === 'email'} />
       ) : (
-        <Text style={titleStyle} numberOfLines={wrapTitle ? titleLines : 1}>
+        <Text style={titleStyle} numberOfLines={wrapTitle ? titleLines : (titleLines ?? 1)}>
           {titlePrefix !== undefined ? (
             <Text style={listRowStyles.titlePrefix}>{`${titlePrefix} `}</Text>
           ) : null}

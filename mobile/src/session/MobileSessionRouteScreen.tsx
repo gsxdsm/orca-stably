@@ -36,6 +36,7 @@ import { SessionShellRequestScope } from './session-shell-request'
 import { BotHomeEntry, type BotHomeRead } from './bot-home-entry'
 import type { RpcClient } from '../transport/rpc/rpc-client-contract'
 import { sessionWorktreeRecordRead } from '../worktree/catalog/session-worktree-record-operations'
+import { useSessionPageBackToHostList } from '../navigation/use-session-page-back-to-host-list'
 
 // Keep the screen importable by the page; native route modules mount the shell.
 export function MobileSessionRouteScreen() {
@@ -235,6 +236,7 @@ function MobileSessionRouteContent() {
   const styles = useThemedStyles(stylesSheet)
   const t = useMobileTranslation()
   const controller = useMobileSessionController()
+  useSessionPageBackToHostList()
   // Readiness stays true on refocus so returning from Settings preserves mounted panes.
   if (
     !controller.preferenceFocus.terminalPreferencesReady ||
