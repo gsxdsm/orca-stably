@@ -23,8 +23,13 @@ export function useMobileSessionTerminalStreamDisplay(
   const { coveredStreamRevision, terminalModes } = scope.terminalState
   const { deviceTokenRef } = scope.connectionRefs
   const { viewportRef, getTerminalPaneViewport } = scope.panes
-  const { terminalUnsubsRef, subscribingHandlesRef, leaseOnlyHandlesRef, webReadyHandlesRef } =
-    scope.streams
+  const {
+    terminalUnsubsRef,
+    subscribingHandlesRef,
+    leaseOnlyHandlesRef,
+    replacedHandlesRef,
+    webReadyHandlesRef
+  } = scope.streams
   const { activeSessionTab } = scope.selection
   const { nativeChatInputLeaseReady, showNativeChat } = scope.nativeChat
   const { unsubscribeTerminal } = scope.subscriptions
@@ -38,6 +43,7 @@ export function useMobileSessionTerminalStreamDisplay(
     subscriptionsRef: terminalUnsubsRef,
     subscribingRef: subscribingHandlesRef,
     leaseOnlyRef: leaseOnlyHandlesRef,
+    replacedRef: replacedHandlesRef,
     webReadyRef: webReadyHandlesRef,
     subscribe: subscribeToTerminal,
     unsubscribe: unsubscribeTerminal
