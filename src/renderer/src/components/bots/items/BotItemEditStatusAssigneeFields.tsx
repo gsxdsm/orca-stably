@@ -12,7 +12,7 @@ import {
   type BotItemStatus
 } from '../../../../../shared/bots/items/bot-items'
 import { botItemOwnerAssigneeLabel } from './BotItemAssigneeMenu'
-import { botItemStatusName } from './bot-item-status-name'
+import { botItemStatusName } from './status/bot-item-status-name'
 
 export const BOT_ITEM_OWNER_ASSIGNEE_VALUE = '__owner__'
 

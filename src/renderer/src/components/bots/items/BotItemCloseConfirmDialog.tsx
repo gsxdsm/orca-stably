@@ -21,10 +21,10 @@ import {
   type BotItemStatus
 } from '../../../../../shared/bots/items/bot-items'
 import { botErrorMessage } from '../core/bot-presentation'
-import { useBotItemStatusNotes } from './BotItemStatusNoteDialog'
+import { useBotItemStatusNotes } from './status/BotItemStatusNoteDialog'
 import { countActiveBotItemWork } from './bot-item-close-work'
 import { rereadBotItemView } from './use-bot-item-view'
-import { rereadBotItems, setBotItemsStatus } from './use-bot-items'
+import { rereadBotItems, setBotItemsStatus } from './list/use-bot-items'
 
 export type PendingBotItemClose = {
   item: BotItem
