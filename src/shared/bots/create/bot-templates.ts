@@ -4,6 +4,9 @@
 import type { AutomationEventSource } from '../../automation-event-triggers'
 import type { BotMascotId } from '../../bot-avatar'
 import { BOT_CREATED_KICKOFF } from '../../bot-created-kickoff'
+import type { BotAgent } from '../../bot-types'
+import type { BotLaunch } from '../chats/bot-launch'
+import type { BotLookAround } from '../look-around/bot-look-around'
 import type { BotPackageConnector } from '../sharing/bot-package'
 import { BOT_SHARED_SETUP_FILE } from '../sharing/bot-shared-from'
 import { BOT_TEMPLATES_CODING } from '../bot-template-catalog/coding'
@@ -39,7 +42,9 @@ export const BOT_TEMPLATE_SKILLS = [
   'status-brief',
   'spec-format',
   'incident-timeline',
-  'workspace-hygiene'
+  'workspace-hygiene',
+  'local-dev-loop',
+  'proactive-partner'
 ] as const
 export type BotTemplateSkill = (typeof BOT_TEMPLATE_SKILLS)[number]
 
@@ -81,6 +86,11 @@ export type BotTemplate = {
   schedules: readonly BotTemplateSchedule[]
   events: readonly BotTemplateEvent[]
   skills: readonly BotTemplateSkill[]
+  /** Optional default agent and launch options when creating a bot from this template. */
+  defaultAgent?: BotAgent
+  defaultLaunch?: BotLaunch
+  /** Optional Look Around override when creating a bot from this template (e.g. paused by default). */
+  defaultLookAround?: BotLookAround
   /** What Orca can't do for it yet, in plain words; the bot explains the manual step. */
   needsSetup?: string
   /** Two lines of what such a bot posts. */

@@ -1,6 +1,30 @@
 import type { BotTemplate } from '../create/bot-templates'
+import { LOOK_AROUND_DEFAULTS } from '../look-around/bot-look-around'
 
 export const BOT_TEMPLATES_CODING: readonly BotTemplate[] = [
+  {
+    id: 'local-coding-bot',
+    category: 'coding',
+    name: 'Local Coding Bot',
+    line: 'Orchestrates local coding tasks with local-dev-loop, blind code reviews, and OmniRoute local-smart / local-fast.',
+    firstChat:
+      'Asks for your project name, repository, and test/build commands, updates SOUL.md and MEMORY.md, then orchestrates coding slices on Claude local-fast with independent blind reviews before delivery.',
+    mascot: 'D1',
+    watches: 'Your project repository, Orca Items, and child-worktree workers',
+    does: 'Plans slices on local-smart, delegates implementation and independent blind code reviews to local-fast workers via local-dev-loop, and verifies delivery.',
+    reports: 'Here, with review verdicts and one-tap approval cards before merges or deploys',
+    connectors: [],
+    schedules: [],
+    events: [],
+    skills: ['local-dev-loop', 'proactive-partner'],
+    defaultAgent: 'claude',
+    defaultLaunch: { model: 'local-smart' },
+    defaultLookAround: { ...LOOK_AROUND_DEFAULTS, on: false },
+    example: [
+      'Slice 1 finished on local-fast (tests + build green); independent blind review returned PASS with 0 blockers.',
+      'Ready to merge into main — approve on the Needs you card when you want me to proceed.'
+    ]
+  },
   {
     id: 'pr-review',
     category: 'coding',

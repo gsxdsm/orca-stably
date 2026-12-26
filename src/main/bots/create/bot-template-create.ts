@@ -11,6 +11,7 @@ import {
   type BotPackageApply,
   type BotPackageApplyDeps
 } from '../sharing/bot-package-apply'
+import { templateSeedFilesFor } from '../bot-template-seed-files'
 import { BOT_TEMPLATE_SKILL_TEXT } from '../bot-template-skills/bot-template-skill-text'
 
 export type BotTemplateCreateParams = BotCreateParams & {
@@ -23,16 +24,20 @@ export type BotTemplateCreateDeps = BotPackageApplyDeps & {
 
 export function templatePackage(
   template: BotTemplate,
-  keptSkills: readonly string[]
+  keptSkills: readonly string[],
+  bot: Pick<Bot, 'name'> = { name: template.name }
 ): BotPackageApply {
   const kept = new Set(keptSkills)
   return {
-    files: template.skills
-      .filter((skill) => kept.has(skill))
-      .map((skill) => ({
-        to: `${BOT_OWN_SKILLS_FOLDER}/${skill}/SKILL.md`,
-        text: BOT_TEMPLATE_SKILL_TEXT[skill]
-      })),
+    files: [
+      ...templateSeedFilesFor(template.id, bot),
+      ...template.skills
+        .filter((skill) => kept.has(skill))
+        .map((skill) => ({
+          to: `${BOT_OWN_SKILLS_FOLDER}/${skill}/SKILL.md`,
+          text: BOT_TEMPLATE_SKILL_TEXT[skill]
+        }))
+    ],
     tools: [],
     schedules: template.schedules.map((schedule) => ({
       name: `${template.name}: ${schedule.what}`,
@@ -67,11 +72,16 @@ export function botTemplateCreation(
   if (!template) {
     return { params, finish: async (bot) => bot }
   }
-  const agent = params.agent ?? 'claude'
+  const defaultAgent = template.defaultAgent ?? 'claude'
+  const agent = params.agent ?? defaultAgent
+  const launch = params.launch ?? (agent === defaultAgent ? template.defaultLaunch : undefined)
   return {
-    params: { ...params, agent },
-    origin: { templateId: template.id },
-    finish: (bot) => applyBotPackage(deps, bot, templatePackage(template, fromTemplate.skills))
+    params: { ...params, agent, ...(launch ? { launch } : {}) },
+    origin: {
+      templateId: template.id,
+      ...(template.defaultLookAround ? { lookAround: template.defaultLookAround } : {})
+    },
+    finish: (bot) => applyBotPackage(deps, bot, templatePackage(template, fromTemplate.skills, bot))
   }
 }
 

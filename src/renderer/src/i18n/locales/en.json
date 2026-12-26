@@ -33444,6 +33444,16 @@
         "personal": "Personal assistant"
       },
       "paletteLine": "Bot template",
+      "local-coding-bot": {
+        "name": "Local Coding Bot",
+        "line": "Orchestrates local coding tasks with local-dev-loop, blind code reviews, and OmniRoute local-smart / local-fast.",
+        "firstChat": "Asks for your project name, repository, and test/build commands, updates SOUL.md and MEMORY.md, then orchestrates coding slices on Claude local-fast with independent blind reviews before delivery.",
+        "watches": "Your project repository, Orca Items, and child-worktree workers",
+        "does": "Plans slices on local-smart, delegates implementation and independent blind code reviews to local-fast workers via local-dev-loop, and verifies delivery.",
+        "reports": "Here, with review verdicts and one-tap approval cards before merges or deploys",
+        "example1": "Slice 1 finished on local-fast (tests + build green); independent blind review returned PASS with 0 blockers.",
+        "example2": "Ready to merge into main — approve on the Needs you card when you want me to proceed."
+      },
       "pr-review": {
         "name": "Pull request review",
         "line": "Reviews pull requests you’re asked to review and lists risky changes.",
@@ -35016,6 +35026,8 @@
       "specFormat": "spec-format",
       "incidentTimeline": "incident-timeline",
       "workspaceHygiene": "workspace-hygiene",
+      "localDevLoop": "local-dev-loop",
+      "proactivePartner": "proactive-partner",
       "lines": {
         "pr-review-checklist": "Read a diff for behaviour changes, missing tests and risky edits; cite each finding.",
         "bug-reproduction": "Write down the exact steps that show the bug before looking for its cause.",
@@ -35029,7 +35041,9 @@
         "status-brief": "Changed, blocked, needs a decision: a brief in under ten lines.",
         "spec-format": "A one-page spec: problem, decision, scope, open questions.",
         "incident-timeline": "Keep a timestamped timeline, then draft a blameless write-up.",
-        "workspace-hygiene": "When a workspace is done or abandoned, and what to check before removing it."
+        "workspace-hygiene": "When a workspace is done or abandoned, and what to check before removing it.",
+        "local-dev-loop": "Orchestrate parallel local-fast child-worktree coders and fresh read-only blind code reviews from local-smart.",
+        "proactive-partner": "Prepare useful work autonomously within guardrails and ask first with one-tap Needs you approvals."
       }
     },
     "notices": {

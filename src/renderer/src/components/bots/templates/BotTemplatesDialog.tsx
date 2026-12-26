@@ -365,6 +365,16 @@ function BotTemplatesDialogContent({ onClose }: { onClose: () => void }): React.
                 })
               : undefined
           }
+          initialSetup={
+            creating.template?.defaultAgent
+              ? {
+                  agent: creating.template.defaultAgent,
+                  ...(creating.template.defaultLaunch
+                    ? { launch: creating.template.defaultLaunch }
+                    : {})
+                }
+              : undefined
+          }
           initialPurpose={creating.purpose}
           returnFocusTo={invoker}
           // New bot has opened the bot's page by now.
