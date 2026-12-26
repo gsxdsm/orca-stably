@@ -5,7 +5,6 @@ import {
   pairedRuntimeBrowserClientHostsPage
 } from '../../../browser/client-hosts/lifecycle/paired-runtime-browser-client-host-state'
 import { listEnvironments } from '../../../../shared/remote-runtime/host-store/runtime-environment-store'
-import { prepareRuntimeEnvironmentBrowserPlacement } from '../browser-hosting/runtime-environment-browser-placement'
 import {
   getPreferredPairingOffer,
   isWslHostRuntimeEnvironment,
@@ -41,11 +40,6 @@ import { watchRuntimeEnvironmentChanges } from './watch-runtime-environment-chan
 import { getRuntimeEnvironmentRegistryRoot } from '../catalog/runtime-environment-registry-root'
 import { recipeVmServerState } from '../managed-orcad/runtime-environment-recipe-vm-wake'
 import { PHONE_CALL_PREPARATION, relayedCallPreparation } from './relayed-call-preparation'
-import { getActiveTeamCapabilities } from '../../../orca-profiles/cloud-auth/active-team-capabilities'
-import type { RemoteServerPolicySettingsReader } from '../../../updater/releases/remote-server-release-policy'
-
-let rewriteStatusResultFn: ((result: Record<string, unknown>) => boolean) | null = null
-let rewriteUpdaterStatusResultFn: ((result: Record<string, unknown>) => boolean) | null = null
 
 const retirementListeners = new Set<(environmentId: string) => void>()
 
@@ -66,10 +60,9 @@ function desktopWslHostFlags(reach: WslHostPhoneReach | null): {
   return reach === 'unavailable' ? { unavailableOnDesktop: true } : {}
 }
 
-/** Relay requests use exact saved environment IDs. */
-export function createRuntimeEnvironmentMobileRelayHosts(
-  getSettingsReader?: () => RemoteServerPolicySettingsReader | null | undefined
-): MobileDesktopRelayHosts {
+/** Relay requests use exact saved environment IDs. Electron-free, so a headless server relays its
+ *  paired servers too; the desktop adds its updater and browser policies on top. */
+export function createRuntimeEnvironmentMobileRelayHosts(): MobileDesktopRelayHosts {
   const userDataPath = getRuntimeEnvironmentRegistryRoot()
   return {
     list: async () => {
@@ -191,48 +184,11 @@ export function createRuntimeEnvironmentMobileRelayHosts(
             : {})
         }
       ),
-    enforceUpdaterPolicy: async ({ host, method, params, signal }) => {
-      const { dispatchRemoteServerUpdaterPolicy } =
-        await import('../connectivity/remote-server-updater-policy-gate')
-      return dispatchRemoteServerUpdaterPolicy({
-        userDataPath,
-        environmentId: host.environmentId,
-        runtimeId: null,
-        expectedPairingRevision: host.pairingRevision,
-        method,
-        params,
-        settingsReader: getSettingsReader?.(),
-        signal
-      })
-    },
-    prepareRelayedStatus: async () => {
-      if (getActiveTeamCapabilities()?.teamPolicy !== undefined && !rewriteStatusResultFn) {
-        const mod = await import('../../../updater/releases/remote-server-release-policy')
-        rewriteStatusResultFn = mod.rewriteStatusResultWithClientPolicy
-        rewriteUpdaterStatusResultFn = mod.rewriteUpdaterStatusResultWithClientPolicy
-      }
-    },
-    rewriteRelayedStatus: (result) =>
-      getActiveTeamCapabilities()?.teamPolicy !== undefined && rewriteStatusResultFn !== null
-        ? rewriteStatusResultFn(result)
-        : false,
-    rewriteRelayedUpdaterStatus: (result) =>
-      getActiveTeamCapabilities()?.teamPolicy !== undefined && rewriteUpdaterStatusResultFn !== null
-        ? rewriteUpdaterStatusResultFn(result)
-        : false,
     serverStateForOpening: async (environmentId) =>
       await recipeVmServerState(userDataPath, environmentId),
     userDisconnects: runtimeEnvironmentManualDisconnectCount,
     hostsBrowserPage: pairedRuntimeBrowserClientHostsPage,
     browserHostClientId: pairedRuntimeBrowserClientHostId,
-    prepareBrowserHost: (host, enabled) =>
-      prepareRuntimeEnvironmentBrowserPlacement(userDataPath, {
-        selector: host.environmentId,
-        expectedPairingRevision: host.pairingRevision,
-        preference: 'auto',
-        requireStatus: true,
-        enabled
-      }),
     onEnvironmentRetired: (listener) => {
       retirementListeners.add(listener)
       return () => retirementListeners.delete(listener)

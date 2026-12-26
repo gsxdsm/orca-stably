@@ -36,6 +36,7 @@ import { classifyConnection } from '../transport/connection/connection-health'
 import { useHostBots } from '../bots/use-host-bots'
 import { useQueryClient } from '@tanstack/react-query'
 import { refreshBotListing } from '../bots/host-bot-listing-query'
+import { botServerHosts } from '../worktree/execution-hosts/server-workspaces'
 import type { ExecutionHostId } from '../../../src/shared/execution-host/execution-host'
 
 export type HostScreenProps = {
@@ -183,14 +184,26 @@ export function useHostScreenController({
     hostPlatform,
     t
   )
+  // A server this phone also pairs with leaves the confirmed relay snapshot — its workspaces
+  // list under that pairing — but its bots still belong on this host.
+  const relayedBotHosts = botServerHosts(state.serverWorkspaces)
+  const confirmedServerHosts = useMemo(() => {
+    const confirmed = catalog.relayHostsSnapshot
+    if (confirmed == null) {
+      return null
+    }
+    const seen = new Set(confirmed.map((host) => host.hostId))
+    const pairedToo = relayedBotHosts.filter((host) => !seen.has(host.hostId))
+    return pairedToo.length === 0 ? confirmed : [...confirmed, ...pairedToo]
+  }, [catalog.relayHostsSnapshot, relayedBotHosts])
   const hostBots = useHostBots({
     client,
     pairedHostId: hostId,
     connState,
     hostCapabilities,
     hostLabel: state.hostName,
-    serverHosts: state.serverWorkspaces.hosts,
-    confirmedServerHosts: catalog.relayHostsSnapshot,
+    serverHosts: relayedBotHosts,
+    confirmedServerHosts,
     refreshGeneration: catalog.refreshGeneration,
     paused: hidden
   })
