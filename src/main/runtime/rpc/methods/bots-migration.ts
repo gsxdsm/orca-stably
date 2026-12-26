@@ -17,7 +17,7 @@ import { readHomeChatJournalItems } from '../../../bots/bot-migration-transcript
 import { botOfCaller } from '../../../bots/access/bot-of-caller'
 import { sessionCallerOf } from '../../orchestration/addressing/orchestration-caller-identity'
 import { defineMethod, InvalidArgumentError, type RpcContext } from '../core'
-import { readBotChats } from './bots-chats'
+import { readBotChats } from './bots-chat-list'
 
 function refuseBotChatCaller(context: RpcContext, refusal: string): void {
   const sessionId = sessionCallerOf(context.orchestrationCaller)?.sessionId
