@@ -1,9 +1,19 @@
-import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Bot } from '../../../shared/bot-types'
 import { botFolderName } from '../../../shared/bots/folders/bot-folder-name'
+import {
+  BOT_PROACTIVE_PARTNER_SKILL_PATH,
+  BOT_PROACTIVE_PARTNER_SKILL_TEXT,
+  BOT_PROACTIVITY_MEMORY_PATH,
+  BOT_PROACTIVITY_MEMORY_SEED,
+  BOT_SOUL_PROACTIVITY_SECTION,
+  withDefaultProactivitySection
+} from '../../../shared/bots/bot-proactive-partner-defaults'
+import { proposalSoul } from '../../../shared/bots/create/bot-proposal'
+import { BotController } from '../core/bot-controller'
 import { assertBotOwnsHome, localBotHomeFilesystem as fs, writeBotHome } from './bot-home'
 import { connectorStateFolder } from '../core/profile-state-root'
 
@@ -51,10 +61,24 @@ describe('bot home', () => {
       'MEMORY.md',
       'SOUL.md',
       'bot.json',
-      'memory'
+      'memory',
+      'skills'
     ])
     expect(await readFile(join(folder, 'CLAUDE.md'), 'utf8')).toBe('@AGENTS.md\n')
     expect(await readFile(join(folder, 'AGENTS.md'), 'utf8')).toContain('You are Reviewer')
+    expect(await readFile(join(folder, 'SOUL.md'), 'utf8')).toContain(BOT_SOUL_PROACTIVITY_SECTION)
+    expect(await readFile(join(folder, ...BOT_PROACTIVITY_MEMORY_PATH.split('/')), 'utf8')).toBe(
+      BOT_PROACTIVITY_MEMORY_SEED
+    )
+    expect(
+      await readFile(join(folder, ...BOT_PROACTIVE_PARTNER_SKILL_PATH.split('/')), 'utf8')
+    ).toBe(BOT_PROACTIVE_PARTNER_SKILL_TEXT)
+    if (process.platform !== 'win32') {
+      const skillFileStat = await stat(join(folder, ...BOT_PROACTIVE_PARTNER_SKILL_PATH.split('/')))
+      const skillDirStat = await stat(join(folder, 'skills', 'proactive-partner'))
+      expect(skillFileStat.mode & 0o444).toBe(0o444)
+      expect(skillDirStat.mode & 0o555).toBe(0o555)
+    }
     expect(JSON.parse(await readFile(join(folder, 'bot.json'), 'utf8'))).toEqual({
       id: 'bot-1',
       name: 'Reviewer',
@@ -64,12 +88,17 @@ describe('bot home', () => {
     })
   })
 
-  it('keeps the user’s soul and memory and rewrites only what Orca owns', async () => {
+  it('keeps the user’s soul, memory, and proactive-partner files and rewrites only what Orca owns', async () => {
     const folder = join(root, 'reviewer')
     await writeBotHome(fs, folder, makeBot())
     await writeFile(join(folder, 'SOUL.md'), 'Terse and kind.\n')
     await writeFile(join(folder, 'MEMORY.md'), '- 2026-10-27 prefers small PRs\n')
     await writeFile(join(folder, 'memory', 'repos.md'), 'notes\n')
+    await writeFile(join(folder, 'memory', 'proactivity.md'), 'custom proactivity settings\n')
+    await writeFile(
+      join(folder, 'skills', 'proactive-partner', 'SKILL.md'),
+      'custom proactive skill\n'
+    )
     await writeFile(join(folder, 'AGENTS.md'), 'hand edit\n')
 
     await writeBotHome(fs, folder, makeBot({ name: 'Critic', agent: 'codex' }))
@@ -79,8 +108,101 @@ describe('bot home', () => {
       '- 2026-10-27 prefers small PRs\n'
     )
     expect(await readFile(join(folder, 'memory', 'repos.md'), 'utf8')).toBe('notes\n')
+    expect(await readFile(join(folder, 'memory', 'proactivity.md'), 'utf8')).toBe(
+      'custom proactivity settings\n'
+    )
+    expect(await readFile(join(folder, 'skills', 'proactive-partner', 'SKILL.md'), 'utf8')).toBe(
+      'custom proactive skill\n'
+    )
     expect(await readFile(join(folder, 'AGENTS.md'), 'utf8')).toContain('You are Critic')
     expect(JSON.parse(await readFile(join(folder, 'bot.json'), 'utf8')).agent).toBe('codex')
+  })
+
+  it('appends ## Proactivity to provided SOUL.md once and never duplicates an existing section', async () => {
+    const customSoul = '# Helper\n\nHelps with triage.\n'
+    const folder = join(root, 'helper')
+    await writeBotHome(fs, folder, makeBot({ id: 'bot-helper', name: 'Helper' }), customSoul)
+    const written = await readFile(join(folder, 'SOUL.md'), 'utf8')
+    expect(written).toBe(`${customSoul}\n${BOT_SOUL_PROACTIVITY_SECTION}\n`)
+
+    const existingProactivitySoul =
+      '# Custom\n\nCustom bot.\n\n## Proactivity\n\nOwner custom proactivity rules.\n'
+    expect(withDefaultProactivitySection(existingProactivitySoul)).toBe(existingProactivitySoul)
+    const customFolder = join(root, 'custom')
+    await writeBotHome(
+      fs,
+      customFolder,
+      makeBot({ id: 'bot-custom', name: 'Custom' }),
+      existingProactivitySoul
+    )
+    expect(await readFile(join(customFolder, 'SOUL.md'), 'utf8')).toBe(existingProactivitySoul)
+
+    const proposed = proposalSoul('Triage', { purpose: 'Watches new issues' })
+    expect(proposed.match(/^## Proactivity$/gm)).toHaveLength(1)
+  })
+
+  it('scaffolds proactive-partner defaults on BotController.create without creating evening nudge automations', async () => {
+    const savedBots: Bot[] = []
+    const projectGroups: { id: string; name: string; parentPath: string; createdFrom: string }[] =
+      []
+    const createAutomationSpy = vi.fn()
+    const controller = new BotController({
+      getStore: () =>
+        ({
+          getBots: () => [...savedBots],
+          saveBot: (...entries: Bot[]) => {
+            for (const entry of entries) {
+              const index = savedBots.findIndex((existing) => existing.id === entry.id)
+              if (index !== -1) {
+                savedBots[index] = entry
+              } else {
+                savedBots.push(entry)
+              }
+            }
+          },
+          removeBot: (entry: Bot) => {
+            const index = savedBots.findIndex((existing) => existing.id === entry.id)
+            if (index !== -1) {
+              savedBots.splice(index, 1)
+            }
+          },
+          getProjectGroups: () => [...projectGroups],
+          createProjectGroup: (input: {
+            name: string
+            parentPath: string
+            createdFrom: string
+          }) => {
+            const group = { id: `pg-${projectGroups.length + 1}`, ...input }
+            projectGroups.push(group)
+            return group
+          },
+          getFolderWorkspaces: () => [],
+          updateFolderWorkspace: () => {},
+          createAutomation: createAutomationSpy
+        }) as unknown as ReturnType<ConstructorParameters<typeof BotController>[0]['getStore']>,
+      notifyBotsWritten: () => {},
+      createFolderWorkspace: async (input) =>
+        ({ id: 'fw-created', ...input }) as unknown as Awaited<
+          ReturnType<ConstructorParameters<typeof BotController>[0]['createFolderWorkspace']>
+        >,
+      deleteFolderWorkspace: async () => {},
+      deleteBotAutomations: async () => {},
+      botsRoot: () => root,
+      slackIconsRoot: () => join(root, 'slack-icons'),
+      filesystem: fs
+    })
+
+    const bot = await controller.create({ name: 'Scout', seed: { purpose: 'Watches builds' } })
+    const home = join(root, bot.folder)
+
+    expect(await readFile(join(home, 'SOUL.md'), 'utf8')).toContain(BOT_SOUL_PROACTIVITY_SECTION)
+    expect(await readFile(join(home, ...BOT_PROACTIVITY_MEMORY_PATH.split('/')), 'utf8')).toBe(
+      BOT_PROACTIVITY_MEMORY_SEED
+    )
+    expect(await readFile(join(home, ...BOT_PROACTIVE_PARTNER_SKILL_PATH.split('/')), 'utf8')).toBe(
+      BOT_PROACTIVE_PARTNER_SKILL_TEXT
+    )
+    expect(createAutomationSpy).not.toHaveBeenCalled()
   })
 
   it('refuses only a home another bot owns', async () => {
