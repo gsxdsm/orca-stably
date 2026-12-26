@@ -18,9 +18,9 @@ import {
   isOpenBotItemStatus,
   type BotItem,
   type BotItemStatus
-} from '../../../../../shared/bots/bot-items'
-import { botHostTakes } from '../bot-host-capability'
-import { botErrorMessage } from '../bot-presentation'
+} from '../../../../../shared/bots/items/bot-items'
+import { botHostTakes } from '../hosts/bot-host-capability'
+import { botErrorMessage } from '../core/bot-presentation'
 import { BotItemCloseConfirmDialog, type PendingBotItemClose } from './BotItemCloseConfirmDialog'
 import { BotItemEditDialog } from './BotItemEditDialog'
 import { BotItemStatusIcon } from './BotItemStatusIcon'

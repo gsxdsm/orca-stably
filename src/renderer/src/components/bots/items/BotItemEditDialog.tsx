@@ -29,10 +29,10 @@ import {
   isOpenBotItemStatus,
   type BotItem,
   type BotItemStatus
-} from '../../../../../shared/bots/bot-items'
-import { botHostTakes } from '../bot-host-capability'
-import { botErrorMessage } from '../bot-presentation'
-import { useBotHostLabels } from '../use-bot-host-label'
+} from '../../../../../shared/bots/items/bot-items'
+import { botHostTakes } from '../hosts/bot-host-capability'
+import { botErrorMessage } from '../core/bot-presentation'
+import { useBotHostLabels } from '../hosts/use-bot-host-label'
 import {
   BOT_ITEM_OWNER_ASSIGNEE_VALUE,
   BotItemEditStatusAssigneeFields

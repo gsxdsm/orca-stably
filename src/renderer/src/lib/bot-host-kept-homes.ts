@@ -6,7 +6,11 @@ import {
 } from '../../../shared/execution-host/execution-host'
 import type { FolderWorkspace } from '../../../shared/folder-workspaces/folder-workspace-types'
 import type { Bot } from '../../../shared/bot-types'
-import { indexBotHomes, isBotHome, type BotHomeOwner } from '../../../shared/bots/bot-homes'
+import {
+  indexBotHomes,
+  isBotHome,
+  type BotHomeOwner
+} from '../../../shared/bots/workspaces/bot-homes'
 import { readKeptBotHostList, type KeptBotHome, type KeptBotHostList } from './bot-host-kept-lists'
 
 function keptHome(workspace: FolderWorkspace): KeptBotHome {

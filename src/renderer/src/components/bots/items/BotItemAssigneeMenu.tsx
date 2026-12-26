@@ -15,7 +15,7 @@ import { readHostBots, subscribeToBotChanges, useBots, useHostBots } from '@/lib
 import { callBotRpc } from '@/lib/bot-hosts'
 import { onBotsChanged } from '@/lib/bots-changed-window-event'
 import type { Bot } from '../../../../../shared/bot-types'
-import { botChangeConcerns } from '../../../../../shared/bots/bot-change-scope'
+import { botChangeConcerns } from '../../../../../shared/bots/core/bot-change-scope'
 import {
   BOTS_ITEM_OWNER_ADD_CAPABILITY,
   BOTS_ITEM_REASSIGN_CAPABILITY
@@ -24,11 +24,11 @@ import {
   botItemAssignee,
   isOpenBotItemStatus,
   type BotItem
-} from '../../../../../shared/bots/bot-items'
+} from '../../../../../shared/bots/items/bot-items'
 import { BotAvatar } from '../avatars/BotAvatar'
-import { botHostTakes } from '../bot-host-capability'
-import { botErrorMessage } from '../bot-presentation'
-import { useBotHostLabels } from '../use-bot-host-label'
+import { botHostTakes } from '../hosts/bot-host-capability'
+import { botErrorMessage } from '../core/bot-presentation'
+import { useBotHostLabels } from '../hosts/use-bot-host-label'
 import { BotItemCrossHostMoveDialog } from './BotItemCrossHostMoveDialog'
 import { useBotItemOffline } from './bot-item-offline-context'
 import { rereadBotItemView } from './use-bot-item-view'

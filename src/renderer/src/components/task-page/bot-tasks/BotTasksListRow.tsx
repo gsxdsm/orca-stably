@@ -8,7 +8,7 @@ import {
   formatBotItemNumber,
   isBotItemLive,
   isLiveBotItemWorker
-} from '../../../../../shared/bots/bot-items'
+} from '../../../../../shared/bots/items/bot-items'
 import { BotAvatar } from '../../bots/avatars/BotAvatar'
 import { BotItemStatusIcon } from '../../bots/items/BotItemStatusIcon'
 import {

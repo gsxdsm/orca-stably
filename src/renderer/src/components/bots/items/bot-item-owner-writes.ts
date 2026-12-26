@@ -1,5 +1,5 @@
 import { callBotRpc, type BotRef } from '@/lib/bot-hosts'
-import type { BotItem } from '../../../../../shared/bots/bot-items'
+import type { BotItem } from '../../../../../shared/bots/items/bot-items'
 
 export type BotItemOwnerAddResult = {
   item: BotItem
