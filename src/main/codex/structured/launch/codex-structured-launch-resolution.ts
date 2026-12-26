@@ -2,6 +2,7 @@ import { allowedAgentPermission } from '../../../../shared/agent-launch/permissi
 import { withoutBlockedFullAccessWords } from '../../../../shared/agent-launch/permissions/agent-full-access-args'
 import { checkNamedEnvironment } from '../../../codex-accounts/runtime-home/routing/named-codex-launch-home'
 import type { TargetAccount } from '../../../runtime/agent-session/launch/structured-agent-account-route'
+import { routedAgentCommand } from '../../../agent-launch/model-routes/agent-model-route-claude-command'
 
 import { sharedCodexServerPool } from '../../app-server/shared-servers/codex-shared-server-pool'
 import { waitForConfirmedCodexThreadUnload } from '../../app-server/codex-thread-closings'
@@ -172,7 +173,7 @@ export function codexStructuredLaunchPart(
       prefixArgs: resolvedPrefixArgs,
       configuredProgram
     } = await resolveCodexStructuredInvocation({
-      ...(deps.resolveCommand ? { resolveCommand: deps.resolveCommand } : {}),
+      ...routedAgentCommand('codex', basis, deps.resolveCommand),
       refreshEnvironmentAfterMiss: basis.refreshAfterMissingProgram,
       resolveWorkingDirectory: basis.launchDirectory,
       resolveEnvironment: basis.environment
