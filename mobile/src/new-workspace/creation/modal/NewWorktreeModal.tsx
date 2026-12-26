@@ -57,6 +57,7 @@ function NewWorktreeModalContent(props: NewWorktreeModalProps) {
     client: desktopClient,
     serverClients,
     hostId,
+    initialRepoId,
     hostLabelById,
     existingWorktrees,
     openExternalUrl,
@@ -71,10 +72,13 @@ function NewWorktreeModalContent(props: NewWorktreeModalProps) {
     hostId,
     visible,
     defaultWorktreeHostId: desktopDefaultHost.defaultWorktreeHostId,
-    initialRepo: folderLaunch && {
-      id: folderLaunch.repoId,
-      executionHostId: folderLaunch.executionHostId
-    }
+    ...(folderLaunch
+      ? {
+          initialRepo: { id: folderLaunch.repoId, executionHostId: folderLaunch.executionHostId }
+        }
+      : initialRepoId
+        ? { initialRepo: { id: initialRepoId } }
+        : {})
   })
   const { repos, selectedRepo, lockAutoSelection, lockWith } = repoCatalog
   const navigation = useNewWorktreeDrawerNavigation(visible)

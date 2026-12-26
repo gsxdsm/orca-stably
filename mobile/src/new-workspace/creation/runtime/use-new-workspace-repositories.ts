@@ -72,7 +72,7 @@ export function useNewWorkspaceRepositories(args: {
   hostId?: string
   visible: boolean
   /** Picked once it is listed, in place of the last visited repo. */
-  initialRepo?: { id: string; executionHostId: ExecutionHostId }
+  initialRepo?: { id: string; executionHostId?: ExecutionHostId }
   /** Desktop's configured default host for new worktrees; null/undefined keeps Automatic behavior. */
   defaultWorktreeHostId?: ExecutionHostId | null
 }): {
@@ -187,6 +187,14 @@ export function useNewWorkspaceRepositories(args: {
     [pickedRepo, repos]
   )
   const loadedServerHostIds = useMemo(() => new Set(serverRepos.keys()), [serverRepos])
+  // Without a host (a just-added project) the id is looked up on the focused host's own listing.
+  const initialMatchHost = useMemo(() => {
+    if (initialRepoHost || !initialRepoId) {
+      return initialRepoHost
+    }
+    const desktopRow = desktopRepos.find((desktop) => desktop.id === initialRepoId)
+    return desktopRow ? getRepoExecutionHostId(desktopRow) : undefined
+  }, [desktopRepos, initialRepoHost, initialRepoId])
   const { initialMatch, waitingForRelayServers, selectionSettled } =
     resolveNewWorkspaceRepoSelectionGate({
       visible,
@@ -194,7 +202,7 @@ export function useNewWorkspaceRepositories(args: {
       repos,
       selectedRepo,
       initialRepoId,
-      initialRepoHost,
+      initialRepoHost: initialMatchHost,
       desktopFetchSettled,
       serverHostIds: [...serverClients.keys()],
       loadedServerHostIds,

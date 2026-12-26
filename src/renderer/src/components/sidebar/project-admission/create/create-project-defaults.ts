@@ -1,8 +1,9 @@
-export type GitAvailability = 'checking' | 'available' | 'unavailable' | 'unknown'
+export {
+  getDefaultCreateProjectParent,
+  joinCreateProjectPath
+} from '../../../../../../shared/create-project-location'
 
-function pathSeparatorFor(pathValue: string): '/' | '\\' {
-  return pathValue.includes('\\') ? '\\' : '/'
-}
+export type GitAvailability = 'checking' | 'available' | 'unavailable' | 'unknown'
 
 /** Use ~ only for recognized OS home layouts; suffix-matching arbitrary orca/projects paths would mislabel them. */
 function isHomeProjectsFallback(pathValue: string): boolean {
@@ -11,36 +12,30 @@ function isHomeProjectsFallback(pathValue: string): boolean {
   )
 }
 
-function trimTrailingSeparators(pathValue: string): string {
-  const trimmed = pathValue.replace(/[\\/]+$/, '')
-  if (trimmed === '' && pathValue.startsWith('/')) {
-    return '/'
+export function getCreateProjectDefaultParentAutoFill({
+  step,
+  createParent,
+  activeRuntimeEnvironmentId,
+  defaultParent,
+  createStepAutoFilled
+}: {
+  step: string
+  createParent: string
+  activeRuntimeEnvironmentId: string | null | undefined
+  defaultParent?: string
+  createStepAutoFilled: boolean
+}): { parent: string } | null {
+  if (step !== 'create' || createStepAutoFilled || createParent) {
+    return null
   }
-  if (/^[A-Za-z]:$/.test(trimmed)) {
-    return `${trimmed}${pathSeparatorFor(pathValue)}`
+  if (activeRuntimeEnvironmentId?.trim()) {
+    return null
   }
-  return trimmed
-}
-
-export function joinCreateProjectPath(parentPath: string, childName: string): string {
-  const parent = trimTrailingSeparators(parentPath.trim())
-  const child = childName.trim().replace(/^[\\/]+/, '')
-  if (!parent || !child) {
-    return parent || child
+  const parent = defaultParent ?? ''
+  if (!parent) {
+    return null
   }
-  const separator = pathSeparatorFor(parent)
-  if (parent === '/' || /^[A-Za-z]:[\\/]$/.test(parent)) {
-    return `${parent}${child}`
-  }
-  return `${parent}${separator}${child}`
-}
-
-export function getDefaultCreateProjectParent(homeDir: string): string {
-  const trimmedHomeDir = trimTrailingSeparators(homeDir.trim())
-  if (!trimmedHomeDir) {
-    return ''
-  }
-  return joinCreateProjectPath(joinCreateProjectPath(trimmedHomeDir, 'orca'), 'projects')
+  return { parent }
 }
 
 export function formatCreateProjectParentSummary({
