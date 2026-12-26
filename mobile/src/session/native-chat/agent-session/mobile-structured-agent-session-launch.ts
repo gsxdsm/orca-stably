@@ -1,3 +1,4 @@
+import { translate } from '../../../i18n/mobile-i18n'
 import { agentSessionForkSourceFailureWords } from '../../../../../src/shared/agent-session/failures/agent-session-fork-source-failure-words'
 import { sayMobileAgentSessionFailure } from './agent-session-failure-copy'
 import type { StructuredAgentId } from '../../../../../src/shared/agent-session/lifecycle/provider-handles/agent-session-provider-handle'
@@ -39,9 +40,7 @@ type StructuredCreateSupport = Partial<StructuredAgentCreateSupportReply>
 const SELECTOR_NOT_RESOLVABLE_CODE = 'selector_not_found'
 const CREATE_SUPPORT_RETRY_DELAYS_MS: readonly number[] = [50, 150, 300]
 
-function delay(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms))
-}
+const delay = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
 
 export type MobileStructuredAgentLaunchResult =
   | { kind: 'created'; sessionId: string }
@@ -53,10 +52,8 @@ export type MobileStructuredAgentLaunchResult =
   | { kind: 'failed'; message: string; refusal?: AgentSessionRefusalReference }
   | { kind: 'unknown'; message: string }
 
-function agentLabel(agent: string): string {
-  const names: Record<string, string> = TUI_AGENT_DISPLAY_NAMES
-  return names[agent] ?? agent
-}
+const agentLabel = (agent: string): string =>
+  (TUI_AGENT_DISPLAY_NAMES as Record<string, string>)[agent] ?? agent
 
 /** What `agentSession.create` alone can answer; only the createSupport probe yields `unsupported`. */
 type MobileStructuredAgentCreateResult = Exclude<
@@ -93,21 +90,22 @@ function createParamsFor(
   })
 }
 
-function unknownCreateResult(
-  agent: StructuredAgentId,
-  error: unknown
-): MobileStructuredAgentCreateResult {
+function unknownCreateResult(agent: StructuredAgentId, error: unknown) {
   const message = error instanceof Error ? error.message.trim() : ''
-  return { kind: 'unknown', message: message || unconfirmedMessage(agent) }
+  return { kind: 'unknown' as const, message: message || unconfirmedMessage(agent) }
 }
 
-function unconfirmedMessage(agent: StructuredAgentId): string {
-  return `The ${agentLabel(agent)} chat result could not be confirmed.`
-}
+const unconfirmedMessage = (agent: StructuredAgentId): string =>
+  translate(
+    'chat.agentSession.launchUnconfirmed',
+    'The {{agent}} chat result could not be confirmed.',
+    { agent: agentLabel(agent) }
+  )
 
-function failedMessage(agent: StructuredAgentId): string {
-  return `Could not open ${agentLabel(agent)} chat.`
-}
+const failedMessage = (agent: StructuredAgentId): string =>
+  translate('chat.agentSession.launchFailed', 'Could not open {{agent}} chat.', {
+    agent: agentLabel(agent)
+  })
 
 // Only definitive refusal permits failure/fallback; uncertain creates may already own a session and must not create a sibling.
 function classifyCreateRefusal(

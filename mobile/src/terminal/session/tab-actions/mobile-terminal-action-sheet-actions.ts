@@ -18,7 +18,7 @@ export function getMobileTerminalActionSheetActions<
   structuredAgents?: readonly string[]
   hostAgentIdentity?: string | null
   onToggleChat: (tabId: string) => void
-  /** Continue in chat, for a terminal whose conversation a chat can take over. */
+  /** Resume in new chat, for a terminal whose conversation a chat can take over. */
   chatContinuationActions: ActionSheetAction[]
   isPhoneMode: (handle: string) => boolean
   onToggleDisplayMode: (handle: string) => void

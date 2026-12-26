@@ -28,13 +28,10 @@ import {
   discardOptimisticMobileNativeChatSend,
   type MobileNativeChatSendOrigin
 } from './mobile-native-chat-pending-echo'
+import * as sendCopy from '../../composer/delivery/use-mobile-native-chat-unconfirmed-sends'
+import { retryHeldHermesSubmit } from '../../mobile-hermes-held-submit'
 import type { MobileNativeChatLaunchDraftSeed } from '../../composer/drafts/use-mobile-native-chat-launch-draft-seed'
 import { buildNativeChatPasteBytes } from '../../../../../../src/shared/native-chat/input/composer/native-chat-paste-bytes'
-import {
-  UNCONFIRMED_SEND_MESSAGE,
-  UNCONFIRMED_SEND_RESTORED_MESSAGE
-} from '../../composer/delivery/use-mobile-native-chat-unconfirmed-sends'
-import { retryHeldHermesSubmit } from '../../mobile-hermes-held-submit'
 
 export type MobileNativeChatMessageSend = {
   send: (text: string, images?: string[]) => Promise<boolean>
@@ -120,11 +117,13 @@ export function useMobileNativeChatMessageSend(args: {
       const recordCommand = commandSendRef.current
       // Connection drops precede lease collapse by one render; gate immediately to avoid waiting the whole send budget.
       if (!client || !handle || !origin || !enabled) {
-        onSendError('Message not sent (disconnected)')
+        onSendError(sendCopy.messageNotSentDisconnectedText())
         return 'rejected'
       }
       const owner = nativeChatSendTextOwner(intent, syncComposer ? restoreRejectedDraft : null)
-      const skillOrigin = owner.skillOrigin ?? readMobileNativeChatSkillOrigin(origin.draftKey)
+      const skillOrigin =
+        owner.skillOrigin ??
+        readMobileNativeChatSkillOrigin(origin.draftKey, origin.draftQuestion ?? null)
       const classification = classifyMobileNativeChatSend(agent, text, skillOrigin)
       const optimisticId =
         agent === 'hermes' && classification === 'chat'
@@ -145,13 +144,12 @@ export function useMobileNativeChatMessageSend(args: {
         if (restoreDraft && syncComposer) {
           restoreRejectedDraft(origin, draftText)
         }
-        onSendError('Message not sent')
+        onSendError(sendCopy.messageNotSentText())
         return 'rejected'
       }
       if (!(await healMobileNativeChatStaleInput(healArgs))) {
         return reject(false)
       }
-      // A picked skill leading the draft is chat, as on desktop; read it before the clear forgets it.
       // Clear optimistically before slow/lost acknowledgements; only definite rejection restores the draft.
       if (syncComposer) {
         clearDraftForSend(origin, draftText)
@@ -222,18 +220,18 @@ export function useMobileNativeChatMessageSend(args: {
             () => {
               // A TUI holds a mid-turn send with no transcript row until the turn ends, so its absence proves nothing.
               if (!owner.owned || origin.queuedDuringWorkingEpoch !== undefined) {
-                onSendError(UNCONFIRMED_SEND_MESSAGE)
+                onSendError(sendCopy.unconfirmedSendMessage())
                 return
               }
               owner.giveBack(origin, draftText)
-              onSendError(UNCONFIRMED_SEND_RESTORED_MESSAGE)
+              onSendError(sendCopy.unconfirmedSendRestoredMessage())
             },
             inFlightId
           )
         } else {
           owner.giveBack(origin, draftText, { preserveConversationCommands: true })
           settleMobileNativeChatInFlightSend(inFlightId, 'sent')
-          onSendError(UNCONFIRMED_SEND_MESSAGE)
+          onSendError(sendCopy.unconfirmedSendMessage())
         }
         return 'unknown'
       }
@@ -245,7 +243,7 @@ export function useMobileNativeChatMessageSend(args: {
         await retryHeldHermesSubmit({
           client,
           terminal: handle,
-          text: text,
+          text,
           deadline,
           deviceToken: deviceTokenRef.current,
           isCurrent: () => handleRef.current === handle && agentRef.current === 'hermes'
