@@ -11,6 +11,7 @@
 1 src/main/acp/process/acp-agent-connection.ts
 1 src/main/acp/shared-server/acp-shared-server-process.ts # one-shot: spawns one shared ACP server per account/launch key via spawnManagedProviderProcess (sync existsSync runs only on ENOENT spawn failure)
 1 src/main/acp/text-task/acp-text-task.ts
+1 src/main/acp/timeline/acp-tool-timeline.ts # fork-only (gsxdsm/orca), not for upstream
 1 src/main/agent-hooks/first-work/first-work-generation-target.ts
 2 src/main/agent-hooks/installation/configuration/crash-nul-filled-hook-config-backup.ts # one-shot hook install/status read; the .bak is read only when a crash NUL-filled the hook config (#53927)
 3 src/main/agent-hooks/installation/configuration/hooks-json-read.ts # readCrashNulFilledHookConfigBackup: the .bak is read only when a crash NUL-filled the hook config (#53927)
@@ -62,6 +63,7 @@
 1 src/main/antigravity/credentials/native-file-credentials.ts
 1 src/main/antigravity/credentials/native-wsl-credentials.ts
 6 src/main/antigravity/hooks/hook-service.ts
+7 src/main/antigravity/statusline/antigravity-statusline-install.ts # fork-only (gsxdsm/orca), not for upstream
 6 src/main/artifacts/artifact-cloud-auth-context.ts
 7 src/main/artifacts/artifact-cloud-service.ts
 2 src/main/artifacts/artifact-create-intent-store.ts # sign-out clear (bestEffortFsyncDirectorySync) plus writeArtifactFileWhileCurrent, whose only sync step is the fenced renameSync; was 8
@@ -82,6 +84,9 @@
 2 src/main/backend/core-runtime.ts
 1 src/main/backend/runtime-metadata-cleanup.ts # one-shot: clears this runtime's metadata file at the end of shutdown (the desktop does the same on quit)
 1 src/main/bots/access/bot-access-request-watch.ts
+2 src/main/bots/bot-migration-export-tools.ts # fork-only (mod/bot-migration-handoff): botToolCredentialHeaderNames and readRawBotToolsSnapshot moved from bot-migration-export-files.ts
+1 src/main/bots/bot-migration-export.ts # fork-only (mod/bot-export-import): exportMigrationTools
+1 src/main/bots/bot-migration-import.ts # fork-only (mod/bot-export-import): changeBotToolServers
 2 src/main/bots/chat-tree/bot-chat-tree-host.ts
 1 src/main/bots/chats/bot-chat-close-request.ts
 4 src/main/bots/chats/bot-chat-replacement.ts
@@ -94,11 +99,15 @@
 1 src/main/bots/chats/bot-own-chat-panes.ts
 1 src/main/bots/chats/bot-recent-chats.ts
 1 src/main/bots/core/bot-subsystems.ts # one-shot installConnectorHost, moved from orcad-connector.ts and main-process-connector-startup.ts (1 each); net -1
-1 src/main/bots/groups/bot-group-mail-root.ts
+2 src/main/bots/groups/bot-group-mail-root.ts
 2 src/main/bots/groups/bot-group-peer-requests.ts
+8 src/main/bots/items/bot-item-dispatch-facts.ts # fork-only (gsxdsm/orca)
+2 src/main/bots/items/bot-item-report-fact.ts # fork-only (gsxdsm/orca)
+2 src/main/bots/items/bot-item-worker-links.ts # fork-only (gsxdsm/orca)
 1 src/main/bots/items/bot-items-linked-worker-print-reads.ts
 1 src/main/bots/items/bot-items-linked-worker-prints.ts # single-row WITHOUT ROWID revision read replacing PRAGMA data_version to skip unrelated external commits
 5 src/main/bots/items/bot-items-linked-worker-states.ts # single-row WITHOUT ROWID revision read replacing PRAGMA data_version to skip unrelated external commits
+2 src/main/bots/items/bot-items-runtime.ts # fork-only (gsxdsm/orca)
 1 src/main/bots/look-around/bot-look-around-store.ts
 13 src/main/bots/requests/bot-replaced-home-requests.ts
 2 src/main/bots/runs/bot-side-chat-active-runs.ts
@@ -211,6 +220,8 @@
 1 src/main/claude/hooks/statusline-install.ts
 3 src/main/claude/hooks/windows-hook-files.ts
 2 src/main/claude/structured/claude-structured-session-adapter.ts
+1 src/main/claude/structured/journal/claude-message-journaling.ts # fork-only (gsxdsm/orca), not for upstream
+1 src/main/claude/structured/journal/claude-structured-journal-translation.ts # fork-only (gsxdsm/orca), not for upstream
 1 src/main/claude/structured/launch/claude-structured-child-env.ts
 1 src/main/claude/theme-sync/claude-code-theme-sync-schedule.ts
 10 src/main/claude/theme-sync/claude-code-theme-sync.ts
@@ -219,6 +230,7 @@
 2 src/main/claude/transcripts/claude-rewind-transcript.ts
 1 src/main/claude/transcripts/claude-transcript-catch-up.ts
 1 src/main/claude/transcripts/claude-transcript-recovery.ts
+1 src/main/claude/transcripts/claude-workflow-agent-transcript.ts # fork-only (gsxdsm/orca)
 10 src/main/cli/appimage/appimage-copy-pre-extraction.ts # one-shot AppImage pre-extraction opens O_NOFOLLOW descriptor before extracting (#17321)
 4 src/main/cli/appimage/appimage-extract-runner.ts # one-shot AppImage extraction runner split out of appimage-extracted-root.ts (whose row shrank by 14, #17321)
 12 src/main/cli/appimage/appimage-extracted-root.ts
@@ -712,6 +724,7 @@
 1 src/main/native-chat/agent-model-catalog/agent-model-catalog-refresh.ts
 1 src/main/native-chat/agent-model-catalog/agent-model-catalog-scope.ts
 4 src/main/native-chat/agent-session-attachments/agent-session-attachment-claims.ts
+1 src/main/native-chat/agent-session-attachments/agent-session-attachment-store.ts # fork-only (gsxdsm/orca), not for upstream
 1 src/main/native-chat/agent-session-journal/database/journal-database-saved-chats.ts # moved from journal-database.ts with journalDatabaseHoldsAgentSessions
 11 src/main/native-chat/agent-session-journal/database/journal-database.ts
 3 src/main/native-chat/agent-session-journal/database/journal-host-database.ts
@@ -732,12 +745,18 @@
 1 src/main/native-chat/conversation-adoption/codex-adoption-preparation.ts
 1 src/main/native-chat/conversation-adoption/structured-agent-cli-conversations.ts
 3 src/main/native-chat/conversation-files/native-chat-media-path.ts
+1 src/main/native-chat/native-chat-transcript-task-scan.ts # fork-only (gsxdsm/orca), not for upstream
 2 src/main/native-chat/session-file-resolver.ts
+5 src/main/native-chat/tool-result-images.ts # fork-only (gsxdsm/orca), not for upstream
 1 src/main/native-chat/transcript-discovery/transcript-path-admission.ts
 3 src/main/native-chat/transcript-filesystem/process/wsl-transcript-fs-process-dispatch.ts
 1 src/main/native-chat/transcript-filesystem/process/wsl-transcript-fs-process-spawn.ts
 2 src/main/native-chat/transcript-filesystem/wsl-transcript-fs-access.ts
+1 src/main/native-chat/transcript-hermes.ts # fork-only (gsxdsm/orca), not for upstream
 2 src/main/native-chat/transcript-history/codex/codex-rollout-history-source.ts
+2 src/main/native-chat/transcript-live-tail.ts # fork-only (gsxdsm/orca), not for upstream
+2 src/main/native-chat/transcript-reader.ts # fork-only (gsxdsm/orca), not for upstream
+1 src/main/native-chat/transcript-tail-reader.ts # fork-only (gsxdsm/orca), not for upstream
 1 src/main/network/macos-tailscale-dns-diagnostic.ts
 3 src/main/node-runtime/managed-runtime-installation.ts
 1 src/main/node-runtime/managed-runtime-release-install.ts
@@ -976,6 +995,8 @@
 1 src/main/provider-process/provider-ownership-journal.ts
 1 src/main/provider-process/provider-process-spawn.ts
 1 src/main/provider-process/supervised-provider-child-location.ts
+1 src/main/providers/accounts/provider-account-services.ts # fork-only (gsxdsm/orca), not for upstream
+3 src/main/providers/accounts/provider-antigravity-usage.ts # fork-only (gsxdsm/orca), not for upstream
 1 src/main/providers/foreground/agent-process.ts
 1 src/main/providers/foreground/windows/process-rows.ts
 5 src/main/providers/local-pty/local-pty-executable-spawn.ts
@@ -1015,7 +1036,8 @@
 3 src/main/pty/shell-startup/zsh-wrapper-dir-ownership.ts
 2 src/main/qoder/workspace-trust.ts
 3 src/main/qwen-code/workspace-trust.ts # Qwen fresh-launch trust (#43989): sync read-modify-write like qoder/workspace-trust.ts so concurrent launches and the sync Qwen hook install cannot lose entries
-1 src/main/rate-limits/providers/antigravity/antigravity-usage-fetcher.ts # Restored opt-in WSL usage probe calls runWslProcess (which resolves wsl.exe via wsl-executable-path.ts)
+1 src/main/rate-limits/providers/antigravity/antigravity-cli-usage-fallback.ts # fork-only (mod/antigravity-agy-usage-fallback): resolveHiddenProbeCwd
+2 src/main/rate-limits/providers/antigravity/antigravity-usage-fetcher.ts # +1 fetchAntigravityCliUsageFallback (mod/antigravity-agy-usage-fallback); +1 runWslProcess (upstream)
 3 src/main/rate-limits/providers/codex/codex-app-server-spawn.ts # runCodexAppServerProbe moved here unchanged from codex-fetcher.ts, whose row dropped by more
 4 src/main/rate-limits/providers/codex/codex-fetcher.ts # app-server-first consume and System default share existing Codex app-server probe helpers
 3 src/main/rate-limits/providers/codex/codex-rpc-rate-limit-probe.ts
@@ -1054,7 +1076,7 @@
 2 src/main/runtime/agent-session/runtime-bots-part.ts
 1 src/main/runtime/agent-session/status/follow-agent-changes.ts
 1 src/main/runtime/browser/commands/browser-profiles.ts
-1 src/main/runtime/client/settings/runtime-client-settings-hook-reconcile.ts # existing isWslHostOrcadProcess check moved here from runtime-client-settings.ts
+1 src/main/runtime/client/settings/runtime-client-settings-hook-reconcile.ts # runManagedAgentHookReconcile calls isWslHostOrcadProcess + mod/look-around-local-and-antigravity route sync
 1 src/main/runtime/client/settings/runtime-client-settings.ts
 3 src/main/runtime/construction/desktop-workspace-services.ts
 1 src/main/runtime/construction/runtime-agent-projections.ts
@@ -1125,7 +1147,7 @@
 1 src/main/runtime/orchestration/db/messages/inbox-reply-read.ts
 2 src/main/runtime/orchestration/db/messages/mailbox-delivery-finalization.ts
 7 src/main/runtime/orchestration/db/messages/mailbox-pointer-enter-state.ts
-14 src/main/runtime/orchestration/db/messages/message-inbox.ts
+15 src/main/runtime/orchestration/db/messages/message-inbox.ts
 3 src/main/runtime/orchestration/db/messages/message-insert.ts
 1 src/main/runtime/orchestration/db/messages/message-read-mailboxes.ts
 2 src/main/runtime/orchestration/db/messages/message-sender-dispatch.ts
@@ -1137,14 +1159,14 @@
 4 src/main/runtime/orchestration/db/orchestration-database.ts # legacyLiveBytes: once per clean desktop quit, one page-1 pragma statement on the runtime's own connection (~0.05 ms)
 24 src/main/runtime/orchestration/db/orchestration-db.ts # sets aside a corrupt database file once at open, installs unread_worker_report_dispatches and open_bot_requests side tables and triggers, runs one-shot paired_server_access carryover migration once at database open, installs cache revision triggers, and runs one-shot ensurePostMigrationColumns and ensureRuntimeIndexesAndTriggers moved out into schema/ensure-runtime-schema-indexes.ts
 1 src/main/runtime/orchestration/db/peer-runs/peer-worker-reports.ts
-1 src/main/runtime/orchestration/db/questions/question-threads.ts
+2 src/main/runtime/orchestration/db/questions/question-threads.ts
 2 src/main/runtime/orchestration/db/questions/readerless-run-questions.ts
 18 src/main/runtime/orchestration/db/reader-worker/orchestration-reader-client.ts
 2 src/main/runtime/orchestration/db/remote-owned/remote-dispatch-identity.ts
 5 src/main/runtime/orchestration/db/remote-owned/remote-dispatch-records.ts
 20 src/main/runtime/orchestration/db/remote-owned/remote-owned-import.ts
-3 src/main/runtime/orchestration/db/remote-owned/remote-placement-hold.ts
-38 src/main/runtime/orchestration/db/remote-owned/remote-placements.ts
+6 src/main/runtime/orchestration/db/remote-owned/remote-placement-hold.ts # mod/worker-start-item-on-remote: reconcileTaskAfterDispatchInterruption and runLifecycleWriteTransaction moved from remote-placements.ts
+36 src/main/runtime/orchestration/db/remote-owned/remote-placements.ts
 12 src/main/runtime/orchestration/db/remote-owned/remote-run-links.ts
 1 src/main/runtime/orchestration/db/remote-owned/remote-start-answer.ts
 2 src/main/runtime/orchestration/db/reset/orchestration-reset.ts
@@ -1190,12 +1212,13 @@
 17 src/main/runtime/orchestration/db/worker-dispatch/worker-dispatch-outcome.ts # the same ready transaction lifts the Task block of a start seen only late, inside orchestration DB writes that were already synchronous
 5 src/main/runtime/orchestration/db/worker-dispatch/worker-dispatch-settlement.ts
 2 src/main/runtime/orchestration/db/worker-dispatch/worker-dispatch-stage.ts
-9 src/main/runtime/orchestration/db/worker-dispatch/worker-dispatch-start.ts
+10 src/main/runtime/orchestration/db/worker-dispatch/worker-dispatch-start.ts
 19 src/main/runtime/orchestration/db/worker-dispatch/worker-dispatch-stop.ts
 4 src/main/runtime/orchestration/db/worker-dispatch/worker-restart-resume.ts
 2 src/main/runtime/orchestration/db/worker-dispatch/worker-terminal-claim.ts
 4 src/main/runtime/orchestration/db/worker-dispatch/worker-terminal-recovery.ts
 4 src/main/runtime/orchestration/db/worker-presence/worker-presence-store.ts
+6 src/main/runtime/orchestration/db/worker-scheduled-waits.ts # fork-only (gsxdsm/orca)
 1 src/main/runtime/orchestration/db/worker-terminal/session-party-rows.ts
 3 src/main/runtime/orchestration/db/worker-terminal/worker-bound-terminals.ts
 2 src/main/runtime/orchestration/db/worker-terminal/worker-report-wait-rows-read.ts
@@ -1242,10 +1265,11 @@
 12 src/main/runtime/orchestration/federation/remote-owned/remote-owed-actions.ts
 2 src/main/runtime/orchestration/federation/remote-owned/remote-owned-calls.ts
 2 src/main/runtime/orchestration/federation/remote-owned/remote-owned-item-mail.ts
+4 src/main/runtime/orchestration/federation/remote-owned/remote-owned-item-origin.ts # fork-only (mod/worker-start-item-on-remote): recordRemoteStart and releaseRemotePlacement moved from remote-owned-start.ts
 3 src/main/runtime/orchestration/federation/remote-owned/remote-owned-reads.ts
-27 src/main/runtime/orchestration/federation/remote-owned/remote-owned-route.ts
-9 src/main/runtime/orchestration/federation/remote-owned/remote-owned-start.ts
-6 src/main/runtime/orchestration/federation/remote-owned/remote-owned-stop.ts
+26 src/main/runtime/orchestration/federation/remote-owned/remote-owned-route.ts
+7 src/main/runtime/orchestration/federation/remote-owned/remote-owned-start.ts
+5 src/main/runtime/orchestration/federation/remote-owned/remote-owned-stop.ts
 8 src/main/runtime/orchestration/federation/remote-owned/remote-stop-proof-settlement.ts # one lifecycle transaction reconciling a remote dispatch's proven terminal state and interruption Task half on workerStop, around orchestration DB writes that were already synchronous
 1 src/main/runtime/orchestration/legacy-remote-home/federated-dispatch-store.ts
 1 src/main/runtime/orchestration/legacy-remote-home/federated-fleet-observation-cache.ts
@@ -1262,7 +1286,7 @@
 4 src/main/runtime/orchestration/legacy-remote/federated-worker-release-host.ts
 3 src/main/runtime/orchestration/legacy-remote/federated-worker-stop-host.ts
 7 src/main/runtime/orchestration/legacy-remote/federation-control.ts
-1 src/main/runtime/orchestration/legacy-remote/federation-relay-enqueue.ts # its own transaction became savepoint-aware so a worker report and its record commit together; no new statements
+3 src/main/runtime/orchestration/legacy-remote/federation-relay-enqueue.ts # its own transaction became savepoint-aware so a worker report and its record commit together; no new statements
 3 src/main/runtime/orchestration/legacy-remote/federation-relay.ts
 2 src/main/runtime/orchestration/legacy-remote/federation.ts
 4 src/main/runtime/orchestration/legacy-remote/remote-attachment-proven-exit-release.ts
@@ -1302,6 +1326,7 @@
 1 src/main/runtime/orchestration/terminal-authority/release/worker-terminal-process-exit-proof.ts
 1 src/main/runtime/orchestration/terminal-authority/runtime-legacy-worker-terminal-recovery-persistence.ts
 2 src/main/runtime/orchestration/terminal-authority/structured-sessions/structured-worker-custody.ts
+2 src/main/runtime/orchestration/worker-scheduled-wait-scheduler.ts # fork-only (gsxdsm/orca)
 1 src/main/runtime/orchestration/workers/approvals/chat-worker-approval-watch.ts
 2 src/main/runtime/orchestration/workers/approvals/terminal-approval-orphans.ts
 1 src/main/runtime/orchestration/workers/approvals/terminal-helper-approval-hold.ts
@@ -1314,11 +1339,12 @@
 2 src/main/runtime/orchestration/workers/lifecycle/worker-created-terminal-owner.ts
 10 src/main/runtime/orchestration/workers/lifecycle/worker-exit-observation.ts
 4 src/main/runtime/orchestration/workers/lifecycle/worker-exit-settlement.ts
-2 src/main/runtime/orchestration/workers/reports/report-follow-up-action.ts
+6 src/main/runtime/orchestration/workers/reports/report-follow-up-action.ts
 7 src/main/runtime/orchestration/workers/reports/unread-worker-mail-bounce.ts
 1 src/main/runtime/orchestration/workers/restart-resume/restart-resume-holds.ts
 1 src/main/runtime/orchestration/workers/restart-resume/terminal-worker-restart-offers.ts
 4 src/main/runtime/orchestration/workers/restart-resume/terminal-worker-restart-resume.ts
+1 src/main/runtime/orchestration/workers/transcripts/worker-transcript-local-read.ts # fork-only (gsxdsm/orca), not for upstream
 3 src/main/runtime/orchestration/workers/turn-stops/awaiting-worker-start-report.ts
 1 src/main/runtime/orchestration/workers/turn-stops/chat-request-error-read.ts
 8 src/main/runtime/orchestration/workers/turn-stops/chat-worker-background-fallback.ts
@@ -1341,7 +1367,7 @@
 1 src/main/runtime/orchestration/workers/turn-stops/worker-model-wait-report.ts
 21 src/main/runtime/orchestration/workers/turn-stops/worker-presence-report.ts # one savepoint per real worker presence change, around orchestration DB writes that were already synchronous, so the report and its record commit together
 6 src/main/runtime/orchestration/workers/turn-stops/worker-turn-failure-settlement.ts # one savepoint per worker turn that ended on an unrecoverable provider failure, around orchestration DB writes that were already synchronous, so the settlement and its mail commit together
-3 src/main/runtime/orchestration/workers/turn-stops/worker-turn-stop-report.ts # one savepoint per real worker presence change, around orchestration DB writes that were already synchronous, so the report and its record commit together
+5 src/main/runtime/orchestration/workers/turn-stops/worker-turn-stop-report.ts # one savepoint per real worker presence change, around orchestration DB writes that were already synchronous, so the report and its record commit together
 4 src/main/runtime/orchestration/workers/turn-stops/worker-working-observation.ts
 1 src/main/runtime/orchestration/workers/worker-recovery-controls.ts
 1 src/main/runtime/parts/runtime-subscriptions.ts
@@ -1359,7 +1385,8 @@
 1 src/main/runtime/rpc/methods/bots-delete-cleanup.ts
 1 src/main/runtime/rpc/methods/bots-items-add.ts
 1 src/main/runtime/rpc/methods/bots-items-owner-methods.ts
-3 src/main/runtime/rpc/methods/bots-items-write-methods.ts
+1 src/main/runtime/rpc/methods/bots-items-worker-origin.ts # fork-only (gsxdsm/orca)
+5 src/main/runtime/rpc/methods/bots-items-write-methods.ts
 1 src/main/runtime/rpc/methods/bots-list-facts.ts
 1 src/main/runtime/rpc/methods/bots-list.ts
 1 src/main/runtime/rpc/methods/bots-request-outcome.ts
@@ -1416,19 +1443,20 @@
 5 src/main/runtime/rpc/methods/orchestration/messaging/remote-ask-notices.ts
 1 src/main/runtime/rpc/methods/orchestration/messaging/reply-access.ts
 1 src/main/runtime/rpc/methods/orchestration/messaging/reply-follow-up.ts
-10 src/main/runtime/rpc/methods/orchestration/messaging/reply-method.ts # one savepoint around orchestration DB writes that were already synchronous, so an answer or notice and its mail commit together
+11 src/main/runtime/rpc/methods/orchestration/messaging/reply-method.ts # one savepoint around orchestration DB writes that were already synchronous, so an answer or notice and its mail commit together
 1 src/main/runtime/rpc/methods/orchestration/messaging/send-delivery-admission.ts
 1 src/main/runtime/rpc/methods/orchestration/messaging/send-delivery-hold.ts
 2 src/main/runtime/rpc/methods/orchestration/messaging/send-dispatch-target.ts
-6 src/main/runtime/rpc/methods/orchestration/messaging/send-methods.ts
-2 src/main/runtime/rpc/methods/orchestration/messaging/send-point-to-point.ts
+1 src/main/runtime/rpc/methods/orchestration/messaging/send-lifecycle-admission.ts # fork-only (gsxdsm/orca)
+7 src/main/runtime/rpc/methods/orchestration/messaging/send-methods.ts
+4 src/main/runtime/rpc/methods/orchestration/messaging/send-point-to-point.ts
 1 src/main/runtime/rpc/methods/orchestration/messaging/send-question-link.ts
 3 src/main/runtime/rpc/methods/orchestration/messaging/send-replay.ts
 1 src/main/runtime/rpc/methods/orchestration/messaging/sent-session-request-journal.ts
 6 src/main/runtime/rpc/methods/orchestration/messaging/sent-session-request-recovery.ts
 20 src/main/runtime/rpc/methods/orchestration/messaging/settled-worker-follow-through.ts
 1 src/main/runtime/rpc/methods/orchestration/messaging/superseded-reply-warning.ts
-1 src/main/runtime/rpc/methods/orchestration/messaging/worker-follow-up-item.ts
+2 src/main/runtime/rpc/methods/orchestration/messaging/worker-follow-up-item.ts
 5 src/main/runtime/rpc/methods/orchestration/messaging/worker-follow-up.ts
 2 src/main/runtime/rpc/methods/orchestration/messaging/worker-status-note.ts
 1 src/main/runtime/rpc/methods/orchestration/runs/dispatch-brief-method.ts
@@ -1573,7 +1601,7 @@
 1 src/main/startup/diagnostics/event-loop-stall-probe.ts
 2 src/main/startup/diagnostics/startup-diagnostics.ts
 3 src/main/startup/gpu-recovery/gpu-fallback-marker.ts
-11 src/main/startup/gpu-recovery/gpu-lifecycle.ts
+13 src/main/startup/gpu-recovery/gpu-lifecycle.ts # +2 studio-dev-branding (mod/studio-dev-identity)
 31 src/main/startup/linux-display/ensure-virtual-display.ts # one-shot pre-ready Linux Xvfb startup and teardown
 3 src/main/startup/linux-display/x-display-artifacts.ts
 3 src/main/startup/linux-display/xvfb-xauthority.ts # one-shot pre-ready Linux Xvfb Xauthority setup and teardown
@@ -1583,13 +1611,13 @@
 1 src/main/startup/main-process-ipc-bootstrap.ts
 2 src/main/startup/main-process-observers.ts
 1 src/main/startup/main-process-preflight-failure.ts
-24 src/main/startup/main-process-preflight.ts # set Wayland GPU switches before app readiness using the i915 probe; +1 one-shot startup captureBackendBootstrap desktop-core-owner resolution
-11 src/main/startup/main-process-ready-backend.ts # one-shot startup foundation + linux realtime scheduling guard + desktop-core-owner ready/quit/unavailable lifecycle hooks for backend-owned desktop mode
-13 src/main/startup/main-process-ready-foundation.ts
+25 src/main/startup/main-process-preflight.ts # set Wayland GPU switches before app readiness using the i915 probe; +1 one-shot startup captureBackendBootstrap desktop-core-owner resolution; +1 registerGpuLifecycleHandlers (mod/studio-dev-identity)
+12 src/main/startup/main-process-ready-backend.ts # one-shot startup foundation + linux realtime scheduling guard + desktop-core-owner ready/quit/unavailable lifecycle hooks for backend-owned desktop mode; +1 updateGpuAccelerationAboutPanel (mod/studio-dev-identity)
+14 src/main/startup/main-process-ready-foundation.ts # +1 updateGpuAccelerationAboutPanel (mod/studio-dev-identity)
 2 src/main/startup/main-process-ready-runtime.ts
 2 src/main/startup/main-process-ready.ts # one-shot startup dispatch to initializeBackendOwnedMainProcessReady, initializeMainProcessI18nAndMenu, and Windows signing-bridge one-hop startup (#66318)
 1 src/main/startup/main-window/main-process-i18n-menu.ts
-15 src/main/startup/main-window/main-window-controller.ts
+16 src/main/startup/main-window/main-window-controller.ts # +1 applyStudioDevDockIcon (mod/studio-dev-identity)
 3 src/main/startup/main-window/main-window-core-services.ts
 1 src/main/startup/native-setting-subscriptions.ts # HTTP/1 marker write moved here from main-process-ready-foundation.ts (settings change only)
 3 src/main/startup/network-compatibility/http1-compatibility-marker.ts
@@ -1599,6 +1627,7 @@
 2 src/main/startup/profile-startup/desktop-profile-instance-lock.ts
 5 src/main/startup/profile-startup/profile-state-recovery-preflight.ts
 2 src/main/startup/profile-startup/single-instance-lock.ts
+6 src/main/startup/profile-startup/studio-dev-branding.ts # fork-only (mod/studio-dev-identity), startup one-shot dock icon & about panel overrides
 10 src/main/startup/pty-startup/main-process-pty-startup.ts
 4 src/main/startup/quit/appimage-mount-exit.ts # moved from appimage-crashpad-handler-exit.ts (net -2 across quit/crashpad); Node exit hook requires sync /proc reads (#18200)
 5 src/main/startup/runtime-startup/launch-serve-mode.ts # one-shot headless serve startup split out of main-process-runtime-launch.ts for lazy desktop boot (net -1)

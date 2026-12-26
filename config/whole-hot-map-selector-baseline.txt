@@ -69,6 +69,7 @@
 3 src/renderer/src/components/bots/hosts/use-bot-host-label.ts:wildcard
 1 src/renderer/src/components/bots/panel/use-bot-panel-memory.ts:wildcard
 2 src/renderer/src/components/bots/sidebar/use-bot-sidebar-older-chats.ts:wildcard
+1 src/renderer/src/components/bots/work/use-bot-worker-route-facts.ts:wildcard
 1 src/renderer/src/components/bots/work/use-bot-worker-statuses.ts:wildcard
 1 src/renderer/src/components/bots/workspaces/use-worktree-bot.ts:wildcard
 1 src/renderer/src/components/browser-pane/assemble-chrome/address-bar/use-browser-address-bar-switch-to-tab.ts:wildcard
@@ -158,6 +159,7 @@
 1 src/renderer/src/components/native-chat/NativeChatBotCreateOfferCard.tsx:wildcard
 2 src/renderer/src/components/native-chat/NativeChatSignInOffer.tsx:wildcard
 1 src/renderer/src/components/native-chat/automation-run/NativeChatAutomationRunBody.tsx:wildcard
+1 src/renderer/src/components/native-chat/automation-run/automation-saved-target.ts:wildcard
 1 src/renderer/src/components/native-chat/composer/controls/NativeChatComposerWorkspace.tsx:wildcard
 1 src/renderer/src/components/native-chat/composer/pickers/use-native-chat-skills.ts:wildcard
 1 src/renderer/src/components/native-chat/drafts/native-chat-composer-draft-image-check.ts:wildcard
