@@ -1,3 +1,4 @@
+import { HEADLESS_RUNTIME_WINDOW_ID } from '#shared/remote-runtime/session-graph/runtime-session-contracts'
 import { MAIN_WINDOW_KEY } from '#shared/window-ownership/window-claims'
 import type { RuntimeWorktreePsResult } from '#shared/worktree/catalog/runtime-worktree-contracts'
 import type { TabPerson } from '../../../bots/team-share/teammate-rules'
@@ -59,6 +60,7 @@ export class WorkspaceOverviewPart implements WorkspaceOverview {
       store: host.store,
       resolvedWorktrees,
       platformByRepoId,
+      windowless: this.deps.window.authoritativeWindowId === HEADLESS_RUNTIME_WINDOW_ID,
       worktreeId,
       includeFloating: agentInventory
     })

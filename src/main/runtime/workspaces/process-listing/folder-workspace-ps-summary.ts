@@ -8,7 +8,8 @@ import { getWorkspaceRowKindFacts } from '../../../../shared/worktree/visibility
 /** The idle `worktree.ps` row of a workspace that is no git worktree. */
 export function folderWorkspacePsSummary(
   worktree: Worktree,
-  repo: string
+  repo: string,
+  omitSavedSmartOrder = false
 ): RuntimeWorktreePsSummary {
   return {
     workspaceKind: 'folder-workspace',
@@ -29,8 +30,7 @@ export function folderWorkspacePsSummary(
     childWorktreeIds: [],
     displayName: worktree.displayName,
     workspaceStatus: worktree.workspaceStatus ?? DEFAULT_WORKSPACE_STATUS_ID,
-    sortOrder: worktree.sortOrder ?? 0,
-    ...(worktree.manualOrder !== undefined ? { manualOrder: worktree.manualOrder } : {}),
+    ...orderSummaryFields(worktree.sortOrder, worktree.manualOrder, omitSavedSmartOrder),
     lastActivityAt: worktree.lastActivityAt,
     ...sortStampSummaryFields(worktree),
     ...(worktree.createdAt !== undefined ? { createdAt: worktree.createdAt } : {}),
@@ -52,6 +52,19 @@ export function folderWorkspacePsSummary(
     preview: '',
     status: 'inactive',
     agents: []
+  }
+}
+
+// Readers rank Manual by manualOrder ?? sortOrder, so the saved order moves there to keep Manual stable.
+export function orderSummaryFields(
+  sortOrder: number | undefined,
+  manualOrder: number | undefined,
+  omitSavedSmartOrder = false
+): Pick<RuntimeWorktreePsSummary, 'sortOrder' | 'manualOrder'> {
+  const manual = omitSavedSmartOrder ? (manualOrder ?? sortOrder) : manualOrder
+  return {
+    sortOrder: omitSavedSmartOrder ? 0 : (sortOrder ?? 0),
+    ...(manual !== undefined ? { manualOrder: manual } : {})
   }
 }
 
