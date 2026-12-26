@@ -15,6 +15,7 @@ import {
 } from '../native-chat/conversation-adoption/structured-agent-cli-conversations'
 import { gooseConfigDir } from './goose-custom-provider-config'
 import { prepareGooseCustomProviderConnection } from './goose-custom-provider-effort-proxy'
+import { gooseAskQuestionMcpServers } from './goose-ask-question-mcp'
 
 // Goose's identifier flags can resume any stored session, including an ACP session an Orca chat owns;
 // `--fork` copies the session into a new ID instead.
@@ -92,6 +93,7 @@ export const GOOSE_LAUNCH_SPEC: AcpLaunchSpec = {
     return [join(configDir, 'config.yaml'), join(configDir, 'secrets.yaml'), ...customFiles]
   },
   prepareConnection: (input) => prepareGooseCustomProviderConnection(input),
+  ownMcpServers: gooseAskQuestionMcpServers,
   instructions: deliverGooseInstructions,
   instructionsInWorkspace: true,
   compaction: true,
