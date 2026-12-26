@@ -7,7 +7,7 @@ import {
 } from '@/lib/bot-catalog-snapshot'
 import { useTranslate } from '@/i18n/use-translate'
 
-function readTotalNeedsYouCount(): number {
+export function readTotalBotNeedsYouCount(): number {
   let total = 0
   for (const bot of readBots()) {
     total += readBotItemsNeedingOwner(bot) ?? 0
@@ -15,14 +15,18 @@ function readTotalNeedsYouCount(): number {
   return total
 }
 
+export function useTotalBotNeedsYouCount(): number {
+  return useSyncExternalStore(
+    subscribeToBotChanges,
+    readTotalBotNeedsYouCount,
+    readTotalBotNeedsYouCount
+  )
+}
+
 /** Leaf badge on the left-rail Tasks icon showing total Needs-you bot tasks across all hosts. */
 export const TasksRailBadge = React.memo(function TasksRailBadge(): React.JSX.Element | null {
   const t = useTranslate()
-  const count = useSyncExternalStore(
-    subscribeToBotChanges,
-    readTotalNeedsYouCount,
-    readTotalNeedsYouCount
-  )
+  const count = useTotalBotNeedsYouCount()
   if (count <= 0) {
     return null
   }

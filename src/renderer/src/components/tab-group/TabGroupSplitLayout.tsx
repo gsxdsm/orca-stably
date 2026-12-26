@@ -2,6 +2,7 @@ import type { TabGroupLayoutNode } from '../../../../shared/workspace-layout/tab
 import { TabGroupSplitNodeTree } from './TabGroupSplitNodeTree'
 import { WorkspaceTabDragLayer } from './WorkspaceTabDragLayer'
 import { BotHomeChat } from '../bots/home-chat/BotHomeChat'
+import { BotWorkspaceTasksColumn } from '../bots/tasks-column/BotWorkspaceTasksColumn'
 import { TeammateViewingRow } from '../bots/people/TeammateViewingRow'
 import { isPersonWorkspaceKey } from '../../../../shared/workspace/identity/person-workspace-key'
 
@@ -42,6 +43,9 @@ export default function TabGroupSplitLayout({
               isTabDragActive={isTabDragActive}
               hoveredTabInsertion={hoveredTabInsertion}
             />
+            {isWorktreeActive && !isTeammateWorkspace ? (
+              <BotWorkspaceTasksColumn workspaceId={worktreeId} />
+            ) : null}
           </div>
           {isWorktreeActive && !isTeammateWorkspace ? (
             <BotHomeChat workspaceId={worktreeId} />

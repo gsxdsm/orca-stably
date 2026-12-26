@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ListChecks, MessageSquare, Plus, RefreshCw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
@@ -22,6 +22,9 @@ import {
   type BotTaskSectionId,
   type BotTasksFilterState
 } from './bot-tasks-filtering'
+import { buildBotHubRoster, buildNeedsYouDecisionCards } from './bot-hub-model'
+import { BotHubNeedsYouStrip } from './BotHubNeedsYouStrip'
+import { BotHubRosterStrip } from './BotHubRosterStrip'
 import { BotTasksCreateDialog } from './BotTasksCreateDialog'
 import { BotTasksFilterBar } from './BotTasksFilterBar'
 import { BotTasksHeader } from './BotTasksHeader'
@@ -69,6 +72,16 @@ export function BotTasksPage({
   const [selectedKey, setSelectedKey] = useState<string | null>(null)
   const [createOpen, setCreateOpen] = useState(false)
 
+  const offlineHostIds = useMemo(
+    () => new Set(machines.filter((m) => m.offline).map((m) => m.hostId)),
+    [machines]
+  )
+  const roster = useMemo(
+    () => buildBotHubRoster({ bots, entries, hostLabels, offlineHostIds, now }),
+    [bots, entries, hostLabels, offlineHostIds, now]
+  )
+  const needsYouCards = useMemo(() => buildNeedsYouDecisionCards(entries, now), [entries, now])
+
   const counts = useMemo(() => countBotTasksByStatus(entries, filter, now), [entries, filter, now])
   const filtered = useMemo(() => filterBotTasks(entries, filter, now), [entries, filter, now])
   const grouped = useMemo(() => groupBotTasks(filtered, now), [filtered, now])
@@ -77,6 +90,22 @@ export function BotTasksPage({
     () => entries.find((entry) => entry.key === selectedKey) ?? filtered[0] ?? null,
     [entries, filtered, selectedKey]
   )
+
+  const handleOpenBot = useCallback((bot: BotTaskEntry['bot']) => {
+    useAppStore.getState().closeTaskPage()
+    openBotHome(bot)
+  }, [])
+
+  const handleOpenWorkspaces = useCallback(() => {
+    useAppStore.getState().closeTaskPage()
+  }, [])
+
+  const handleToggleFilterBot = useCallback((botKey: string) => {
+    setFilter((prev) => ({
+      ...prev,
+      botKeys: prev.botKeys?.length === 1 && prev.botKeys[0] === botKey ? null : [botKey]
+    }))
+  }, [])
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent): void => {
@@ -109,17 +138,33 @@ export function BotTasksPage({
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [bots.length])
 
-  const defaultCreateBotKey =
-    filter.botKeys?.length === 1 ? filter.botKeys[0] : (selectedEntry?.botKey ?? null)
+  const filteredBotKey = filter.botKeys?.length === 1 ? filter.botKeys[0] : null
+  const defaultCreateBotKey = filteredBotKey ?? selectedEntry?.botKey ?? null
 
   return (
     <div className="flex min-h-0 flex-1 flex-col bg-background" data-testid="bot-tasks-page">
       {readers}
       <BotTasksHeader
         counts={counts}
+        machines={machines}
         hasBots={bots.length > 0}
         onNewTask={() => setCreateOpen(true)}
         onOpenTracker={onOpenTracker}
+        onOpenWorkspaces={handleOpenWorkspaces}
+      />
+      <BotHubNeedsYouStrip
+        cards={needsYouCards}
+        multiMachine={multiMachine}
+        selectedKey={selectedEntry?.key ?? null}
+        onSelectEntry={(entry) => setSelectedKey(entry.key)}
+        onOpenBotChat={(entry) => handleOpenBot(entry.bot)}
+      />
+      <BotHubRosterStrip
+        roster={roster}
+        multiMachine={multiMachine}
+        filteredBotKey={filteredBotKey}
+        onOpenBot={(entry) => handleOpenBot(entry.bot)}
+        onToggleFilterBot={handleToggleFilterBot}
       />
       <BotTasksFilterBar
         filter={filter}

@@ -18,7 +18,8 @@ const DESTINATION_VISIBLE: Record<
   AppRailDestinationId,
   (settings: AppState['settings']) => boolean
 > = {
-  tasks: (settings) => settings?.showTasksButton !== false,
+  // Always keep the Bot & Task Hub / Tasks entry visible regardless of legacy showTasksButton.
+  tasks: () => true,
   automations: shouldShowAutomationsButton,
   artifacts: shouldShowArtifactsButton,
   skills: shouldShowSkillsButton,
@@ -66,6 +67,9 @@ export function isRailDestinationShown(
   s: Pick<AppState, 'settings'> & Partial<Pick<AppState, 'appRailPreview'>>,
   id: AppRailDestinationId
 ): boolean {
+  if (id === 'tasks') {
+    return true
+  }
   if (id === 'skills' && !s.settings?.skillsPageAvailable) {
     return false
   }

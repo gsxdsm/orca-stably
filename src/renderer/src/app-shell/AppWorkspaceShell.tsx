@@ -27,6 +27,7 @@ import { TitlebarMainStrip } from './chrome/TitlebarMainStrip'
 import type { AppChromeLayout } from './chrome/use-app-chrome-layout'
 import type { LeftSidebarStyleVariables } from './appearance/left-sidebar-appearance'
 import type { FloatingWorkspacePanelState } from '../components/floating-terminal/workspace/use-floating-workspace-panel'
+import { BotHubLandingEffect } from '../components/task-page/bot-tasks/BotHubLandingEffect'
 
 // Skips the shell render each workspace switch causes; its props only change on toggle.
 const MemoFloatingTerminalToggleButton = memo(FloatingTerminalToggleButton)
@@ -310,6 +311,7 @@ export function AppWorkspaceShell(props: {
                       </RecoverableRenderErrorBoundary>
                     </Suspense>
                     <SharedBotPendingPageHost />
+                    <BotHubLandingEffect />
                   </div>
                 </div>
               </div>

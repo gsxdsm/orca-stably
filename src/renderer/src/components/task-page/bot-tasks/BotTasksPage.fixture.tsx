@@ -10,6 +10,9 @@ import {
 import { BotAvatar } from '../../bots/avatars/BotAvatar'
 import { BotItemEditDialog } from '../../bots/items/BotItemEditDialog'
 import { BotItemStatusIcon } from '../../bots/items/BotItemStatusIcon'
+import { buildBotHubRoster, buildNeedsYouDecisionCards } from './bot-hub-model'
+import { BotHubNeedsYouStrip } from './BotHubNeedsYouStrip'
+import { BotHubRosterStrip } from './BotHubRosterStrip'
 import { BotTasksCreateDialog } from './BotTasksCreateDialog'
 import { BotTasksFilterBar } from './BotTasksFilterBar'
 import { BotTasksHeader } from './BotTasksHeader'
@@ -94,6 +97,24 @@ const ENTRIES: BotTaskEntry[] = dedupeAndSortBotTasks(
         description:
           'Should cross-host reassignment copy and cancel the source task with a confirmation?',
         doneMeans: 'Desktop, Web, and Mobile use the same handoff contract.',
+        question: {
+          eventId: 'ev-ask-283',
+          text: 'Should cross-host reassignment copy and cancel the source task?',
+          gist: 'Confirm copy + cancel handoff for cross-host move',
+          decisions: [
+            {
+              question: 'How should cross-host task moves work?',
+              replies: [
+                {
+                  label: 'Copy + cancel source',
+                  detail: 'Keeps full audit trail',
+                  recommended: true
+                },
+                { label: 'Move without note', recommended: false }
+              ]
+            }
+          ]
+        },
         lastActivityAt: NOW - 120_000
       })
     },
@@ -169,8 +190,17 @@ function BotTasksShowcase(): React.JSX.Element {
       { hostId: LOCAL_EXECUTION_HOST_ID, label: 'Mac Studio', botCount: 1, offline: false },
       { hostId: 'runtime:env-ha', label: 'orca-ha', botCount: 1, offline: false }
     ]
+  const roster = buildBotHubRoster({
+    bots: [BOT_STUDIO, BOT_HA],
+    entries: ENTRIES,
+    hostLabels: HOST_LABELS,
+    offlineHostIds: new Set<ExecutionHostId>(),
+    now: NOW
+  })
+  const needsYouCards = buildNeedsYouDecisionCards(ENTRIES, NOW)
+
   return (
-    <div className="flex h-[680px] w-[1120px] overflow-hidden rounded-lg border border-border bg-background">
+    <div className="flex h-[760px] w-[1240px] overflow-hidden rounded-lg border border-border bg-background">
       <div className="flex w-11 shrink-0 flex-col items-center border-r border-border/60 bg-sidebar py-3">
         <div className="relative flex size-8 items-center justify-center rounded-md bg-accent text-foreground">
           <List className="size-4" />
@@ -180,7 +210,33 @@ function BotTasksShowcase(): React.JSX.Element {
         </div>
       </div>
       <div className="flex min-w-0 flex-1 flex-col">
-        <BotTasksHeader counts={counts} hasBots onNewTask={() => {}} onOpenTracker={() => {}} />
+        <BotTasksHeader
+          counts={counts}
+          machines={machines}
+          hasBots
+          onNewTask={() => {}}
+          onOpenTracker={() => {}}
+          onOpenWorkspaces={() => {}}
+        />
+        <BotHubNeedsYouStrip
+          cards={needsYouCards}
+          multiMachine
+          selectedKey={selected.key}
+          onSelectEntry={(entry) => setSelectedKey(entry.key)}
+          onOpenBotChat={() => {}}
+        />
+        <BotHubRosterStrip
+          roster={roster}
+          multiMachine
+          filteredBotKey={filter.botKeys?.length === 1 ? filter.botKeys[0] : null}
+          onOpenBot={() => {}}
+          onToggleFilterBot={(botKey) =>
+            setFilter((prev) => ({
+              ...prev,
+              botKeys: prev.botKeys?.length === 1 && prev.botKeys[0] === botKey ? null : [botKey]
+            }))
+          }
+        />
         <BotTasksFilterBar
           filter={filter}
           onFilterChange={setFilter}
@@ -260,7 +316,7 @@ function BotTasksShowcase(): React.JSX.Element {
 }
 
 export const listAndDetail = defineFixture({
-  width: 1160,
+  width: 1280,
   render: () => <BotTasksShowcase />
 })
 
