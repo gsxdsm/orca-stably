@@ -170,14 +170,25 @@ export function wrapGooseAcpConnection<C extends GooseWrappableConnection>(
   }
 
   return new Proxy(connection, {
-    get(target, prop, receiver) {
+    get(target, prop) {
       if (prop === 'start') {
-        return async (options: Parameters<AcpStructuredConnection['start']>[0]) => {
-          const started = await target.start(options)
-          const configOptions = enrich(started.response.configOptions)
-          return configOptions
-            ? { ...started, response: { ...started.response, configOptions } }
-            : started
+        return async (
+          options: Parameters<AcpStructuredConnection['start']>[0],
+          received?: Parameters<AcpStructuredConnection['start']>[1]
+        ) => {
+          const enrichStarted = <T extends Awaited<ReturnType<AcpStructuredConnection['start']>>>(
+            started: T
+          ): T => {
+            const configOptions = enrich(started.response.configOptions)
+            return configOptions
+              ? ({ ...started, response: { ...started.response, configOptions } } as T)
+              : started
+          }
+          const started = await target.start(
+            options,
+            received ? (accepted) => received(enrichStarted(accepted)) : undefined
+          )
+          return enrichStarted(started)
         }
       }
       if (prop === 'setConfigOption') {
@@ -231,7 +242,7 @@ export function wrapGooseAcpConnection<C extends GooseWrappableConnection>(
             listener(event)
           })
       }
-      const value = Reflect.get(target, prop, receiver)
+      const value = Reflect.get(target, prop, target)
       return typeof value === 'function' ? value.bind(target) : value
     }
   })
