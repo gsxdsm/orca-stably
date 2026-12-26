@@ -16,6 +16,7 @@ const navigation = vi.hoisted(() => ({
   }
 }))
 vi.mock('expo-router', () => ({
+  useCanGoBack: () => false,
   useRouter: () => navigation.router,
   usePathname: () => '/h/host/session/workspace'
 }))
