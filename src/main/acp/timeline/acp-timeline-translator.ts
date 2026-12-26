@@ -139,13 +139,20 @@ export class AcpTimelineTranslator {
 
   promptResult(
     clientMessageId: string,
-    { stopReason, _meta }: PromptResponse,
+    { stopReason, usage, _meta }: PromptResponse,
     at: number,
     cancel?: AcpPromptCancel,
     nextTurn?: string
   ): ProviderTimelineEvent[] {
     const hookBlock = this.dialect.hookBlock?.(_meta)
-    const end = this.finishPrompt(clientMessageId, { stopReason, at, hookBlock, cancel, nextTurn })
+    const end = this.finishPrompt(clientMessageId, {
+      stopReason,
+      at,
+      usage,
+      hookBlock,
+      cancel,
+      nextTurn
+    })
     return [...end, ...this.context.promptResult(_meta, at, this.dialect, this.providerSessionId)]
   }
 
@@ -299,6 +306,7 @@ export class AcpTimelineTranslator {
   private endTurn(turn: string, ending: AcpTurnEnding): ProviderTimelineEvent[] {
     const events = this.prompts.endCompaction(turn, ending, this.failures) ?? [
       ...this.failures.settlePending(turn, ending.stopReason, this.emitStandardUpdate),
+      ...this.context.prompt(ending.usage, ending.at, { thread: this.options.sessionId, turn }),
       ...this.agentTurns.background(turn, ending, this.options.sessionId),
       ...this.failures.ended(turn, ending),
       ...acpTurnEndEvents(this.options.sessionId, turn, this.failures.ending(turn, ending))
