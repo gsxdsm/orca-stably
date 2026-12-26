@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from 'vitest'
+import { RuntimeTerminalAgentStatusQuery } from './terminal/query/runtime-terminal-agent-status-query'
 import {
   EMPTY_TAIL_LINE_RING,
   EMPTY_TRANSCRIPT_LINE_RING
 } from './terminal/output/tail/terminal-line-ring'
-import { RuntimeTerminalAgentStatusQuery } from './terminal/query/runtime-terminal-agent-status-query'
 import type { RuntimePtyWorktreeRecord } from './terminal/records/runtime-terminal-state-records'
 
 describe('Hermes terminal status', () => {

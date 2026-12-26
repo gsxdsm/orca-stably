@@ -51,9 +51,9 @@ export function resolveRuntimeWorktreeSidebarStatus(
     if (!isAgentStatusFresh(row, now)) {
       continue
     }
-    const source = sourceOf(row.paneKey)
     // A mirrored copy still silences its parent's title, but must not paint the coordinator busy.
     if (ownsRow(row.paneKey)) {
+      const source = sourceOf(row.paneKey)
       if (!source?.isSleeping) {
         applyAgentPaneActivityFlags(flags, row)
       }

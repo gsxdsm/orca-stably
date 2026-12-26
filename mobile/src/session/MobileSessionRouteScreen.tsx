@@ -30,13 +30,13 @@ import { MobileStateView } from '../components/feedback/MobileStateView'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
 import { stylesSheet } from './mobile-session-styles'
 import { useThemedStyles } from '../theme/themed-styles'
+import { useSessionPageBackToHostList } from '../navigation/use-session-page-back-to-host-list'
 import { BRIDGE_OPEN_INTENT_ROUTE_PARAM } from '../mobile-web-shell/bridge/page-lifecycle/bridge-route-update'
 import { useSessionRouteRequest } from './use-session-route-request'
 import { SessionShellRequestScope } from './session-shell-request'
 import { BotHomeEntry, type BotHomeRead } from './bot-home-entry'
 import type { RpcClient } from '../transport/rpc/rpc-client-contract'
 import { sessionWorktreeRecordRead } from '../worktree/catalog/session-worktree-record-operations'
-import { useSessionPageBackToHostList } from '../navigation/use-session-page-back-to-host-list'
 
 // Keep the screen importable by the page; native route modules mount the shell.
 export function MobileSessionRouteScreen() {

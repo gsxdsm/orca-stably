@@ -204,6 +204,10 @@ const SESSION_GROUPS = [
     }
   ),
   group(
+    ['agentPrompt.'],
+    async () => (await import('./structured-sessions/agent-prompt-methods')).AGENT_PROMPT_METHODS
+  ),
+  group(
     ['agentSessionAttachment.'],
     async () =>
       (await import('./structured-sessions/attachments/structured-agent-session-attachments'))

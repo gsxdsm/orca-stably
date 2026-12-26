@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- Why: the fork's additions sit beside upstream's in this owner after the upstream merge. */
 import type { ActivityMarks } from '../../../../shared/agent-status/activity-marks/activity-mark-patch'
 import {
   isFreshNonDoneAgentStatus,
@@ -244,6 +245,7 @@ export function attachRuntimeWorktreeAgentRows(args: {
     const address = agentAddress(source)
     const row: RuntimeWorktreeAgentRow = {
       paneKey: source.paneKey,
+      ...(source.terminalHandle ? { terminalHandle: source.terminalHandle } : {}),
       ...(address ? { address } : {}),
       ...(source.orcaSessionId ? { orcaSessionId: source.orcaSessionId } : {}),
       parentPaneKey,

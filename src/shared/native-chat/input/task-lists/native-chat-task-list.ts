@@ -89,25 +89,21 @@ function taskId(value: unknown): string | undefined {
 }
 
 function taskText(item: Record<string, unknown>, format: TaskListFormat): string | undefined {
-  return format.tool === 'update_plan'
-    ? nonemptyString(item[format.label])
-    : (nonemptyString(item.content) ?? nonemptyString(item.description))
+  return format.tool === 'todowrite'
+    ? (nonemptyString(item.content) ?? nonemptyString(item.description))
+    : nonemptyString(item[format.label])
 }
 
 function parseTaskStatus(status: unknown, format: TaskListFormat): NativeChatTaskStatus {
-  if (status === 'in_progress' || (format.tool === 'update_plan' && status === 'inProgress')) {
-    return 'in_progress'
+  if (format.entries === 'steps') {
+    if (status === 'done') {
+      return 'completed'
+    }
+    if (status === 'skipped' || status === 'failed') {
+      return status
+    }
   }
-  if (status === 'completed' || (format.entries === 'steps' && status === 'done')) {
-    return 'completed'
-  }
-  if (format.entries === 'steps' && (status === 'skipped' || status === 'failed')) {
-    return status
-  }
-  if (status === 'cancelled' || status === 'canceled') {
-    return 'cancelled'
-  }
-  return 'pending'
+  return nativeChatTaskStatus(status, format.tool)
 }
 
 /** Grok's schema defaults `merge` to true. Claude, OpenCode, and Gemini omit it and replace. */
@@ -125,11 +121,7 @@ function replaceCall(
   let entries: unknown = value[format.entries]
   // Antigravity transcripts can store `steps` as JSON-encoded text.
   if (format.entries === 'steps' && typeof entries === 'string') {
-    try {
-      entries = JSON.parse(entries)
-    } catch {
-      return null
-    }
+    entries = parsed(entries)
   }
   if (!Array.isArray(entries)) {
     return null

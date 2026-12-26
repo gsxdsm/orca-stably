@@ -184,7 +184,10 @@ export const NATIVE_CHAT_METHODS = [
           // A resumed replay merges only while it starts at the client's row, so it goes oldest-first and newer rows follow as appends.
           const [head, ...rest] =
             resumed && pageBudget !== undefined
-              ? nativeChatRpcAppendBatches(sanitizeNativeChatRpcMessages(replay, clientKind), pageBudget)
+              ? nativeChatRpcAppendBatches(
+                  sanitizeNativeChatRpcMessages(replay, clientKind),
+                  pageBudget
+                )
               : []
           const page = head
             ? { messages: head, hasMore: pageHasMore, beforeOffset: pageOffset }

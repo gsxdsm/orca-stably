@@ -12,7 +12,6 @@ import {
 } from '../../../../../../../shared/native-chat/transcript/streaming/native-chat-merge'
 import type { NativeChatTaskSeedList } from '../../../../../../../shared/native-chat/input/native-chat-claude-task-updates'
 import { mergeNativeChatLiveSession } from '../../../../../../../shared/native-chat/transcript/streaming/native-chat-live-status'
-import { errorMessage } from '../../../../../../../shared/errors/error-message'
 import {
   hasMoreNativeChatHistory,
   NATIVE_CHAT_INITIAL_LIMIT
@@ -158,7 +157,7 @@ export function useNativeChatLiveSession(
         })
         .catch((err: unknown) => {
           if (!cancelled && latestEnabled.current && !streamFlags.frameArrived) {
-            setRead({ phase: 'error', error: errorMessage(err) })
+            setRead({ phase: 'error', error: err instanceof Error ? err.message : String(err) })
           }
         })
     }
