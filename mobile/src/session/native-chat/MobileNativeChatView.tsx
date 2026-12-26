@@ -48,7 +48,6 @@ import {
 } from './composer/menus/use-mobile-native-chat-composer-tray'
 import { MobileNativeChatScrollRootsBoundary } from './transcript/viewport/MobileNativeChatScrollRootsBoundary'
 import { useChatBottomFit } from './composer/use-chat-bottom-fit'
-import { MobileEdgeFade } from '../../components/list/MobileEdgeFade'
 import { DuoRailComposerTop, MobileNativeChatJumpControls } from '../duo-rail-jump-controls'
 import { useMobileNativeChatPreviousStops } from './transcript/use-mobile-native-chat-previous-stops'
 import { MobileNativeChatActivityBar } from './input/MobileNativeChatActivityBar'
@@ -63,7 +62,6 @@ import { useMobileNativeChatPromptSlot } from './input/prompts/use-mobile-native
 import { MobileNativeChatOfflineQueue } from './input/queued-messages/MobileNativeChatOfflineQueue'
 import { useMobileNativeChatOfflineQueue } from './composer/delivery/use-mobile-native-chat-offline-sends'
 import { useThemedStyles } from '../../theme/themed-styles'
-import { useMobileColors } from '../../theme/use-mobile-color-scheme'
 
 export type { MobileNativeChatInputLockReason } from './mobile-native-chat-view-props'
 
@@ -164,7 +162,6 @@ export function MobileNativeChatView({
   keyboardInset = 0
 }: Props): React.JSX.Element {
   const styles = useThemedStyles(stylesSheet)
-  const colors = useMobileColors()
   const t = useMobileTranslation()
   const { bottomPad, bottomInset, composerFit, transcriptInset } = useChatBottomFit(keyboardInset)
   const rootStyle = [styles.root, liveKeyboardBottomPadStyle(bottomPad, bottomInset)]
@@ -318,6 +315,7 @@ export function MobileNativeChatView({
     actionablePromptIds
   })
 
+  const composerHidden = promptOwnsInput || offlineQueue.composerHidden
   const { list } = useMobileBotUpdateList(turns, renderItem, {
     workerReceipts,
     workerDock,
@@ -396,38 +394,37 @@ export function MobileNativeChatView({
         {...{ permission, onRespondPermission, question, onAnswerQuestion, onCollapsePrompt }}
         {...{ questionAttachTo, onAnswerInTerminal, notice, collapsedPrompt: collapsed }}
       />
-      <DuoRailComposerTop
-        keyboardInset={keyboardInset}
-        hidden={promptOwnsInput || offlineQueue.composerHidden}
-      >
-        <MobileNativeChatActivityBar
-          list={subagent.taskList}
-          subagents={subagent.subagents}
-          focused={subagent.focused}
-          focusedTranscriptEmpty={subagent.focusedTranscriptEmpty}
-          fontScale={fontScale}
-          onFocusSubagent={subagent.onFocusSubagent}
-        />
-        {questionAnswer.strip}
-        <MobileNativeChatDraftComposer
-          {...composerFit}
-          draftScopeKey={composerScopeKey}
-          structured={structuredActivityUi ? structured : null}
-          {...{ draftKey, sendSurfaceId, readOnly: member }}
-          {...{ onChangeText: onComposerTextChange, onSend: questionAnswer.send }}
-          {...{ getSendCompletionGeneration, getComposerEditGeneration, inputRef, sendFollowUp }}
-          steerHead={tray.steerHead}
-          {...{ agent, sessionOptions, contextUsage }}
-          {...{ onAttachImage, onPasteImages, attachments, onRemoveAttachment }}
-          {...{ isAttaching, onMicPress, micActive, micStarting, micProcessing }}
-          {...{ dictationMode, onMicPressIn, onMicPressOut }}
-          {...offlineQueue.composerLock}
-          sendDisabled={!structuredActivityUi && hasPrompt}
-          placeholder={questionAnswer.placeholder ?? composerPlaceholder}
-          promptSuggestion={hasPrompt || offlineQueue.sends.length ? null : promptSuggestion}
-          {...{ filePaths, onNeedFiles, fileReference, skillDiscovery, onNeedSkills }}
-          stop={canStop ? { onStop, held: turnIndicator?.stopRequestInFlight === true } : null}
-        />
+      <DuoRailComposerTop keyboardInset={keyboardInset} hidden={composerHidden}>
+        <View style={composerHidden ? styles.hidden : undefined}>
+          <MobileNativeChatActivityBar
+            list={subagent.taskList}
+            subagents={subagent.subagents}
+            focused={subagent.focused}
+            focusedTranscriptEmpty={subagent.focusedTranscriptEmpty}
+            fontScale={fontScale}
+            onFocusSubagent={subagent.onFocusSubagent}
+          />
+          {questionAnswer.strip}
+          <MobileNativeChatDraftComposer
+            {...composerFit}
+            draftScopeKey={composerScopeKey}
+            structured={structuredActivityUi ? structured : null}
+            {...{ draftKey, sendSurfaceId, readOnly: member }}
+            {...{ onChangeText: onComposerTextChange, onSend: questionAnswer.send }}
+            {...{ getSendCompletionGeneration, getComposerEditGeneration, inputRef, sendFollowUp }}
+            steerHead={tray.steerHead}
+            {...{ agent, sessionOptions, contextUsage }}
+            {...{ onAttachImage, onPasteImages, attachments, onRemoveAttachment }}
+            {...{ isAttaching, onMicPress, micActive, micStarting, micProcessing }}
+            {...{ dictationMode, onMicPressIn, onMicPressOut }}
+            {...offlineQueue.composerLock}
+            sendDisabled={!structuredActivityUi && hasPrompt}
+            placeholder={questionAnswer.placeholder ?? composerPlaceholder}
+            promptSuggestion={hasPrompt || offlineQueue.sends.length ? null : promptSuggestion}
+            {...{ filePaths, onNeedFiles, fileReference, skillDiscovery, onNeedSkills }}
+            stop={canStop ? { onStop, held: turnIndicator?.stopRequestInFlight === true } : null}
+          />
+        </View>
       </DuoRailComposerTop>
     </>
   )
@@ -477,13 +474,13 @@ export function MobileNativeChatView({
           </MobileNativeChatOpenSubagentProvider>
         </MobileNativeChatDisclosureContext.Provider>
         {/* Fades stay over the transcript. The buttons move into the Duo rail when that column has room. */}
-        <MobileEdgeFade edge="top" color={colors.chatCanvas} />
-        <MobileEdgeFade edge="bottom" color={colors.chatCanvas} />
         <MobileNativeChatJumpControls
-          showJumpToTail={tail.showJumpToTail}
-          onJumpToTail={jumpToTail}
-          showPreviousMessage={tail.showPreviousMessage}
-          onJumpToPrevious={jumpToPreviousMessage}
+          canvasFades
+          {...{
+            showJumpToTail: tail.showJumpToTail,
+            showPreviousMessage: tail.showPreviousMessage
+          }}
+          {...{ onJumpToTail: jumpToTail, onJumpToPrevious: jumpToPreviousMessage }}
         />
       </View>
     )

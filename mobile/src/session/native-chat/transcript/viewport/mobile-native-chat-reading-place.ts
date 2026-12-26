@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- Why: the fork's additions sit beside upstream's in this owner after the upstream merge. */
 import type { MobileNativeChatRowKeys } from '../projection/mobile-native-chat-row-keys'
 import {
   mobileNativeChatReadingParts,
@@ -154,7 +155,6 @@ export function mobileNativeChatRowAbove(
   const below = firstRowEndingBelow(rows, viewTop - distance)
   return nearestRow(rows, below - 1, -1)?.id
 }
-
 export function mobileNativeChatRowBelow(
   scroller: MobileNativeChatScrollNode,
   distance: number,

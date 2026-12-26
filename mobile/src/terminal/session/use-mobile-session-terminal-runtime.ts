@@ -30,7 +30,7 @@ import type { TerminalGestureInputBucket, TerminalGestureInputQueue } from './mo
 export function useMobileSessionTerminalRuntime(
   scope: Pick<
     MobileSessionGroups,
-    'route' | 'connection' | 'tabState' | 'terminalState' | 'liveInputDraft'
+    'route' | 'connection' | 'tabState' | 'terminalState' | 'liveInputDraft' | 'terminalMessageMode'
   >
 ) {
   const { hostId, worktreeId } = scope.route
@@ -168,7 +168,10 @@ export function useMobileSessionTerminalRuntime(
     activeHandleRef,
     canSend,
     dismissKeyboard: () => Keyboard.dismiss(),
-    inputRef: liveInputRef,
+    // A terminal tap opens the keyboard on the field its mode types into.
+    inputRef: scope.terminalMessageMode.terminalMessageMode
+      ? scope.terminalMessageMode.messageInputRef
+      : liveInputRef,
     lifecycleIdentity: client,
     lifecycleKey: JSON.stringify([hostId, worktreeId, connState]),
     reopenFocusedInputWhenKeyboardHidden: reopensFocusedInputWhenKeyboardHidden(),

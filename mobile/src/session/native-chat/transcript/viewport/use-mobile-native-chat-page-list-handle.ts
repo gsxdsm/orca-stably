@@ -29,11 +29,17 @@ export function useMobileNativeChatPageListHandle<
     touching: RefObject<boolean>
     isFollowing: () => boolean
     unhold: () => void
+    align?: {
+      cancelAlign: () => void
+      hasPreviousMessage: (keys: readonly string[]) => boolean
+      revealPreviousMessage: (keys: readonly string[], animated: boolean) => void
+    }
   }
 ): void {
-  const { scroller, write, sendPin, latest, setDrawn, touching, isFollowing, unhold } = args
+  const { scroller, write, sendPin, latest, setDrawn, touching, isFollowing, unhold, align } = args
   useImperativeHandle(ref, () => {
     const toEnd = (eased: boolean) => {
+      align?.cancelAlign()
       sendPin.interrupt()
       const { rowKeys, keys, first, last, n } = latest.current
       const pinned = sendPin.pinnedRow()
@@ -57,11 +63,14 @@ export function useMobileNativeChatPageListHandle<
       expectSentRow: () => sendPin.expect(),
       forgetSentRow: () => sendPin.forget(),
       scrollToOffset: ({ offset }) => {
+        align?.cancelAlign()
         const s = scroller()
         if (s) {
           write(s, offset - (s.scrollHeight - s.clientHeight))
         }
-      }
+      },
+      hasPreviousMessage: align?.hasPreviousMessage,
+      revealPreviousMessage: align?.revealPreviousMessage
     }
-  }, [isFollowing, latest, scroller, sendPin, setDrawn, touching, unhold, write])
+  }, [align, isFollowing, latest, scroller, sendPin, setDrawn, touching, unhold, write])
 }

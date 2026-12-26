@@ -22,9 +22,9 @@ import {
 import { openBotChatTab, type BotChatTabScope } from './bot-chat-tab-open'
 import { useResponsiveLayout } from '../layout/responsive-layout'
 import { useReleasedSideInset } from '../layout/released-side-inset'
-import { DuoRailJumpHost, DuoRailJumpOverlay } from './duo-rail-jump-controls'
 import { useKeyboardOcclusion } from '../platform/keyboard/keyboard-occlusion'
 import { DuoRailBackButton } from './DuoRailBackButton'
+import { DuoRailJumpHost, DuoRailJumpOverlay } from './duo-rail-jump-controls'
 import { sideStripPadding } from './session-side-strip-inset'
 import {
   MobileSessionSidebar,
@@ -66,6 +66,7 @@ type MobileSessionSurfaceController = Pick<
   | 'presentation'
   | 'bot'
   | 'nativeSessions'
+  | 'markdownActions'
 > &
   MobileSessionSidebarController &
   MobileSessionHeaderController &
@@ -82,7 +83,6 @@ export function MobileSessionSurface({
   const releasedStrip = useReleasedSideInset()
   const { setMobileSessionRootRef } = controller.accessorySelection
   const layout = useResponsiveLayout()
-  const onRailBack = useSessionRailBack(controller.markdownActions.requestLeaveSession)
   const { itemsOnPhone, openBotPanel, routeBot, openItemNumber } = controller.bot
   const latestChatTabScope: BotChatTabScope = {
     client: controller.connection.client,
@@ -136,6 +136,13 @@ export function MobileSessionSurface({
         : null,
     [itemsOnPhone, routeBotId, openBotPanel, automationIds]
   )
+  const onRailBack = useSessionRailBack(() => {
+    if (sidebarOpen && !sidebarDocked) {
+      closeSidebar()
+    } else {
+      controller.markdownActions.requestLeaveSession()
+    }
+  })
   return (
     <KeyboardDuoRailJumpHost chatVisible={controller.nativeChat.showNativeChat}>
       <SessionListLongPressOverride action={controller.markdownActions.requestLeaveToSessionList}>

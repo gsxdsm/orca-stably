@@ -40,6 +40,7 @@ export function useMobileSessionNativeChatDictation(
     | 'streams'
     | 'selection'
     | 'liveInput'
+    | 'terminalMessageMode'
     | 'hostFeatures'
     | 'feedback'
   >,
@@ -147,7 +148,9 @@ export function useMobileSessionNativeChatDictation(
         scope.liveInput.flushPendingLiveInputBeforeExternalSend,
       canSend: scope.liveInput.canSend,
       showToast,
-      ...scope.dictationSettings
+      ...scope.dictationSettings,
+      terminalMessageMode: scope.terminalMessageMode.terminalMessageMode,
+      setTerminalDraft: scope.terminalMessageMode.setTerminalDraft
     },
     nativeChatController,
     sendLiveTerminalInput,

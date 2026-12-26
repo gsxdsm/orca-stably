@@ -7,6 +7,7 @@ import type { MobileAgentMessageNavigationScope } from './use-mobile-agent-messa
 import type { MobileSessionMarkdownPaneController } from '../files/session-documents/MobileSessionMarkdownReader'
 import type { MobileNativeChatForkProviderController } from './MobileNativeChatForkProvider'
 import type { MobileSessionTerminalPanesController } from './MobileSessionTerminalPanes'
+import type { MobileSessionFileTabController } from './MobileSessionFileTab'
 
 export type MobileSessionActiveContentController = Pick<
   MobileSessionGroups,
@@ -53,4 +54,5 @@ export type MobileSessionActiveContentController = Pick<
   MobileAgentMessageNavigationScope &
   MobileSessionMarkdownPaneController &
   MobileNativeChatForkProviderController &
-  MobileSessionTerminalPanesController
+  MobileSessionTerminalPanesController &
+  MobileSessionFileTabController

@@ -56,6 +56,7 @@ export type MobileSessionStateGroups = {
   dictationSettings: ScreenState['dictationSettings']
   toastState: ScreenState['toastState']
   liveInputDraft: ScreenState['liveInputDraft']
+  terminalMessageMode: ScreenState['terminalMessageMode']
   hostDetails: TerminalRuntime['hostDetails']
   connectionRefs: TerminalRuntime['connectionRefs']
   panes: TerminalRuntime['panes']

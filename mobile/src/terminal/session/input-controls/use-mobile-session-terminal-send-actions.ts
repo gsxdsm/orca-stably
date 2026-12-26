@@ -20,26 +20,30 @@ import { normalizeTerminalTextInput } from '../../live-input/terminal-text-input
 import { encodeTerminalKeyForModes } from '../../key-input/terminal-key-mode-encoding'
 import { useTerminalTextFieldSubmitBinding } from '../../live-input/use-terminal-text-field-submit-binding'
 import { useAgentSendKeyboardDismissal } from './use-agent-send-keyboard-dismissal'
+import { useTerminalMessageSendAction } from './use-terminal-message-send-action'
 import type { TerminalLiveInputSender } from '../../live-input/terminal-live-input-sender'
 import { useOptionalHostProtocolGates } from '../../../components/host-connection/host-protocol-gates-context'
 import { classifyPredictiveInput } from '../../../../../src/shared/terminal/predictive-echo/policy'
 
-export function useMobileSessionTerminalSendActions(
-  scope: Pick<
-    MobileSessionGroups,
-    | 'connection'
-    | 'tabState'
-    | 'connectionRefs'
-    | 'streams'
-    | 'selection'
-    | 'liveInput'
-    | 'deferredActions'
-    | 'feedback'
-    | 'nativeChat'
-    | 'terminalWebview'
-    | 'hostSettings'
-  >
-) {
+const TERMINAL_KEYBOARD_DISMISS_ACTION_SHEET_FALLBACK_MS = 450
+
+export type MobileSessionTerminalSendActionsScope = Pick<
+  MobileSessionGroups,
+  | 'connection'
+  | 'tabState'
+  | 'connectionRefs'
+  | 'streams'
+  | 'selection'
+  | 'liveInput'
+  | 'terminalMessageMode'
+  | 'deferredActions'
+  | 'feedback'
+  | 'nativeChat'
+  | 'terminalWebview'
+  | 'hostSettings'
+>
+
+export function useMobileSessionTerminalSendActions(scope: MobileSessionTerminalSendActionsScope) {
   const { client } = scope.connection
   const { sendTerminalOrderedInput } = scope.terminalWebview
   const { terminalRefs, ptyModesRef } = scope.streams
@@ -57,6 +61,7 @@ export function useMobileSessionTerminalSendActions(
     handleLiveInputSubmit,
     canSend
   } = scope.liveInput
+  const { messageInputRef } = scope.terminalMessageMode
   const { sessionTabActionSheetKeyboardHideSubRef, sessionTabActionSheetRequestSeqRef } =
     scope.deferredActions
   const { getSendCompletionGeneration } = scope.nativeChat
@@ -64,7 +69,6 @@ export function useMobileSessionTerminalSendActions(
   const { terminalScrollOnUserInput } = scope.hostSettings
   const hostPlatform = useOptionalHostProtocolGates()?.hostPlatform
   const predictiveSeqRef = useRef(0)
-  const TERMINAL_KEYBOARD_DISMISS_ACTION_SHEET_FALLBACK_MS = 450
 
   const dismissSoftwareKeyboard = useCallback(() => {
     dismissTerminalKeyboard({
@@ -72,6 +76,7 @@ export function useMobileSessionTerminalSendActions(
       dismissKeyboard: () => Keyboard.dismiss(),
       liveInput: liveInputRef.current
     })
+    messageInputRef.current?.blur()
   }, [])
   const dismissKeyboardAfterAgentSend = useAgentSendKeyboardDismissal(
     dismissSoftwareKeyboard,
@@ -104,6 +109,11 @@ export function useMobileSessionTerminalSendActions(
     },
     handleLiveInputCompositionEnd,
     () => liveInputHiddenRef?.current === true
+  )
+
+  const { handleSendTerminalMessage, toggleInputMode } = useTerminalMessageSendAction(
+    scope,
+    dismissKeyboardAfterAgentSend
   )
 
   async function handleAccessoryKey(
@@ -275,11 +285,8 @@ export function useMobileSessionTerminalSendActions(
         open()
       }
 
-      clearTerminalLiveInputFocusTimer(liveInputFocusTimerRef)
-
       if ((measuredSoftKeyboardHeight() ?? 0) <= 0) {
-        liveInputRef.current?.blur()
-        Keyboard.dismiss()
+        dismissSoftwareKeyboard()
         openAfterDismiss()
         return
       }
@@ -288,15 +295,16 @@ export function useMobileSessionTerminalSendActions(
         'keyboardDidHide',
         openAfterDismiss
       )
-      liveInputRef.current?.blur()
-      Keyboard.dismiss()
+      dismissSoftwareKeyboard()
       scheduleDelayedAction(openAfterDismiss, TERMINAL_KEYBOARD_DISMISS_ACTION_SHEET_FALLBACK_MS)
     },
-    [clearSessionTabActionSheetKeyboardListener, scheduleDelayedAction]
+    [clearSessionTabActionSheetKeyboardListener, dismissSoftwareKeyboard, scheduleDelayedAction]
   )
 
   return {
     handleAccessoryKey,
+    handleSendTerminalMessage,
+    toggleInputMode,
     sendLiveTerminalInput,
     clearSessionTabActionSheetKeyboardListener,
     openAfterKeyboardDismiss,

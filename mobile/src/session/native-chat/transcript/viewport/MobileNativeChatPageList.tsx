@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- Why: the fork's additions sit beside upstream's in this owner after the upstream merge. */
 import type { MobileNativeChatItemJump } from './use-mobile-native-chat-item-navigation'
 import { useMobileNativeChatPageItemJump } from './use-mobile-native-chat-page-item-jump'
 import {
@@ -250,7 +251,7 @@ export function MobileNativeChatPageList({
     latest,
     revealUndrawn: (index) => {
       const { keys: rowKeysList, n, rowKeys: scoped } = latest.current
-      setDrawn({ scope: scoped.scope, firstKey: rowKeysList[index]!, count: n - index })
+      setDrawn(chatWindow.drawnStateFor(scoped.scope, rowKeysList, index, n))
     }
   })
 
@@ -308,8 +309,8 @@ export function MobileNativeChatPageList({
     scroller,
     forgetPlace,
     first,
-    keepDrawn: (at) => setDrawn(chatWindow.drawnStateFor(rowKeys.scope, keys, at, last)),
-    write
+    write,
+    keepDrawn: (at) => setDrawn(chatWindow.drawnStateFor(rowKeys.scope, keys, at, last))
   })
 
   const heldRenderItem = held?.renderItem
@@ -472,12 +473,9 @@ export function MobileNativeChatPageList({
 
   return (
     <MobileNativeChatPageScroll
-      ref={scroll}
-      contentContainerStyle={contentContainerStyle}
-      // Let link/file taps land while the composer keyboard is up
-      // instead of being swallowed by the dismiss gesture.
+      {...{ ref: scroll, contentContainerStyle, onScroll: scrolled }}
+      // Let link/file taps land while the composer keyboard is up instead of being swallowed by dismiss.
       keyboardShouldPersistTaps="handled"
-      onScroll={scrolled}
       scrollEventThrottle={16}
     >
       <MobileNativeChatGrowthHoldContext.Provider value={growth}>

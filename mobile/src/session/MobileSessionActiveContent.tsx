@@ -29,11 +29,10 @@ import { useOpenHostAccounts } from '../accounts/use-open-mobile-accounts'
 import { useChatAccountSignIn } from '../accounts/sign-in/use-chat-account-sign-in'
 import { useHostProfile } from '../host-catalog/use-host-profile'
 import { useHostDisplay } from '../host-descriptors/use-host-display'
-import { FileReader } from '../files/session-documents/MobileSessionFileReader'
+import { MobileSessionFileTab } from './MobileSessionFileTab'
 import { MobileSessionContentState } from './MobileSessionContentState'
 import { MobileStateView } from '../components/feedback/MobileStateView'
 import { MobileSessionMarkdownPane } from '../files/session-documents/MobileSessionMarkdownReader'
-import { workspaceDraftRowKey } from '../drafts/durable-draft-rows'
 import type { MobileSessionActiveContentController } from './mobile-session-active-content-controller'
 
 export function MobileSessionActiveContent(props: {
@@ -45,26 +44,19 @@ export function MobileSessionActiveContent(props: {
   const t = useMobileTranslation()
   const executionHost = useWorkspaceExecutionHost()
   const [paneFrame, setPaneFrame] = useState({ width: 0, height: 0 })
+  const windowWidth = useWindowDimensions().width
   const { main: stripInset } = useSessionSideStripInset(
     controller.screenLayout.canDockPanel && controller.screenLayout.activePanel !== null
   )
   const paneDirection = terminalPaneDirection(
     paneFrame,
     controller.terminalPreferences.terminalSplitLayout,
-    useWindowDimensions().width
+    windowWidth
   )
   const { hostId, worktreeId } = controller.route
   const { client } = controller.connection
   const { notifyTerminalFrame } = controller.terminalWebview
-  const { diffComments, diffCommentBusy } = controller.diffNotes
-  const {
-    noteAnnouncement,
-    addDiffCommentForFile,
-    deleteDiffCommentForFile,
-    copyDiffCommentsToClipboard,
-    sendDiffCommentsToAgent,
-    sendingDiffCommentIds
-  } = controller.diffNoteActions
+  const { noteAnnouncement } = controller.diffNoteActions
   const { createError, openingLinkPageId: openingPage } = controller.creation
   const { dictationMode, dictationEnabled } = controller.dictationSettings
   const { toast: toastContent } = controller.toastState
@@ -137,9 +129,6 @@ export function MobileSessionActiveContent(props: {
     activeBrowserTab ||
     activePendingTerminalTab
   )
-  // Review notes are for working-tree diffs only.
-  const fileTabTakesNotes =
-    activeFileTab?.diffSource === 'staged' || activeFileTab?.diffSource === 'unstaged'
   const toast = <TransientToast message={toastContent} bottomInset={0} lift={keyboardLift} />
   const content =
     showLoadingState || showEmptyState || showOfflineState ? (
@@ -167,36 +156,10 @@ export function MobileSessionActiveContent(props: {
       </View>
     ) : activeFileTab ? (
       <View style={styles.markdownFrame}>
-        <FileReader
-          documentId={JSON.stringify([hostId, executionHost, worktreeId, activeFileTab.id])}
-          client={client}
-          worktreeId={worktreeId}
-          doc={controller.documents.fileDocs.get(activeFileTab.id)}
-          title={activeFileTab.title || t('session.activeContent.fileTitle', 'File')}
-          relativePath={activeFileTab.relativePath}
-          language={activeFileTab.language}
-          noteDraftKey={
-            fileTabTakesNotes
-              ? workspaceDraftRowKey(
-                  'fileNote',
-                  { hostId, executionHost, worktreeId },
-                  activeFileTab.relativePath
-                )
-              : undefined
-          }
-          diffCommentActions={
-            fileTabTakesNotes
-              ? {
-                  comments: diffComments,
-                  sendingCommentIds: sendingDiffCommentIds,
-                  busy: diffCommentBusy,
-                  onAdd: addDiffCommentForFile,
-                  onDelete: deleteDiffCommentForFile,
-                  onCopyAll: copyDiffCommentsToClipboard,
-                  onSendAll: sendDiffCommentsToAgent
-                }
-              : undefined
-          }
+        <MobileSessionFileTab
+          controller={controller}
+          tab={activeFileTab}
+          executionHost={executionHost}
         />
         {toast}
       </View>
