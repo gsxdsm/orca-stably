@@ -28,6 +28,7 @@ import {
   SharedBotsPhoneAnswerParams,
   SharedBotsPhoneProvisionParams
 } from '../bots/sharing/bot-share-phone'
+import { BotUsageMetricsParamsSchema } from '../bots/bot-usage-metrics'
 import {
   BrowserClientFileChannelAbortParams,
   BrowserClientFileChannelBeginParams,
@@ -1660,6 +1661,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'bots.memory.forget': BotMemoryForget,
   'bots.memory.history': BotChat,
   'bots.memory.undo': BotMemoryUndo,
+  'bots.metrics.usage': BotUsageMetricsParamsSchema,
   'bots.offer.abandon': BotRemoteOfferReservation,
   'bots.offer.answer': BotOfferAnswerParams,
   'bots.offer.create': BotRemoteOfferSubmit,

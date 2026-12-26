@@ -692,6 +692,7 @@
     "bots.memory.forget",
     "bots.memory.history",
     "bots.memory.undo",
+    "bots.metrics.usage",
     "bots.offer.abandon",
     "bots.offer.create",
     "bots.offer.lookup",
