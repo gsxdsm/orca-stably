@@ -12,6 +12,7 @@ import {
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
 import { useRouteHandoff } from '../navigation/route-handoff'
 import type { MobileGroupRoomTarget } from '../session/native-chat/agent-session/mobile-group-member-room'
+import type { MobileResolvedSessionHost } from '../session/native-chat/agent-session/mobile-paired-server-redirect'
 import { openMobileStructuredSession } from '../session/native-chat/agent-session/open-mobile-structured-session'
 import { botCardChatOpener } from '../session/native-chat/transcript/bot-cards/mobile-bot-card-chat-open'
 import { useOpenMobileSession } from '../session/use-open-mobile-session'
@@ -22,6 +23,7 @@ import type { PhoneBot } from './core/host-bots-operations'
 import { openBotItemFile, type OpenBotItemFileOptions } from './items/bot-item-file-open'
 import { openBotItemWorker } from './items/bot-item-worker-open'
 import { useOpenBotHome } from './chats/use-open-bot-home'
+import { useRpcClientContext } from '../transport/connection/client-context'
 
 export function useMobileBotGroupItemOpeners({
   client,
@@ -44,12 +46,20 @@ export function useMobileBotGroupItemOpeners({
   const openBotHome = useOpenBotHome()
   const router = useRouteHandoff()
   const t = useMobileTranslation()
+  const rpcClients = useRpcClientContext()
   const currentGroupId = group?.id
   const openRoom = useCallback(
-    ({ groupId, threadId }: MobileGroupRoomTarget) =>
-      groupId === currentGroupId
+    ({ groupId, threadId }: MobileGroupRoomTarget, resolvedHost?: MobileResolvedSessionHost) =>
+      !resolvedHost && groupId === currentGroupId
         ? onOpenRoom(threadId)
-        : router.push(botGroupRouteHref(hostId, groupId, executionHost, threadId)),
+        : router.push(
+            botGroupRouteHref(
+              resolvedHost?.hostId ?? hostId,
+              groupId,
+              resolvedHost ? resolvedHost.executionHost : executionHost,
+              threadId
+            )
+          ),
     [router, hostId, executionHost, currentGroupId, onOpenRoom]
   )
   const chatOpener = useMemo(
@@ -105,25 +115,30 @@ export function useMobileBotGroupItemOpeners({
     worker: (worker: BotChatTreeWorker, current: () => boolean) => {
       chatOpener.cancel()
       const relayedGroup = executionHost !== undefined && executionHost !== LOCAL_EXECUTION_HOST_ID
-      const isOtherRemoteHost = (candidateHostId: string | undefined) =>
-        relayedGroup &&
-        Boolean(candidateHostId) &&
-        candidateHostId !== LOCAL_EXECUTION_HOST_ID &&
-        candidateHostId !== executionHost
-      // Refuse a worker on a different server before dispatch resolution when already inside a relayed group.
-      if (isOtherRemoteHost(worker.hostId)) {
-        return
-      }
       openBotItemWorker(worker, {
         client,
         loaded: [],
-        open: (target) => {
+        hostContext: {
+          hostId,
+          executionHost,
+          getAllClients: rpcClients.getAllClients
+        },
+        open: (target, resolvedHost) => {
           if (target.worktreeId) {
-            if (isOtherRemoteHost(target.hostId)) {
+            onClose()
+            if (resolvedHost) {
+              openMobileSession({
+                hostId: resolvedHost.hostId,
+                worktreeId: target.worktreeId,
+                ...(target.paneKey ? { paneKey: target.paneKey } : {}),
+                ...(resolvedHost.executionHost &&
+                resolvedHost.executionHost !== LOCAL_EXECUTION_HOST_ID
+                  ? { executionHost: resolvedHost.executionHost }
+                  : {})
+              })
               return
             }
             const workerHost = parseExecutionHostId(target.hostId)
-            onClose()
             const targetHost =
               workerHost?.kind === 'runtime'
                 ? workerHost.id
@@ -138,9 +153,9 @@ export function useMobileBotGroupItemOpeners({
             })
           }
         },
-        room: (room) => {
+        room: (room, resolvedHost) => {
           onClose()
-          openRoom(room)
+          openRoom(room, resolvedHost)
         },
         current,
         showToast

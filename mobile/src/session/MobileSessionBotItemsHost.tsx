@@ -26,14 +26,13 @@ import { WorkspaceServerContext } from '../worktree/execution-hosts/workspace-se
 import { hostBotsKey } from '../bots/core/host-bots-read'
 import { useWorkspaceExecutionHost } from '../navigation/workspace-execution-host'
 import { useOpenMobileSession } from './use-open-mobile-session'
-import {
-  LOCAL_EXECUTION_HOST_ID,
-  parseExecutionHostId
-} from '../../../src/shared/execution-host/execution-host'
+import { LOCAL_EXECUTION_HOST_ID } from '../../../src/shared/execution-host/execution-host'
 import type { BotChatTreeActions } from '../bots/chat-tree/MobileBotChatTree'
 import { botGroupRouteHref } from '../bots/bot-group-room-host'
 import type { MobileGroupRoomTarget } from './native-chat/agent-session/mobile-group-member-room'
-import { openBotItemWorker } from '../bots/items/bot-item-worker-open'
+import { botItemWorkerSessionRoute, openBotItemWorker } from '../bots/items/bot-item-worker-open'
+import type { MobileResolvedSessionHost } from './native-chat/agent-session/mobile-paired-server-redirect'
+import { useRpcClientContext } from '../transport/connection/client-context'
 import type { BotChatTreeWorker } from '../../../src/shared/bots/chat-tree/bot-chat-tree'
 import { useOpenMobileAutomations } from '../automations/use-open-mobile-automations'
 import { PhoneConnectTripContext } from '../bots/connectors/use-phone-connect-trip'
@@ -65,6 +64,7 @@ export function MobileSessionBotItemsHost({
   const hostRouter = useRouteHandoff()
   const t = useMobileTranslation()
   const executionHost = useWorkspaceExecutionHost()
+  const rpcClients = useRpcClientContext()
   const openMobileSession = useOpenMobileSession()
   const openMobileAutomations = useOpenMobileAutomations()
   // An item's comment box dictates with this screen's one dictation, as its chat composers do.
@@ -121,7 +121,8 @@ export function MobileSessionBotItemsHost({
     openMobileSession,
     openMobileAutomations,
     nativeChatController,
-    pageKey
+    pageKey,
+    getAllClients: rpcClients.getAllClients
   }
   const actionsRef = useRef(latest)
   useEffect(() => {
@@ -179,12 +180,17 @@ export function MobileSessionBotItemsHost({
     }
   }, [homeDraft, homeTabId, hostId, worktreeId])
   const { connectTrips, signInTrip, signInTab } = useMobileConnectSignIn(controller, closePanel)
-  const openRoom = useCallback(({ groupId, threadId }: MobileGroupRoomTarget) => {
-    const cur = actionsRef.current
-    if (cur.hostId) {
-      cur.hostRouter.push(botGroupRouteHref(cur.hostId, groupId, cur.executionHost, threadId))
-    }
-  }, [])
+  const openRoom = useCallback(
+    ({ groupId, threadId }: MobileGroupRoomTarget, resolvedHost?: MobileResolvedSessionHost) => {
+      const cur = actionsRef.current
+      const host = resolvedHost?.hostId ?? cur.hostId
+      const exec = resolvedHost ? resolvedHost.executionHost : cur.executionHost
+      if (host) {
+        cur.hostRouter.push(botGroupRouteHref(host, groupId, exec, threadId))
+      }
+    },
+    []
+  )
   const treeActions = useMemo<BotChatTreeActions>(
     () => ({
       openChat: (chat) => {
@@ -193,33 +199,36 @@ export function MobileSessionBotItemsHost({
         openBotChatTab({ chatId: chat.chatId ?? null, home: chat.origin === 'home' }, cur)
       },
       // Another workspace opens over the page, so Back returns to it.
-      openWorker: (worker) => {
+      openWorker: (worker, resolvedHost?: MobileResolvedSessionHost) => {
         const cur = actionsRef.current
+        const openResolved = (target: BotChatTreeWorker, resolved?: MobileResolvedSessionHost) => {
+          const { hostId: h, executionHost: e, openMobileSession: open } = actionsRef.current
+          const route = h
+            ? botItemWorkerSessionRoute(target, { hostId: h, executionHost: e }, resolved)
+            : null
+          if (route) {
+            open(route)
+          }
+        }
+        if (resolvedHost && worker.worktreeId) {
+          openResolved(worker, resolvedHost)
+          return
+        }
+        const hostContext = cur.hostId
+          ? {
+              hostId: cur.hostId,
+              executionHost: cur.executionHost,
+              getAllClients: cur.getAllClients
+            }
+          : undefined
         openBotItemWorker(worker, {
           client: cur.client,
           loaded: [],
-          open: (target: BotChatTreeWorker) => {
-            const now = actionsRef.current
-            if (!target.worktreeId || !now.hostId) {
-              return
-            }
-            // A worker on another paired server is reachable only when the bot runs on the paired desktop.
-            const workerHost = parseExecutionHostId(target.hostId)
-            const host =
-              workerHost?.kind === 'runtime' &&
-              (now.executionHost ?? LOCAL_EXECUTION_HOST_ID) === LOCAL_EXECUTION_HOST_ID
-                ? workerHost.id
-                : now.executionHost
-            now.openMobileSession({
-              hostId: now.hostId,
-              worktreeId: target.worktreeId,
-              ...(target.paneKey ? { paneKey: target.paneKey } : {}),
-              ...(host && host !== LOCAL_EXECUTION_HOST_ID ? { executionHost: host } : {})
-            })
-          },
+          open: openResolved,
           room: openRoom,
           current: () => true,
-          showToast: cur.showToast
+          showToast: cur.showToast,
+          hostContext
         })
       }
     }),

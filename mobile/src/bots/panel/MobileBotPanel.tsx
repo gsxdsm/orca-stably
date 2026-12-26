@@ -31,6 +31,8 @@ import { layout, spacing } from '../../theme/mobile-theme'
 import { themedStyleSheet, useThemedStyles } from '../../theme/themed-styles'
 import type { RpcClient } from '../../transport/rpc/rpc-client-contract'
 import type { MobileGroupRoomTarget } from '../../session/native-chat/agent-session/mobile-group-member-room'
+import type { MobileResolvedSessionHost } from '../../session/native-chat/agent-session/mobile-paired-server-redirect'
+import { useRpcClientContext } from '../../transport/connection/client-context'
 import { MobileBotChatsTab, homeChatAction } from './MobileBotChatsTab'
 import { MobileBotSettingsTab } from '../settings/MobileBotSettingsTab'
 import { useNavBarScrollDivider } from '../../components/nav-bar/NavBar'
@@ -89,7 +91,7 @@ export function MobileBotPanel(props: {
   onStartSuggestion: ((ask: string) => void) | null
   treeActions: BotChatTreeActions
   /** Opens the room a group member's chat is answered in, over the page. */
-  onOpenRoom: (room: MobileGroupRoomTarget) => void
+  onOpenRoom: (room: MobileGroupRoomTarget, resolvedHost?: MobileResolvedSessionHost) => void
   /** Opens an item's chat, or another chat of its agent by id; the panel closes first. */
   onOpenItemChat: (item: BotItem, chatId?: string) => void
   /** Opens a file an item links or comments on; Links chips and shared-bot teammates stay confined. */
@@ -206,17 +208,17 @@ export function MobileBotPanel(props: {
     return ok
   }
 
+  const { getAllClients } = useRpcClientContext()
+  const hostContext = { hostId: props.hostId, executionHost: props.executionHost, getAllClients }
   const openWorker = (worker: BotChatTreeWorker) =>
     openBotItemWorker(worker, {
       client: props.client,
-      loaded:
-        tree.kind === 'tree'
-          ? tree.chats.flatMap((chat) => [...chat.running, ...chat.finished])
-          : [],
+      loaded: tree.kind === 'tree' ? tree.chats.flatMap((c) => [...c.running, ...c.finished]) : [],
       open: props.treeActions.openWorker,
       room: props.onOpenRoom,
       current: () => shownRef.current,
-      showToast
+      showToast,
+      hostContext
     })
 
   const switchTab = (next: PanelTab) => {
