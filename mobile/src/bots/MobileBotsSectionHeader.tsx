@@ -49,7 +49,7 @@ export function MobileBotsSectionHeader({
   section: Section
   collapsed: boolean
   pending: boolean
-  onToggle: () => void
+  onToggle?: () => void
   /** Gets the "+" so a menu can drop from it. */
   onNew: ((anchor: RefObject<HostInstance | null>) => void) | null
 }) {
@@ -62,7 +62,7 @@ export function MobileBotsSectionHeader({
   const count = section.count ?? facts.length
   const loading = section.loading === true
   const busy = pending || loading
-  const canCollapse = count > 0
+  const canCollapse = count > 0 && onToggle !== undefined
   const collapsed = canCollapse && savedCollapsed
   const preview = summarizeBotPreview(facts)
   // Folded, the rows' own Needs you counts add up here; else whether any works. Unfolded, the rows say it.
