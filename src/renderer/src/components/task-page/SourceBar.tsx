@@ -3,7 +3,7 @@ import { appStoreActions } from '@/store/actions'
 import { Tooltip, TooltipTrigger, TooltipContent } from '@/components/ui/tooltip'
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
-import { ExternalLink } from 'lucide-react'
+import { ArrowLeft, ExternalLink } from 'lucide-react'
 import { toast } from 'sonner'
 import { cn } from '@/lib/class-names'
 import { LinearScopeSelector } from '@/components/task-page/source-selection/linear-scope-selector'
@@ -55,6 +55,17 @@ export function TaskPageSourceBar({
   const { openTaskPage, updateSettings, selectJiraSite } = appStoreActions
   return (
     <>
+      <Button
+        type="button"
+        variant="ghost"
+        size="xs"
+        className="h-7 shrink-0 gap-1 px-2 text-xs text-muted-foreground hover:text-foreground"
+        onClick={() => openTaskPage({}, { recordTasksInteraction: false })}
+        data-testid="task-page-back-to-bot-tasks"
+      >
+        <ArrowLeft className="size-3" aria-hidden />
+        <span>{t('botTasks.backToBotTasks', 'Bot tasks')}</span>
+      </Button>
       <div
         className="flex shrink-0 items-center rounded-md border border-border p-0.5"
         data-contextual-tour-target="tasks-source-filters"

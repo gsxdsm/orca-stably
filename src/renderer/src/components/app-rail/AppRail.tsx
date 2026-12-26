@@ -6,7 +6,6 @@ import {
   CalendarClock,
   Files,
   Layers,
-  List,
   PanelLeftDashed,
   Smartphone
 } from 'lucide-react'
@@ -27,6 +26,7 @@ import {
   selectRevealCurrentShown
 } from './app-rail-list-state'
 import { ActivityRailButton } from './ActivityRailButton'
+import { TasksRailIcon } from './TasksRailBadge'
 import { RevealCurrentRailButton } from './RevealCurrentRailButton'
 import { WorkspaceBoardRailButton } from './WorkspaceBoardRailButton'
 import { isWorkspaceBoardAvailable } from '../../../../shared/settings/workspace-board-availability'
@@ -263,7 +263,7 @@ export function AppRail({
     const props = { size, strokeWidth, className, 'aria-hidden': true }
     switch (id) {
       case 'tasks':
-        return <List {...props} />
+        return <TasksRailIcon {...props} />
       case 'automations':
         return <CalendarClock {...props} />
       case 'artifacts':
@@ -392,6 +392,7 @@ export function AppRail({
             <RailItem key={id} tooltip={destinationLabel(id)}>
               <AppRailButton
                 itemId={id}
+                className={id === 'tasks' ? 'relative' : undefined}
                 icon={destinationIcon(id, APP_RAIL_ICON_SIZE, APP_RAIL_ICON_STROKE_WIDTH)}
                 label={destinationLabel(id)}
                 active={destinationActive(id)}
