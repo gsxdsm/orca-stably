@@ -3,7 +3,8 @@ import { chatPaneKey } from '../../../src/shared/agent-session/view/structured-a
 import type { BotChatTreeWorker } from '../../../src/shared/bots/chat-tree/bot-chat-tree'
 import {
   LOCAL_EXECUTION_HOST_ID,
-  parseExecutionHostId
+  parseExecutionHostId,
+  type ExecutionHostId
 } from '../../../src/shared/execution-host/execution-host'
 import { botGroupRouteHref } from '../bots/bot-group-room-host'
 import { botHomeWorktreeId } from '../bots/core/host-bots-read'
@@ -13,6 +14,7 @@ import { useRouteHandoff } from '../navigation/route-handoff'
 import { openMobileStructuredSession } from '../session/native-chat/agent-session/open-mobile-structured-session'
 import { botCardChatOpener } from '../session/native-chat/transcript/bot-cards/mobile-bot-card-chat-open'
 import { useOpenMobileSession } from '../session/use-open-mobile-session'
+import { useRpcClientContext } from '../transport/connection/client-context'
 import type { RailBotTarget } from './rail-bot-targets'
 
 /** Opens a bot's chat or linked worker from the rail Items sheet, closing the sheet first. */
@@ -26,6 +28,7 @@ export function useRailBotItemOpeners({
   const openMobileSession = useOpenMobileSession()
   const openBotHome = useOpenBotHome()
   const router = useRouteHandoff()
+  const rpcClients = useRpcClientContext()
   const cancelRef = useRef<(() => void) | null>(null)
   useEffect(() => () => cancelRef.current?.(), [])
 
@@ -66,7 +69,7 @@ export function useRailBotItemOpeners({
             ? {}
             : { executionHost: target.executionHost })
         }),
-      room: ({ groupId, threadId }) => {
+      room: ({ groupId, threadId }: { groupId: string; threadId?: string }) => {
         onClose()
         router.push(botGroupRouteHref(target.pairedHostId, groupId, target.executionHost, threadId))
       },
@@ -88,11 +91,29 @@ export function useRailBotItemOpeners({
     openBotItemWorker(worker, {
       client: target.client,
       loaded: [],
-      open: (found) => {
+      hostContext: {
+        hostId: target.pairedHostId,
+        ...(target.executionHost !== LOCAL_EXECUTION_HOST_ID
+          ? { executionHost: target.executionHost }
+          : {}),
+        getAllClients: rpcClients.getAllClients
+      },
+      open: (found, resolvedHost) => {
         if (!found.worktreeId) {
           return
         }
         onClose()
+        if (resolvedHost) {
+          openMobileSession({
+            hostId: resolvedHost.hostId,
+            worktreeId: found.worktreeId,
+            ...(found.paneKey ? { paneKey: found.paneKey } : {}),
+            ...(resolvedHost.executionHost && resolvedHost.executionHost !== LOCAL_EXECUTION_HOST_ID
+              ? { executionHost: resolvedHost.executionHost }
+              : {})
+          })
+          return
+        }
         const workerHost = parseExecutionHostId(found.hostId)
         const executionHost =
           workerHost?.kind === 'runtime' && target.executionHost === LOCAL_EXECUTION_HOST_ID
@@ -105,9 +126,19 @@ export function useRailBotItemOpeners({
           ...(executionHost !== LOCAL_EXECUTION_HOST_ID ? { executionHost } : {})
         })
       },
-      room: ({ groupId, threadId }) => {
+      room: (
+        { groupId, threadId }: { groupId: string; threadId?: string },
+        resolvedHost?: { hostId: string; executionHost?: ExecutionHostId }
+      ) => {
         onClose()
-        router.push(botGroupRouteHref(target.pairedHostId, groupId, target.executionHost, threadId))
+        router.push(
+          botGroupRouteHref(
+            resolvedHost?.hostId ?? target.pairedHostId,
+            groupId,
+            resolvedHost ? resolvedHost.executionHost : target.executionHost,
+            threadId
+          )
+        )
       },
       current,
       showToast
