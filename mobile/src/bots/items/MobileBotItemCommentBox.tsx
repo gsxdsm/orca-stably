@@ -343,6 +343,7 @@ export function MobileBotItemCommentBox({
                 mentionBots={mentionBots}
                 imageCount={photos.images.length}
                 draftScopeKey={scope}
+                dictating={micLive}
                 dictationPreview={dictationPreview}
                 onChangeText={menu.onFieldChange}
                 {...fieldFocusProps}
