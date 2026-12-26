@@ -14,7 +14,7 @@ export function MobileNativeChatActionGap({
 }): React.JSX.Element {
   return (
     <>
-      {collapsed ? null : <ComposerUsageSlot agent={agent} spanSideStrip />}
+      {collapsed ? null : <ComposerUsageSlot agent={agent} />}
       {toggle ? <MobileNativeChatWidthToggle {...toggle} /> : null}
     </>
   )
