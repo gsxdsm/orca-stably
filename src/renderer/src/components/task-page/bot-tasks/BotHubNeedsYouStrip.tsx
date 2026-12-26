@@ -6,7 +6,7 @@ import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import { formatBotItemNumber } from '../../../../../shared/bots/items/bot-items'
 import { BotAvatar } from '../../bots/avatars/BotAvatar'
-import { commentOnBotItem } from '../../bots/items/use-bot-items'
+import { commentOnBotItem } from '../../bots/items/list/use-bot-items'
 import type { BotHubNeedsYouCardModel } from './bot-hub-model'
 import type { BotTaskEntry } from './bot-tasks-filtering'
 
