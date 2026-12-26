@@ -28,6 +28,7 @@ import { useBotImportSources } from './bot-import-host-reads'
 import { BOT_NAME_MAX_LENGTH, type BotAgent } from '../../../../src/shared/bot-types'
 import type { BotCreateParams } from '../../../../src/shared/rpc-contract/bots-params'
 import { botCreate } from '../core/bot-sheet-operations'
+import { sendBotCreate } from '../core/send-bot-create'
 import type { ListedBot, PhoneBot } from '../core/host-bots-operations'
 import { mobileBotAvatarSource } from '../host-bot-row-facts'
 import type { NewBotComputer } from './new-bot-computers'
@@ -182,7 +183,11 @@ function NewBotForm(props: NewBotSheetProps) {
       const bot =
         props.submitCreate && !imported
           ? await props.submitCreate(createParams)
-          : botCreate.interpret(await botCreate.request(client, createParams)).bot
+          : botCreate.interpret(
+              await sendBotCreate(client, botCreate.operation.method, (host, clientWriteId) =>
+                botCreate.request(host, { clientWriteId, ...createParams })
+              )
+            ).bot
       setTypedName(null)
       setPurpose('')
       setChoice(null)
@@ -335,6 +340,8 @@ function NewBotForm(props: NewBotSheetProps) {
           pickerRows={pickerRows}
           pickerNote={pickerNote}
           ready={agentsReady}
+          creating={creating}
+          setCreating={setCreating}
           onBack={() => setReceiving(false)}
           onClose={props.onClose}
           onAfterClose={props.onAfterClose}
