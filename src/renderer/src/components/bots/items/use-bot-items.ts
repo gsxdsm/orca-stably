@@ -92,10 +92,10 @@ const itemsRead: BotHostRead<BotItemsRead> = createBotHostRead<BotItemsRead>(
   }
 )
 
-/** The bot's next Closed page, read in turn with its list's other reads; the list as it lands. */
-export function readMoreBotItems(bot: BotRef): Promise<BotItemsRead | null> {
-  return itemsRead.requestMore(bot)
-}
+export const readMoreBotItems = (bot: BotRef): Promise<BotItemsRead | null> =>
+  itemsRead.requestMore(bot)
+export const rereadBotItems = (bot: BotRef, uids?: readonly string[]): void =>
+  itemsRead.request(bot, uids)
 
 export function useBotItems(
   bot: Bot | null,
@@ -129,9 +129,7 @@ export function botItemLastRead(bot: BotRef, uid: string): BotItem | null {
 }
 
 /** Whether an open Items tab has landed a full items read for this bot, without subscribing. */
-export function isBotItemsReadLanded(bot: BotRef): boolean {
-  return itemsRead.landed(botRefKey(bot))
-}
+export const isBotItemsReadLanded = (bot: BotRef): boolean => itemsRead.landed(botRefKey(bot))
 
 /** The read's chat scope: one chat as `chatId`, which every host takes; several as `chatIds`, which a host
  *  before it ignores. Only a group's panel names several, and groups live on this computer's host. */

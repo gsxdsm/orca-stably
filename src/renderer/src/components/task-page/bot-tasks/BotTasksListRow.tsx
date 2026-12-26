@@ -11,20 +11,28 @@ import {
 } from '../../../../../shared/bots/items/bot-items'
 import { BotAvatar } from '../../bots/avatars/BotAvatar'
 import { BotItemStatusIcon } from '../../bots/items/BotItemStatusIcon'
+import {
+  BotTaskRowActionsMenu,
+  type BotTaskQuickActionHandlers
+} from '../../bots/items/BotTaskRowActions'
 import type { BotTaskEntry } from './bot-tasks-filtering'
 
 export const BotTasksListRow = memo(function BotTasksListRow({
   entry,
   selected,
   showHostBadge,
+  offline = false,
   now,
-  onSelect
+  onSelect,
+  quickActions
 }: {
   entry: BotTaskEntry
   selected: boolean
   showHostBadge: boolean
+  offline?: boolean
   now: number
   onSelect: (entry: BotTaskEntry) => void
+  quickActions?: BotTaskQuickActionHandlers
 }): React.JSX.Element {
   const t = useTranslate()
   const locale = useIntlLocale()
@@ -46,72 +54,87 @@ export const BotTasksListRow = memo(function BotTasksListRow({
   const age = formatUiShortTimeAgo(botItemActivityAt(item, now), locale, now)
 
   return (
-    <button
-      type="button"
-      onClick={() => onSelect(entry)}
+    <div
       data-testid={`bot-task-row-${item.number}`}
       className={cn(
-        'group flex w-full items-start gap-2.5 border-b border-border/40 px-4 py-2.5 text-left transition',
+        'group flex w-full items-start gap-1.5 border-b border-border/40 px-4 py-2.5 text-left transition',
         selected ? 'bg-accent text-foreground' : 'hover:bg-accent/50'
       )}
     >
-      <span className="mt-0.5 shrink-0">
-        <BotItemStatusIcon
-          status={item.status}
-          className={isBotItemLive(item) ? 'animate-pulse' : undefined}
-        />
-      </span>
-
-      <div className="min-w-0 flex-1">
-        <div className="flex items-baseline gap-1.5">
-          <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
-            {formatBotItemNumber(item.number)}
-          </span>
-          <span className="min-w-0 flex-1 truncate text-[13px] font-medium text-foreground">
-            {item.title}
-          </span>
-        </div>
-
-        <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-muted-foreground">
-          <span className="inline-flex min-w-0 items-center gap-1">
-            <BotAvatar bot={bot} className="size-3.5 shrink-0 rounded text-[9px]" />
-            <span className="max-w-[120px] truncate">{bot.name}</span>
-          </span>
-
-          {showHostBadge && hostLabel ? (
-            <span
-              data-testid="bot-task-host-badge"
-              className="rounded bg-muted px-1.5 py-0.2 text-[10px] font-medium text-muted-foreground"
-            >
-              {hostLabel}
-            </span>
-          ) : null}
-
-          {liveWorkers > 0 ? (
-            <span className="inline-flex items-center gap-0.5 text-sky-600 dark:text-sky-400">
-              <Cpu className="size-3" aria-hidden />
-              <span className="tabular-nums">
-                {t('botTasks.row.workers', '{{count}} live', { count: liveWorkers })}
-              </span>
-            </span>
-          ) : null}
-
-          {prNumber !== null ? (
-            <span className="inline-flex items-center gap-0.5 tabular-nums text-emerald-600 dark:text-emerald-400">
-              <GitPullRequest className="size-3" aria-hidden />
-              <span>#{prNumber}</span>
-            </span>
-          ) : null}
-
-          <span className="ml-auto shrink-0 tabular-nums">{age}</span>
-        </div>
-      </div>
-
-      {item.status === 'needs_you' ? (
-        <span className="mt-0.5 shrink-0 rounded-full bg-amber-500/15 px-2 py-0.5 text-[11px] font-medium text-amber-700 dark:text-amber-300">
-          {t('botTasks.row.answer', 'Answer')}
+      <button
+        type="button"
+        onClick={() => onSelect(entry)}
+        className="flex min-w-0 flex-1 items-start gap-2.5 text-left focus-visible:outline-none"
+      >
+        <span className="mt-0.5 shrink-0">
+          <BotItemStatusIcon
+            status={item.status}
+            className={isBotItemLive(item) ? 'animate-pulse' : undefined}
+          />
         </span>
-      ) : null}
-    </button>
+
+        <div className="min-w-0 flex-1">
+          <div className="flex items-baseline gap-1.5">
+            <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
+              {formatBotItemNumber(item.number)}
+            </span>
+            <span className="min-w-0 flex-1 truncate text-[13px] font-medium text-foreground">
+              {item.title}
+            </span>
+          </div>
+
+          <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-muted-foreground">
+            <span className="inline-flex min-w-0 items-center gap-1">
+              <BotAvatar bot={bot} className="size-3.5 shrink-0 rounded text-[9px]" />
+              <span className="max-w-[120px] truncate">{bot.name}</span>
+            </span>
+
+            {showHostBadge && hostLabel ? (
+              <span
+                data-testid="bot-task-host-badge"
+                className="rounded bg-muted px-1.5 py-0.2 text-[10px] font-medium text-muted-foreground"
+              >
+                {hostLabel}
+              </span>
+            ) : null}
+
+            {liveWorkers > 0 ? (
+              <span className="inline-flex items-center gap-0.5 text-sky-600 dark:text-sky-400">
+                <Cpu className="size-3" aria-hidden />
+                <span className="tabular-nums">
+                  {t('botTasks.row.workers', '{{count}} live', { count: liveWorkers })}
+                </span>
+              </span>
+            ) : null}
+
+            {prNumber !== null ? (
+              <span className="inline-flex items-center gap-0.5 tabular-nums text-emerald-600 dark:text-emerald-400">
+                <GitPullRequest className="size-3" aria-hidden />
+                <span>#{prNumber}</span>
+              </span>
+            ) : null}
+
+            <span className="ml-auto shrink-0 tabular-nums">{age}</span>
+          </div>
+        </div>
+      </button>
+
+      <div className="mt-0.5 flex shrink-0 items-center gap-1">
+        {item.status === 'needs_you' ? (
+          <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-[11px] font-medium text-amber-700 dark:text-amber-300">
+            {t('botTasks.row.answer', 'Answer')}
+          </span>
+        ) : null}
+        {quickActions ? (
+          <BotTaskRowActionsMenu
+            bot={bot}
+            item={item}
+            actions={quickActions}
+            disabled={offline}
+            alwaysVisible={selected}
+          />
+        ) : null}
+      </div>
+    </div>
   )
 })

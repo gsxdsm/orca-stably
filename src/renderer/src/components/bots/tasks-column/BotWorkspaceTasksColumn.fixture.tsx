@@ -1,6 +1,5 @@
 import {
   ChevronRight,
-  Cpu,
   LayoutGrid,
   List,
   MessageSquare,
@@ -14,7 +13,8 @@ import type { Bot } from '../../../../../shared/bot-types'
 import type { BotItem } from '../../../../../shared/bots/items/bot-items'
 import { LOCAL_EXECUTION_HOST_ID } from '../../../../../shared/execution-host/execution-host'
 import { BotAvatar } from '../avatars/BotAvatar'
-import { BotItemStatusIcon } from '../items/BotItemStatusIcon'
+import { useBotTaskQuickActions } from '../items/BotTaskRowActions'
+import { BotWorkspaceTaskSection } from './BotWorkspaceTaskRows'
 import { buildNeedsYouDecisionCards } from '../../task-page/bot-tasks/bot-hub-model'
 import { BotHubNeedsYouStrip } from '../../task-page/bot-tasks/BotHubNeedsYouStrip'
 import type { BotTaskEntry } from '../../task-page/bot-tasks/bot-tasks-filtering'
@@ -79,6 +79,40 @@ const NEEDS_ENTRY: BotTaskEntry = {
 
 function PerBotTaskCentricShowcase(): React.JSX.Element {
   const needsYouCards = buildNeedsYouDecisionCards([NEEDS_ENTRY], NOW)
+  const quickActions = useBotTaskQuickActions()
+  const workingItem: BotItem = {
+    ...NEEDS_ENTRY.item,
+    uid: 'u2',
+    number: 284,
+    title: 'Sync paired host task RPCs',
+    status: 'working',
+    question: null,
+    links: [
+      {
+        kind: 'dispatch',
+        ref: 'ctx_live_1',
+        latest: null,
+        title: 'Run RPC parity suite',
+        state: 'working',
+        host: 'Mac Studio',
+        startedAt: NOW - 60_000,
+        settledAt: null,
+        report: null,
+        pr: null
+      }
+    ],
+    lastActivityAt: NOW - 60_000
+  }
+  const waitingItem: BotItem = {
+    ...NEEDS_ENTRY.item,
+    uid: 'u3',
+    number: 281,
+    title: 'Wait for nightly CI build #9042',
+    status: 'waiting',
+    question: null,
+    wait: { text: 'CI workflow completion', at: NOW + 1_800_000 },
+    lastActivityAt: NOW - 1_200_000
+  }
 
   return (
     <div className="flex h-[740px] w-[1240px] overflow-hidden rounded-lg border border-border bg-background">
@@ -187,47 +221,22 @@ function PerBotTaskCentricShowcase(): React.JSX.Element {
         </div>
 
         <div className="scrollbar-sleek flex-1 overflow-y-auto">
-          <div className="flex items-center justify-between border-b border-border/50 bg-muted/40 px-3 py-1 text-[11px] font-medium text-muted-foreground">
-            <span>In progress</span>
-            <span className="tabular-nums">1</span>
-          </div>
-          <div className="flex items-start gap-2 border-b border-border/40 px-3 py-2">
-            <BotItemStatusIcon status="working" className="mt-0.5 animate-pulse" />
-            <div className="min-w-0 flex-1">
-              <div className="flex items-baseline gap-1.5">
-                <span className="text-[11px] tabular-nums text-muted-foreground">#284</span>
-                <span className="truncate text-xs font-medium text-foreground">
-                  Sync paired host task RPCs
-                </span>
-              </div>
-              <div className="mt-0.5 flex items-center gap-2 text-[10px] text-muted-foreground">
-                <span className="inline-flex items-center gap-0.5 font-medium text-sky-600 dark:text-sky-400">
-                  <Cpu className="size-2.5 animate-pulse" />
-                  <span>1 live</span>
-                </span>
-                <span className="ml-auto tabular-nums">1m ago</span>
-              </div>
-            </div>
-          </div>
-
-          <div className="flex items-center justify-between border-b border-border/50 bg-muted/40 px-3 py-1 text-[11px] font-medium text-muted-foreground">
-            <span>Waiting</span>
-            <span className="tabular-nums">1</span>
-          </div>
-          <div className="flex items-start gap-2 border-b border-border/40 px-3 py-2">
-            <BotItemStatusIcon status="waiting" className="mt-0.5" />
-            <div className="min-w-0 flex-1">
-              <div className="flex items-baseline gap-1.5">
-                <span className="text-[11px] tabular-nums text-muted-foreground">#281</span>
-                <span className="truncate text-xs font-medium text-foreground">
-                  Wait for nightly CI build #9042
-                </span>
-              </div>
-              <div className="mt-0.5 flex items-center text-[10px] text-muted-foreground">
-                <span className="ml-auto tabular-nums">20m ago</span>
-              </div>
-            </div>
-          </div>
+          <BotWorkspaceTaskSection
+            bot={BOT_STUDIO}
+            title="In progress"
+            items={[workingItem]}
+            now={NOW}
+            onSelect={() => {}}
+            quickActions={quickActions.actions}
+          />
+          <BotWorkspaceTaskSection
+            bot={BOT_STUDIO}
+            title="Waiting"
+            items={[waitingItem]}
+            now={NOW}
+            onSelect={() => {}}
+            quickActions={quickActions.actions}
+          />
 
           <div className="flex items-center justify-between border-b border-border/50 bg-muted/30 px-3 py-1.5 text-[11px] font-medium text-muted-foreground">
             <span className="inline-flex items-center gap-1">
@@ -237,6 +246,7 @@ function PerBotTaskCentricShowcase(): React.JSX.Element {
             <span className="tabular-nums">4</span>
           </div>
         </div>
+        {quickActions.dialogs}
       </aside>
     </div>
   )

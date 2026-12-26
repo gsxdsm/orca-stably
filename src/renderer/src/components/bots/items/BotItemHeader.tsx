@@ -2,7 +2,7 @@
 // stays at the top of the item's scroll the whole time (CSS sticky, nothing read on scroll), so the
 // links are in view while the owner reads the activity or answers a question below.
 import { useState } from 'react'
-import { AlarmClock, Check, ChevronDown, Pencil } from 'lucide-react'
+import { AlarmClock, Check, ChevronDown, Pencil, RotateCcw, XCircle } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -62,6 +62,7 @@ export function BotItemHeader({
   const now = useNow(60_000)
   const snoozed = isBotItemSnoozed(item, now)
   const [editOpen, setEditOpen] = useState(false)
+  const open = isOpenBotItemStatus(item.status)
   const canEdit = !deleted && !offline && botHostTakes(bot, BOTS_ITEM_OWNER_EDIT_CAPABILITY)
   return (
     <div
@@ -84,18 +85,67 @@ export function BotItemHeader({
               </span>{' '}
               {item.title}
             </h2>
-            {canEdit ? (
-              <Button
-                type="button"
-                variant="ghost"
-                size="xs"
-                className="h-6 shrink-0 gap-1 px-1.5 text-xs text-muted-foreground hover:text-foreground"
-                onClick={() => setEditOpen(true)}
-                aria-label={t('botTasks.edit.button', 'Edit task')}
+            {!deleted ? (
+              <div
+                className="flex shrink-0 items-center gap-1"
+                data-testid="bot-item-header-actions"
               >
-                <Pencil className="size-3" aria-hidden />
-                <span>{t('common.edit', 'Edit')}</span>
-              </Button>
+                {canEdit ? (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="xs"
+                    className="h-6 shrink-0 gap-1 px-1.5 text-xs text-muted-foreground hover:text-foreground"
+                    onClick={() => setEditOpen(true)}
+                    aria-label={t('botTasks.edit.button', 'Edit task')}
+                    data-testid="bot-item-edit-button"
+                  >
+                    <Pencil className="size-3" aria-hidden />
+                    <span>{t('common.edit', 'Edit')}</span>
+                  </Button>
+                ) : null}
+                {open ? (
+                  <>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="xs"
+                      className="h-6 shrink-0 gap-1 px-2 text-xs text-emerald-700 hover:bg-emerald-500/10 hover:text-emerald-800 dark:text-emerald-400 dark:hover:text-emerald-300"
+                      onClick={() => onStatus('done')}
+                      aria-label={t('botTasks.action.markDone', 'Mark Done')}
+                      data-testid="bot-item-mark-done-button"
+                    >
+                      <Check className="size-3" aria-hidden />
+                      <span>{t('bots.items.row.done', 'Done')}</span>
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="xs"
+                      className="h-6 shrink-0 gap-1 px-1.5 text-xs text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                      onClick={() => onStatus('canceled')}
+                      aria-label={t('botTasks.action.cancelTask', 'Cancel task')}
+                      data-testid="bot-item-cancel-button"
+                    >
+                      <XCircle className="size-3" aria-hidden />
+                      <span>{t('common.cancel', 'Cancel')}</span>
+                    </Button>
+                  </>
+                ) : (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="xs"
+                    className="h-6 shrink-0 gap-1 px-2 text-xs"
+                    onClick={() => onStatus('working')}
+                    aria-label={t('botTasks.action.reopen', 'Reopen')}
+                    data-testid="bot-item-reopen-button"
+                  >
+                    <RotateCcw className="size-3" aria-hidden />
+                    <span>{t('botTasks.action.reopen', 'Reopen')}</span>
+                  </Button>
+                )}
+              </div>
             ) : null}
           </div>
           {canEdit ? (

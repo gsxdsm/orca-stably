@@ -12,6 +12,7 @@ import { BotAvatar } from '../../bots/avatars/BotAvatar'
 import { BotItemView } from '../../bots/items/BotItemView'
 import { BotItemSnoozeScope } from '../../bots/items/BotItemSnooze'
 import { BotItemStatusNoteScope } from '../../bots/items/BotItemStatusNoteDialog'
+import { useBotTaskQuickActions } from '../../bots/items/BotTaskRowActions'
 import {
   BOT_TASK_SECTION_ORDER,
   countBotTasksByStatus,
@@ -71,6 +72,11 @@ export function BotTasksPage({
   const [filter, setFilter] = useState<BotTasksFilterState>(INITIAL_BOT_TASKS_FILTER)
   const [selectedKey, setSelectedKey] = useState<string | null>(null)
   const [createOpen, setCreateOpen] = useState(false)
+  const quickActions = useBotTaskQuickActions({
+    onMoved: ({ bot, item }) => {
+      setSelectedKey(`${bot.hostId}\0${item.uid}`)
+    }
+  })
 
   const offlineHostIds = useMemo(
     () => new Set(machines.filter((m) => m.offline).map((m) => m.hostId)),
@@ -244,8 +250,10 @@ export function BotTasksPage({
                         entry={entry}
                         selected={selectedEntry?.key === entry.key}
                         showHostBadge={multiMachine || entry.hostLabel !== null}
+                        offline={offlineHostIds.has(entry.bot.hostId)}
                         now={now}
                         onSelect={(picked) => setSelectedKey(picked.key)}
+                        quickActions={quickActions.actions}
                       />
                     ))}
                   </section>
@@ -285,6 +293,7 @@ export function BotTasksPage({
           }
         }}
       />
+      {quickActions.dialogs}
     </div>
   )
 }

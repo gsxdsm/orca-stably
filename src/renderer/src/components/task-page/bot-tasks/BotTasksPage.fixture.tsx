@@ -9,7 +9,10 @@ import {
 } from '../../../../../shared/execution-host/execution-host'
 import { BotAvatar } from '../../bots/avatars/BotAvatar'
 import { BotItemEditDialog } from '../../bots/items/BotItemEditDialog'
-import { BotItemStatusIcon } from '../../bots/items/BotItemStatusIcon'
+import { BotItemHeader } from '../../bots/items/BotItemHeader'
+import { useBotTaskQuickActions } from '../../bots/items/BotTaskRowActions'
+import { BotItemSnoozeScope } from '../../bots/items/BotItemSnooze'
+import { BotItemStatusNoteScope } from '../../bots/items/BotItemStatusNoteDialog'
 import { buildBotHubRoster, buildNeedsYouDecisionCards } from './bot-hub-model'
 import { BotHubNeedsYouStrip } from './BotHubNeedsYouStrip'
 import { BotHubRosterStrip } from './BotHubRosterStrip'
@@ -181,6 +184,8 @@ const ENTRIES: BotTaskEntry[] = dedupeAndSortBotTasks(
 function BotTasksShowcase(): React.JSX.Element {
   const [filter, setFilter] = useState(INITIAL_BOT_TASKS_FILTER)
   const [selectedKey, setSelectedKey] = useState(ENTRIES[0]!.key)
+  const quickActions = useBotTaskQuickActions()
+  const noopSnoozing = { snooze: () => {}, pick: () => {}, dialog: null }
   const counts = countBotTasksByStatus(ENTRIES, filter, NOW)
   const filtered = filterBotTasks(ENTRIES, filter, NOW)
   const grouped = groupBotTasks(filtered, NOW)
@@ -271,14 +276,15 @@ function BotTasksShowcase(): React.JSX.Element {
                       showHostBadge
                       now={NOW}
                       onSelect={(e) => setSelectedKey(e.key)}
+                      quickActions={quickActions.actions}
                     />
                   ))}
                 </section>
               ) : null
             )}
           </div>
-          <div className="flex min-w-0 flex-1 flex-col p-5">
-            <div className="flex items-center justify-between border-b border-border/60 pb-3">
+          <div className="flex min-w-0 flex-1 flex-col [--bot-item-surface:var(--background)]">
+            <div className="flex items-center justify-between border-b border-border/60 px-4 py-2">
               <div className="flex items-center gap-2">
                 <BotAvatar bot={selected.bot} className="size-5 rounded text-2xs" />
                 <span className="text-xs font-medium">{selected.bot.name}</span>
@@ -290,27 +296,34 @@ function BotTasksShowcase(): React.JSX.Element {
                 Open bot chat
               </span>
             </div>
-            <div className="mt-4 flex items-start justify-between gap-2">
-              <h2 className="text-[15px] font-semibold">
-                <span className="font-normal text-muted-foreground">#{selected.item.number}</span>{' '}
-                {selected.item.title}
-              </h2>
-              <span className="rounded px-2 py-0.5 text-xs text-muted-foreground">Edit</span>
-            </div>
-            <div className="mt-2 flex items-center gap-2 text-xs text-muted-foreground">
-              <BotItemStatusIcon status={selected.item.status} />
-              <span>Needs you · Home Chat · 2m ago</span>
-            </div>
-            <p className="mt-4 text-xs leading-relaxed text-foreground">
-              {selected.item.description}
-            </p>
-            <div className="mt-4 rounded-md border border-border/60 bg-muted/30 p-3 text-xs">
-              <div className="font-medium text-muted-foreground">Done means</div>
-              <div className="mt-1 text-foreground">{selected.item.doneMeans}</div>
+            <BotItemStatusNoteScope>
+              <BotItemSnoozeScope>
+                <div className="pt-2">
+                  <BotItemHeader
+                    bot={selected.bot}
+                    item={selected.item}
+                    chatTitle="Home Chat"
+                    deleted={false}
+                    onStatus={(to) =>
+                      quickActions.actions.setStatus(selected.bot, selected.item, to)
+                    }
+                    snoozing={noopSnoozing}
+                    headerRef={{ current: null }}
+                  />
+                </div>
+              </BotItemSnoozeScope>
+            </BotItemStatusNoteScope>
+            <div className="px-5 pt-4">
+              <p className="text-xs leading-relaxed text-foreground">{selected.item.description}</p>
+              <div className="mt-4 rounded-md border border-border/60 bg-muted/30 p-3 text-xs">
+                <div className="font-medium text-muted-foreground">Done means</div>
+                <div className="mt-1 text-foreground">{selected.item.doneMeans}</div>
+              </div>
             </div>
           </div>
         </div>
       </div>
+      {quickActions.dialogs}
     </div>
   )
 }

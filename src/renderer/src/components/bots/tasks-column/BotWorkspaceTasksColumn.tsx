@@ -14,6 +14,7 @@ import { useBotHostLabels } from '../hosts/use-bot-host-label'
 import { openBotSession } from '../chats/bot-session-open'
 import { botItemChatTarget } from '../items/bot-item-chat-target'
 import { useBotItems } from '../items/use-bot-items'
+import { useBotTaskQuickActions } from '../items/BotTaskRowActions'
 import { BotTasksCreateDialog } from '../../task-page/bot-tasks/BotTasksCreateDialog'
 import { BotHubNeedsYouStrip } from '../../task-page/bot-tasks/BotHubNeedsYouStrip'
 import { buildNeedsYouDecisionCards } from '../../task-page/bot-tasks/bot-hub-model'
@@ -87,6 +88,7 @@ function BotWorkspaceTasksColumnInner({ bot }: { bot: Bot }): React.JSX.Element 
   const [showClosed, setShowClosed] = useState(false)
   const [createOpen, setCreateOpen] = useState(false)
   const draggingRef = useRef(false)
+  const quickActions = useBotTaskQuickActions()
 
   const toggleOpen = toggleBotWorkspaceTasksOpen
 
@@ -279,28 +281,40 @@ function BotWorkspaceTasksColumnInner({ bot }: { bot: Bot }): React.JSX.Element 
             ) : (
               <>
                 <BotWorkspaceTaskSection
+                  bot={bot}
                   title={t('bots.items.status.working', 'In progress')}
                   items={buckets.working}
                   now={now}
+                  offline={offline}
                   onSelect={(item) => setSelectedUid(item.uid)}
+                  quickActions={quickActions.actions}
                 />
                 <BotWorkspaceTaskSection
+                  bot={bot}
                   title={t('bots.items.status.waiting', 'Waiting')}
                   items={buckets.waiting}
                   now={now}
+                  offline={offline}
                   onSelect={(item) => setSelectedUid(item.uid)}
+                  quickActions={quickActions.actions}
                 />
                 <BotWorkspaceTaskSection
+                  bot={bot}
                   title={t('bots.items.status.planned', 'Planned')}
                   items={buckets.planned}
                   now={now}
+                  offline={offline}
                   onSelect={(item) => setSelectedUid(item.uid)}
+                  quickActions={quickActions.actions}
                 />
                 <BotWorkspaceTaskSection
+                  bot={bot}
                   title={t('bots.items.group.snoozed', 'Snoozed')}
                   items={buckets.snoozed}
                   now={now}
+                  offline={offline}
                   onSelect={(item) => setSelectedUid(item.uid)}
+                  quickActions={quickActions.actions}
                 />
                 {buckets.closed.length > 0 ? (
                   <section aria-label={t('botTasks.tabs.closed', 'Done')}>
@@ -324,9 +338,12 @@ function BotWorkspaceTasksColumnInner({ bot }: { bot: Bot }): React.JSX.Element 
                       ? buckets.closed.map((item) => (
                           <BotWorkspaceTaskRow
                             key={item.uid}
+                            bot={bot}
                             item={item}
                             now={now}
+                            offline={offline}
                             onSelect={() => setSelectedUid(item.uid)}
+                            quickActions={quickActions.actions}
                           />
                         ))
                       : null}
@@ -348,6 +365,7 @@ function BotWorkspaceTasksColumnInner({ bot }: { bot: Bot }): React.JSX.Element 
           setSelectedUid(item.uid)
         }}
       />
+      {quickActions.dialogs}
     </aside>
   )
 }
