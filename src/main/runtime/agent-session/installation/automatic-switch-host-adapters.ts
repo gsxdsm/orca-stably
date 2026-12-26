@@ -1,3 +1,4 @@
+import { managedSwitchHistory } from '../../../providers/accounts/account-refusals'
 import { hostSelectionId } from '../../../providers/accounts/host-account-mutation-queue'
 import type { RuntimeStore } from '../../construction/runtime-store-contract'
 import { switchTargetHold } from './switch-target-hold'
@@ -137,7 +138,7 @@ export function createHostAutomaticSwitchAdapters(
         terminal.hostAccount
       ),
       label,
-      after: () => automaticAccountSwitchAfter(deps.settings(), provider),
+      ...managedSwitchHistory(provider, deps.settings, deps.usageRateLimits),
       idle: () => deps.hostAccountSelection(provider)?.accountMutationIdle() ?? true,
       stateKey: (now) => deps.stateKey(provider, now),
       hasOtherAccount: () => otherSavedAccount(deps.settings()),
@@ -152,6 +153,7 @@ export function createHostAutomaticSwitchAdapters(
                   inFlightSwitch = flight
                 },
                 settings: deps.settings,
+                saveState: (patch) => deps.requireStore().updateSettings?.(patch),
                 usageRateLimits: deps.usageRateLimits,
                 structuredAgentLaunchEnv: (s) => deps.structuredAgentLaunchEnv('codex', s),
                 selection: () => deps.hostAccountSelection('codex')
