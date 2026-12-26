@@ -1,8 +1,9 @@
 // The profile a Hermes agent's Arguments select (`-p`/`--profile`), which its terminal runs, so
 // Orca's chats and its plugin follow it too.
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 import { parseHermesProfileFlag } from '../../shared/agent-launch/startup/hermes-profile'
 import { hermesProfileIsLive } from '../../shared/hermes/hermes-active-profile-home'
+import type { AgentModelRouteSettings } from '../../shared/agent-launch/model-routes/agent-model-routes'
 import {
   resolveTuiAgentLaunchEnv,
   type AgentLaunchProfileSettings
@@ -69,22 +70,52 @@ export function hermesSettingsHome(
   return resolveAbsoluteDirOverride(hermesLaunchEnvHome(settings), processHome)
 }
 
-/** Whether a settings save moved Hermes' launches to a home or named profile that must now get
- *  Orca's plugin, or its chats there lose it. */
+/** Distinct absolute `HERMES_HOME` directories configured by Hermes model routes or sources. */
+export function hermesRoutedHomes(settings: AgentModelRouteSettings): string[] {
+  const candidates = [
+    ...(settings.agentModelRouteSources ?? [])
+      .filter((source) => source.agents.includes('hermes'))
+      .map((source) => source.env?.HERMES_HOME),
+    ...(settings.agentModelRoutes?.hermes ?? []).map((route) => route.env?.HERMES_HOME)
+  ]
+  const seen = new Set<string>()
+  const homes: string[] = []
+  for (const raw of candidates) {
+    const home = resolveAbsoluteDirOverride(raw, '')
+    if (!home) {
+      continue
+    }
+    const key = resolve(home)
+    if (!seen.has(key)) {
+      seen.add(key)
+      homes.push(home)
+    }
+  }
+  return homes
+}
+
+/** Whether a settings save moved Hermes' launches to a home, named profile, or routed home that
+ *  must now get Orca's plugin, or its chats there lose it. */
 export function hermesLaunchNeedsPlugin(
-  before: AgentLaunchProfileSettings,
-  after: AgentLaunchProfileSettings & NonNullable<AgentStatusHooksSettings>
+  before: AgentLaunchProfileSettings & AgentModelRouteSettings,
+  after: AgentLaunchProfileSettings &
+    AgentModelRouteSettings &
+    NonNullable<AgentStatusHooksSettings>
 ): boolean {
-  const argsChanged = before.agentDefaultArgs?.hermes !== after.agentDefaultArgs?.hermes
-  const envChanged = before.agentDefaultEnv?.hermes !== after.agentDefaultEnv?.hermes
-  if ((!argsChanged && !envChanged) || !isAgentStatusHooksEnabledForAgent(after, 'hermes')) {
+  if (!isAgentStatusHooksEnabledForAgent(after, 'hermes')) {
     return false
   }
+  const argsChanged = before.agentDefaultArgs?.hermes !== after.agentDefaultArgs?.hermes
+  const envChanged = before.agentDefaultEnv?.hermes !== after.agentDefaultEnv?.hermes
   if (envChanged && hermesLaunchEnvHome(before) !== hermesLaunchEnvHome(after)) {
     return true
   }
-  const profile = hermesSettingsNamedProfile(after)
-  return argsChanged && profile !== null && profile !== hermesSettingsNamedProfile(before)
+  const profile = argsChanged ? hermesSettingsNamedProfile(after) : null
+  if (profile !== null && profile !== hermesSettingsNamedProfile(before)) {
+    return true
+  }
+  const beforeRouted = new Set(hermesRoutedHomes(before).map((home) => resolve(home)))
+  return hermesRoutedHomes(after).some((home) => !beforeRouted.has(resolve(home)))
 }
 
 /** The named profile home under `root` these settings' Hermes Arguments run, if any. */
