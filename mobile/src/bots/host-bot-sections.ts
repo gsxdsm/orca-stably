@@ -1,8 +1,10 @@
 import {
   arrangeBotSidebarEntries,
-  DEFAULT_BOT_SIDEBAR_VIEW
+  DEFAULT_BOT_SIDEBAR_VIEW,
+  type BotSidebarSortBy
 } from '../../../src/shared/bots/sidebar/bot-sidebar-view'
 import { groupedBy } from '../../../src/shared/collections/grouped-by'
+import type { WorkspaceSortBy } from '../../../src/shared/workspace-view/workspace-view-options'
 import {
   LOCAL_EXECUTION_HOST_ID,
   type ExecutionHostId
@@ -45,6 +47,16 @@ export type HostBotSections = {
 }
 
 const NO_BOTS: HostBotSections = { sections: [], listedIdentities: new Set() }
+
+export function hostBotSortBy(
+  local: HostBotListing | undefined,
+  sortBy: WorkspaceSortBy | undefined
+): BotSidebarSortBy {
+  // Project has no meaning for a bot or room, so keep the computer's Bots sort in that mode.
+  return sortBy && sortBy !== 'repo'
+    ? sortBy
+    : (local?.kind === 'listed' ? local.view : DEFAULT_BOT_SIDEBAR_VIEW).sortBy
+}
 
 /** The computer "+" makes a bot on first: this one, else the first that takes one. */
 function defaultNewBotHostId(listings: readonly HostBotListing[]): ExecutionHostId | null {
@@ -102,6 +114,7 @@ export function buildHostBotSections(inputs: HostBotSectionInputs): HostBotSecti
     }
   }
   const searching = inputs.search.trim().length > 0
+  const now = Date.now()
   if (botsOff) {
     if (local.groups?.length) {
       const rows = inputs.rows.filter((row) => hostOf(row) === LOCAL_EXECUTION_HOST_ID)
@@ -194,10 +207,13 @@ export function buildHostBotSections(inputs: HostBotSectionInputs): HostBotSecti
   if (total === 0 && !newBotHostId && endLines.length === 0 && !showLoading) {
     return { sections: [], listedIdentities }
   }
-  // The paired computer's Bot options order and filter every computer's bots: Manual keeps this
-  // computer's, then each server's, in their saved orders. Show paused lifts its filter for a search.
+  // Manual keeps the paired computer's, then each server's, saved order.
   const saved = local?.kind === 'listed' ? local.view : DEFAULT_BOT_SIDEBAR_VIEW
-  const view = searching && inputs.showPaused ? { ...saved, hidePausedBots: false } : saved
+  const view = {
+    ...saved,
+    sortBy: hostBotSortBy(local, inputs.sortBy),
+    hidePausedBots: saved.hidePausedBots && !(searching && inputs.showPaused)
+  }
   const arranged = arrangeBotSidebarEntries(
     drawn.map((entry) => ({ ...entry.entry, drawn: entry })),
     view,
@@ -238,7 +254,7 @@ export function buildHostBotSections(inputs: HostBotSectionInputs): HostBotSecti
           ...(pausedOpen ? withBotDividers(paused).flatMap(({ items }) => items) : [])
         ]
   // A search shows every match.
-  const cap = searching ? null : capHostBotEntries(entryRows, Date.now())
+  const cap = searching ? null : capHostBotEntries(entryRows, view.sortBy === 'recent', now)
   const capped = cap ? { ...cap, data: [...cap.data, ...pausedItems] } : null
   return {
     sections: [

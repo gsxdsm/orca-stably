@@ -19,7 +19,10 @@ import type {
 } from '../../../src/shared/bots/chat-tree/bot-chat-tree'
 import type { BotRowLineInput } from '../../../src/shared/bots/sidebar/bot-row-line'
 import type { BotOthersWork } from '../../../src/shared/bots/sharing/bot-others-work'
-import type { BotSearchRange } from '../../../src/shared/bots/sidebar/bot-sidebar-search'
+import {
+  botPurposeSnippet,
+  type BotSearchRange
+} from '../../../src/shared/bots/sidebar/bot-sidebar-search'
 import type { BotSidebarLineNote } from '../../../src/shared/bots/sidebar/bot-sidebar-chat-groups'
 import type {
   BotSidebarChatTrailing,
@@ -172,4 +175,24 @@ export function botStatusLine(status: BotRowStatus, paused: boolean, t: Translat
     case 'inactive':
       return t('bots.row.idle', 'Idle')
   }
+}
+
+/** About what a row's line shows of a purpose before it cuts. */
+const PURPOSE_SHOWN = 32
+
+export function phonePurposeSnippet(
+  purpose: string,
+  ranges: BotSearchRange[]
+): { text: string; ranges: BotSearchRange[] } {
+  if ((ranges[0]?.start ?? 0) <= PURPOSE_SHOWN) {
+    return { text: purpose, ranges }
+  }
+  const cut = botPurposeSnippet(purpose, ranges)
+  // The snippet leads with a one-unit "…" when it cuts.
+  return cut.text.startsWith('…')
+    ? {
+        text: cut.text.slice(1),
+        ranges: cut.ranges.map(({ start, end }) => ({ start: start - 1, end: end - 1 }))
+      }
+    : cut
 }
