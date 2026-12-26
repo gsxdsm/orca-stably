@@ -14,6 +14,7 @@ import { openMobileStructuredSession } from '../../session/native-chat/agent-ses
 import { botCardChatOpener } from '../../session/native-chat/transcript/bot-cards/mobile-bot-card-chat-open'
 import { useOpenMobileSession } from '../../session/use-open-mobile-session'
 import { useHostStatusGates } from '../../transport/connection/host-status-gates'
+import { useRpcClientContext } from '../../transport/connection/client-context'
 import { botGroupRouteHref } from '../bot-group-room-host'
 import { botHomeWorktreeId } from '../core/host-bots-read'
 import { openBotItemFile, type OpenBotItemFileOptions } from '../items/bot-item-file-open'
@@ -56,6 +57,7 @@ export function MobileBotTasksDetailHost({
   const router = useRouter()
   const openMobileSession = useOpenMobileSession()
   const openBotHome = useOpenBotHome()
+  const rpcClients = useRpcClientContext()
   const cancelOpenRef = useRef<(() => void) | null>(null)
   useEffect(() => () => cancelOpenRef.current?.(), [])
 
@@ -122,11 +124,33 @@ export function MobileBotTasksDetailHost({
       cancelOpenRef.current = () => {
         live = false
       }
-      openBotItemWorker(worker, {
+      const workerDeps = {
         client: target.client,
-        loaded: [],
-        open: (found) => {
+        loaded: [] as readonly BotChatTreeWorker[],
+        hostContext: {
+          hostId: target.pairedHostId,
+          ...(target.executionHost !== LOCAL_EXECUTION_HOST_ID
+            ? { executionHost: target.executionHost }
+            : {}),
+          getAllClients: rpcClients.getAllClients
+        },
+        open: (
+          found: BotChatTreeWorker,
+          resolvedHost?: { hostId: string; executionHost?: typeof target.executionHost }
+        ) => {
           if (!found.worktreeId) {
+            return
+          }
+          if (resolvedHost) {
+            openMobileSession({
+              hostId: resolvedHost.hostId,
+              worktreeId: found.worktreeId,
+              ...(found.paneKey ? { paneKey: found.paneKey } : {}),
+              ...(resolvedHost.executionHost &&
+              resolvedHost.executionHost !== LOCAL_EXECUTION_HOST_ID
+                ? { executionHost: resolvedHost.executionHost }
+                : {})
+            })
             return
           }
           const workerHost = parseExecutionHostId(found.hostId)
@@ -141,12 +165,24 @@ export function MobileBotTasksDetailHost({
             ...(executionHost !== LOCAL_EXECUTION_HOST_ID ? { executionHost } : {})
           })
         },
-        room: pushRoom,
+        room: (
+          { groupId, threadId }: MobileGroupRoomTarget,
+          resolvedHost?: { hostId: string; executionHost?: typeof target.executionHost }
+        ) =>
+          router.push(
+            botGroupRouteHref(
+              resolvedHost?.hostId ?? target.pairedHostId,
+              groupId,
+              resolvedHost?.executionHost ?? target.executionHost,
+              threadId
+            )
+          ),
         current: () => live,
         showToast
-      })
+      }
+      openBotItemWorker(worker, workerDeps)
     },
-    [target, openMobileSession, pushRoom, showToast]
+    [target, openMobileSession, router, rpcClients.getAllClients, showToast]
   )
 
   const openFile = useCallback(
