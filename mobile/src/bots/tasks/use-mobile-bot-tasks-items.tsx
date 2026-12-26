@@ -8,7 +8,7 @@ import {
   type ReactNode
 } from 'react'
 import { isBotItemUnseen } from '../../../../src/shared/bots/bot-item-groups'
-import { mergeBotItemsByUid } from '../../../../src/shared/bots/bot-item-merge'
+import { mergeBotItemsByUid } from '../../../../src/shared/bots/items/bot-item-merge'
 import { recomputeOn } from '../../hooks/recompute-on'
 import { subscribeRuntimeClientEvents } from '../../transport/runtime-client-event-subscription'
 import { usePhoneBotItems, type PhoneBotItems } from '../items/use-phone-bot-items'

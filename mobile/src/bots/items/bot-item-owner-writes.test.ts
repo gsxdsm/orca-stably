@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import type { BotItem } from '../../../../src/shared/bots/bot-items'
+import type { BotItem } from '../../../../src/shared/bots/items/bot-items'
 import type { RpcClient } from '../../transport/rpc/rpc-client-contract'
 import {
   addOwnerBotItem,

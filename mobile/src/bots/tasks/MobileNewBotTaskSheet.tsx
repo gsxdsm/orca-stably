@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native'
 import { ChevronDown, ChevronRight } from 'lucide-react-native'
 import { BOTS_ITEM_OWNER_ADD_CAPABILITY } from '../../../../src/shared/bot-runtime-capabilities'
-import { BOT_ITEM_LIMITS, type BotItem } from '../../../../src/shared/bots/bot-items'
+import { BOT_ITEM_LIMITS, type BotItem } from '../../../../src/shared/bots/items/bot-items'
 import {
   BottomDrawer,
   OptionPager,
