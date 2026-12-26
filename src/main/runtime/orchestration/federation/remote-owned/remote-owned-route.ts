@@ -156,12 +156,8 @@ async function routeServerCall(
   ctx: RpcContext,
   on: string
 ): Promise<Routed> {
-  // A chat named by its session ID, or a bot item's start, is refused by the ordinary start before any server is asked.
-  if (
-    !SERVER_CALLS.has(request.method) ||
-    isSessionAddress(values.terminal) ||
-    stringField(values, 'origin') !== undefined
-  ) {
+  // A chat named by its session ID is refused by the ordinary start before any server is asked.
+  if (!SERVER_CALLS.has(request.method) || isSessionAddress(values.terminal)) {
     return LOCAL
   }
   checkDeclaredOrchestrationAccess(access, values, ctx)
@@ -320,7 +316,11 @@ function seedNamedDispatches(db: OrchestrationDb, subject: RemoteSubject, answer
     const open = getOpenRemoteRunLink(db, subject.link.conversation_id)
     const isNew = open !== undefined && !getRemoteDispatch(db, dispatchId)
     if (open) {
-      adoptRemoteAttempt(db, open, { ...seen, earlierDispatchId: subject.dispatchId })
+      adoptRemoteAttempt(db, open, {
+        ...seen,
+        earlierDispatchId: subject.dispatchId,
+        followUpOfDispatchId: subject.dispatchId !== dispatchId ? subject.dispatchId : undefined
+      })
     }
     return isNew
   })

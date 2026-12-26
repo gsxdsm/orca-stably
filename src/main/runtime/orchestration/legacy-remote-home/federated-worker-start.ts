@@ -126,6 +126,7 @@ export async function startFederatedWorker(args: FederatedWorkerStartRequest): P
     taskParentId: params.parent,
     taskRunId: runId,
     retryOf: params.retryOf,
+    originRef: params.origin,
     startOptions: {
       on: server.environmentId,
       serverName: server.name,

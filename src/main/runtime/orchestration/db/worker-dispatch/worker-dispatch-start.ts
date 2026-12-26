@@ -8,6 +8,7 @@ import type { OrchestrationDb } from '../orchestration-db'
 import { insertStartingDispatchContextRow } from '../dispatch-row-writer'
 import { inheritConnectorTurnSource, recordedCreatorIdentity } from '../dispatch-depth'
 import { getProvenRemoteDispatchCreator } from '../remote-owned/remote-placement-hold'
+import { getRemoteDispatch } from '../remote-owned/remote-dispatch-records'
 import { transitionLifecycleWithDb } from '../lifecycle-transition'
 import { taskNotFoundError } from '../../coordinator/dispatch/task-dispatch-refusal'
 import { claimTaskForStart } from '../tasks/task-start-claim'
@@ -178,14 +179,21 @@ export class WorkerStartStore extends OrchestrationStore {
         const earlierDispatches = [retryEarlier, followUpEarlier].filter(
           (row): row is DispatchContextRow => Boolean(row)
         )
-        const retryRemoteEarlier =
+        const retryRemote =
           params.retryOf && !retryEarlier
-            ? getProvenRemoteDispatchCreator(this.orchestration, params.retryOf, task.run_id)
+            ? getRemoteDispatch(this.orchestration, params.retryOf)
             : undefined
+        const retryRemoteEarlier = retryRemote
+          ? getProvenRemoteDispatchCreator(this.orchestration, params.retryOf!, task.run_id)
+          : undefined
         const creator = inheritConnectorTurnSource(recordedCreatorIdentity(params.creator), [
           ...earlierDispatches.filter((row) => row.run_id === task.run_id),
           retryRemoteEarlier
         ])
+        const inheritedOrigin =
+          earlierDispatches.find((row) => row.origin_ref)?.origin_ref ??
+          retryRemote?.origin_ref ??
+          null
         insertStartingDispatchContextRow(this.db, {
           id,
           runId: task.run_id,
@@ -200,8 +208,7 @@ export class WorkerStartStore extends OrchestrationStore {
           priorFailures,
           creatorDispatchId,
           followUpOfDispatchId: params.followUpOf ?? null,
-          originRef:
-            params.originRef ?? earlierDispatches.find((row) => row.origin_ref)?.origin_ref ?? null,
+          originRef: params.originRef ?? inheritedOrigin,
           forMessageId:
             params.forMessageId ??
             earlierDispatches.find((row) => row.for_message_id)?.for_message_id ??
