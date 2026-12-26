@@ -168,7 +168,11 @@ export function getWindowResetLabel(
   now?: number
 ): string | null {
   const window =
-    typeof windowKeyOrNow === 'number' ? limitsOrWindow : limitsOrWindow?.[windowKeyOrNow]
+    typeof windowKeyOrNow === 'number'
+      ? limitsOrWindow
+      : limitsOrWindow && 'provider' in limitsOrWindow
+        ? limitsOrWindow[windowKeyOrNow]
+        : null
   const at = typeof windowKeyOrNow === 'number' ? windowKeyOrNow : now
   const resetsAt =
     window && typeof window === 'object' && 'resetsAt' in window ? window.resetsAt : null

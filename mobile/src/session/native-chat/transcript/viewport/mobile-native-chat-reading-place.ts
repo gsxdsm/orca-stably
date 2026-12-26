@@ -170,7 +170,6 @@ export function mobileNativeChatRowAbove(
   const below = firstRowEndingBelow(rows, viewTop - distance)
   return nearestRow(rows, below - 1, -1)?.id
 }
-
 export function mobileNativeChatRowBelow(
   scroller: MobileNativeChatScrollNode,
   distance: number,

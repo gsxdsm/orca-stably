@@ -28,6 +28,7 @@ export function formatUsageBarValue(
     : `${shown}%`
 }
 
+
 // Match desktop/harness consumption meters: fresh empty/green, depleted full/red.
 export function UsageBar({
   label,

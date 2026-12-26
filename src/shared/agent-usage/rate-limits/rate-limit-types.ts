@@ -2,6 +2,7 @@ import type { ClaudeRateLimitResetOutcome, ClaudeResetGrantsState } from './clau
 import type { UsageHistoryByWindow } from './usage-window-history'
 export type * from './claude-reset-grants'
 
+
 export type RateLimitWindow = {
   /** Percentage of the window consumed (0–100). */
   usedPercent: number
@@ -341,6 +342,7 @@ export type RateLimitState = {
   usageHistory?: UsageHistoryByWindow
   /** Last inactive-read outcome per saved Antigravity account without a reading; absent on older hosts. */
   inactiveAntigravityReads?: InactiveAntigravityRead[]
+
 }
 
 export type RuntimeTargetUsageProvider = 'claude' | 'codex'

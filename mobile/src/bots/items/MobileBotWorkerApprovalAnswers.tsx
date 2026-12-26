@@ -79,10 +79,16 @@ export function VisibleWorkerApprovals({
 /** A second stream would publish an empty list on mount and hide the follow-up that mounted it. */
 export function HeldWorkerApprovalStreams({
   scope,
-  disabled
+  disabled,
+  clientOf,
+  disabledOf
 }: {
   scope: WorkerApprovalScope
   disabled: boolean
+  /** The client that owns one coordinator session, when a list spans more than one host. */
+  clientOf?: (sessionId: string) => RpcClient | null
+  /** One coordinator's host failed while another is healthy. Falls back to `disabled`. */
+  disabledOf?: (sessionId: string) => boolean
 }) {
   const held = useHeldWorkerApprovalCoordinators()
   // Publish both sets during layout so Undo can transfer a stream without disconnecting it.
@@ -90,7 +96,12 @@ export function HeldWorkerApprovalStreams({
   useLayoutEffect(() => () => scope.setHeld([]), [scope])
   const coordinators = useSyncExternalStore(scope.subscribe, scope.getSnapshot, scope.getSnapshot)
   return coordinators.map((id) => (
-    <CoordinatorApprovalStream key={id} sessionId={id} client={scope.client} disabled={disabled} />
+    <CoordinatorApprovalStream
+      key={id}
+      sessionId={id}
+      client={clientOf ? clientOf(id) : scope.client}
+      disabled={disabledOf ? disabledOf(id) : disabled}
+    />
   ))
 }
 

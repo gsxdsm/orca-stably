@@ -22,15 +22,15 @@ import {
 import { ComposerUsageSheetHost } from '../composer-usage/ComposerUsageSheetHost'
 import { getMobileTerminalTabHostAgentIdentity } from './tabs/mobile-terminal-tab-agent'
 import {
+  MobileSessionConnectionBanner,
+  type MobileSessionConnectionBannerController
+} from './MobileSessionConnectionBanner'
+import {
   sideStripMargin,
   sideStripPadding,
   SideStripReservedByRowProvider,
   useSessionSideStripInset
 } from './session-side-strip-inset'
-import {
-  MobileSessionConnectionBanner,
-  type MobileSessionConnectionBannerController
-} from './MobileSessionConnectionBanner'
 import { MobileDictationLiveContext } from '../dictation/mobile-dictation-live-context'
 import { useMobileDictationLive } from '../dictation/use-mobile-dictation-live'
 import { useThemedStyles } from '../theme/themed-styles'

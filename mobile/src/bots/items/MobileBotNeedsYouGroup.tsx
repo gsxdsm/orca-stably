@@ -167,6 +167,8 @@ export function MobileBotNeedsYouGroup({
   ownerOf,
   workerApprovals,
   client,
+  clientOf,
+  askDisabled,
   hostName,
   showToast
 }: {
@@ -180,6 +182,8 @@ export function MobileBotNeedsYouGroup({
   now: number
   /** Offline or the read failed: rows stay, taps wait. */
   disabled: boolean
+  /** One ask's host failed while another is healthy. Falls back to `disabled`. */
+  askDisabled?: (ask: PhoneAsk) => boolean
   /** `answers`: the item's answers under its row, given what its Other… opens. */
   renderItem: (item: BotItem, answers: (open: () => void) => ReactNode) => ReactNode
   onOpenAsk: (ask: PhoneAsk) => void
@@ -187,6 +191,8 @@ export function MobileBotNeedsYouGroup({
   onDeclineAccess?: (request: ConnectorAccessRequest) => Promise<boolean>
   /** The host's client, which the rows' answers and a chat's Skip go through. */
   client: RpcClient | null
+  /** The client that owns one ask, when a group lists asks from more than one host. */
+  clientOf?: (ask: PhoneAsk) => RpcClient | null
   hostName: string
   showToast: (toast: string | ToastContent) => void
 }) {
@@ -210,6 +216,8 @@ export function MobileBotNeedsYouGroup({
   }
   const fold = needsYouFold(rows, { expanded, focusedKey: null, showAll: disabled })
   const shown = new Set(fold.visible)
+  const rowDisabled = (ask: PhoneAsk): boolean => askDisabled?.(ask) ?? disabled
+  const askClient = (ask: PhoneAsk): RpcClient | null => (clientOf ? clientOf(ask) : client)
   return (
     <>
       <SectionHeader
@@ -234,7 +242,7 @@ export function MobileBotNeedsYouGroup({
                   <ConnectorsAskRow
                     key={row.key}
                     needs={row.ask.open.connectors}
-                    disabled={disabled}
+                    disabled={rowDisabled(row.ask)}
                     onOpen={() => onOpenAsk(row.ask!)}
                   />
                 ) : row.ask?.open && 'pairedAsk' in row.ask.open ? (
@@ -244,7 +252,7 @@ export function MobileBotNeedsYouGroup({
                     card={row.ask.open.pairedAsk.card}
                     botName={botName}
                     now={now}
-                    disabled={disabled}
+                    disabled={rowDisabled(row.ask)}
                     onOpen={row.ask.open.pairedAsk.home ? () => onOpenAsk(row.ask!) : null}
                   />
                 ) : row.ask?.open && 'access' in row.ask.open ? (
@@ -252,7 +260,7 @@ export function MobileBotNeedsYouGroup({
                     key={row.key}
                     request={row.ask.open.access}
                     now={now}
-                    disabled={disabled}
+                    disabled={rowDisabled(row.ask)}
                     onOpen={() => onOpenAsk(row.ask!)}
                     answer={answer(needsYouAskKey(row.ask))}
                     decline={onDeclineAccess}
@@ -263,8 +271,8 @@ export function MobileBotNeedsYouGroup({
                     ask={row.ask}
                     ownerOf={ownerOf}
                     now={now}
-                    client={client}
-                    disabled={disabled}
+                    client={askClient(row.ask)}
+                    disabled={rowDisabled(row.ask)}
                     onOpenAsk={onOpenAsk}
                     onSkipFailed={showToast}
                     answerFor={answer}

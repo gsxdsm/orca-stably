@@ -102,6 +102,7 @@ export default function NativeChatSettingsScreen({ onBack }: { onBack?: () => vo
     'Show usage rings in the side rail during chats'
   )
 
+
   // The slider's gesture needs a root here, as Terminal settings has.
   return (
     <GestureHandlerRootView style={settingsScreenStyles.container}>

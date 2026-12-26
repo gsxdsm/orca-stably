@@ -82,7 +82,6 @@ export class RateLimitService {
       record(limits, explicitAccountKey)
     }
   }
-
   start(options?: { fetchImmediately?: boolean }): void {
     this.parts.lifecycle.start(options)
   }

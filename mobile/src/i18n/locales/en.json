@@ -87,6 +87,7 @@
       "chat": "Chat",
       "updateAvailable": "Update available"
     },
+
     "defaultAgentView": {
       "title": "Default agent view",
       "chat": "Chat UI",
@@ -581,6 +582,7 @@
       "planTotal": "Plan",
       "mcpMonthly": "MCP monthly",
       "fable": "Fable",
+
       "pairingInvalidMessage": "Re-pair this phone with your desktop to see its accounts.",
       "otherAgents": "Other agents",
       "fableWindow": "Fable",

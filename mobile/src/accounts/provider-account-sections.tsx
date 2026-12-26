@@ -10,6 +10,8 @@ import type { RpcClient } from '../transport/rpc/rpc-client-contract'
 import { ProviderUsageWindows } from './ProviderUsageWindows'
 import { UsageStatusNote } from './usage/UsageStatusNote'
 import { getOtherUsageProviders } from './usage/usage-selectors'
+import { MOBILE_USAGE_PROVIDER_IDS } from './usage/provider-usage-meters'
+import { ProviderUsageSection } from './provider-usage-section'
 import {
   ManagedDataAccountSection,
   managedDataBusyId,
@@ -128,9 +130,12 @@ export function ProviderAccountSections({
       antigravitySwitchFailedTitle(t)
     )
 
+  const dedicatedProviders = new Set<string>([...MOBILE_USAGE_PROVIDER_IDS, 'opencode-go'])
   // Keep Antigravity in Other agents whenever the saved-account section does not render the live reading.
   const others = getOtherUsageProviders(snapshot).filter(
-    (limits) => !(antigravityView.showsLiveInSection && limits.provider === 'antigravity')
+    (limits) =>
+      !dedicatedProviders.has(limits.provider) &&
+      !(antigravityView.showsLiveInSection && limits.provider === 'antigravity')
   )
   return (
     <>
@@ -153,6 +158,9 @@ export function ProviderAccountSections({
         switchBlocked={switchBlocked}
         onSelect={selectAntigravity}
       />
+      {MOBILE_USAGE_PROVIDER_IDS.map((provider) => (
+        <ProviderUsageSection key={provider} provider={provider} snapshot={snapshot} now={now} />
+      ))}
       {/* Usage only; these accounts are managed on desktop. */}
       {others.length > 0 ? (
         <View>

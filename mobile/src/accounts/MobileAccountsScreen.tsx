@@ -75,6 +75,8 @@ export function MobileAccountsScreen() {
   // Why: shared client per host.
   const { client, state: connState } = useHostClient(hostId)
   const forceReconnect = useForceReconnect()
+  const connectionInputs = useHostConnectionInputs(hostId)
+  // Seed from the last host read so the subtitle is there on the first frame.
   const [hostName, setHostName] = useState(
     () => peekHosts()?.find((host) => host.id === hostId)?.name ?? ''
   )
@@ -84,13 +86,6 @@ export function MobileAccountsScreen() {
   const [notice, setNotice] = useState<AccountsNotice | null>(null)
   const { message: toastMessage, showToast } = useTransientToast()
 
-  useEffect(() => {
-    setHostError(null)
-    setBusyAccountId(null)
-    setNotice(null)
-  }, [hostId])
-
-  const connectionInputs = useHostConnectionInputs(hostId)
   const accounts = useMobileAccountsSnapshot({
     hostId,
     client,

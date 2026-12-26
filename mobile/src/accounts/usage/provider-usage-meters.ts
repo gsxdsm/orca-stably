@@ -16,7 +16,7 @@ export function readUsageAuthProvenance(limits: ProviderRateLimits | null): stri
   return typeof provenance === 'string' && provenance.trim() !== '' ? provenance : null
 }
 
-const MOBILE_USAGE_PROVIDER_IDS = [
+export const MOBILE_USAGE_PROVIDER_IDS = [
   'gemini',
   'opencodeGo',
   'antigravity',

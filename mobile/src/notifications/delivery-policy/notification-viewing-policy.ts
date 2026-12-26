@@ -6,6 +6,7 @@ import type { ViewedWorkspace as PageViewedWorkspace } from '../../navigation/pa
 // `executionHost` is the route's server; absent for the desktop's own workspaces.
 type ViewedWorkspace = PageViewedWorkspace | { sharedSessionId: string; executionHost: string }
 
+
 // A host document shows sessions inside itself, so on its route the session comes from what its page reports.
 type Viewing = ({ hostId: string } & (ViewedWorkspace | { hostDocument: true })) | null
 let viewing: Viewing = null
@@ -22,7 +23,6 @@ export function notificationViewingOfRoute(
     hostId?: string
     worktreeId?: string
     executionHost?: string
-    expectedPeerFingerprint?: string | string[]
     environmentId?: string
     sessionId?: string
   }
@@ -43,11 +43,6 @@ export function notificationViewingOfRoute(
     }
   }
   if (pathname.includes('/session/') && typeof worktreeId === 'string') {
-    // Alerts identify the relay alias, which may now point to a different peer.
-    const peer = params.expectedPeerFingerprint
-    if (Array.isArray(peer) ? peer.some(Boolean) : peer) {
-      return null
-    }
     return { hostId, worktreeId, ...(typeof executionHost === 'string' ? { executionHost } : {}) }
   }
   return /^\/h\/[^/]+$/.test(pathname) ? { hostId, hostDocument: true } : null
@@ -81,6 +76,7 @@ export function sessionOfPageLocation(href: string): ViewedWorkspace | null {
     return null
   }
 }
+
 
 export function shouldSuppressNotificationWhileViewing(
   event: { worktreeId?: string; paneKey?: string; executionHost?: string },
