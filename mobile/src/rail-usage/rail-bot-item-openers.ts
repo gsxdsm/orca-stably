@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { chatPaneKey } from '../../../src/shared/agent-session/view/structured-agent-session-projection'
-import type { BotChatTreeWorker } from '../../../src/shared/bots/bot-chat-tree'
+import type { BotChatTreeWorker } from '../../../src/shared/bots/chat-tree/bot-chat-tree'
 import {
   LOCAL_EXECUTION_HOST_ID,
   parseExecutionHostId
