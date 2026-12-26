@@ -1,6 +1,7 @@
 import type { SettingsFileState } from './settings-file/settings-file-types'
 import type { SidebarSectionsIntro } from './sidebar-sections-intro'
 import type { ComputerAwakeMode } from '../app-lifecycle/computer-awake-mode'
+import type { AgentModelRouteSettings } from '../agent-launch/model-routes/agent-model-routes'
 import type { ProviderAccountOrder } from '../agent-accounts/provider-account-order'
 import type { PausedAccounts } from './paused-accounts'
 import type { WorkspaceChatHistorySettings } from './workspace-chat-history-settings'
@@ -81,6 +82,7 @@ type DesktopWindowSettings = {
 /** Settings groups owned by their feature modules and composed into GlobalSettings. */
 export type GlobalSettingsBase = AntigravityChatAuthSettings &
   AntigravityUsageSourceSettings &
+  AgentModelRouteSettings &
   PairingInterfaceSettings &
   DefaultWorktreeHostSettings &
   UncHostGlobalSettings &

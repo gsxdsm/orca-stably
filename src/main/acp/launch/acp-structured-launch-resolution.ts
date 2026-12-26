@@ -1,3 +1,4 @@
+import { routedSessionLaunch } from '../../../shared/agent-launch/model-routes/agent-model-routes'
 import {
   antigravityChatAuthEnvironment,
   launchAntigravityChatAuth
@@ -84,6 +85,7 @@ async function readAcpLaunchInvocation(
     accountHome,
     overlayEnvironmentVariables(base, launchEnv, process.platform)
   )
+  Object.assign(env, deps.resolveRouteEnv?.())
   inheritWindowsDiscoveryPath(base, env)
   const commandSettings = deps.resolveCommandSettings?.()
   const settingsKey = commandSettings ? acpLaunchSettingsKey(baseSpec.agent, commandSettings) : null
@@ -149,7 +151,7 @@ export function acpStructuredLaunchPart(
       chat: identity.sessionId,
       resolveEnvironment: basis.baseEnvironment,
       resolveLaunchEnv: () => basis.launchEnv(),
-      resolveCommandSettings: basis.commandSettings,
+      ...routedSessionLaunch(basis),
       refreshEnvironmentAfterMiss: basis.refreshAfterMissingProgram,
       resolveWorkingDirectory: basis.launchDirectory,
       ...(deps.resolveCommand ? { resolveCommand: deps.resolveCommand } : {}),

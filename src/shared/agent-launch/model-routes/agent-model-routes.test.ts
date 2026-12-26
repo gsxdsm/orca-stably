@@ -1,0 +1,88 @@
+import { describe, expect, it } from 'vitest'
+import {
+  crossesAgentModelRoute,
+  launchModelFromArgs,
+  normalizeAgentModelRouteSources,
+  normalizeAgentModelRoutes,
+  routesFromLiveModels,
+  withAgentModelRouteCommand,
+  withAgentModelRouteModels
+} from './agent-model-routes'
+
+const source = {
+  id: 'rapid-mlx',
+  label: 'Rapid-MLX',
+  baseUrl: 'http://127.0.0.1:7659',
+  agents: ['pi' as const, 'claude' as const],
+  command: '/opt/local-agent {agent} {model}'
+}
+
+describe('agent model routes', () => {
+  const agentModelRoutes = routesFromLiveModels([
+    { source, models: [{ id: 'qwen4-35b-a3b-4bit' }, { id: 'bad; rm -rf ~' }, { id: '$(id)' }] }
+  ])
+  const settings = { agentModelRoutes, agentCmdOverrides: { claude: '/usr/bin/claude-custom' } }
+
+  it('routes only plain model ids, under every agent of the source', () => {
+    expect(agentModelRoutes).toEqual({
+      pi: [
+        {
+          model: 'rapid-mlx/qwen4-35b-a3b-4bit',
+          label: 'Qwen4 35B A3B · Rapid-MLX',
+          command: '/opt/local-agent pi qwen4-35b-a3b-4bit',
+          served: 'qwen4-35b-a3b-4bit'
+        }
+      ],
+      claude: [
+        {
+          model: 'qwen4-35b-a3b-4bit',
+          label: 'Qwen4 35B A3B · Rapid-MLX',
+          command: '/opt/local-agent claude qwen4-35b-a3b-4bit'
+        }
+      ]
+    })
+    expect(
+      normalizeAgentModelRoutes({ pi: [{ model: 'x`id`', label: 'x', command: '/bin/x' }] })
+    ).toEqual({})
+  })
+
+  it('carries a source env with valid names onto its saved routes', () => {
+    const [withEnv] = normalizeAgentModelRouteSources([
+      { ...source, env: { HERMES_HOME: '/h/profiles/rapid', 'BAD NAME': 'x', N: 1 } }
+    ])
+    const saved = normalizeAgentModelRoutes(
+      routesFromLiveModels([{ source: withEnv!, models: [{ id: 'm' }] }])
+    )
+    expect(saved.claude?.[0]?.env).toEqual({ HERMES_HOME: '/h/profiles/rapid' })
+  })
+
+  it('swaps the command only for a routed model and leaves other launches untouched', () => {
+    expect(
+      withAgentModelRouteCommand(settings, 'claude', 'qwen4-35b-a3b-4bit').agentCmdOverrides
+    ).toEqual({ claude: '/opt/local-agent claude qwen4-35b-a3b-4bit' })
+    expect(withAgentModelRouteCommand(settings, 'claude', 'opus')).toBe(settings)
+    expect(withAgentModelRouteCommand(settings, 'hermes', 'qwen4-35b-a3b-4bit')).toBe(settings)
+    expect(launchModelFromArgs('--verbose --model qwen4-35b-a3b-4bit')).toBe('qwen4-35b-a3b-4bit')
+  })
+
+  it('refuses a chat moving between endpoints', () => {
+    expect(crossesAgentModelRoute(settings, 'claude', 'qwen4-35b-a3b-4bit', 'opus')).toBe(true)
+    expect(crossesAgentModelRoute(settings, 'claude', 'opus', 'qwen4-35b-a3b-4bit')).toBe(true)
+    expect(crossesAgentModelRoute(settings, 'claude', 'opus', 'sonnet')).toBe(false)
+    expect(crossesAgentModelRoute(settings, 'claude', undefined, 'qwen4-35b-a3b-4bit')).toBe(false)
+  })
+
+  it('lists only models the server serves now', () => {
+    const catalog = { origin: 'unknown' as const }
+    expect(withAgentModelRouteModels(settings, 'pi', catalog, new Set())).toBe(catalog)
+    const listed = withAgentModelRouteModels(
+      settings,
+      'pi',
+      catalog,
+      new Set(['qwen4-35b-a3b-4bit'])
+    )
+    expect(listed.origin === 'unknown' ? [] : listed.models.map((model) => model.id)).toEqual([
+      'rapid-mlx/qwen4-35b-a3b-4bit'
+    ])
+  })
+})
