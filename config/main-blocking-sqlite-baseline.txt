@@ -174,8 +174,8 @@
 2 src/main/runtime/orchestration/db/remote-owned/remote-dispatch-progress.ts
 34 src/main/runtime/orchestration/db/remote-owned/remote-dispatch-records.ts
 4 src/main/runtime/orchestration/db/remote-owned/remote-owned-import.ts
-22 src/main/runtime/orchestration/db/remote-owned/remote-placement-hold.ts
-12 src/main/runtime/orchestration/db/remote-owned/remote-placements.ts
+24 src/main/runtime/orchestration/db/remote-owned/remote-placement-hold.ts
+10 src/main/runtime/orchestration/db/remote-owned/remote-placements.ts
 26 src/main/runtime/orchestration/db/remote-owned/remote-run-links.ts
 2 src/main/runtime/orchestration/db/remote-owned/remote-start-answer.ts
 4 src/main/runtime/orchestration/db/reset/orchestration-reset.ts
@@ -243,6 +243,7 @@
 2 src/main/runtime/orchestration/db/worker-dispatch/worker-terminal-claim.ts
 6 src/main/runtime/orchestration/db/worker-dispatch/worker-terminal-recovery.ts
 22 src/main/runtime/orchestration/db/worker-presence/worker-presence-store.ts
+16 src/main/runtime/orchestration/db/worker-scheduled-waits.ts
 1 src/main/runtime/orchestration/db/worker-status-notice.ts
 2 src/main/runtime/orchestration/db/worker-terminal/failed-start-dispatch-identity.ts
 2 src/main/runtime/orchestration/db/worker-terminal/session-party-rows.ts
@@ -316,6 +317,7 @@
 2 src/main/runtime/orchestration/terminal-authority/release/stopped-worker-terminal-release.ts
 2 src/main/runtime/orchestration/terminal-authority/release/worker-terminal-boot-exit-proof.ts
 10 src/main/runtime/orchestration/terminal-authority/structured-sessions/structured-worker-custody.ts
+4 src/main/runtime/orchestration/worker-scheduled-wait-scheduler.ts
 2 src/main/runtime/orchestration/workers/approvals/worker-approval-report.ts
 2 src/main/runtime/orchestration/workers/lifecycle/chat-assignee.ts
 4 src/main/runtime/orchestration/workers/lifecycle/context-only-dispatch-release.ts
@@ -335,6 +337,7 @@
 6 src/main/runtime/rpc/methods/orchestration/messaging/check-direct-audience.ts
 6 src/main/runtime/rpc/methods/orchestration/messaging/check-mail-audience.ts
 2 src/main/runtime/rpc/methods/orchestration/messaging/remote-ask-notices.ts
+2 src/main/runtime/rpc/methods/orchestration/messaging/send-lifecycle-admission.ts
 2 src/main/runtime/rpc/methods/orchestration/messaging/superseded-reply-warning.ts
 4 src/main/runtime/rpc/methods/orchestration/messaging/worker-ask-notices.ts
 2 src/main/runtime/rpc/methods/orchestration/worker-dock-methods.ts

@@ -99,11 +99,15 @@
 1 src/main/bots/chats/bot-own-chat-panes.ts
 1 src/main/bots/chats/bot-recent-chats.ts
 1 src/main/bots/core/bot-subsystems.ts # one-shot installConnectorHost, moved from orcad-connector.ts and main-process-connector-startup.ts (1 each); net -1
-1 src/main/bots/groups/bot-group-mail-root.ts
+2 src/main/bots/groups/bot-group-mail-root.ts
 2 src/main/bots/groups/bot-group-peer-requests.ts
+8 src/main/bots/items/bot-item-dispatch-facts.ts # fork-only (gsxdsm/orca)
+2 src/main/bots/items/bot-item-report-fact.ts # fork-only (gsxdsm/orca)
+2 src/main/bots/items/bot-item-worker-links.ts # fork-only (gsxdsm/orca)
 1 src/main/bots/items/bot-items-linked-worker-print-reads.ts
 1 src/main/bots/items/bot-items-linked-worker-prints.ts # single-row WITHOUT ROWID revision read replacing PRAGMA data_version to skip unrelated external commits
 5 src/main/bots/items/bot-items-linked-worker-states.ts # single-row WITHOUT ROWID revision read replacing PRAGMA data_version to skip unrelated external commits
+2 src/main/bots/items/bot-items-runtime.ts # fork-only (gsxdsm/orca)
 1 src/main/bots/look-around/bot-look-around-store.ts
 13 src/main/bots/requests/bot-replaced-home-requests.ts
 2 src/main/bots/runs/bot-side-chat-active-runs.ts
@@ -226,6 +230,7 @@
 2 src/main/claude/transcripts/claude-rewind-transcript.ts
 1 src/main/claude/transcripts/claude-transcript-catch-up.ts
 1 src/main/claude/transcripts/claude-transcript-recovery.ts
+1 src/main/claude/transcripts/claude-workflow-agent-transcript.ts # fork-only (gsxdsm/orca)
 10 src/main/cli/appimage/appimage-copy-pre-extraction.ts # one-shot AppImage pre-extraction opens O_NOFOLLOW descriptor before extracting (#17321)
 4 src/main/cli/appimage/appimage-extract-runner.ts # one-shot AppImage extraction runner split out of appimage-extracted-root.ts (whose row shrank by 14, #17321)
 12 src/main/cli/appimage/appimage-extracted-root.ts
@@ -1071,7 +1076,7 @@
 2 src/main/runtime/agent-session/runtime-bots-part.ts
 1 src/main/runtime/agent-session/status/follow-agent-changes.ts
 1 src/main/runtime/browser/commands/browser-profiles.ts
-2 src/main/runtime/client/settings/runtime-client-settings-hook-reconcile.ts # runManagedAgentHookReconcile calls isWslHostOrcadProcess + mod/look-around-local-and-antigravity route sync
+1 src/main/runtime/client/settings/runtime-client-settings-hook-reconcile.ts # runManagedAgentHookReconcile calls isWslHostOrcadProcess + mod/look-around-local-and-antigravity route sync
 1 src/main/runtime/client/settings/runtime-client-settings.ts
 3 src/main/runtime/construction/desktop-workspace-services.ts
 1 src/main/runtime/construction/runtime-agent-projections.ts
@@ -1142,7 +1147,7 @@
 1 src/main/runtime/orchestration/db/messages/inbox-reply-read.ts
 2 src/main/runtime/orchestration/db/messages/mailbox-delivery-finalization.ts
 7 src/main/runtime/orchestration/db/messages/mailbox-pointer-enter-state.ts
-14 src/main/runtime/orchestration/db/messages/message-inbox.ts
+15 src/main/runtime/orchestration/db/messages/message-inbox.ts
 3 src/main/runtime/orchestration/db/messages/message-insert.ts
 1 src/main/runtime/orchestration/db/messages/message-read-mailboxes.ts
 2 src/main/runtime/orchestration/db/messages/message-sender-dispatch.ts
@@ -1154,14 +1159,14 @@
 4 src/main/runtime/orchestration/db/orchestration-database.ts # legacyLiveBytes: once per clean desktop quit, one page-1 pragma statement on the runtime's own connection (~0.05 ms)
 24 src/main/runtime/orchestration/db/orchestration-db.ts # sets aside a corrupt database file once at open, installs unread_worker_report_dispatches and open_bot_requests side tables and triggers, runs one-shot paired_server_access carryover migration once at database open, installs cache revision triggers, and runs one-shot ensurePostMigrationColumns and ensureRuntimeIndexesAndTriggers moved out into schema/ensure-runtime-schema-indexes.ts
 1 src/main/runtime/orchestration/db/peer-runs/peer-worker-reports.ts
-1 src/main/runtime/orchestration/db/questions/question-threads.ts
+2 src/main/runtime/orchestration/db/questions/question-threads.ts
 2 src/main/runtime/orchestration/db/questions/readerless-run-questions.ts
 18 src/main/runtime/orchestration/db/reader-worker/orchestration-reader-client.ts
 2 src/main/runtime/orchestration/db/remote-owned/remote-dispatch-identity.ts
 5 src/main/runtime/orchestration/db/remote-owned/remote-dispatch-records.ts
 20 src/main/runtime/orchestration/db/remote-owned/remote-owned-import.ts
-3 src/main/runtime/orchestration/db/remote-owned/remote-placement-hold.ts # mod/worker-start-item-on-remote: reconcileTaskAfterDispatchInterruption and runLifecycleWriteTransaction moved from remote-placements.ts
-38 src/main/runtime/orchestration/db/remote-owned/remote-placements.ts
+6 src/main/runtime/orchestration/db/remote-owned/remote-placement-hold.ts # mod/worker-start-item-on-remote: reconcileTaskAfterDispatchInterruption and runLifecycleWriteTransaction moved from remote-placements.ts
+36 src/main/runtime/orchestration/db/remote-owned/remote-placements.ts
 12 src/main/runtime/orchestration/db/remote-owned/remote-run-links.ts
 1 src/main/runtime/orchestration/db/remote-owned/remote-start-answer.ts
 2 src/main/runtime/orchestration/db/reset/orchestration-reset.ts
@@ -1207,12 +1212,13 @@
 17 src/main/runtime/orchestration/db/worker-dispatch/worker-dispatch-outcome.ts # the same ready transaction lifts the Task block of a start seen only late, inside orchestration DB writes that were already synchronous
 5 src/main/runtime/orchestration/db/worker-dispatch/worker-dispatch-settlement.ts
 2 src/main/runtime/orchestration/db/worker-dispatch/worker-dispatch-stage.ts
-9 src/main/runtime/orchestration/db/worker-dispatch/worker-dispatch-start.ts
+10 src/main/runtime/orchestration/db/worker-dispatch/worker-dispatch-start.ts
 19 src/main/runtime/orchestration/db/worker-dispatch/worker-dispatch-stop.ts
 4 src/main/runtime/orchestration/db/worker-dispatch/worker-restart-resume.ts
 2 src/main/runtime/orchestration/db/worker-dispatch/worker-terminal-claim.ts
 4 src/main/runtime/orchestration/db/worker-dispatch/worker-terminal-recovery.ts
 4 src/main/runtime/orchestration/db/worker-presence/worker-presence-store.ts
+6 src/main/runtime/orchestration/db/worker-scheduled-waits.ts # fork-only (gsxdsm/orca)
 1 src/main/runtime/orchestration/db/worker-terminal/session-party-rows.ts
 3 src/main/runtime/orchestration/db/worker-terminal/worker-bound-terminals.ts
 2 src/main/runtime/orchestration/db/worker-terminal/worker-report-wait-rows-read.ts
@@ -1259,11 +1265,11 @@
 12 src/main/runtime/orchestration/federation/remote-owned/remote-owed-actions.ts
 2 src/main/runtime/orchestration/federation/remote-owned/remote-owned-calls.ts
 2 src/main/runtime/orchestration/federation/remote-owned/remote-owned-item-mail.ts
-2 src/main/runtime/orchestration/federation/remote-owned/remote-owned-item-origin.ts # fork-only (mod/worker-start-item-on-remote): recordRemoteStart and releaseRemotePlacement moved from remote-owned-start.ts
+4 src/main/runtime/orchestration/federation/remote-owned/remote-owned-item-origin.ts # fork-only (mod/worker-start-item-on-remote): recordRemoteStart and releaseRemotePlacement moved from remote-owned-start.ts
 3 src/main/runtime/orchestration/federation/remote-owned/remote-owned-reads.ts
-27 src/main/runtime/orchestration/federation/remote-owned/remote-owned-route.ts
-9 src/main/runtime/orchestration/federation/remote-owned/remote-owned-start.ts
-6 src/main/runtime/orchestration/federation/remote-owned/remote-owned-stop.ts
+26 src/main/runtime/orchestration/federation/remote-owned/remote-owned-route.ts
+7 src/main/runtime/orchestration/federation/remote-owned/remote-owned-start.ts
+5 src/main/runtime/orchestration/federation/remote-owned/remote-owned-stop.ts
 8 src/main/runtime/orchestration/federation/remote-owned/remote-stop-proof-settlement.ts # one lifecycle transaction reconciling a remote dispatch's proven terminal state and interruption Task half on workerStop, around orchestration DB writes that were already synchronous
 1 src/main/runtime/orchestration/legacy-remote-home/federated-dispatch-store.ts
 1 src/main/runtime/orchestration/legacy-remote-home/federated-fleet-observation-cache.ts
@@ -1280,7 +1286,7 @@
 4 src/main/runtime/orchestration/legacy-remote/federated-worker-release-host.ts
 3 src/main/runtime/orchestration/legacy-remote/federated-worker-stop-host.ts
 7 src/main/runtime/orchestration/legacy-remote/federation-control.ts
-1 src/main/runtime/orchestration/legacy-remote/federation-relay-enqueue.ts # its own transaction became savepoint-aware so a worker report and its record commit together; no new statements
+3 src/main/runtime/orchestration/legacy-remote/federation-relay-enqueue.ts # its own transaction became savepoint-aware so a worker report and its record commit together; no new statements
 3 src/main/runtime/orchestration/legacy-remote/federation-relay.ts
 2 src/main/runtime/orchestration/legacy-remote/federation.ts
 4 src/main/runtime/orchestration/legacy-remote/remote-attachment-proven-exit-release.ts
@@ -1320,6 +1326,7 @@
 1 src/main/runtime/orchestration/terminal-authority/release/worker-terminal-process-exit-proof.ts
 1 src/main/runtime/orchestration/terminal-authority/runtime-legacy-worker-terminal-recovery-persistence.ts
 2 src/main/runtime/orchestration/terminal-authority/structured-sessions/structured-worker-custody.ts
+2 src/main/runtime/orchestration/worker-scheduled-wait-scheduler.ts # fork-only (gsxdsm/orca)
 1 src/main/runtime/orchestration/workers/approvals/chat-worker-approval-watch.ts
 2 src/main/runtime/orchestration/workers/approvals/terminal-approval-orphans.ts
 1 src/main/runtime/orchestration/workers/approvals/terminal-helper-approval-hold.ts
@@ -1332,7 +1339,7 @@
 2 src/main/runtime/orchestration/workers/lifecycle/worker-created-terminal-owner.ts
 10 src/main/runtime/orchestration/workers/lifecycle/worker-exit-observation.ts
 4 src/main/runtime/orchestration/workers/lifecycle/worker-exit-settlement.ts
-2 src/main/runtime/orchestration/workers/reports/report-follow-up-action.ts
+6 src/main/runtime/orchestration/workers/reports/report-follow-up-action.ts
 7 src/main/runtime/orchestration/workers/reports/unread-worker-mail-bounce.ts
 1 src/main/runtime/orchestration/workers/restart-resume/restart-resume-holds.ts
 1 src/main/runtime/orchestration/workers/restart-resume/terminal-worker-restart-offers.ts
@@ -1360,7 +1367,7 @@
 1 src/main/runtime/orchestration/workers/turn-stops/worker-model-wait-report.ts
 21 src/main/runtime/orchestration/workers/turn-stops/worker-presence-report.ts # one savepoint per real worker presence change, around orchestration DB writes that were already synchronous, so the report and its record commit together
 6 src/main/runtime/orchestration/workers/turn-stops/worker-turn-failure-settlement.ts # one savepoint per worker turn that ended on an unrecoverable provider failure, around orchestration DB writes that were already synchronous, so the settlement and its mail commit together
-3 src/main/runtime/orchestration/workers/turn-stops/worker-turn-stop-report.ts # one savepoint per real worker presence change, around orchestration DB writes that were already synchronous, so the report and its record commit together
+5 src/main/runtime/orchestration/workers/turn-stops/worker-turn-stop-report.ts # one savepoint per real worker presence change, around orchestration DB writes that were already synchronous, so the report and its record commit together
 4 src/main/runtime/orchestration/workers/turn-stops/worker-working-observation.ts
 1 src/main/runtime/orchestration/workers/worker-recovery-controls.ts
 1 src/main/runtime/parts/runtime-subscriptions.ts
@@ -1378,7 +1385,8 @@
 1 src/main/runtime/rpc/methods/bots-delete-cleanup.ts
 1 src/main/runtime/rpc/methods/bots-items-add.ts
 1 src/main/runtime/rpc/methods/bots-items-owner-methods.ts
-3 src/main/runtime/rpc/methods/bots-items-write-methods.ts
+1 src/main/runtime/rpc/methods/bots-items-worker-origin.ts # fork-only (gsxdsm/orca)
+5 src/main/runtime/rpc/methods/bots-items-write-methods.ts
 1 src/main/runtime/rpc/methods/bots-list-facts.ts
 1 src/main/runtime/rpc/methods/bots-list.ts
 1 src/main/runtime/rpc/methods/bots-request-outcome.ts
@@ -1435,19 +1443,20 @@
 5 src/main/runtime/rpc/methods/orchestration/messaging/remote-ask-notices.ts
 1 src/main/runtime/rpc/methods/orchestration/messaging/reply-access.ts
 1 src/main/runtime/rpc/methods/orchestration/messaging/reply-follow-up.ts
-10 src/main/runtime/rpc/methods/orchestration/messaging/reply-method.ts # one savepoint around orchestration DB writes that were already synchronous, so an answer or notice and its mail commit together
+11 src/main/runtime/rpc/methods/orchestration/messaging/reply-method.ts # one savepoint around orchestration DB writes that were already synchronous, so an answer or notice and its mail commit together
 1 src/main/runtime/rpc/methods/orchestration/messaging/send-delivery-admission.ts
 1 src/main/runtime/rpc/methods/orchestration/messaging/send-delivery-hold.ts
 2 src/main/runtime/rpc/methods/orchestration/messaging/send-dispatch-target.ts
-6 src/main/runtime/rpc/methods/orchestration/messaging/send-methods.ts
-2 src/main/runtime/rpc/methods/orchestration/messaging/send-point-to-point.ts
+1 src/main/runtime/rpc/methods/orchestration/messaging/send-lifecycle-admission.ts # fork-only (gsxdsm/orca)
+7 src/main/runtime/rpc/methods/orchestration/messaging/send-methods.ts
+4 src/main/runtime/rpc/methods/orchestration/messaging/send-point-to-point.ts
 1 src/main/runtime/rpc/methods/orchestration/messaging/send-question-link.ts
 3 src/main/runtime/rpc/methods/orchestration/messaging/send-replay.ts
 1 src/main/runtime/rpc/methods/orchestration/messaging/sent-session-request-journal.ts
 6 src/main/runtime/rpc/methods/orchestration/messaging/sent-session-request-recovery.ts
 20 src/main/runtime/rpc/methods/orchestration/messaging/settled-worker-follow-through.ts
 1 src/main/runtime/rpc/methods/orchestration/messaging/superseded-reply-warning.ts
-1 src/main/runtime/rpc/methods/orchestration/messaging/worker-follow-up-item.ts
+2 src/main/runtime/rpc/methods/orchestration/messaging/worker-follow-up-item.ts
 5 src/main/runtime/rpc/methods/orchestration/messaging/worker-follow-up.ts
 2 src/main/runtime/rpc/methods/orchestration/messaging/worker-status-note.ts
 1 src/main/runtime/rpc/methods/orchestration/runs/dispatch-brief-method.ts
