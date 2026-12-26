@@ -1,6 +1,6 @@
 // A bot item ask's desktop banner: the item in its bot's panel, on whichever computer the bot lives.
 import { useAppStore } from '@/store'
-import { openBotItemNumber } from '@/components/bots/items/bot-item-open'
+import { openBotItemNumber } from '@/components/bots/items/opening/bot-item-open'
 import { runtimeTargetEnvironmentId } from '@/runtime/rpc/targets/runtime-client-target'
 import { botOfHomeWorkspace } from '../../../shared/bots/workspaces/bot-homes'
 import type { BotItemNoticeTarget } from '../../../shared/bots/bot-item-notice-target'
