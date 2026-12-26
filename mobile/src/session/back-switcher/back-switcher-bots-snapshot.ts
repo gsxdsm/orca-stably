@@ -1,4 +1,4 @@
-import type { BotRowStatus } from '../../../../src/shared/bots/bot-row-status'
+import type { BotRowStatus } from '../../../../src/shared/bots/sidebar/bot-row-status'
 import {
   LOCAL_EXECUTION_HOST_ID,
   type ExecutionHostId

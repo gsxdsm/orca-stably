@@ -2,7 +2,7 @@ import {
   LOCAL_EXECUTION_HOST_ID,
   type ExecutionHostId
 } from '../../../../src/shared/execution-host/execution-host'
-import type { BotRowStatus } from '../../../../src/shared/bots/bot-row-status'
+import type { BotRowStatus } from '../../../../src/shared/bots/sidebar/bot-row-status'
 import type { BotHomePlace } from '../../bots/chats/use-open-bot-home'
 import type { PhoneBot } from '../../bots/core/host-bots-operations'
 import { botHomeWorktreeId } from '../../bots/core/host-bots-read'
