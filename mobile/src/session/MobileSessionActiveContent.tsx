@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- Why: the active-content switch keeps every surface's props wiring in one place. */
 import { MobileSessionBotIdentity } from './native-chat/MobileSessionBotIdentity'
 import { MobileBotCardHostProvider } from './native-chat/transcript/bot-cards/MobileBotCardHostProvider'
 import { nativeChatTerminalRunner } from './native-chat/native-chat-terminal-runner'
@@ -288,6 +289,7 @@ export function MobileSessionActiveContent(props: {
                     sessionId={resolveMobileNativeChatSessionId(
                       controller.selection.activeSessionTab
                     )}
+                    worktreeId={worktreeId}
                     getSendCompletionGeneration={controller.nativeChat.getSendCompletionGeneration}
                     keyboardInset={keyboardLift}
                     // A workspace routed to another server stops with that server, whose name the phone lacks.
