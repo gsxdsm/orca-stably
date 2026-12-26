@@ -23,12 +23,12 @@ import { botHostTakes } from '../hosts/bot-host-capability'
 import { botErrorMessage } from '../core/bot-presentation'
 import { BotItemCloseConfirmDialog, type PendingBotItemClose } from './BotItemCloseConfirmDialog'
 import { BotItemEditDialog } from './BotItemEditDialog'
-import { BotItemStatusIcon } from './BotItemStatusIcon'
-import { useBotItemStatusNotes } from './BotItemStatusNoteDialog'
+import { BotItemStatusIcon } from './status/BotItemStatusIcon'
+import { useBotItemStatusNotes } from './status/BotItemStatusNoteDialog'
 import { countActiveBotItemWork } from './bot-item-close-work'
-import { botItemPickName } from './bot-item-status-name'
+import { botItemPickName } from './status/bot-item-status-name'
 import { rereadBotItemView } from './use-bot-item-view'
-import { rereadBotItems, setBotItemsStatus } from './use-bot-items'
+import { rereadBotItems, setBotItemsStatus } from './list/use-bot-items'
 
 export type BotTaskQuickActionHandlers = {
   edit: (bot: Bot, item: BotItem) => void

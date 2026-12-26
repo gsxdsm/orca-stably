@@ -41,7 +41,7 @@ import { countActiveBotItemWork } from './bot-item-close-work'
 import { moveBotItemAcrossHosts } from './bot-item-cross-host-move'
 import { editBotItem } from './bot-item-owner-writes'
 import { rereadBotItemView } from './use-bot-item-view'
-import { rereadBotItems, setBotItemsStatus } from './use-bot-items'
+import { rereadBotItems, setBotItemsStatus } from './list/use-bot-items'
 
 function initialAssigneeValue(bot: Bot, item: BotItem): string {
   const assignee = botItemAssignee(item)

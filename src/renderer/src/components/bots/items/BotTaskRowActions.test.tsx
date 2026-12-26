@@ -43,7 +43,7 @@ vi.mock('../hosts/bot-host-capability', () => ({
   botHostTakes: () => true
 }))
 
-vi.mock('./use-bot-items', () => ({
+vi.mock('./list/use-bot-items', () => ({
   setBotItemsStatus: setBotItemsStatusMock,
   rereadBotItems: rereadBotItemsMock
 }))
