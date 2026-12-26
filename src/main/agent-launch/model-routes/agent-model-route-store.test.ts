@@ -49,6 +49,7 @@ function createFakeStore(initial: Partial<FakeSettings> = {}) {
       }
       return settings
     },
+    runDurableMutation: async <T>(mutate: () => { value: T }): Promise<T> => mutate().value,
     onSettingsChanged: (listener: (updates: Partial<GlobalSettings>) => void) => {
       listeners.add(listener)
       return () => {
