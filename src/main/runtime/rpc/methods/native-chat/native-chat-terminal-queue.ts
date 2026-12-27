@@ -22,7 +22,7 @@ async function terminalQueue(
     return existing
   }
   const opening = (async () => {
-    const leaf = await runtime.showTerminal(terminal)
+    const leaf = await runtime.parts.queries.showTerminal(terminal)
     if (!leaf) {
       throw new Error('terminal_gone')
     }
@@ -62,7 +62,10 @@ async function terminalQueue(
               ) {
                 throw new Error('terminal_chat_not_idle')
               }
-              const screen = await runtime.readTerminal(terminal, { screen: true, limit: 1 })
+              const screen = await runtime.parts.queries.readTerminal(terminal, {
+                screen: true,
+                limit: 1
+              })
               if (screen.source !== 'screen' || (screen.draft ?? '') !== (started ? text : '')) {
                 throw new Error('terminal_chat_draft_changed')
               }
