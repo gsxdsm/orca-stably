@@ -194,7 +194,10 @@ function tailOf(
       ref: listRef,
       isFollowing: () => false,
       onEndDistance,
-      onPlaceRestored: () => {}
+      onPlaceRestored: () => {},
+      pinnedTurn: () => false,
+      onSendPinned: () => {},
+      onSentRowGone: () => {}
     },
     showJumpToTail: false,
     showPreviousMessage: true,
@@ -204,6 +207,7 @@ function tailOf(
     pinToTail: () => {},
     pinToTailAfterContentResize: () => {},
     jumpToTail: () => {},
+    sendWithPin: (send) => send(),
     releaseFollow: () => {},
     beginUserScroll,
     endUserDrag: () => {},

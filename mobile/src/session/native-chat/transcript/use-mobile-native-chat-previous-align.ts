@@ -1,5 +1,4 @@
-import { useCallback, useEffect, useImperativeHandle, useRef, type Ref } from 'react'
-import type { MobileNativeChatListHandle } from './viewport/use-mobile-native-chat-tail-follow'
+import { useCallback, useEffect, useRef } from 'react'
 import {
   mobileNativeChatRowViewportTops,
   type MobileNativeChatScrollNode
@@ -25,11 +24,9 @@ type LatestGeometry = {
 }
 
 type AlignArgs<S extends MobileNativeChatScrollNode> = {
-  ref: Ref<MobileNativeChatListHandle>
   scroller: () => S | null
   write: (s: S, to: number) => void
   notePlace: (s: S) => void
-  keepPlace: (s: S) => void
   latest: { current: LatestGeometry }
   revealUndrawn: (index: number) => void
 }
@@ -38,8 +35,8 @@ export type MobileNativeChatPreviousAlign<S extends MobileNativeChatScrollNode> 
   aligning: { current: boolean }
   cancelAlign: () => void
   finishPendingAlign: (s: S) => void
-  /** Keeps the reader's place, except while a jump is easing and would be pulled back to the old line. */
-  keepPlaceUnlessAligning: (s: S) => void
+  hasPreviousMessage: (stopKeys: readonly string[]) => boolean
+  revealPreviousMessage: (stopKeys: readonly string[], animated: boolean) => void
 }
 
 function stopsOf(s: MobileNativeChatScrollNode, keys: readonly string[]): PreviousMessageStop[] {
@@ -250,38 +247,11 @@ export function useMobileNativeChatPreviousAlign<S extends MobileNativeChatScrol
     [alignRow]
   )
 
-  const keepPlaceUnlessAligning = useCallback((s: S) => {
-    if (!aligning.current) {
-      argsRef.current.keepPlace(s)
-    }
-  }, [])
-  const { ref, scroller, write } = args
-  useImperativeHandle(
-    ref,
-    () => ({
-      scrollToEnd: () => {
-        cancelAlign()
-        const s = scroller()
-        if (s) {
-          write(s, 0)
-        }
-      },
-      scrollToOffset: ({ offset }) => {
-        cancelAlign()
-        const s = scroller()
-        if (s) {
-          write(s, offset - (s.scrollHeight - s.clientHeight))
-        }
-      },
-      hasPreviousMessage,
-      revealPreviousMessage
-    }),
-    [cancelAlign, hasPreviousMessage, revealPreviousMessage, scroller, write]
-  )
   return {
     aligning,
     cancelAlign,
     finishPendingAlign,
-    keepPlaceUnlessAligning
+    hasPreviousMessage,
+    revealPreviousMessage
   }
 }
