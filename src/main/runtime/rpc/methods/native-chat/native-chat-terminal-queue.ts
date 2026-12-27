@@ -11,7 +11,7 @@ async function terminalQueue(
   runtime: OrcaRuntimeService,
   terminal: string
 ): Promise<TerminalChatQueue> {
-  runtime.getHermesChatActivity(terminal)
+  runtime.parts.input.getHermesChatActivity(terminal)
   let owned = queues.get(runtime)
   if (!owned) {
     owned = new Map()
@@ -43,18 +43,18 @@ async function terminalQueue(
     })
     const queue = new TerminalChatQueue(
       journal,
-      () => runtime.getHermesChatActivity(terminal),
+      () => runtime.parts.input.getHermesChatActivity(terminal),
       async (text) => {
-        if (!runtime.getHermesChatActivity(terminal).inputReady) {
+        if (!runtime.parts.input.getHermesChatActivity(terminal).inputReady) {
           return false
         }
         let started = false
         try {
-          const result = await runtime.sendTerminalAgentPrompt(terminal, text, {
+          const result = await runtime.parts.input.sendTerminalAgentPrompt(terminal, text, {
             inputKind: 'driving',
             requireWriteSettlement: true,
             beforeWrite: async () => {
-              const activity = runtime.getHermesChatActivity(terminal)
+              const activity = runtime.parts.input.getHermesChatActivity(terminal)
               if (
                 (!started && !activity.inputReady) ||
                 activity.state === 'working' ||
