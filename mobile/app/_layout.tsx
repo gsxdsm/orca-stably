@@ -331,6 +331,8 @@ export default function RootLayout() {
                     <Stack.Screen name="sign-in" options={{ headerShown: false }} />
                     <Stack.Screen name="sign-in-company" options={{ headerShown: false }} />
                     <Stack.Screen name="account" options={{ headerShown: false }} />
+                    <Stack.Screen name="bot-tasks" options={{ headerShown: false }} />
+                    <Stack.Screen name="bot-metrics" options={{ headerShown: false }} />
                     {/* A session with nothing under it in the host stack (a bot opened from Home) pops this screen instead. */}
                     <Stack.Screen
                       name="h"

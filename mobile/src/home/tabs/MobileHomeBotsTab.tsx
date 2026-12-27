@@ -41,6 +41,7 @@ import { MobileHomeTabHeader, useMobileHomeTabTitle } from './MobileHomeTabHeade
 import { FeedSkeletonRows } from './FeedSkeletonRows'
 import { useWhileActive } from './use-while-active'
 import { useMobileColors } from '../../theme/use-mobile-color-scheme'
+import { MobileBotTasksEntryBanner } from '../../bots/tasks/MobileBotTasksEntryBanner'
 
 const LOADING_ROWS = Array.from({ length: 7 }, () => 62)
 
@@ -328,6 +329,7 @@ export function MobileHomeBotsTab(props: {
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"
         >
+          {!narrowed ? <MobileBotTasksEntryBanner count={data.botAsks} /> : null}
           {requests.length > 0 && !narrowed ? (
             <>
               <MobileHomeSectionHeading prominent title={t('home.bots.invites', 'Invites')} first />
