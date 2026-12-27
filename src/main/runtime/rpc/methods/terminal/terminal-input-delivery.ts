@@ -151,7 +151,7 @@ export async function sendTerminalStreamInput(
     if (ptyId && clientId && getTerminalInputSequenceLedger(runtime).isClosing(ptyId, clientId)) {
       return 'rejected'
     }
-    const result = await runtime.sendTerminal(args.terminal, action, {
+    const result = await runtime.parts.input.sendTerminal(args.terminal, action, {
       inputKind: 'driving',
       inputSource,
       arrivedAt: args.arrivedAt,
@@ -318,7 +318,8 @@ export function reserveTerminalSendInput(
   runtime: Pick<OrcaRuntimeService, 'beginMobileInputFloor'>,
   claim: MobileInputFloorClaimHolder,
   mobileClientId: string | null | undefined,
-  reserveReply?: (ptyId: string) => void
+  reserveReply?: (ptyId: string) => void,
+  requireMobileFloor = true
 ): ((ptyId: string) => void) | undefined {
   if (!reserveReply && !mobileClientId) {
     return undefined
@@ -327,7 +328,8 @@ export function reserveTerminalSendInput(
     reserveReply?.(ptyId)
     if (mobileClientId) {
       const next = runtime.beginMobileInputFloor(ptyId, mobileClientId)
-      if (!next) {
+      // A send that names no client only borrowed the floor, so it finishes after that phone leaves.
+      if (!next && requireMobileFloor) {
         throw new Error('mobile_input_floor_unavailable')
       }
       claim.current = next

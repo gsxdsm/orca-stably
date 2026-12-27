@@ -1,12 +1,16 @@
 import type { OrcaRuntimeService } from '../../../orca-runtime'
 
 type ReplyRuntime = {
-  getTerminalPromptRequestBinding: (
-    handle: string
-  ) => Pick<
-    ReturnType<OrcaRuntimeService['getTerminalPromptRequestBinding']>,
-    'ptyId' | 'processIncarnation' | 'generation'
-  >
+  parts: {
+    input: {
+      getTerminalPromptRequestBinding: (
+        handle: string
+      ) => Pick<
+        ReturnType<OrcaRuntimeService['parts']['input']['getTerminalPromptRequestBinding']>,
+        'ptyId' | 'processIncarnation' | 'generation'
+      >
+    }
+  }
   readTerminal: (
     handle: string,
     options: { screen: true; limit: number }
@@ -18,7 +22,7 @@ type ReplyRuntime = {
 }
 
 export async function reserveEmptyTerminalDraft(runtime: ReplyRuntime, handle: string) {
-  const binding = runtime.getTerminalPromptRequestBinding(handle)
+  const binding = runtime.parts.input.getTerminalPromptRequestBinding(handle)
   let expectedRevision = runtime.terminalRunFacts.readInputRevision(binding.ptyId)
   if (runtime.terminalRunFacts.hasUnobservedInput(binding.ptyId)) {
     throw new Error('terminal_reply_draft_changed')
@@ -29,7 +33,7 @@ export async function reserveEmptyTerminalDraft(runtime: ReplyRuntime, handle: s
   }
   // Reserve synchronously before each chunk and Enter; only this operation's next write may advance it.
   return (ptyId: string): void => {
-    const current = runtime.getTerminalPromptRequestBinding(handle)
+    const current = runtime.parts.input.getTerminalPromptRequestBinding(handle)
     if (
       ptyId !== binding.ptyId ||
       current.ptyId !== binding.ptyId ||

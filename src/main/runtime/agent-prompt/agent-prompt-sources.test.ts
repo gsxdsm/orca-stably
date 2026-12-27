@@ -91,36 +91,40 @@ function terminalRuntime(): {
     },
     getTerminalHandleForPaneKey: (paneKey: string) =>
       paneKey === SSH_PANE ? 'term-ssh' : paneKey === FOLDER_PANE ? 'term-folder' : 'term-shell',
-    getTerminalPromptRequestBinding: (handle: string) => {
-      if (handle === 'term-ssh') {
-        return { ptyId: 'pty:ssh:1', processIncarnation: 'inc-9' }
+    parts: {
+      input: {
+        getTerminalPromptRequestBinding: (handle: string) => {
+          if (handle === 'term-ssh') {
+            return { ptyId: 'pty:ssh:1', processIncarnation: 'inc-9' }
+          }
+          if (handle === 'term-folder') {
+            return { ptyId: 'folder-pty', processIncarnation: 'inc-1' }
+          }
+          return { ptyId: 'shell-pty', processIncarnation: 'inc-shell' }
+        },
+        sendTerminal: vi.fn(
+          async (
+            handle: string,
+            action: { text?: string },
+            options: {
+              reserveWrite?: (ptyId: string) => void
+            }
+          ) => {
+            state.sends += 1
+            state.beforeWrite?.()
+            const ptyId = handle === 'term-ssh' ? 'pty:ssh:1' : 'folder-pty'
+            options.reserveWrite?.(ptyId)
+            keys.push(action.text ?? '')
+            return {
+              handle,
+              accepted: true,
+              bytesWritten: 1,
+              writeSettlement: { outcome: 'accepted' as const }
+            }
+          }
+        )
       }
-      if (handle === 'term-folder') {
-        return { ptyId: 'folder-pty', processIncarnation: 'inc-1' }
-      }
-      return { ptyId: 'shell-pty', processIncarnation: 'inc-shell' }
-    },
-    sendTerminal: vi.fn(
-      async (
-        handle: string,
-        action: { text?: string },
-        options: {
-          reserveWrite?: (ptyId: string) => void
-        }
-      ) => {
-        state.sends += 1
-        state.beforeWrite?.()
-        const ptyId = handle === 'term-ssh' ? 'pty:ssh:1' : 'folder-pty'
-        options.reserveWrite?.(ptyId)
-        keys.push(action.text ?? '')
-        return {
-          handle,
-          accepted: true,
-          bytesWritten: 1,
-          writeSettlement: { outcome: 'accepted' as const }
-        }
-      }
-    )
+    }
   }
   return {
     // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the fake runtime implements the pane, handle, and send methods this test calls.
@@ -327,9 +331,11 @@ describe('agent prompt sources', () => {
             }
           }
         },
-        respondToPrompt: async (_caller: unknown, params: unknown) => {
-          seen.push(params)
-          return { ok: true, replayed: false, fence: 1, cursor: 1, value: null }
+        mutations: {
+          respondToPrompt: async (_caller: unknown, params: unknown) => {
+            seen.push(params)
+            return { ok: true, replayed: false, fence: 1, cursor: 1, value: null }
+          }
         }
       }) as never
     )
@@ -337,10 +343,14 @@ describe('agent prompt sources', () => {
     const directory = createAgentPromptDirectory({
       agentTransitions: { trackedPanes: () => [], latestRow: () => null },
       getTerminalHandleForPaneKey: () => null,
-      getTerminalPromptRequestBinding: () => {
-        throw new Error('no pty')
-      },
-      sendTerminal: vi.fn()
+      parts: {
+        input: {
+          getTerminalPromptRequestBinding: () => {
+            throw new Error('no pty')
+          },
+          sendTerminal: vi.fn()
+        }
+      }
     } as unknown as AgentPromptRuntime)
     const prompts = directory.list()
     expect(prompts.map((prompt) => prompt.promptId)).toEqual(['chat:session01:item:1:4'])
@@ -403,11 +413,13 @@ describe('agent prompt sources', () => {
             })
           }
         },
-        respondToPrompt: async () => {
-          // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the mapper reads only the refusal code.
-          throw new AgentSessionRefusalError({
-            code: 'agent_session_item_revision_stale'
-          } as AgentSessionWireRefusal)
+        mutations: {
+          respondToPrompt: async () => {
+            // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the mapper reads only the refusal code.
+            throw new AgentSessionRefusalError({
+              code: 'agent_session_item_revision_stale'
+            } as AgentSessionWireRefusal)
+          }
         }
       }) as never
     )
@@ -415,10 +427,14 @@ describe('agent prompt sources', () => {
     const directory = createAgentPromptDirectory({
       agentTransitions: { trackedPanes: () => [], latestRow: () => null },
       getTerminalHandleForPaneKey: () => null,
-      getTerminalPromptRequestBinding: () => {
-        throw new Error('no pty')
-      },
-      sendTerminal: vi.fn()
+      parts: {
+        input: {
+          getTerminalPromptRequestBinding: () => {
+            throw new Error('no pty')
+          },
+          sendTerminal: vi.fn()
+        }
+      }
     } as unknown as AgentPromptRuntime)
     const prompt = directory.list()[0]!
     expect(await directory.apply(prompt, 'allow', 'op-9', 'phone-1')).toEqual({
