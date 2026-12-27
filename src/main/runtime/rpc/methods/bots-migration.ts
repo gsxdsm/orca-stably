@@ -65,7 +65,7 @@ export const BOT_MIGRATION_METHODS = [
         }
       )
       if (!dryRun) {
-        runtime.notifyMcpServersChanged?.()
+        runtime.parts.events.notifyMcpServersChanged()
       }
       return { report }
     }
