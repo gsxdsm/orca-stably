@@ -70,6 +70,8 @@ export type TerminalInput = {
   handlePtyId(handle: string): string | undefined
   getHermesChatActivity(handle: string): NativeChatTerminalActivity
   sendTerminal: PluginHookedTerminalInput['send']
+  /** The bytes that submit the prompt of the agent in this terminal. */
+  readTerminalSubmitInput(ptyId: string): Promise<string>
   getTerminalInteractiveWait(
     handle: string
   ): Promise<RuntimeTerminalInteractiveWait | null | undefined>

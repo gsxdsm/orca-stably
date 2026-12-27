@@ -68,7 +68,7 @@ export function useNativeChatPtyComposerSend(args: {
   enqueueTerminalMessage?: (text: string) => Promise<boolean>
   optimisticSendOutcome?: NativeChatOptimisticSendOutcome
   onSlashCommand?: (command: string, output?: string) => void
-  onCommandSent?: (command: string, delivery: NativeChatSendHandle) => void
+  onCommandSent: (command: string, delivery: NativeChatSendHandle) => void
   answerCommandLocally?: NativeChatLocalCommandAnswer
   onSubmitted?: () => void
   sessionOptionsSurface: NativeChatPtySessionOptionsSurface | null
@@ -206,12 +206,8 @@ export function useNativeChatPtyComposerSend(args: {
         if (pendingHandle) {
           args.trackPendingSend(pendingHandle)
         }
-        if (classification === 'command') {
-          args.onSlashCommand?.(text.trim())
-          args.sessionOptionsSurface?.recordOutgoingCommand(text.trim())
-          if (pendingHandle) {
-            args.onCommandSent?.(text.trim(), pendingHandle)
-          }
+        if (classification === 'command' && pendingHandle) {
+          args.onCommandSent(text.trim(), pendingHandle)
         }
       } else {
         pendingId = args.onOptimisticSend?.(text, imagePaths, retry !== undefined)
