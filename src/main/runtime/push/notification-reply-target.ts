@@ -32,7 +32,7 @@ export function notificationReplyTarget(
     return null
   }
   try {
-    const terminal = runtime.resolveTerminalPane(event.paneKey, event.worktreeId)
+    const terminal = runtime.parts.queries.resolveTerminalPane(event.paneKey, event.worktreeId)
     return terminal.incarnationId
       ? {
           type: 'terminal',

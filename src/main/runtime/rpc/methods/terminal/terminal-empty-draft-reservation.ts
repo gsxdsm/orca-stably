@@ -10,11 +10,13 @@ type ReplyRuntime = {
         'ptyId' | 'processIncarnation' | 'generation'
       >
     }
+    queries: {
+      readTerminal: (
+        handle: string,
+        options: { screen: true; limit: number }
+      ) => Promise<{ draft?: string; source?: string }>
+    }
   }
-  readTerminal: (
-    handle: string,
-    options: { screen: true; limit: number }
-  ) => Promise<{ draft?: string; source?: string }>
   terminalRunFacts: Pick<
     OrcaRuntimeService['terminalRunFacts'],
     'readInputRevision' | 'hasUnobservedInput'
@@ -27,7 +29,7 @@ export async function reserveEmptyTerminalDraft(runtime: ReplyRuntime, handle: s
   if (runtime.terminalRunFacts.hasUnobservedInput(binding.ptyId)) {
     throw new Error('terminal_reply_draft_changed')
   }
-  const screen = await runtime.readTerminal(handle, { screen: true, limit: 1 })
+  const screen = await runtime.parts.queries.readTerminal(handle, { screen: true, limit: 1 })
   if (screen.source !== 'screen' || screen.draft !== '') {
     throw new Error('terminal_reply_draft_changed')
   }

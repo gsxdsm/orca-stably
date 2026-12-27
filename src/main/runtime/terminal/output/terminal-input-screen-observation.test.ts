@@ -146,11 +146,16 @@ it.each([
               processIncarnation: 'process',
               generation: 1
             })
+          },
+          queries: {
+            readTerminal: async () => {
+              const painted = await captureTerminalInputScreen(state)
+              return {
+                source: 'screen',
+                ...(painted.draft === null ? {} : { draft: painted.draft })
+              }
+            }
           }
-        },
-        readTerminal: async () => {
-          const painted = await captureTerminalInputScreen(state)
-          return { source: 'screen', ...(painted.draft === null ? {} : { draft: painted.draft }) }
         }
       },
       'terminal'

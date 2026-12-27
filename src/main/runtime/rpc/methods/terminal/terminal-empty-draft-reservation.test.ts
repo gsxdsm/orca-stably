@@ -18,9 +18,11 @@ it.each(['before-paste', 'before-enter', 'none'])(
               processIncarnation: 'process',
               generation: 1
             })
+          },
+          queries: {
+            readTerminal: async () => ({ source: 'screen', draft: '' })
           }
-        },
-        readTerminal: async () => ({ source: 'screen', draft: '' })
+        }
       },
       'terminal'
     )
@@ -70,9 +72,11 @@ it.each(['screen-unavailable', 'screen'])('refuses an unknown composer (%s)', as
               processIncarnation: 'process',
               generation: 1
             })
+          },
+          queries: {
+            readTerminal: async () => ({ source })
           }
-        },
-        readTerminal: async () => ({ source })
+        }
       },
       'terminal'
     )
@@ -93,9 +97,11 @@ it('refuses input whose echo has not reached the screen', async () => {
           processIncarnation: 'process',
           generation: 1
         })
+      },
+      queries: {
+        readTerminal: async () => ({ source: 'screen', draft: '' })
       }
-    },
-    readTerminal: async () => ({ source: 'screen', draft: '' })
+    }
   }
   await expect(reserveEmptyTerminalDraft(runtime, 'terminal')).rejects.toThrow(
     'terminal_reply_draft_changed'

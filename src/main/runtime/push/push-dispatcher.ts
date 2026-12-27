@@ -69,7 +69,6 @@ export class PushDispatcher {
   private readonly promptFor: PushDispatcherOptions['promptFor']
   private readonly replyFor: PushDispatcherOptions['replyFor']
   private readonly replyCategory: PushDispatcherOptions['replyCategory']
-  private readonly onRegistrationsDropped: (() => void) | undefined
 
   constructor(options: PushDispatcherOptions) {
     this.promptCategory = options.promptCategory
@@ -77,7 +76,6 @@ export class PushDispatcher {
     this.coverage = options.coverage
     this.replyFor = options.replyFor
     this.replyCategory = options.replyCategory
-    this.onRegistrationsDropped = options.onRegistrationsDropped
     this.client = options.client
     this.registry = options.registry
     this.deliveryMode = options.deliveryMode ?? 'full'
@@ -308,9 +306,7 @@ export class PushDispatcher {
             this.outcomes.record(entry.status)
           }
         }
-        if (dropDeadPushRegistrations(this.registry, targets, result.results)) {
-          this.onRegistrationsDropped?.()
-        }
+        dropDeadPushRegistrations(this.registry, targets, result.results)
         return queued
       }
       this.outcomes.record(result.reason)

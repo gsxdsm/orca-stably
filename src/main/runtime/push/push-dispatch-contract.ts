@@ -17,7 +17,6 @@ export type PushDispatcherOptions = {
   /** Test seam: lets a suite drive the single retry without real time. */
   scheduleRetry?: (run: () => void, delayMs: number) => void
   coverage?: ExecutionHostPushCoverage
-  onRegistrationsDropped?: () => void
   promptCategory?: Pick<PushPromptCategoryGate, 'allows' | 'refresh'>
   promptFor?: (event: MobileNotificationEvent) => MobilePushPrompt | null
   replyFor?: (event: MobileNotificationEvent) => NotificationReplyTarget | null
