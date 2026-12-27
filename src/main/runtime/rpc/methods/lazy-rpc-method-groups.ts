@@ -1,99 +1,25 @@
-import { prefixRpcMethodGroup, type LazyRpcMethodGroup } from '../lazy-rpc-method-group'
+import { ORCAD_TERMINAL_CENSUS_METHOD } from '../../../../shared/remote-runtime/orcad-lifecycle/orcad-terminal-census'
+import { AUTO_NAME_RPC_METHODS } from '../../../../shared/worktree/branch-auto-rename-attempt'
+import { AGENT_SESSION_AGENTS_METHOD } from '../../../../shared/agent-session/agent-discovery/agent-session-registered-agents'
+import { AGENT_SESSION_AVAILABILITY_METHOD } from '../../../../shared/agent-session/agent-discovery/agent-session-agent-availability'
+import { AGENT_SESSION_ATTACHMENT_STREAM_METHOD } from '../../../../shared/agent-session/agent-session-attachment-upload-stream'
+import { prefixRpcMethodGroup as group, type LazyRpcMethodGroup } from '../lazy-rpc-method-group'
+import { loadOrchestrationDbClass } from '../../orchestration/db/orchestration-db-class'
+import { LAZY_BROWSER_RPC_METHOD_GROUPS } from './lazy-browser-rpc-method-groups'
+import { LAZY_HOST_RPC_METHOD_GROUPS } from './lazy-host-rpc-method-groups'
+import {
+  LAZY_BOT_RPC_METHOD_GROUPS,
+  LAZY_INTEGRATION_RPC_METHOD_GROUPS
+} from './lazy-integration-rpc-method-groups'
+import { LAZY_REPOSITORY_RPC_METHOD_GROUPS } from './lazy-repository-rpc-method-groups'
 
-export const DEFAULT_LAZY_RPC_METHOD_GROUPS: readonly LazyRpcMethodGroup[] = [
-  prefixRpcMethodGroup(
-    ['bots.', 'mcpServers.', 'webhooks.'],
-    async () => (await import('./bot-rpc-methods')).BOT_RPC_METHODS,
-    { exactNames: ['worktree.releaseBotHome'] }
-  ),
-  prefixRpcMethodGroup(['connector.'], async () => {
-    const [{ CONNECTOR_METHODS }, { CONNECTOR_SLACK_MIRROR_METHODS }] = await Promise.all([
-      import('./connectors/connector'),
-      import('./connectors/connector-slack-mirror')
-    ])
-    return [...CONNECTOR_METHODS, ...CONNECTOR_SLACK_MIRROR_METHODS]
+const SERVICE_GROUPS = [
+  group(['ssh.'], async () => (await import('./ssh/ssh')).SSH_METHODS),
+  group([], async () => (await import('./plugins/plugin-list-rpc')).PLUGIN_LIST_METHODS, {
+    exactNames: ['plugins.list']
   }),
-  prefixRpcMethodGroup(['google.'], async () => {
-    const [
-      { GOOGLE_METHODS },
-      { GOOGLE_READ_METHODS },
-      { GOOGLE_FILES_METHODS },
-      { GOOGLE_WRITE_METHODS }
-    ] = await Promise.all([
-      import('./google'),
-      import('./google-read'),
-      import('./google-files'),
-      import('./google-write')
-    ])
-    return [
-      ...GOOGLE_METHODS,
-      ...GOOGLE_READ_METHODS,
-      ...GOOGLE_FILES_METHODS,
-      ...GOOGLE_WRITE_METHODS
-    ]
-  }),
-  prefixRpcMethodGroup(
-    ['emulator.'],
-    async () => (await import('./emulator/emulator')).EMULATOR_METHODS
-  ),
-  prefixRpcMethodGroup(['speech.'], async () => (await import('./speech/speech')).SPEECH_METHODS),
-  prefixRpcMethodGroup(
-    ['gitlab.'],
-    async () => (await import('./source-control/gitlab/gitlab')).GITLAB_METHODS
-  ),
-  prefixRpcMethodGroup(
-    ['hostedReview.'],
-    async () => (await import('./source-control/reviews/hosted-review')).HOSTED_REVIEW_METHODS
-  ),
-  prefixRpcMethodGroup(['linear.'], async () => {
-    const [{ LINEAR_METHODS }, { LINEAR_AGENT_ACCESS_METHODS }] = await Promise.all([
-      import('./integrations/linear/linear'),
-      import('./integrations/linear/linear-agent-access')
-    ])
-    return [...LINEAR_METHODS, ...LINEAR_AGENT_ACCESS_METHODS]
-  }),
-  prefixRpcMethodGroup(
-    ['jira.'],
-    async () => (await import('./integrations/jira/jira')).JIRA_METHODS,
-    { streamingNames: ['jira.attachmentImage', 'jira.getIssueStream', 'jira.issueCommentsStream'] }
-  ),
-  prefixRpcMethodGroup(
-    ['computer.'],
-    async () => (await import('./computer/computer')).COMPUTER_METHODS
-  ),
-  prefixRpcMethodGroup(['automation.', 'runtime.automaticWork.'], async () => {
-    const [{ AUTOMATION_METHODS }, { AUTOMATIC_WORK_METHODS }] = await Promise.all([
-      import('./automations/automations'),
-      import('./automations/automatic-work')
-    ])
-    return [...AUTOMATION_METHODS, ...AUTOMATIC_WORK_METHODS]
-  }),
-  prefixRpcMethodGroup(
-    ['artifacts.'],
-    async () => (await import('./artifacts/artifacts')).ARTIFACT_METHODS
-  ),
-  prefixRpcMethodGroup(['skills.'], async () => (await import('./skills/skills')).SKILL_METHODS),
-  prefixRpcMethodGroup(
-    ['linkPreview.'],
-    async () => (await import('./link-preview/link-preview')).LINK_PREVIEW_METHODS
-  ),
-  prefixRpcMethodGroup(
-    ['diagnostics.'],
-    async () => (await import('./host-management/diagnostics')).DIAGNOSTICS_METHODS
-  ),
-  prefixRpcMethodGroup(
-    ['managedServer.'],
-    async () => (await import('./host-management/managed-server')).MANAGED_SERVER_METHODS
-  ),
-  prefixRpcMethodGroup(['ssh.'], async () => (await import('./ssh/ssh')).SSH_METHODS),
-  prefixRpcMethodGroup(['plugins.'], async () => {
-    const [
-      { PLUGIN_METHODS },
-      { PLUGIN_VIEW_METHODS },
-      { PLUGIN_DEV_EMIT_METHODS },
-      { PLUGIN_DEV_REQUEST_METHODS },
-      { PLUGIN_INSTALL_METHODS }
-    ] = await Promise.all([
+  group(['plugins.'], async () => {
+    const [a, b, c, d, e] = await Promise.all([
       import('./plugins/plugins'),
       import('./plugins/plugin-view'),
       import('./plugins/plugin-dev-emit'),
@@ -101,62 +27,64 @@ export const DEFAULT_LAZY_RPC_METHOD_GROUPS: readonly LazyRpcMethodGroup[] = [
       import('./plugins/plugin-install-methods')
     ])
     return [
-      ...PLUGIN_METHODS,
-      ...PLUGIN_VIEW_METHODS,
-      ...PLUGIN_DEV_EMIT_METHODS,
-      ...PLUGIN_DEV_REQUEST_METHODS,
-      ...PLUGIN_INSTALL_METHODS
+      ...a.PLUGIN_METHODS,
+      ...b.PLUGIN_VIEW_METHODS,
+      ...c.PLUGIN_DEV_EMIT_METHODS,
+      ...d.PLUGIN_DEV_REQUEST_METHODS,
+      ...e.PLUGIN_INSTALL_METHODS
     ]
   }),
-  prefixRpcMethodGroup(
-    ['updater.'],
-    async () => (await import('./updater/updater')).UPDATER_METHODS
+  group(
+    ['clientWrite.'],
+    async () => (await import('./client-writes/client-write-methods')).CLIENT_WRITE_METHODS
   ),
-  prefixRpcMethodGroup(
-    ['aiVault.'],
-    async () => (await import('./history/ai-vault')).AI_VAULT_METHODS
-  ),
-  prefixRpcMethodGroup(
-    ['preflight.'],
-    async () => (await import('./preflight/preflight')).PREFLIGHT_METHODS
-  ),
-  prefixRpcMethodGroup(
+  group(['updater.'], async () => (await import('./updater/updater')).UPDATER_METHODS),
+  group(['aiVault.'], async () => (await import('./history/ai-vault')).AI_VAULT_METHODS),
+  group(['preflight.'], async () => (await import('./preflight/preflight')).PREFLIGHT_METHODS),
+  group(
     ['workspacePorts.'],
     async () => (await import('./workspace-ports/workspace-ports')).WORKSPACE_PORT_METHODS
   ),
-  prefixRpcMethodGroup(
+  group(
     [],
     async () =>
       (await import('./workspace-ports/network-port-forward')).NETWORK_PORT_FORWARD_METHODS,
     { exactNames: ['network.portForward'], streamingNames: ['network.portForward'] }
   ),
-  prefixRpcMethodGroup(
+  group([], async () => (await import('./host-management/recipe-vm-wake')).RECIPE_VM_WAKE_METHODS, {
+    exactNames: ['runtimeEnvironment.wakeRecipeVm']
+  }),
+  group(
     [],
-    async () => (await import('./host-management/recipe-vm-wake')).RECIPE_VM_WAKE_METHODS,
-    { exactNames: ['runtimeEnvironment.wakeRecipeVm'] }
+    async () => (await import('./host-management/wsl-host-reconnect')).WSL_HOST_RECONNECT_METHODS,
+    { exactNames: ['runtimeEnvironment.reconnectWslHost'] }
   ),
-  prefixRpcMethodGroup(
+  group(
+    [],
+    async () =>
+      (await import('./host-management/server-unsaved-files')).SERVER_UNSAVED_FILES_METHODS,
+    { exactNames: ['runtimeEnvironment.unsavedFiles'] }
+  ),
+  group(
     [],
     async () => (await import('./host-management/environment-doctor')).ENVIRONMENT_DOCTOR_METHODS,
     { exactNames: ['environment.doctor'] }
   ),
-  prefixRpcMethodGroup(
+  group(
     ['managedRuntime.'],
     async () =>
       (await import('./host-management/managed-runtime-install')).MANAGED_RUNTIME_INSTALL_METHODS,
     { streamingNames: ['managedRuntime.subscribe'] }
   ),
-  prefixRpcMethodGroup(
+  group(
     ['agentCliUpdate.'],
     async () => (await import('./host-management/agent-cli-update')).AGENT_CLI_UPDATE_METHODS,
     { streamingNames: ['agentCliUpdate.subscribe'] }
   ),
-  prefixRpcMethodGroup(
-    ['pairing.'],
-    async () => (await import('./pairing/pairing')).PAIRING_METHODS,
-    { exactNames: ['host.peerDesktops', 'host.declareClient', 'host.declareAccount'] }
-  ),
-  prefixRpcMethodGroup(['mobileRelay.', 'mobileWeb.'], async () => {
+  group(['pairing.'], async () => (await import('./pairing/pairing')).PAIRING_METHODS, {
+    exactNames: ['host.peerDesktops', 'host.declareClient', 'host.declareAccount']
+  }),
+  group(['mobileRelay.', 'mobileWeb.'], async () => {
     const [
       { MOBILE_RELAY_HOSTS_METHODS },
       { MOBILE_PROJECT_SECTIONS_METHODS },
@@ -171,5 +99,170 @@ export const DEFAULT_LAZY_RPC_METHOD_GROUPS: readonly LazyRpcMethodGroup[] = [
       ...MOBILE_PROJECT_SECTIONS_METHODS,
       ...MOBILE_WEB_BUNDLE_METHODS
     ]
-  })
+  }),
+  group(
+    ['orchestration.'],
+    async () => {
+      const [{ ORCHESTRATION_METHODS }] = await Promise.all([
+        import('./orchestration/orchestration'),
+        loadOrchestrationDbClass()
+      ])
+      return ORCHESTRATION_METHODS
+    },
+    {
+      streamingNames: [
+        'orchestration.workerApprovalsSubscribe',
+        'orchestration.workerDockSubscribe'
+      ]
+    }
+  )
+] as const satisfies readonly LazyRpcMethodGroup[]
+
+const SESSION_GROUPS = [
+  group(
+    ['notifications.'],
+    async () => (await import('./notifications/notifications')).NOTIFICATION_METHODS,
+    { streamingNames: ['notifications.subscribe'] }
+  ),
+  group([], async () => (await import('./agent-launch/agent-launch')).AGENT_LAUNCH_METHODS, {
+    exactNames: ['agent.launch', 'agent.launchReplay']
+  }),
+  group(
+    ['agent.'],
+    async () =>
+      (await import('./agent-conversations/agent-conversation-methods')).AGENT_CONVERSATION_METHODS
+  ),
+  group(
+    ['nativeChat.'],
+    async () => (await import('./native-chat/native-chat')).NATIVE_CHAT_METHODS,
+    { streamingNames: ['nativeChat.subscribe'] }
+  ),
+  group(
+    [],
+    async () =>
+      (await import('./structured-sessions/catalog/structured-agent-session-agents'))
+        .STRUCTURED_AGENT_SESSION_AGENTS_METHODS,
+    {
+      exactNames: [AGENT_SESSION_AGENTS_METHOD, AGENT_SESSION_AVAILABILITY_METHOD],
+      streamingNames: [AGENT_SESSION_AVAILABILITY_METHOD]
+    }
+  ),
+  group(
+    [],
+    async () => (await import('./orcad/orcad-terminal-census')).ORCAD_TERMINAL_CENSUS_METHODS,
+    { exactNames: [ORCAD_TERMINAL_CENSUS_METHOD] }
+  ),
+  group(
+    [],
+    async () =>
+      (await import('./terminal/session-terminal-scrollback')).SESSION_TERMINAL_SCROLLBACK_METHODS,
+    { exactNames: ['session.readTerminalScrollback'] }
+  ),
+  group(
+    [],
+    async () =>
+      (await import('./workspaces/worktree-auto-name-methods')).WORKTREE_AUTO_NAME_METHODS,
+    { exactNames: Object.values(AUTO_NAME_RPC_METHODS) }
+  ),
+  group(['worktree.'], async () => (await import('./workspaces/worktree')).WORKTREE_METHODS),
+  group(
+    ['workspaceCleanup.'],
+    async () =>
+      (await import('./workspaces/workspace-cleanup-runner-methods'))
+        .WORKSPACE_CLEANUP_RUNNER_METHODS
+  ),
+  group(
+    ['repo.', 'project.', 'projectGroup.', 'projectHostSetup.', 'folderWorkspace.'],
+    async () => (await import('./projects/repo')).REPO_METHODS
+  ),
+  group(
+    ['session.tabs.', 'markdown.'],
+    async () => {
+      const [{ SESSION_TAB_METHODS }, { SESSION_TAB_OPEN_FILE_METHOD }] = await Promise.all([
+        import('./session-tabs/session-tabs'),
+        import('./session-tabs/session-tab-open-file-method')
+      ])
+      return [...SESSION_TAB_METHODS, SESSION_TAB_OPEN_FILE_METHOD]
+    },
+    { streamingNames: ['session.tabs.subscribe', 'session.tabs.subscribeAll'] }
+  ),
+  group([], async () => (await import('./terminal/terminal-orphan')).TERMINAL_ORPHAN_METHODS, {
+    exactNames: ['terminal.adoptOrphans']
+  }),
+  group([], async () => (await import('./terminal/agent-session')).AGENT_SESSION_METHODS, {
+    exactNames: ['terminal.ensureAgentSession', 'terminal.createAgentSession']
+  }),
+  group(
+    ['terminal.', 'agentTeams.'],
+    async () => (await import('./terminal/terminal')).TERMINAL_METHODS,
+    {
+      streamingNames: [
+        'terminal.subscribe',
+        'terminal.multiplex',
+        'terminal.subscribeClaudeAgentViews'
+      ]
+    }
+  ),
+  group(
+    ['agentSessionAttachment.'],
+    async () =>
+      (await import('./structured-sessions/attachments/structured-agent-session-attachments'))
+        .STRUCTURED_AGENT_SESSION_ATTACHMENT_METHODS,
+    { streamingNames: [AGENT_SESSION_ATTACHMENT_STREAM_METHOD] }
+  ),
+  group(
+    [],
+    async () =>
+      (await import('./structured-sessions/attachments/structured-agent-session-visual'))
+        .STRUCTURED_AGENT_SESSION_VISUAL_METHODS,
+    { exactNames: ['agentSession.readVisual', 'agentSession.readVisualImage'] }
+  ),
+  group(
+    ['agentSession.'],
+    async () =>
+      (await import('./structured-sessions/structured-agent-session'))
+        .STRUCTURED_AGENT_SESSION_METHODS,
+    {
+      streamingNames: [
+        'agentSession.subscribe',
+        'agentSession.subscribeStatus',
+        'agentSession.subscribeTurnCompletions'
+      ]
+    }
+  ),
+  group(
+    ['terminalDaemon.'],
+    async () => (await import('./terminal/terminal-daemon')).TERMINAL_DAEMON_METHODS
+  ),
+  group(
+    ['agentActivity.'],
+    async () => (await import('./workspaces/agent-activity-methods')).AGENT_ACTIVITY_METHODS
+  ),
+  group(
+    ['window.'],
+    async () => (await import('./window-ownership/window-ownership')).WINDOW_OWNERSHIP_METHODS
+  ),
+  group(
+    ['ui.', 'settings.'],
+    async () => (await import('./client-state/client-ui')).CLIENT_UI_METHODS
+  )
+] as const satisfies readonly LazyRpcMethodGroup[]
+
+// Each list is its own declaration: one type of every method is too long to emit.
+export const DEFAULT_LAZY_RPC_METHOD_GROUPS: readonly [
+  ...typeof LAZY_BOT_RPC_METHOD_GROUPS,
+  ...typeof LAZY_INTEGRATION_RPC_METHOD_GROUPS,
+  ...typeof LAZY_HOST_RPC_METHOD_GROUPS,
+  ...typeof SERVICE_GROUPS,
+  ...typeof LAZY_BROWSER_RPC_METHOD_GROUPS,
+  ...typeof LAZY_REPOSITORY_RPC_METHOD_GROUPS,
+  ...typeof SESSION_GROUPS
+] = [
+  ...LAZY_BOT_RPC_METHOD_GROUPS,
+  ...LAZY_INTEGRATION_RPC_METHOD_GROUPS,
+  ...LAZY_HOST_RPC_METHOD_GROUPS,
+  ...SERVICE_GROUPS,
+  ...LAZY_BROWSER_RPC_METHOD_GROUPS,
+  ...LAZY_REPOSITORY_RPC_METHOD_GROUPS,
+  ...SESSION_GROUPS
 ]
