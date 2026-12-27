@@ -14,6 +14,7 @@ import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 import { formatUiShortTimeAgo } from '@/i18n/short-time-ago'
 import { cn } from '@/lib/class-names'
 import { botRefKey } from '@/lib/bot-hosts'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import type { Bot } from '../../../../../shared/bot-types'
 import {
   botItemActivityAt,
@@ -29,6 +30,14 @@ import { BotItemSnoozeScope } from '../items/status/BotItemSnooze'
 import { BotItemStatusNoteScope } from '../items/status/BotItemStatusNoteDialog'
 import { BotTaskRowActionsMenu, type BotTaskQuickActionHandlers } from '../items/BotTaskRowActions'
 
+const RIGHT_TITLEBAR_SPACER_STYLE: React.CSSProperties & { WebkitAppRegion: string } = {
+  width:
+    'max(0px, calc(40px + var(--window-controls-width, 0px) - var(--standalone-right-rail-width, 0px)))',
+  WebkitAppRegion: 'no-drag'
+}
+
+const NO_DRAG_STYLE = { WebkitAppRegion: 'no-drag' } as React.CSSProperties
+
 export function BotWorkspaceTasksHeader({
   bot,
   hostLabel,
@@ -36,7 +45,8 @@ export function BotWorkspaceTasksHeader({
   totalOpen,
   onNewTask,
   onOpenHub,
-  onCollapse
+  onCollapse,
+  reserveClosedRightSidebarToggleSpace
 }: {
   bot: Bot
   hostLabel: string | null
@@ -45,11 +55,14 @@ export function BotWorkspaceTasksHeader({
   onNewTask: () => void
   onOpenHub: () => void
   onCollapse: () => void
+  reserveClosedRightSidebarToggleSpace?: boolean
 }): React.JSX.Element {
   const t = useTranslate()
+  const rightSidebarOpen = useAppStoreKey('rightSidebarOpen')
+  const reserveRightTitlebarSpace = reserveClosedRightSidebarToggleSpace ?? !rightSidebarOpen
   return (
-    <header className="flex shrink-0 items-center justify-between gap-2 border-b border-border/60 px-3 py-2">
-      <div className="flex min-w-0 items-center gap-2">
+    <header className="@container/tasks-header flex h-(--app-header-height) min-w-0 shrink-0 items-center justify-between gap-2 overflow-hidden border-b border-border/60 px-3">
+      <div className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden">
         <div className="relative shrink-0">
           <BotAvatar bot={bot} className="size-5 rounded text-[10px]" />
           <span
@@ -60,17 +73,18 @@ export function BotWorkspaceTasksHeader({
             )}
           />
         </div>
-        <div className="flex min-w-0 items-center gap-1.5">
-          <span className="truncate text-xs font-semibold text-foreground">
+        <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-hidden">
+          <span className="shrink-0 text-xs font-semibold text-foreground">
             {t('botWorkspaceTasks.tasks', 'Tasks')}
           </span>
-          <span className="rounded-full bg-muted px-1.5 py-px text-[10px] font-medium tabular-nums text-muted-foreground">
+          <span className="shrink-0 rounded-full bg-muted px-1.5 py-px text-[10px] font-medium tabular-nums text-muted-foreground">
             {totalOpen}
           </span>
           {hostLabel ? (
             <span
               data-testid="bot-workspace-tasks-host-badge"
-              className="shrink-0 rounded bg-muted px-1.5 py-px text-[10px] font-medium text-muted-foreground"
+              title={hostLabel}
+              className="min-w-0 truncate rounded bg-muted px-1.5 py-px text-[10px] font-medium text-muted-foreground @max-[350px]/tasks-header:hidden"
             >
               {hostLabel}
             </span>
@@ -78,41 +92,51 @@ export function BotWorkspaceTasksHeader({
         </div>
       </div>
 
-      <div className="flex shrink-0 items-center gap-1">
-        <Button
-          type="button"
-          size="xs"
-          className="h-6 gap-1 px-2 text-[11px]"
-          onClick={onNewTask}
-          disabled={offline}
-          data-testid="bot-workspace-new-task-button"
-        >
-          <Plus className="size-3" aria-hidden />
-          <span>{t('botTasks.newTask', 'New task')}</span>
-        </Button>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-xs"
-          className="size-6 text-muted-foreground hover:text-foreground"
-          onClick={onOpenHub}
-          title={t('botWorkspaceTasks.openAllTasks', 'Open Bot & Task Hub')}
-          aria-label={t('botWorkspaceTasks.openAllTasks', 'Open Bot & Task Hub')}
-        >
-          <LayoutGrid className="size-3.5" aria-hidden />
-        </Button>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-xs"
-          className="size-6 text-muted-foreground hover:text-foreground"
-          onClick={onCollapse}
-          title={t('botWorkspaceTasks.collapse', 'Hide tasks panel')}
-          aria-label={t('botWorkspaceTasks.collapse', 'Hide tasks panel')}
-          data-testid="bot-workspace-tasks-collapse-button"
-        >
-          <PanelRightClose className="size-3.5" aria-hidden />
-        </Button>
+      <div className="flex shrink-0 items-center" style={NO_DRAG_STYLE}>
+        <div className="flex shrink-0 items-center gap-1">
+          <Button
+            type="button"
+            size="xs"
+            className="h-6 gap-1 px-2 text-[11px]"
+            onClick={onNewTask}
+            disabled={offline}
+            data-testid="bot-workspace-new-task-button"
+          >
+            <Plus className="size-3" aria-hidden />
+            <span>{t('botTasks.newTask', 'New task')}</span>
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-xs"
+            className="size-6 text-muted-foreground hover:text-foreground"
+            onClick={onOpenHub}
+            title={t('botWorkspaceTasks.openAllTasks', 'Open Bot & Task Hub')}
+            aria-label={t('botWorkspaceTasks.openAllTasks', 'Open Bot & Task Hub')}
+          >
+            <LayoutGrid className="size-3.5" aria-hidden />
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-xs"
+            className="size-6 text-muted-foreground hover:text-foreground"
+            onClick={onCollapse}
+            title={t('botWorkspaceTasks.collapse', 'Hide tasks panel')}
+            aria-label={t('botWorkspaceTasks.collapse', 'Hide tasks panel')}
+            data-testid="bot-workspace-tasks-collapse-button"
+          >
+            <PanelRightClose className="size-3.5" aria-hidden />
+          </Button>
+        </div>
+        {reserveRightTitlebarSpace ? (
+          <div
+            data-testid="bot-workspace-tasks-right-titlebar-spacer"
+            data-window-controls-inset=""
+            className="shrink-0"
+            style={RIGHT_TITLEBAR_SPACER_STYLE}
+          />
+        ) : null}
       </div>
     </header>
   )
@@ -122,18 +146,25 @@ export function BotWorkspaceTasksCollapsedRail({
   botName,
   needsYouCount,
   totalOpen,
-  onExpand
+  onExpand,
+  reserveClosedRightSidebarToggleSpace
 }: {
   botName: string
   needsYouCount: number
   totalOpen: number
   onExpand: () => void
+  reserveClosedRightSidebarToggleSpace?: boolean
 }): React.JSX.Element {
   const t = useTranslate()
+  const rightSidebarOpen = useAppStoreKey('rightSidebarOpen')
+  const reserveRightTitlebarSpace = reserveClosedRightSidebarToggleSpace ?? !rightSidebarOpen
   return (
     <div
       data-testid="bot-workspace-tasks-collapsed-rail"
-      className="flex shrink-0 flex-col items-center gap-2 border-l border-border/60 bg-background/95 px-1.5 py-2.5"
+      className={cn(
+        'flex shrink-0 flex-col items-center gap-2 border-l border-border/60 bg-background/95 px-1.5 py-2.5',
+        reserveRightTitlebarSpace && 'pt-[calc(var(--app-header-height)+0.25rem)]'
+      )}
     >
       <button
         type="button"
