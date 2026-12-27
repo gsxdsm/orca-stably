@@ -8,11 +8,16 @@ import type { AgentStatusIpcPayload } from '../../../../shared/agent-status/cont
 import type { OrcaRuntimeService } from '../../orca-runtime'
 import { writeFencedAgentKeys } from './terminal-agent-fenced-keys'
 import type { AgentPromptExpectedBinding } from './agent-prompt-write-options'
+import type { TerminalInputPart } from './terminal-input-part'
 
 export type TerminalAgentPromptAnswerRuntime = Pick<
   OrcaRuntimeService,
-  'getTerminalHandleForPaneKey' | 'getTerminalPromptRequestBinding' | 'sendTerminal'
->
+  'getTerminalHandleForPaneKey'
+> & {
+  parts: {
+    input: Pick<TerminalInputPart, 'getTerminalPromptRequestBinding' | 'sendTerminal'>
+  }
+}
 
 export type PanePromptTarget = {
   paneKey: string
@@ -136,7 +141,8 @@ export class TerminalAgentPromptAnswers {
     }
     let binding: AgentPromptExpectedBinding
     try {
-      const { ptyId, processIncarnation } = runtime.getTerminalPromptRequestBinding(handle)
+      const { ptyId, processIncarnation } =
+        runtime.parts.input.getTerminalPromptRequestBinding(handle)
       binding = { ptyId, processIncarnation }
     } catch {
       return null
