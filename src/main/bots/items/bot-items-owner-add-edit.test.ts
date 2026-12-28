@@ -1,3 +1,5 @@
+import { botWorkChoiceTexts } from '#shared/bots/settings/bot-work-choice-texts'
+import { BOT_WORK_CHOICE_DEFAULTS } from '#shared/bots/settings/bot-work-choices'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -90,7 +92,10 @@ describe('bot items owner add & edit', () => {
 
     const { mails } = store.owedMail(0)
     expect(mails).toHaveLength(1)
-    const formatted = botItemChangeMail(mails[0]!.changes)
+    const formatted = botItemChangeMail(
+      mails[0]!.changes,
+      botWorkChoiceTexts(BOT_WORK_CHOICE_DEFAULTS)
+    )
     expect(formatted).not.toBeNull()
     expect(formatted!.subject).toContain('Your owner created it and asked you to start now')
     expect(formatted!.body).toContain(
@@ -250,7 +255,18 @@ describe('bot items owner add & edit', () => {
     const sendOwedMail = vi.fn(async () => {})
     const context = {
       runtime: {
-        ensureStructuredAgentSessionHost: async () => {},
+        parts: {
+          chatHost: {
+            ensureStructuredAgentSessionHost: async () => {}
+          },
+          chats: {
+            hasPublishedStructuredAgentSessionTab: () => true
+          },
+          orchestration: {
+            getOrchestrationDb: () => null,
+            getExistingOrchestrationDb: () => null
+          }
+        },
         lookAround: { botOfLook: () => null, botOfTidyUp: () => null },
         bots: {
           assertEnabled: () => {},
@@ -281,9 +297,7 @@ describe('bot items owner add & edit', () => {
               lastEventId: `e${r!.lastEventId}`,
               othersLastEventId: `e${r!.lastEventId}`
             }))
-        },
-        getOrchestrationDb: () => null,
-        getExistingOrchestrationDb: () => null
+        }
       }
     } as unknown as RpcContext
 

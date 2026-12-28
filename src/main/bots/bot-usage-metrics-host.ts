@@ -208,7 +208,7 @@ async function buildBotAttributionTargets(
   const lineage = await runtime.parts.projects.listWorkspaceLineage().catch(() => ({}))
   const worktreesByHome = worktreesUnderHomes(lineage, homeKeys)
 
-  const statusRows = runtime.getAgentStatusSnapshotFn?.() ?? []
+  const statusRows = runtime.parts.host.getAgentStatusSnapshotFn?.() ?? []
   const providerSessionByTabId = new Map<string, string>()
   for (const row of statusRows) {
     if (row.tabId && row.providerSession?.id) {
