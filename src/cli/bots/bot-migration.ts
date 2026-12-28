@@ -189,7 +189,7 @@ export function createBotMigrationHandlers(
         maxFileBytes = parsed
       }
       const resolvedOut = resolveCallerFilePath(out, cwd)
-      const response = await callBots<{ bundle: BotMigrationBundleV1 }>(client, 'bots.export', {
+      const response = await callBots(client, 'bots.export', {
         bot,
         ...(maxFileBytes !== undefined ? { maxFileBytes } : {})
       })
@@ -295,7 +295,7 @@ export function createBotMigrationHandlers(
         bundle = decodeMigrationBundleBytes(bytes, fileFlag)
       }
 
-      const response = await callBots<{ report: BotMigrationImportReport }>(client, 'bots.import', {
+      const response = await callBots(client, 'bots.import', {
         bundle,
         ...(name !== undefined ? { name } : {}),
         ...(agent !== undefined ? { agent } : {}),
