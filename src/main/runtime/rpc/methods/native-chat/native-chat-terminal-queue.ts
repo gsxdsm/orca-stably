@@ -26,7 +26,7 @@ async function terminalQueue(
     if (!leaf) {
       throw new Error('terminal_gone')
     }
-    await runtime.ensureStructuredAgentSessionHost()
+    await runtime.parts.chatHost.ensureStructuredAgentSessionHost()
     const host = getStructuredAgentSessionHost()
     if (!host) {
       throw new Error('terminal_chat_queue_host_unavailable')
