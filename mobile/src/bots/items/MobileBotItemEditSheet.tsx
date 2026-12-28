@@ -91,7 +91,14 @@ export function MobileBotItemEditSheet({
   }
 
   return (
-    <BottomDrawer visible={visible} onClose={onClose} dismissible={!saving} fillAvailable>
+    <BottomDrawer
+      visible={visible}
+      onClose={onClose}
+      dismissible={!saving}
+      fillAvailable
+      contentScrollable={false}
+      dragContentToDismiss={false}
+    >
       <View style={styles.page}>
         <SheetHeader
           title={t('bots.items.edit.title', 'Edit task')}

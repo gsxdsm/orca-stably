@@ -396,7 +396,14 @@ export function MobileNewBotTaskSheet({
   )
 
   return (
-    <BottomDrawer visible={visible} onClose={onClose} dismissible={!submitting} fillAvailable>
+    <BottomDrawer
+      visible={visible}
+      onClose={onClose}
+      dismissible={!submitting}
+      fillAvailable
+      contentScrollable={false}
+      dragContentToDismiss={false}
+    >
       <OptionPager
         pager={pager}
         fill
