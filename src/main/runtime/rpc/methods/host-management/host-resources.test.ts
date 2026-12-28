@@ -33,8 +33,8 @@ describe('host.resources', () => {
   it('passes the home directory and each repo path to the collector', async () => {
     vi.spyOn(os, 'homedir').mockReturnValue('/home/tester')
     const listRepos = vi.fn(() => [{ path: '/work/a' }, { path: '/work/b' }])
-    // SAFETY: host.resources only reads listRepos().path.
-    const runtime = { listRepos } as unknown as OrcaRuntimeService
+    // SAFETY: host.resources only reads parts.catalog.listRepos().path.
+    const runtime = { parts: { catalog: { listRepos } } } as unknown as OrcaRuntimeService
     if (!hostResources) {
       throw new Error('missing host.resources')
     }
