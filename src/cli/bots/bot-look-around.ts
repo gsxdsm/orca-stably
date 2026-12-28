@@ -13,7 +13,6 @@ import {
   lookAroundSupported
 } from '../../shared/bots/look-around/bot-look-around'
 import { sameBotAgentSetup } from '../../shared/bots/settings/bot-agent-setup'
-import type { Bot } from '../../shared/bot-types'
 
 /** `--on` / `--off` style pairs; both at once is a mistake, not a choice. */
 function choice(
@@ -32,17 +31,13 @@ function choice(
 export const BOT_LOOK_AROUND_HANDLERS: Record<string, CommandHandler> = {
   'bot suggest': async ({ flags, client, json }) => {
     const link = getOptionalStringFlag(flags, 'link')
-    const result = await callBots<{ suggestion: { id: string; title: string } }>(
-      client,
-      'bots.suggest',
-      {
-        ...callerChat(),
-        title: getRequiredStringFlag(flags, 'title'),
-        why: getRequiredStringFlag(flags, 'why'),
-        ask: getRequiredStringFlag(flags, 'ask'),
-        ...(link ? { link } : {})
-      }
-    )
+    const result = await callBots<'bots.suggest', Record<string, unknown>>(client, 'bots.suggest', {
+      ...callerChat(),
+      title: getRequiredStringFlag(flags, 'title'),
+      why: getRequiredStringFlag(flags, 'why'),
+      ask: getRequiredStringFlag(flags, 'ask'),
+      ...(link ? { link } : {})
+    })
     printResult(result, json, (value) => `Suggested: ${value.suggestion.title}`)
   },
   'bot look-around set': async ({ flags, client, json }) => {
@@ -87,20 +82,24 @@ export const BOT_LOOK_AROUND_HANDLERS: Record<string, CommandHandler> = {
         setup.error.issues[0]?.message ?? 'Invalid Look around launch choice.'
       )
     }
-    const result = await callBots<{ change: string; bot: Bot }>(client, 'bots.lookAround.set', {
-      ...callerChat(),
-      ...(botId ? { botId } : {}),
-      ...(agent === 'bot'
-        ? { agentSetup: null }
-        : setup?.success
-          ? { agentSetup: setup.data }
-          : {}),
-      ...(on !== undefined ? { on } : {}),
-      ...(every ? { every } : {}),
-      ...(weekdaysOnly !== undefined ? { weekdaysOnly } : {}),
-      // An empty --focus clears it.
-      ...(typeof focus === 'string' ? { focus } : focus === true ? { focus: '' } : {})
-    })
+    const result = await callBots<'bots.lookAround.set', Record<string, unknown>>(
+      client,
+      'bots.lookAround.set',
+      {
+        ...callerChat(),
+        ...(botId ? { botId } : {}),
+        ...(agent === 'bot'
+          ? { agentSetup: null }
+          : setup?.success
+            ? { agentSetup: setup.data }
+            : {}),
+        ...(on !== undefined ? { on } : {}),
+        ...(every ? { every } : {}),
+        ...(weekdaysOnly !== undefined ? { weekdaysOnly } : {}),
+        // An empty --focus clears it.
+        ...(typeof focus === 'string' ? { focus } : focus === true ? { focus: '' } : {})
+      }
+    )
     if (
       agent &&
       !sameBotAgentSetup(

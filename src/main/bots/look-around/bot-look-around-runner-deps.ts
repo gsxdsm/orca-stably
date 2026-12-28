@@ -1,5 +1,5 @@
-import type { AgentModelRouteSettings } from '../../../shared/agent-launch/model-routes/agent-model-routes'
-import type { Bot } from '../../../shared/bot-types'
+import type { AgentModelRouteSettings } from '#shared/agent-launch/model-routes/agent-model-routes'
+import type { Bot } from '#shared/bot-types'
 import type { BotAutomationSessions } from '../../automations/bot-automation-launch'
 import type { BackgroundRunPower, BackgroundRunStop } from '../automations/bot-background-run'
 import type { LookUsageLimit } from '../automations/bot-background-run-history'
