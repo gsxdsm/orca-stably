@@ -139,14 +139,23 @@ it.each([
     const reserve = await reserveEmptyTerminalDraft(
       {
         terminalRunFacts: facts,
-        getTerminalPromptRequestBinding: () => ({
-          ptyId: 'pty',
-          processIncarnation: 'process',
-          generation: 1
-        }),
-        readTerminal: async () => {
-          const painted = await captureTerminalInputScreen(state)
-          return { source: 'screen', ...(painted.draft === null ? {} : { draft: painted.draft }) }
+        parts: {
+          input: {
+            getTerminalPromptRequestBinding: () => ({
+              ptyId: 'pty',
+              processIncarnation: 'process',
+              generation: 1
+            })
+          },
+          queries: {
+            readTerminal: async () => {
+              const painted = await captureTerminalInputScreen(state)
+              return {
+                source: 'screen',
+                ...(painted.draft === null ? {} : { draft: painted.draft })
+              }
+            }
+          }
         }
       },
       'terminal'

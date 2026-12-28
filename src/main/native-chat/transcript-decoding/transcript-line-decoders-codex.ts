@@ -12,8 +12,7 @@ import { timestampMs } from '../../ai-vault/parsing/session-record-time'
 import { blockText, claudeContentBlocks, toolResultBlocks } from './transcript-record-blocks'
 import { codexSubagentActivityMessage } from '../transcript-codex-subagent-activity'
 import { CODEX_EVENT_TURN_ABORTED } from './transcript-turn-markers'
-import { codexRolloutItem } from '../../codex/history/rollouts/codex-rollout-item-projection'
-import { codexImageItemBody } from '../../codex/structured/items/codex-image-item-translation'
+import { codexGeneratedImage, codexScriptItemMessage } from './codex-completed-item-message'
 
 /** Paginated completed items own visible messages; response tools retain their legacy format. */
 export function isCodexVisibleHistoryRecord(
@@ -216,7 +215,7 @@ function codexCompletedTurnItem(
   }
   const blocks = codexTurnItemBlocks(item.content)
   if (blocks.length === 0) {
-    return null
+    return historyImport ? null : codexScriptItemMessage(item, id, timestamp)
   }
   if (item.type === 'UserMessage' || item.type === 'user_message') {
     return { id, role: 'user', blocks, timestamp, source: 'transcript' }
@@ -225,14 +224,6 @@ function codexCompletedTurnItem(
     return { id, role: 'assistant', blocks, timestamp, source: 'transcript' }
   }
   return null
-}
-
-function codexGeneratedImage(raw: Record<string, unknown>, id: string, timestamp: number | null) {
-  const item = typeof raw.status === 'string' ? codexRolloutItem(raw) : null
-  const blocks = item?.type === 'imageGeneration' ? codexImageItemBody(item).blocks : null
-  return blocks
-    ? ({ id, role: 'assistant', blocks, timestamp, source: 'transcript' } as const)
-    : null
 }
 
 function codexCompactionMarker(id: string, timestamp: number | null): NativeChatMessage {

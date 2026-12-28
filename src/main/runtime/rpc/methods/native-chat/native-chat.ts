@@ -49,7 +49,7 @@ export const NATIVE_CHAT_METHODS = [
       const limit = params.limit ?? MOBILE_NATIVE_CHAT_DEFAULT_WINDOW
       const agent = resolveNativeChatTranscriptAgent(params.agent)
       const transcriptPath = nativeChatTranscriptPathOnExecutionHost(
-        runtime.getAgentProviderSessionRows(),
+        runtime.parts.agents.getAgentProviderSessionRows(),
         params.sessionId,
         params.transcriptPath
       )
@@ -145,7 +145,7 @@ export const NATIVE_CHAT_METHODS = [
         return
       }
       const transcriptPath = nativeChatTranscriptPathOnExecutionHost(
-        runtime.getAgentProviderSessionRows(),
+        runtime.parts.agents.getAgentProviderSessionRows(),
         params.sessionId,
         params.transcriptPath
       )

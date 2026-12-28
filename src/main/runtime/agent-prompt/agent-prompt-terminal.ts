@@ -16,9 +16,13 @@ import {
 import type { LocatedAgentPrompt } from './located-agent-prompt'
 
 export type AgentPromptRuntime = TerminalAgentPromptAnswerRuntime & {
-  agentTransitions: {
-    trackedPanes(): readonly { paneKey: string; worktreeId: string }[]
-    latestRow(paneKey: string): AgentStatusIpcPayload | null
+  parts: TerminalAgentPromptAnswerRuntime['parts'] & {
+    agents: {
+      agentTransitions: {
+        trackedPanes(): readonly { paneKey: string; worktreeId: string }[]
+        latestRow(paneKey: string): AgentStatusIpcPayload | null
+      }
+    }
   }
 }
 
@@ -30,7 +34,7 @@ export function terminalPromptAnswersFor(runtime: AgentPromptRuntime): TerminalA
     return existing
   }
   const created = new TerminalAgentPromptAnswers((paneKey) =>
-    runtime.agentTransitions.latestRow(paneKey)
+    runtime.parts.agents.agentTransitions.latestRow(paneKey)
   )
   answerers.set(runtime, created)
   return created
@@ -39,8 +43,8 @@ export function terminalPromptAnswersFor(runtime: AgentPromptRuntime): TerminalA
 export function listTerminalPrompts(runtime: AgentPromptRuntime): LocatedAgentPrompt[] {
   const answers = terminalPromptAnswersFor(runtime)
   const located: LocatedAgentPrompt[] = []
-  for (const pane of runtime.agentTransitions.trackedPanes()) {
-    const row = runtime.agentTransitions.latestRow(pane.paneKey)
+  for (const pane of runtime.parts.agents.agentTransitions.trackedPanes()) {
+    const row = runtime.parts.agents.agentTransitions.latestRow(pane.paneKey)
     const agent = row?.agentType
     if (!row || !agent || resolveNativeChatTranscriptAgent(agent) === null) {
       continue
@@ -51,7 +55,7 @@ export function listTerminalPrompts(runtime: AgentPromptRuntime): LocatedAgentPr
     }
     let ptyId: string
     try {
-      ptyId = runtime.getTerminalPromptRequestBinding(handle).ptyId
+      ptyId = runtime.parts.input.getTerminalPromptRequestBinding(handle).ptyId
     } catch {
       continue
     }
@@ -77,13 +81,13 @@ export function listTerminalPrompts(runtime: AgentPromptRuntime): LocatedAgentPr
 }
 
 export function terminalPtyExists(runtime: AgentPromptRuntime, ptyId: string): boolean {
-  for (const pane of runtime.agentTransitions.trackedPanes()) {
+  for (const pane of runtime.parts.agents.agentTransitions.trackedPanes()) {
     const handle = runtime.getTerminalHandleForPaneKey(pane.paneKey)
     if (!handle) {
       continue
     }
     try {
-      if (runtime.getTerminalPromptRequestBinding(handle).ptyId === ptyId) {
+      if (runtime.parts.input.getTerminalPromptRequestBinding(handle).ptyId === ptyId) {
         return true
       }
     } catch {

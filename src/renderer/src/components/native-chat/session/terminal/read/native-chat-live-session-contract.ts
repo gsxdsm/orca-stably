@@ -62,6 +62,8 @@ export type NativeChatLiveSession = NativeChatSession & {
   ) => Promise<
     { messages: NativeChatMessage[]; hasMore?: boolean; beforeOffset?: number } | { error: string }
   >
+  /** Catching up lost contact and is retrying, so older history is offered by hand meanwhile. */
+  catchUpFailed?: boolean
 }
 
 export type UseNativeChatLiveSessionArgs = {

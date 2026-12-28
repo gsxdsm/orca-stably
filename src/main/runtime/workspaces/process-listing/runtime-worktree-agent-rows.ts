@@ -23,10 +23,15 @@ import {
 } from './runtime-worktree-sidebar-status'
 import {
   connectionEvidenceHostId,
+  runtimeWorktreePsRowKey,
   type RuntimeWorktreePsSummaryLookup
 } from './runtime-worktree-summary-paths'
 import type { RuntimeTerminalTitleEvidence } from './runtime-worktree-ps-activity'
 import type { RuntimeWorktreeAgentSource } from './runtime-worktree-agent-source'
+import type { StructuredAgentSessionHost } from '../../../native-chat/agent-session-wire/host/structured-agent-session-host'
+import { emptyChatTabs } from '../../agent-session/installation/structured-agent-session-empty-chat-rows'
+import { agentSessionStatusSleptAt } from '#shared/agent-session/view/agent-session-status-slept-at'
+import { structuredAgentSessionTabId } from '#shared/agent-session/view/chat-pane-address'
 import { structuredAgentSessionIdFromTabId } from '../../../../shared/agent-session/view/structured-agent-session-tab-id'
 import {
   formatOrcaSessionAddress,
@@ -39,6 +44,7 @@ type OrchestrationDisplay = {
   parentPaneKey?: string | null
   parentTerminalHandle?: string | null
   coordinatorHandle?: string | null
+  restoredParentPaneKey?: string
 }
 
 function sourceForHandle(
@@ -201,8 +207,18 @@ export function runtimeWorktreeAgentRowNames<T extends Pick<RuntimeWorktreeAgent
   }
 }
 
+function nestingOf(
+  orchestration: OrchestrationDisplay | undefined
+): Pick<RuntimeWorktreeAgentRow, 'parentPaneKey' | 'restoredParent'> {
+  const restored = orchestration?.restoredParentPaneKey
+  return restored
+    ? { parentPaneKey: restored, restoredParent: true }
+    : { parentPaneKey: orchestration?.parentPaneKey ?? null }
+}
+
 export function attachRuntimeWorktreeAgentRows(args: {
   summaries: Map<string, RuntimeWorktreePsSummary>
+  chatHost?: StructuredAgentSessionHost | null
   rowSources: ReadonlyMap<string, RuntimeWorktreeAgentSource>
   terminalTitleEvidenceByRow: ReadonlyMap<
     RuntimeWorktreePsSummary,
@@ -221,8 +237,12 @@ export function attachRuntimeWorktreeAgentRows(args: {
   const { rowSources } = args
   const now = Date.now()
   const rowsBySummary = new Map<RuntimeWorktreePsSummary, RuntimeWorktreeAgentRow[]>()
+  const listedChats = args.chatHost ? new Set<string>() : null
   const forked = runtimeWorktreeAgentRowForked()
   for (const source of rowSources.values()) {
+    if (source.structuredHost && source.tabId) {
+      listedChats?.add(source.tabId)
+    }
     const { worktreeId } = source
     if (!worktreeId) {
       continue
@@ -232,7 +252,10 @@ export function attachRuntimeWorktreeAgentRows(args: {
       continue
     }
     const orchestration = args.orchestrationByPaneKey?.[source.paneKey]
-    const parentPaneKey = visibleParentPaneKey(source, orchestration, rowSources)
+    const nesting = nestingOf(orchestration)
+    const parentPaneKey = nesting.restoredParent
+      ? nesting.parentPaneKey
+      : visibleParentPaneKey(source, orchestration, rowSources)
     const { taskTitle, displayName, conversationName } = runtimeWorktreeAgentRowNames(
       source,
       orchestration,
@@ -245,6 +268,7 @@ export function attachRuntimeWorktreeAgentRows(args: {
       ...(source.terminalHandle ? { terminalHandle: source.terminalHandle } : {}),
       ...(address ? { address } : {}),
       ...(source.orcaSessionId ? { orcaSessionId: source.orcaSessionId } : {}),
+      ...nesting,
       parentPaneKey,
       homeWorktreeId: summary.worktreeId,
       ...(summary.hostId ? { homeHostId: summary.hostId } : {}),
@@ -301,6 +325,7 @@ export function attachRuntimeWorktreeAgentRows(args: {
     }
   }
   mirrorCrossWorkspaceChildren(rowsBySummary, rowSources, args.summaries, args.getSummary)
+  appendEmptyChatTypes()
   for (const [summary, rows] of rowsBySummary) {
     rows.sort((a, b) => a.stateStartedAt - b.stateStartedAt)
     summary.agents = rows
@@ -351,5 +376,42 @@ export function attachRuntimeWorktreeAgentRows(args: {
       (paneKey) => rowSources.get(paneKey),
       (paneKey) => rowBelongsToSummary(rowSources.get(paneKey), summary, args.getSummary)
     )
+  }
+
+  // A visible tab can precede its first turn. Keep it out of unread, completion and agent counts.
+  function appendEmptyChatTypes(): void {
+    const { chatHost } = args
+    if (!chatHost || !listedChats) {
+      return
+    }
+    const byWorkspace = new Map<RuntimeWorktreePsSummary, Set<string>>()
+    const empty = emptyChatTabs.get(chatHost)
+    const { store } = chatHost.deps
+    for (const id of empty?.keys() ?? store.listVisibleSessionIds()) {
+      const location =
+        empty && !store.isSessionTabVisible(id)
+          ? null
+          : store.selectWritableRecord(id).record?.location
+      const chat = location && chatHost.readStatusSummary(id)
+      if (
+        !location ||
+        chat?.status !== null ||
+        agentSessionStatusSleptAt(chat) !== null ||
+        (listedChats.size > 0 && listedChats.has(structuredAgentSessionTabId(id)))
+      ) {
+        continue
+      }
+      const { workspaceId: worktreeId, executionHostId: hostId } = location
+      const summary = args.summaries.get(runtimeWorktreePsRowKey({ worktreeId, hostId }))
+      const owner = summary?.botOwner
+      if (!summary || summary.bot || summary.botHome || (owner && !owner.released)) {
+        continue
+      }
+      const kinds = byWorkspace.get(summary) ?? new Set<string>()
+      byWorkspace.set(summary, kinds.add(chat.agent))
+    }
+    for (const [summary, kinds] of byWorkspace) {
+      summary.emptyChatAgentTypes = [...kinds].sort()
+    }
   }
 }

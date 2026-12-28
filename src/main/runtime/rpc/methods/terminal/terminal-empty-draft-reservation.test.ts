@@ -11,12 +11,18 @@ it.each(['before-paste', 'before-enter', 'none'])(
     const reserve = await reserveEmptyTerminalDraft(
       {
         terminalRunFacts: facts,
-        getTerminalPromptRequestBinding: () => ({
-          ptyId: 'pty',
-          processIncarnation: 'process',
-          generation: 1
-        }),
-        readTerminal: async () => ({ source: 'screen', draft: '' })
+        parts: {
+          input: {
+            getTerminalPromptRequestBinding: () => ({
+              ptyId: 'pty',
+              processIncarnation: 'process',
+              generation: 1
+            })
+          },
+          queries: {
+            readTerminal: async () => ({ source: 'screen', draft: '' })
+          }
+        }
       },
       'terminal'
     )
@@ -59,12 +65,18 @@ it.each(['screen-unavailable', 'screen'])('refuses an unknown composer (%s)', as
     reserveEmptyTerminalDraft(
       {
         terminalRunFacts: new TerminalRunFactsRegister(),
-        getTerminalPromptRequestBinding: () => ({
-          ptyId: 'pty',
-          processIncarnation: 'process',
-          generation: 1
-        }),
-        readTerminal: async () => ({ source })
+        parts: {
+          input: {
+            getTerminalPromptRequestBinding: () => ({
+              ptyId: 'pty',
+              processIncarnation: 'process',
+              generation: 1
+            })
+          },
+          queries: {
+            readTerminal: async () => ({ source })
+          }
+        }
       },
       'terminal'
     )
@@ -78,12 +90,18 @@ it('refuses input whose echo has not reached the screen', async () => {
   facts.recordInput('pty', 'driving', 'unpainted text', 10)
   const runtime = {
     terminalRunFacts: facts,
-    getTerminalPromptRequestBinding: () => ({
-      ptyId: 'pty',
-      processIncarnation: 'process',
-      generation: 1
-    }),
-    readTerminal: async () => ({ source: 'screen', draft: '' })
+    parts: {
+      input: {
+        getTerminalPromptRequestBinding: () => ({
+          ptyId: 'pty',
+          processIncarnation: 'process',
+          generation: 1
+        })
+      },
+      queries: {
+        readTerminal: async () => ({ source: 'screen', draft: '' })
+      }
+    }
   }
   await expect(reserveEmptyTerminalDraft(runtime, 'terminal')).rejects.toThrow(
     'terminal_reply_draft_changed'

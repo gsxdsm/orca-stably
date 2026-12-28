@@ -9,7 +9,7 @@ export type FencedAgentKeysOutcome =
 
 /** Send UI keys without Enter; fence immediately before write. Failure after the fence is unknown because bytes may have landed. */
 export async function writeFencedAgentKeys(
-  runtime: Pick<OrcaRuntimeService, 'sendTerminal'>,
+  runtime: { parts: { input: Pick<OrcaRuntimeService['parts']['input'], 'sendTerminal'> } },
   handle: string,
   keys: string,
   options: {
@@ -20,7 +20,7 @@ export async function writeFencedAgentKeys(
 ): Promise<FencedAgentKeysOutcome> {
   let fenced = false
   try {
-    const sent = await runtime.sendTerminal(
+    const sent = await runtime.parts.input.sendTerminal(
       handle,
       { text: keys, enter: false },
       {

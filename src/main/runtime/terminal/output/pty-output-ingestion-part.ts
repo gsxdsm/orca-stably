@@ -67,12 +67,17 @@ export class PtyOutputIngestionPart implements PtyOutputIngestion {
     observeTerminalInputScreen(records.terminalRunFacts, ptyId, screens.headlessTerminals.get(ptyId))
     this.chunkTails.record(ptyId, data, at)
     this.applyTitlesAndStatus(ptyId, statusChunk, titleScan, previousTitleTail)
-    output.terminalStreamConsumers.publish(ptyId, data, () => ({
-      seq: outputSequence,
-      rawLength: sequenceChars,
-      ...(transformed ? { transformed: true } : {}),
-      ...(cwdChanged && cwd !== null ? { cwd } : {})
-    }))
+    output.terminalStreamConsumers.publish(
+      ptyId,
+      data,
+      () => ({
+        seq: outputSequence,
+        rawLength: sequenceChars,
+        ...(transformed ? { transformed: true } : {}),
+        ...(cwdChanged && cwd !== null ? { cwd } : {})
+      }),
+      escapeTail
+    )
     return outputSequence
   }
 
