@@ -197,7 +197,9 @@ function tailOf(
       onPlaceRestored: () => {},
       pinnedTurn: () => false,
       onSendPinned: () => {},
-      onSentRowGone: () => {}
+      onSentRowGone: () => {},
+      onLeaveTail: () => {},
+      onReturnToTail: () => {}
     },
     showJumpToTail: false,
     showPreviousMessage: true,
@@ -208,6 +210,7 @@ function tailOf(
     pinToTailAfterContentResize: () => {},
     jumpToTail: () => {},
     sendWithPin: (send) => send(),
+    onStructuredSendSettled: () => {},
     releaseFollow: () => {},
     beginUserScroll,
     endUserDrag: () => {},
