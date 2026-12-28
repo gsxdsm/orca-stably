@@ -256,15 +256,21 @@ describe('bot items owner add & edit', () => {
     const context = {
       runtime: {
         parts: {
+          chatHost: {
+            ensureStructuredAgentSessionHost: async () => {}
+          },
           chats: {
             hasPublishedStructuredAgentSessionTab: () => true,
             projectStructuredAgentSessionTab: () => {}
           },
           tabClose: {
             canSaveMainLayout: () => false
+          },
+          orchestration: {
+            getOrchestrationDb: () => null,
+            getExistingOrchestrationDb: () => null
           }
         },
-        ensureStructuredAgentSessionHost: async () => {},
         lookAround: { botOfLook: () => null, botOfTidyUp: () => null },
         bots: {
           assertEnabled: () => {},
@@ -295,9 +301,7 @@ describe('bot items owner add & edit', () => {
               lastEventId: `e${r!.lastEventId}`,
               othersLastEventId: `e${r!.lastEventId}`
             }))
-        },
-        getOrchestrationDb: () => null,
-        getExistingOrchestrationDb: () => null
+        }
       }
     } as unknown as RpcContext
 

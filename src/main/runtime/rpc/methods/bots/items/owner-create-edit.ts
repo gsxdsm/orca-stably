@@ -42,7 +42,11 @@ export const BOT_ITEM_OWNER_ADD_METHOD = defineMethod({
     if (params.chatId !== undefined) {
       const records = readAgentSessionRecordStore()
       const rec = records?.getRecord(sid)
-      if (!records || !rec || !isBotOwnChat(rec, runtime.getOrchestrationDb(), records)) {
+      if (
+        !records ||
+        !rec ||
+        !isBotOwnChat(rec, runtime.parts.orchestration.getOrchestrationDb(), records)
+      ) {
         throw new BotItemError(
           'invalid_argument',
           'Items can only be created in a bot chat, never an ephemeral worker.'
