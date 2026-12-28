@@ -33,6 +33,8 @@ export function useMobileNativeChatPageListHandle<
     hasPreviousMessage?: (keys: readonly string[]) => boolean
     revealPreviousMessage?: (keys: readonly string[], animated: boolean) => void
     redraw: () => void
+    /** Going to the end ends a status-bar tap's trip to the top. */
+    cancelTopTrip: () => void
   }
 ): void {
   const {
@@ -47,12 +49,14 @@ export function useMobileNativeChatPageListHandle<
     cancelAlign,
     hasPreviousMessage,
     revealPreviousMessage,
-    redraw
+    redraw,
+    cancelTopTrip
   } = args
   useImperativeHandle(ref, () => {
     const toEnd = (eased: boolean) => {
       cancelAlign?.()
       sendPin.interrupt()
+      cancelTopTrip()
       const { rowKeys, keys, first, last, n } = latest.current
       const pinned = sendPin.pinnedRow()
       // The room below a pinned row is measured from it, so a jump must not undraw that row.
@@ -74,10 +78,14 @@ export function useMobileNativeChatPageListHandle<
       easeToEnd: () => toEnd(true),
       expectSentRow: () => sendPin.expect(),
       forgetSentRow: () => sendPin.forget(),
-      sentRowAnswered: () => {
-        sendPin.answered()
-        // Its row may be gone already, with no other change to lay out.
-        redraw()
+      sentRowAnswered: (messageId) => {
+        // If its row already left, there may be no other change to lay out.
+        if (
+          sendPin.answered(messageId) &&
+          latest.current.keys.lastIndexOf(sendPin.pinnedRow() ?? '') < 0
+        ) {
+          redraw()
+        }
       },
       scrollToOffset: ({ offset }) => {
         cancelAlign?.()
@@ -91,6 +99,7 @@ export function useMobileNativeChatPageListHandle<
     }
   }, [
     cancelAlign,
+    cancelTopTrip,
     hasPreviousMessage,
     isFollowing,
     latest,

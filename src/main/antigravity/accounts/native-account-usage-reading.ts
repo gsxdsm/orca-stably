@@ -38,6 +38,11 @@ export {
   type StoredAntigravityUsage
 } from './native-account-usage-schema'
 
+/** Stops the build when a new stored field, which may be a secret, would be sent. */
+type OnlySummaryFields<Sent> = {
+  [Field in keyof Sent]: Field extends keyof AntigravityAccountSummary ? unknown : never
+}
+
 export function antigravityAccountSummariesWithUsage(
   accounts: StoredAntigravityAccount[],
   target: RateLimitRuntimeTarget
@@ -50,7 +55,7 @@ export function antigravityAccountSummariesWithUsage(
       ...summary
     } = account
     return {
-      ...summary,
+      ...(summary satisfies OnlySummaryFields<typeof summary>),
       email: resolveStoredAntigravityEmail(account),
       usage: storedAntigravityReading(account, target)
     }
