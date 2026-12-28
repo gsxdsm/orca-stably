@@ -27,7 +27,7 @@ export function notificationReplyTarget(
   if (sessionId) {
     return { type: 'chat', sessionId }
   }
-  const agent = runtime.agentTransitions.latestRow(event.paneKey)?.agentType
+  const agent = runtime.parts.agents.agentTransitions.latestRow(event.paneKey)?.agentType
   if (!agent || !resolveNativeChatTranscriptAgent(agent)) {
     return null
   }

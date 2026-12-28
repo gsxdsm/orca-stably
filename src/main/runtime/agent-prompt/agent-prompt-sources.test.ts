@@ -81,17 +81,19 @@ function terminalRuntime(): {
   const keys: string[] = []
   const state: { sends: number; beforeWrite: (() => void) | null } = { sends: 0, beforeWrite: null }
   const runtime = {
-    agentTransitions: {
-      trackedPanes: () => [
-        { paneKey: SSH_PANE, worktreeId: 'ignored-ssh' },
-        { paneKey: FOLDER_PANE, worktreeId: 'ignored-folder' },
-        { paneKey: SHELL_PANE, worktreeId: 'folder-notes' }
-      ],
-      latestRow: (paneKey: string) => rows.get(paneKey) ?? null
-    },
     getTerminalHandleForPaneKey: (paneKey: string) =>
       paneKey === SSH_PANE ? 'term-ssh' : paneKey === FOLDER_PANE ? 'term-folder' : 'term-shell',
     parts: {
+      agents: {
+        agentTransitions: {
+          trackedPanes: () => [
+            { paneKey: SSH_PANE, worktreeId: 'ignored-ssh' },
+            { paneKey: FOLDER_PANE, worktreeId: 'ignored-folder' },
+            { paneKey: SHELL_PANE, worktreeId: 'folder-notes' }
+          ],
+          latestRow: (paneKey: string) => rows.get(paneKey) ?? null
+        }
+      },
       input: {
         getTerminalPromptRequestBinding: (handle: string) => {
           if (handle === 'term-ssh') {
@@ -341,9 +343,9 @@ describe('agent prompt sources', () => {
     )
     // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the fake runtime implements the pane, handle, and send methods this test calls.
     const directory = createAgentPromptDirectory({
-      agentTransitions: { trackedPanes: () => [], latestRow: () => null },
       getTerminalHandleForPaneKey: () => null,
       parts: {
+        agents: { agentTransitions: { trackedPanes: () => [], latestRow: () => null } },
         input: {
           getTerminalPromptRequestBinding: () => {
             throw new Error('no pty')
@@ -425,9 +427,9 @@ describe('agent prompt sources', () => {
     )
     // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the fake runtime implements the pane, handle, and send methods this test calls.
     const directory = createAgentPromptDirectory({
-      agentTransitions: { trackedPanes: () => [], latestRow: () => null },
       getTerminalHandleForPaneKey: () => null,
       parts: {
+        agents: { agentTransitions: { trackedPanes: () => [], latestRow: () => null } },
         input: {
           getTerminalPromptRequestBinding: () => {
             throw new Error('no pty')

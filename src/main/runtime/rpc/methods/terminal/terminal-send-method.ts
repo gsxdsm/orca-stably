@@ -173,7 +173,10 @@ export const TERMINAL_SEND_METHODS = [
         const assertStartupDialogCurrent =
           requireStartupDialog !== undefined
             ? (ptyId?: string): void => {
-                if (!ptyId || !runtime.claimStartupDialogChoice(ptyId, requireStartupDialog)) {
+                if (
+                  !ptyId ||
+                  !runtime.parts.agents.claimStartupDialogChoice(ptyId, requireStartupDialog)
+                ) {
                   throw new Error('terminal_guard_not_writable')
                 }
               }
@@ -206,7 +209,7 @@ export const TERMINAL_SEND_METHODS = [
           params.enter === true &&
           params.interrupt !== true &&
           params.client?.type === 'desktop' &&
-          (await runtime.isTerminalRunningSettledPromptAgent(params.terminal))
+          (await runtime.parts.mail.isTerminalRunningSettledPromptAgent(params.terminal))
         const reserveWrite = reserveTerminalSendInput(
           runtime.parts.views,
           mobileFloorClaim,

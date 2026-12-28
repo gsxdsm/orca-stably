@@ -37,7 +37,11 @@ it('does not acknowledge a durable handoff when fitting discards the receiving d
   })
   await loadMobileNativeChatDrafts('paired', 'workspace')
   drafts.set('paired\0workspace\0first', row('first draft'))
-  drafts.set('paired\0workspace\0reply', row('r'.repeat(PAGE_STORAGE_MAX_VALUE_CHARS)))
+  // Exceed the legacy slot's 512 KiB inflated gzip budget so fitting must discard this draft.
+  drafts.set(
+    'paired\0workspace\0reply',
+    row('r'.repeat(Math.max(PAGE_STORAGE_MAX_VALUE_CHARS, 512 * 1024) + 1))
+  )
   expect(await persistMobileNativeChatDrafts('paired', 'workspace')).toBe(false)
   drafts.set('paired\0workspace\0reply', row('recovered reply'))
   expect(await persistMobileNativeChatDrafts('paired', 'workspace')).toBe(true)
