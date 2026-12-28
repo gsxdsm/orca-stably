@@ -94,11 +94,11 @@ const SHOW = defineMethod({
       workersTimedOut
     } = await botItems.ownerShow(query, {
       orchestrationDb: () => {
-        const orchestration = context.runtime.parts?.orchestration
+        const { orchestration } = context.runtime.parts
         return (
-          orchestration?.openedDb ??
-          orchestration?.orchestrationDbPath() ??
-          context.runtime.getOrchestrationDb()
+          orchestration.openedDb ??
+          orchestration.orchestrationDbPath() ??
+          orchestration.getOrchestrationDb()
         )
       }
     })
