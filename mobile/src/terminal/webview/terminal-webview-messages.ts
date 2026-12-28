@@ -9,7 +9,11 @@ import type { TerminalOscLinkRange } from '../../../../src/shared/terminal/links
 export type TerminalFrame = { width: number; height: number }
 
 // Desktop terminal settings the phone follows; scrollback is capped for phone memory.
-export type TerminalHostSettings = { scrollbackRows: number; wordSeparator: string }
+export type TerminalHostSettings = {
+  scrollbackRows: number
+  wordSeparator: string
+  scrollOnUserInput: boolean
+}
 
 // The app's own colours for chrome drawn inside the terminal (the selection menu and handles).
 export type TerminalChromeColors = {
@@ -46,6 +50,7 @@ export type TerminalWebViewCommand =
   | { type: 'reflow'; id?: number; cols: number; rows: number; frame: TerminalFrame | null }
   | { type: 'clear'; id?: number }
   | { type: 'scroll-to-bottom'; id?: number }
+  | { type: 'stop-scroll'; id?: number }
   | { type: 'reset-zoom'; id?: number }
   | { type: 'cancel-select'; id?: number }
   | { type: 'do-select-all'; id?: number }

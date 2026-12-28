@@ -1,59 +1,180 @@
-import type { Bot } from '../../shared/bot-types'
-import { getOptionalStringFlag, getRequiredStringFlag } from '../arguments/flags'
-import { applyBotAgentSetupEdit, getBotAgentSetupEdit } from '../automations/automation-bot-create'
-import type { CommandHandler } from '../dispatch/dispatch'
+import { BOT_AGENTS, BOT_HELD_BACK_AGENTS, isBotAgent, type Bot } from '../../shared/bot-types'
+import { readInjectedBotToken } from '../../shared/agent-session/lifecycle/launch/agent-session-caller-env'
+import {
+  BOT_WORK_CHOICE_NAMES,
+  type BotWorkChoicesEdit,
+  BotWorkChoicesEditSchema
+} from '#shared/bots/settings/bot-work-choices'
+import { BotSetupEditSchema, type BotSetupEdit } from '../../shared/rpc-contract/bots-params'
+import {
+  getOptionalStringFlag,
+  getPresentNonBlankStringFlag,
+  getRequiredStringFlag
+} from '../arguments/flags'
+import type { CommandHandler, HandlerContext } from '../dispatch/dispatch'
 import { printResult } from '../output/command-result-output'
 import { RuntimeClientError } from '../runtime/connection/types'
 import { callBots, findBot } from './bot'
 import { botAvatarUploadPng, readBotAvatarFile, uploadBotAvatarPng } from './bot-avatar-file'
+import { readCallerBot } from './caller-bot'
 
-function launchNote(updated: Bot): string {
+const defaultToNull = (value: string) => (value.toLowerCase() === 'default' ? null : value)
+function invalid(message: string): never {
+  throw new RuntimeClientError('invalid_argument', message)
+}
+
+function setupNote(updated: Bot): string {
   const model = updated.launch?.model ?? 'the default model'
   const effort = updated.launch?.options?.effort
-  const effortNote = effort ? ` (effort ${effort})` : ''
-  return `Updated ${updated.name} to use ${model}${effortNote}. On hosts that sync bot settings to open chats, chats using its defaults switch on their next turn.`
+  return `Updated ${updated.name}'s default for future chats and automations to ${updated.agent} with ${model}${effort ? ` (effort ${effort})` : ''}. On hosts that sync bot settings to open chats, chats using its defaults switch on their next turn.`
+}
+
+function parseBotSetSetupEdit(flags: Map<string, string | boolean>): BotSetupEdit | undefined {
+  const rawAgent = getPresentNonBlankStringFlag(flags, 'agent')
+  const rawModel = getPresentNonBlankStringFlag(flags, 'model')
+  const rawEffort = getPresentNonBlankStringFlag(flags, 'effort')
+  if (rawAgent === undefined && rawModel === undefined && rawEffort === undefined) {
+    return undefined
+  }
+  if (rawAgent === 'bot') {
+    invalid(`--agent bot is only for bot automations; pass one of: ${BOT_AGENTS.join(', ')}.`)
+  }
+  if (rawAgent !== undefined && !isBotAgent(rawAgent)) {
+    const heldBack = BOT_HELD_BACK_AGENTS.some((entry) => entry === rawAgent)
+    invalid(
+      `Bots can't run on ${rawAgent}${heldBack ? ' yet' : ''}; use one of: ${BOT_AGENTS.join(', ')}.`
+    )
+  }
+  const parsed = BotSetupEditSchema.safeParse({
+    ...(rawAgent !== undefined ? { agent: rawAgent } : {}),
+    ...(rawModel !== undefined ? { model: defaultToNull(rawModel) } : {}),
+    ...(rawEffort !== undefined ? { effort: defaultToNull(rawEffort) } : {})
+  })
+  if (!parsed.success) {
+    invalid(parsed.error.issues[0]?.message ?? 'Invalid launch choice')
+  }
+  return parsed.data
+}
+
+/** `--code-work` and `--questions`, `default` as null; null when neither was passed. */
+function parseWorkChoices(flags: HandlerContext['flags']): BotWorkChoicesEdit | null {
+  const read = (flag: string) => {
+    const raw = getPresentNonBlankStringFlag(flags, flag)
+    return raw === undefined ? undefined : defaultToNull(raw.toLowerCase())
+  }
+  const raw = { codeWork: read('code-work'), questions: read('questions') }
+  if (raw.codeWork === undefined && raw.questions === undefined) {
+    return null
+  }
+  const parsed = BotWorkChoicesEditSchema.safeParse(raw)
+  if (!parsed.success) {
+    invalid('Pass --code-work self, workers or default; --questions chat, needs-you or default.')
+  }
+  return parsed.data
+}
+
+/** An older host refuses a key it does not know; the rest of the command never reached it. */
+async function onNewEnoughHost<T>(write: Promise<T>): Promise<T> {
+  try {
+    return await write
+  } catch (error) {
+    if (
+      error instanceof RuntimeClientError &&
+      error.code === 'invalid_argument' &&
+      /unrecognized key.*(setupEdit|codeWork|questions)/i.test(error.message)
+    ) {
+      throw new RuntimeClientError(
+        'incompatible_runtime',
+        'The host running this bot is on an older Orca build that does not support this setting yet. Update Orca on that host and try again.'
+      )
+    }
+    throw error
+  }
+}
+
+function savedChoices(who: string, { codeWork, questions }: BotWorkChoicesEdit): string {
+  const state = (value: string | null, on: string) =>
+    value === null ? 'as the default' : value === on ? 'on' : 'off'
+  const saved = [
+    codeWork !== undefined &&
+      `"${BOT_WORK_CHOICE_NAMES.codeWork}" is ${state(codeWork, 'workers')}`,
+    questions !== undefined &&
+      `"${BOT_WORK_CHOICE_NAMES.questions}" is ${state(questions, 'needs-you')}`
+  ].filter(Boolean)
+  return `Saved for ${who}: ${saved.join(', ')}. Open chats follow from their next message; running workers finish and open items stay. If someone asked you for this in chat, tell them in one line what changed.`
+}
+
+/** Saves how one bot works, or with `--all-bots` how every bot without its own answer does. */
+async function setWorkChoices(
+  { flags, client, json }: HandlerContext,
+  choices: BotWorkChoicesEdit
+): Promise<void> {
+  if (['agent', 'model', 'effort', 'avatar'].some((flag) => flags.has(flag))) {
+    invalid('Set --code-work and --questions apart from --agent, --model, --effort and --avatar.')
+  }
+  const name = getPresentNonBlankStringFlag(flags, 'bot')
+  if (flags.has('all-bots')) {
+    if (name || Object.values(choices).includes(null)) {
+      invalid('--all-bots takes no --bot, and self|workers or chat|needs-you, not default.')
+    }
+    const result = await client.call('settings.update', {
+      botCodeWork: choices.codeWork,
+      botQuestions: choices.questions
+    })
+    printResult(result, json, () => savedChoices('every bot without its own answer', choices))
+    return
+  }
+  const bot = name ? await findBot(client, name) : await readCallerBot(client)
+  if (!bot) {
+    invalid('Pass --bot <name>, or --all-bots.')
+  }
+  const botToken = !client.isRemote ? readInjectedBotToken() : undefined
+  const result = await callBots(client, 'bots.update', {
+    botId: bot.id,
+    ...(botToken ? { botToken } : {}),
+    updates: choices
+  })
+  printResult(result, json, (value) => savedChoices(value.bot.name, choices))
 }
 
 export const BOT_SET_HANDLERS: Record<string, CommandHandler> = {
-  'bot set': async ({ flags, client, json }) => {
-    const selector = getRequiredStringFlag(flags, 'bot')
-    const edit = getBotAgentSetupEdit(flags)
+  'bot set': async (ctx) => {
+    const { flags, client, json } = ctx
+    const choices = parseWorkChoices(flags)
+    if (choices) {
+      await onNewEnoughHost(setWorkChoices(ctx, choices))
+      return
+    }
     const avatarPath = flags.has('avatar') ? getOptionalStringFlag(flags, 'avatar') : undefined
     if (flags.has('avatar') && !avatarPath) {
-      throw new RuntimeClientError('invalid_argument', 'Missing --avatar <path-to-png>.')
+      invalid('Missing --avatar <path-to-png>.')
     }
-    if (edit === undefined && avatarPath === undefined) {
-      throw new RuntimeClientError('invalid_argument', 'Pass --model, --effort, --avatar or some.')
-    }
-    if (edit !== undefined && edit.kind !== 'set') {
-      throw new RuntimeClientError('invalid_argument', 'Pass --model, --effort or both.')
+    const setupEdit = parseBotSetSetupEdit(flags)
+    if (setupEdit === undefined && avatarPath === undefined) {
+      invalid(
+        'Pass --agent, --model, --effort, --avatar, or a combination; or --code-work, --questions.'
+      )
     }
     // The picture is read and checked here, before anything is written.
     const png = avatarPath ? botAvatarUploadPng(await readBotAvatarFile(avatarPath)) : undefined
 
-    const bot = await findBot(client, selector)
-    const launch = edit ? applyBotAgentSetupEdit(bot, edit)?.launch : undefined
-    if (
-      edit &&
-      (!launch ||
-        (flags.has('model') && launch.model !== flags.get('model')) ||
-        (flags.has('effort') && launch.options?.effort !== flags.get('effort')))
-    ) {
-      throw new RuntimeClientError('invalid_argument', 'Invalid launch choice')
-    }
-
-    const launchResult = launch
-      ? await callBots<{ bot: Bot }>(client, 'bots.update', {
-          botId: bot.id,
-          updates: { launch }
-        })
+    const bot = await findBot(client, getRequiredStringFlag(flags, 'bot'))
+    const botToken = !client.isRemote ? readInjectedBotToken() : undefined
+    const setupResult = setupEdit
+      ? await onNewEnoughHost(
+          callBots(client, 'bots.update', {
+            botId: bot.id,
+            ...(botToken ? { botToken } : {}),
+            updates: { setupEdit }
+          })
+        )
       : undefined
-    // A launch write leaves the picture's revision alone, so the one read above still guards it.
+    // A setup write leaves the picture's revision alone, so the one read above still guards it.
     const avatarResult = png ? await uploadBotAvatarPng(client, bot, png) : undefined
-    const result = avatarResult ?? launchResult!
+    const result = avatarResult ?? setupResult!
     printResult(result, json, ({ bot: updated }) =>
       [
-        ...(launchResult ? [launchNote(launchResult.result.bot)] : []),
+        ...(setupResult ? [setupNote(setupResult.result.bot)] : []),
         ...(avatarResult ? [`Set ${updated.name}'s picture.`] : [])
       ].join('\n')
     )

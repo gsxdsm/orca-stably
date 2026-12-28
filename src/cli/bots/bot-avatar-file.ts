@@ -4,6 +4,7 @@ import { BOT_AVATAR_SIZE, MAX_BOT_AVATAR_SIZE } from '../../shared/bot-avatar'
 import type { Bot } from '../../shared/bot-types'
 import { readPngDimensions } from '../../shared/file-preview/raster-image-dimensions'
 import { pairedRequestFileBudget } from '../../shared/remote-runtime/paired-request-budget'
+import type { RpcSendParams } from '#shared/rpc-contract/rpc-send-params'
 import type { HandlerContext } from '../dispatch/dispatch'
 import { RuntimeClientError } from '../runtime/connection/types'
 import { callBots } from './bot'
@@ -59,7 +60,7 @@ export function botAvatarUploadPng(bytes: Uint8Array): string {
 export function botAvatarUploadParams(
   bot: Pick<Bot, 'id' | 'avatarRevision' | 'avatarRevisionEpoch'>,
   png: string
-): Record<string, unknown> {
+): RpcSendParams<'bots.avatar.upload'> {
   return {
     botId: bot.id,
     png,
@@ -90,11 +91,7 @@ export async function uploadBotAvatarPng(
   png: string
 ) {
   try {
-    return await callBots<{ bot: Bot }>(
-      client,
-      'bots.avatar.upload',
-      botAvatarUploadParams(bot, png)
-    )
+    return await callBots(client, 'bots.avatar.upload', botAvatarUploadParams(bot, png))
   } catch (error) {
     if (error instanceof RuntimeClientError && error.code === 'bot_avatar_changed') {
       throw new RuntimeClientError(
