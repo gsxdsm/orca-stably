@@ -15,7 +15,7 @@ import { OrchestrationError } from '../../../../orchestration/orchestration-erro
 import type { OrcaRuntimeService } from '../../../../orca-runtime'
 import type { RpcContext } from '../../../core'
 import { assertNoWaitingAsk, itemUidOfRequest } from './bot-status-waiting-ask'
-import { resolveItem } from '../../bots-items-write-support'
+import { resolveItem } from '../../bots/items/write-support'
 import {
   creatorSession,
   refuse,
@@ -94,7 +94,7 @@ export async function statusNoteInstead(
   },
   acting: ActingSender,
   receiving: ReceivingBot
-): Promise<{ receipt: unknown; nudge: () => void } | null> {
+): Promise<{ receipt: BotStatusNoteReceipt; nudge: () => void } | null> {
   const { runtime } = context
   const { bot, sessionId } = acting
   if (!bot || !sessionId || !isRecordedStatus(mail, sessionId)) {

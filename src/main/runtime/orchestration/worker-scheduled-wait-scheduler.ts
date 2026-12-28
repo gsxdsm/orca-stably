@@ -1,4 +1,5 @@
 import type { OrchestrationDb } from './db/orchestration-db'
+import type { AgentMailPart } from './mailbox/agent-mail-part'
 import type { WorkerScheduledWait } from './db/worker-scheduled-waits'
 import { clearWorkerScheduledWait, isWorkerScheduledWaitCurrent } from './db/worker-scheduled-waits'
 import {
@@ -9,7 +10,9 @@ import {
 
 type ScheduledWaitRuntime = {
   getOrchestrationDb: () => OrchestrationDb
-  notifyMessageArrived: (handle: string, messageType: string) => void
+  parts: {
+    mail: Pick<AgentMailPart, 'notifyMessageArrived'>
+  }
 }
 
 const schedulers = new WeakMap<ScheduledWaitRuntime, WorkerScheduledWaitScheduler>()
@@ -94,7 +97,7 @@ export class WorkerScheduledWaitScheduler {
           reportExpiredWorkerWaits(this.runtime.getOrchestrationDb(), {
             getDb: this.runtime.getOrchestrationDb.bind(this.runtime),
             isWaitingForMail: () => false,
-            notify: this.runtime.notifyMessageArrived.bind(this.runtime)
+            notify: this.runtime.parts.mail.notifyMessageArrived.bind(this.runtime.parts.mail)
           })
         } catch (error) {
           console.warn('[orchestration] scheduled worker wait expiry failed', error)

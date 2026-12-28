@@ -43,6 +43,7 @@ export const ORCHESTRATION_DISPATCH_METHODS = [
     name: 'orchestration.dispatch',
     permission: 'workspace',
     share: 'not-shared',
+    callers: { phone: 'refused', teammate: 'refused' },
     params: DispatchParams,
     access: {
       kind: 'writes',
@@ -144,7 +145,7 @@ export const ORCHESTRATION_DISPATCH_METHODS = [
       // Require a detected agent before injection so a bare shell cannot execute the preamble.
       let observedAgent: TerminalAgent | null = null
       if (params.inject && !chatAssignee) {
-        const hasAgent = await runtime.isTerminalRunningAgent(to, {
+        const hasAgent = await runtime.parts.agents.isTerminalRunningAgent(to, {
           onObservedAgent: (agent) => {
             observedAgent = agent
           }
@@ -201,7 +202,7 @@ export const ORCHESTRATION_DISPATCH_METHODS = [
               dispatch: ctx,
               from: params.from,
               senderSnapshot: (party, reported) =>
-                runtime.orchestrationSenderNames.snapshotOf(party, reported)
+                runtime.parts.mail.orchestrationSenderNames.snapshotOf(party, reported)
             })
             await sendChatTask({ db, dispatch: ctx, from, preamble })
           } else {
@@ -231,7 +232,7 @@ export const ORCHESTRATION_DISPATCH_METHODS = [
                 }
             prompt = await sendAgentTurn({
               kind: 'terminal',
-              runtime,
+              input: runtime.parts.input,
               handle: to,
               refuseComposerDraft: true,
               turn
@@ -264,6 +265,7 @@ export const ORCHESTRATION_DISPATCH_METHODS = [
     name: 'orchestration.dispatchShow',
     permission: 'workspace',
     share: 'not-shared',
+    callers: { phone: 'refused', teammate: 'refused' },
     params: DispatchShowParams,
     access: { kind: 'reads', targets: { task: 'task' } },
     handler: async (params, { runtime }) => {
