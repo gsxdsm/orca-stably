@@ -18,6 +18,7 @@ import {
 } from '../dispatch-context/worker-follow-up-lineage'
 import { assertAnswerContinuesWorker } from '../dispatch-context/answered-worker-continuation'
 import { requireRetainedWorkerTerminal } from '../worker-terminal/worker-terminal-transfer'
+import { isQuestionLinkInferred } from '../questions/inferred-question-link'
 import type { StartingWorkerDispatchParams } from './starting-worker-dispatch-params'
 import { RETAINED_CHAT_BEFORE_BRIEF_STAGE } from './restart-cut-worker-start'
 
@@ -187,6 +188,10 @@ export class WorkerStartStore extends OrchestrationStore {
         const earlierDispatches = [retryEarlier, followUpEarlier].filter(
           (row): row is DispatchContextRow => Boolean(row)
         )
+        const earlierLink = earlierDispatches.find((row) => row.for_message_id)
+        const questionInferred = params.forMessageId
+          ? params.questionInferred === true
+          : earlierLink !== undefined && isQuestionLinkInferred(this.orchestration, earlierLink.id)
         const retryRemote =
           params.retryOf && !retryEarlier
             ? getRemoteDispatch(this.orchestration, params.retryOf)
@@ -217,10 +222,7 @@ export class WorkerStartStore extends OrchestrationStore {
           creatorDispatchId,
           followUpOfDispatchId: params.followUpOf ?? null,
           originRef: params.originRef ?? inheritedOrigin,
-          forMessageId:
-            params.forMessageId ??
-            earlierDispatches.find((row) => row.for_message_id)?.for_message_id ??
-            null,
+          forMessageId: params.forMessageId ?? earlierLink?.for_message_id ?? null,
           chatLineage:
             params.chatLineage === true || earlierDispatches.some((row) => row.chat_lineage === 1),
           ...creator
@@ -234,7 +236,15 @@ export class WorkerStartStore extends OrchestrationStore {
            dispatch_id, runtime_epoch, state, stage, start_options
          ) VALUES (?, ?, 'starting', 'accepted', ?)`
           )
-          .run(id, params.runtimeEpoch ?? null, JSON.stringify(params.startOptions))
+          .run(
+            id,
+            params.runtimeEpoch ?? null,
+            JSON.stringify(
+              questionInferred
+                ? { ...Object(params.startOptions), questionInferred }
+                : params.startOptions
+            )
+          )
         if (retained) {
           const { authority } = retained
           this.orchestration.workerAuthority.prepareStartingWorkerAuthority({

@@ -55,7 +55,8 @@ export function noteRemoteItemTerminalFallback(
   }
 }
 
-/** What a start's failure says about its reservation: adopt the Dispatch it names, keep it for the server's queue to answer, or free it. */
+/** What a start's failure says about its reservation: adopt the Dispatch it names, keep it for the server's queue to answer, or free it.
+ *  Returns whether it is now recorded as never sent. */
 export function settleUnansweredStart(
   runtime: OrcaRuntimeService,
   conversationId: string,
@@ -65,8 +66,8 @@ export function settleUnansweredStart(
   createdByStart: boolean,
   nothingSent: boolean,
   sendAttempt: number
-): void {
-  const db = runtime.getOrchestrationDb()
+): boolean {
+  const db = runtime.parts.orchestration.getOrchestrationDb()
   const data = errorData(error)
   const named = typeof data?.dispatchId === 'string' ? data.dispatchId : undefined
   const outcomeUnknown =
@@ -77,6 +78,7 @@ export function settleUnansweredStart(
   } else if (!outcomeUnknown) {
     releaseRemotePlacement(db, taskId, key, { createdByStart })
   } else if (nothingSent && failedBeforeSending(error)) {
-    markRemotePlacementNeverSent(db, taskId, key, sendAttempt)
+    return markRemotePlacementNeverSent(db, taskId, key, sendAttempt)
   }
+  return false
 }

@@ -31,6 +31,7 @@ import { openRemoteRunLink } from '../../db/remote-owned/remote-run-links'
 import { attemptHereRetriedOnServer, withQuestionLeftHere } from './remote-owned-local-retry'
 import { serverSupports } from './remote-owned-capabilities'
 import { callRemoteOwnedServer } from './remote-owned-calls'
+import { resendLostStart } from './resend-lost-start'
 import { resolveRemoteOwnedWorktreeLinkage } from '../cross-machine-child-parent'
 import { remoteForwardKey } from './remote-forward-caller'
 import { resolveDispatchCreator } from '../../../rpc/methods/orchestration/runs/dispatch-creator'
@@ -40,6 +41,7 @@ import {
   inServerTerms,
   StartedOnServer
 } from './remote-owned-answers'
+import type { OrchestrationDb } from '../../db/orchestration-db'
 import {
   noteRemoteItemTerminalFallback,
   resolveRemoteItemOrigin,
@@ -64,7 +66,7 @@ export async function serverOwnsPlacedWorkers(
  *  An older server would ignore it and keep its own settings, as before. */
 export async function forwardedChatLineage(
   runtime: OrcaRuntimeService,
-  db: ReturnType<OrcaRuntimeService['getOrchestrationDb']>,
+  db: OrchestrationDb,
   params: StartParams,
   caller: StartContext['orchestrationCaller'],
   server: OrchestrationWorkerServer
@@ -113,7 +115,7 @@ export async function startRemoteOwnedWorker(
       { effectsApplied: false }
     )
   }
-  const db = runtime.getOrchestrationDb()
+  const db = runtime.parts.orchestration.getOrchestrationDb()
   const attemptHere = attemptHereRetriedOnServer(db, startParams.retryOf)
   const itemOrigin = await resolveRemoteItemOrigin(
     runtime,
@@ -128,7 +130,7 @@ export async function startRemoteOwnedWorker(
       checked ? { ...startParams, origin: checked.origin } : startParams,
       ctx
     )
-  const server = await runtime.resolveOrchestrationWorkerServer(params.on!)
+  const server = await runtime.parts.orchestration.resolveOrchestrationWorkerServer(params.on!)
   const launch = await prepareRemoteOwnedRetryLaunch(params, server.name, () =>
     serverSupports(runtime, server, ORCHESTRATION_WORKER_LAUNCH_PREFERENCES_RUNTIME_CAPABILITY)
   )
@@ -151,7 +153,7 @@ export async function startRemoteOwnedWorker(
   // Before any link is written: a Task an earlier pairing with this server placed is not reused there.
   refuseTaskOfClosedPairing(db, taskId, server)
   const link = openRemoteRunLink(db, run.id, server, (handle, type) =>
-    runtime.notifyMessageArrived(handle, type)
+    runtime.parts.mail.notifyMessageArrived(handle, type)
   )
   const { task, nothingSent, sendAttempt } = reserveRemotePlacement(db, {
     link,
@@ -175,7 +177,7 @@ export async function startRemoteOwnedWorker(
         }
   })
   // Its queue has a reader from the start, so mail sent before the answer still comes home.
-  runtime.ensureOrchestrationFederationRelay(run.id)
+  runtime.parts.orchestration.ensureOrchestrationFederationRelay(run.id)
   const { retryOf: _retryOf, ...options } = serverStartOptions(launch.params)
   // Read before the wait: the server cannot tell a bot's worker from a person's, and the
   // coordinator's own Dispatch may settle while the server starts this one.
@@ -211,18 +213,20 @@ export async function startRemoteOwnedWorker(
       model: options.model,
       effort: options.effort,
       send: ({ model, effort }) =>
-        callRemoteOwnedServer(runtime, link, {
-          method: 'orchestration.workerStart',
-          params: { ...baseParams, model, effort },
-          timeoutMs: budgets.attachDeadlineMs,
-          requestId: forward.key,
-          whileLink: ['open']
-        })
+        resendLostStart(budgets.attachDeadlineMs, (timeoutMs) =>
+          callRemoteOwnedServer(runtime, link, {
+            method: 'orchestration.workerStart',
+            params: { ...baseParams, model, effort },
+            timeoutMs,
+            requestId: forward.key,
+            whileLink: ['open']
+          })
+        )
     })
     receipt = called.result
     retryWarning = called.droppedWarning ?? retryWarning
   } catch (error) {
-    settleUnansweredStart(
+    const neverSent = settleUnansweredStart(
       runtime,
       link.conversation_id,
       taskId,
@@ -232,7 +236,10 @@ export async function startRemoteOwnedWorker(
       nothingSent,
       sendAttempt
     )
-    throw nameRefusingComputer(inServerTerms(error, { server: server.name, forward }), server.name)
+    throw nameRefusingComputer(
+      inServerTerms(error, { server: server.name, forward, neverSent }),
+      server.name
+    )
   }
   const started = StartedOnServer.safeParse(receipt)
   if (started.success) {
