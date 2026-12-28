@@ -42,8 +42,7 @@ import {
   resolveHeldRowDisclosure,
   resolveMobileNativeChatHeldRows,
   sameMobileNativeChatCommit,
-  type MobileNativeChatCommitStamp,
-  type MobileNativeChatHeldSnap
+  type MobileNativeChatCommitStamp
 } from './mobile-native-chat-growth-hold'
 import { useMobileNativeChatScrollHold } from './use-mobile-native-chat-scroll-hold'
 import { useMobileNativeChatSendPin } from './use-mobile-native-chat-send-pin'
@@ -54,13 +53,6 @@ type Scroller = MobileNativeChatScrollNode & MobileNativeChatScrollEventTarget
 // RN 0.88 types these handles as native tags; on web they are the DOM nodes this list observes.
 const isScroller = (node: unknown): node is Scroller =>
   typeof node === 'object' && node !== null && 'addEventListener' in node
-// Freeze renderItem too: grouping/turn context changes a row even if its message is unchanged.
-type Held = MobileNativeChatHeldSnap<
-  (row: Row) => ReactElement,
-  chatWindow.ResolveRowDisclosure,
-  ReactElement | null
->
-
 type Props = {
   itemJump?: MobileNativeChatItemJump
   roots?: MobileNativeChatScrollRoots
@@ -70,7 +62,7 @@ type Props = {
   /** The reader is back where they left `scope`, away from its tail. */
   onPlaceRestored: (scope: string) => void
   rows: readonly NativeChatMessage[]
-  rowKeys: Pick<MobileNativeChatRowKeys, 'scope' | 'keyOf' | 'current' | 'placement'>
+  rowKeys: MobileNativeChatRowKeys
   renderItem: (row: Row) => ReactElement
   runs?: ReadonlyMap<number, readonly NativeChatMessage[]>
   resolveRow?: chatWindow.ResolveRowDisclosure
@@ -129,15 +121,14 @@ export function MobileNativeChatPageList({
   // Hold below-reader growth during a fling: correcting scroll mid-fling stops iOS momentum. Keep the hold in a ref to avoid a render until release.
   const [releaseTick, release] = useState(0)
   const redraw = useCallback(() => release((n) => n + 1), [])
-  const liveSnap: Held = { rows: liveRows, footer: liveFooter, renderItem, resolveRow, layoutKey }
   const readerScrolledAt = useRef(0)
   const [stepGate] = useState(chatWindow.createWindowStepGate)
   const onSettledRef = useRef<(s: Scroller) => void>(() => {})
   const onContactStartRef = useRef<() => void>(() => {})
   const onHoldDispose = useCallback(() => stepGate.reset(), [stepGate])
   const { heldRef, held, touching, growth, resting, hold, unhold } = useMobileNativeChatScrollHold({
-    liveSnap,
-    layoutKey,
+    // Freeze the keys and renderer too, since a regroup can change both without changing the message.
+    liveSnap: { rows: liveRows, footer: liveFooter, renderItem, resolveRow, layoutKey, rowKeys },
     scroller,
     isFollowing,
     readerScrolledAt,
@@ -146,12 +137,12 @@ export function MobileNativeChatPageList({
     onDispose: onHoldDispose,
     onContactStart: useCallback(() => onContactStartRef.current(), [])
   })
-  const heldRows = held?.rows
   const { rows, heldFrom, heldAt } = useMemo(
-    () => resolveMobileNativeChatHeldRows(heldRows, liveRows, rowKeys.keyOf, runs),
-    [heldRows, liveRows, rowKeys.keyOf, runs]
+    () => resolveMobileNativeChatHeldRows(held, liveRows, rowKeys, runs),
+    [held, liveRows, rowKeys, runs]
   )
-  const keys = useMemo(() => rows.map(rowKeys.keyOf), [rows, rowKeys.keyOf])
+  const keyOf = rows === held?.rows ? held.rowKeys.keyOf : rowKeys.keyOf
+  const keys = useMemo(() => rows.map(keyOf), [rows, keyOf])
   const indexOf = useMemo(() => {
     const index = new Map<string, number>()
     keys.forEach((key, at) => index.set(key, at))
@@ -226,7 +217,7 @@ export function MobileNativeChatPageList({
         s,
         cur,
         freshTail || isFollowing(),
-        scrollMotion.current.dir,
+        scrollMotion.current,
         resting(),
         box
       )

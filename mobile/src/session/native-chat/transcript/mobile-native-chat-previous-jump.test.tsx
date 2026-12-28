@@ -175,7 +175,7 @@ const messages: NativeChatMessage[] = ['m0', 'm1', 'm2'].map((id) => ({
 
 const rowKeys: MobileNativeChatRowKeys = {
   scope: 'chat',
-  sourceHead: undefined,
+  messages,
   keyOf: (message: NativeChatMessage) => message.id,
   current: (key: string) => key,
   placement: (key: string) => key

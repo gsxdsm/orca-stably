@@ -18,7 +18,6 @@ type Scroller = MobileNativeChatScrollNode & MobileNativeChatScrollEventTarget
 
 export function useMobileNativeChatScrollHold<RenderItem, ResolveRow, Footer>(args: {
   liveSnap: MobileNativeChatHeldSnap<RenderItem, ResolveRow, Footer>
-  layoutKey: string
   scroller: () => Scroller | null
   isFollowing: () => boolean
   readerScrolledAt: RefObject<number>
@@ -37,7 +36,6 @@ export function useMobileNativeChatScrollHold<RenderItem, ResolveRow, Footer>(ar
 } {
   const {
     liveSnap,
-    layoutKey,
     scroller,
     isFollowing,
     readerScrolledAt,
@@ -81,9 +79,12 @@ export function useMobileNativeChatScrollHold<RenderItem, ResolveRow, Footer>(ar
     }
   }, [growth, isFollowing])
 
+  const sameView = (held: typeof liveSnap) =>
+    held.layoutKey === liveSnap.layoutKey && held.rowKeys.scope === liveSnap.rowKeys.scope
+
   useLayoutEffect(() => {
     live.current = liveSnap
-    if (heldRef.current && heldRef.current.layoutKey !== layoutKey) {
+    if (heldRef.current && !sameView(heldRef.current)) {
       heldRef.current = live.current
     }
     settle.current = () => {
@@ -136,6 +137,6 @@ export function useMobileNativeChatScrollHold<RenderItem, ResolveRow, Footer>(ar
   }, [scroller, hold])
 
   // react-doctor-disable-next-line react-doctor/no-ref-current-in-render
-  const held = heldRef.current?.layoutKey === layoutKey ? heldRef.current : null
+  const held = heldRef.current && sameView(heldRef.current) ? heldRef.current : null
   return { heldRef, held, touching, growth, resting, hold, unhold }
 }
