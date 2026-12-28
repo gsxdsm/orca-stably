@@ -1,5 +1,6 @@
 import type { OrchestrationDb } from './db/orchestration-db'
 import type { AgentMailPart } from './mailbox/agent-mail-part'
+import type { RuntimeOrchestrationPart } from './runtime-orchestration-part'
 import type { WorkerScheduledWait } from './db/worker-scheduled-waits'
 import { clearWorkerScheduledWait, isWorkerScheduledWaitCurrent } from './db/worker-scheduled-waits'
 import {
@@ -9,9 +10,9 @@ import {
 } from './workers/turn-stops/worker-turn-stop-report'
 
 type ScheduledWaitRuntime = {
-  getOrchestrationDb: () => OrchestrationDb
   parts: {
     mail: Pick<AgentMailPart, 'notifyMessageArrived'>
+    orchestration: Pick<RuntimeOrchestrationPart, 'getOrchestrationDb'>
   }
 }
 
@@ -85,7 +86,7 @@ export class WorkerScheduledWaitScheduler {
 
   rearm(): void {
     this.clear()
-    const db = this.runtime.getOrchestrationDb()
+    const db = this.runtime.parts.orchestration.getOrchestrationDb()
     const deadline = db.scheduledWaits.nextWorkerScheduledWaitAtMs()
     if (deadline === null) {
       return
@@ -94,8 +95,10 @@ export class WorkerScheduledWaitScheduler {
       () => {
         this.timer = undefined
         try {
-          reportExpiredWorkerWaits(this.runtime.getOrchestrationDb(), {
-            getDb: this.runtime.getOrchestrationDb.bind(this.runtime),
+          reportExpiredWorkerWaits(this.runtime.parts.orchestration.getOrchestrationDb(), {
+            getDb: this.runtime.parts.orchestration.getOrchestrationDb.bind(
+              this.runtime.parts.orchestration
+            ),
             isWaitingForMail: () => false,
             notify: this.runtime.parts.mail.notifyMessageArrived.bind(this.runtime.parts.mail)
           })
