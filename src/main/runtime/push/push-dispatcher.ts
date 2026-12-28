@@ -9,9 +9,7 @@ import type { MobileNotificationEvent } from './notifications/runtime-mobile-not
 import { isAgentSessionQuestionAttentionKey } from '../../../shared/agent-session/view/agent-session-attention'
 import {
   PushBurstSlots,
-  pushAlertId,
   pushBurstHolder,
-  pushBurstSubject,
   mirrorCoverage,
   type MirrorCoverage,
   type ExecutionHostPushCoverage
@@ -61,7 +59,6 @@ type PushDispatcherOptions = {
   promptCategory?: Pick<PushPromptCategoryGate, 'allows' | 'refresh'>
   promptFor?: (event: MobileNotificationEvent) => MobilePushPrompt | null
   coverage?: ExecutionHostPushCoverage
-  onRegistrationsDropped?: () => void
 }
 
 export type { PushCoverageRequest }
@@ -80,11 +77,9 @@ export class PushDispatcher {
   private readonly promptCategory: PushDispatcherOptions['promptCategory']
   private readonly promptFor: PushDispatcherOptions['promptFor']
   private readonly coverage: ExecutionHostPushCoverage | undefined
-  private readonly onRegistrationsDropped: (() => void) | undefined
 
   constructor(options: PushDispatcherOptions) {
     this.coverage = options.coverage
-    this.onRegistrationsDropped = options.onRegistrationsDropped
     this.client = options.client
     this.registry = options.registry
     this.promptCategory = options.promptCategory
@@ -137,14 +132,14 @@ export class PushDispatcher {
 
   private send(event: MobileNotificationEvent, covered?: MirrorCoverage): void {
     try {
+      const alert =
+        event.type === 'notification' && event.emittedAt !== undefined && !event.executionHost
+          ? this.slots.beginAlert(event)
+          : undefined
       const plan = this.planSend(event, covered)
       if (!plan) {
         return
       }
-      const alertId =
-        event.type === 'notification' && event.emittedAt !== undefined && !event.executionHost
-          ? pushAlertId(event)
-          : undefined
       for (const sound of [true, false]) {
         const targets = plan.targets.filter(
           (target) => (target.registration.filter.sound !== false) === sound
@@ -155,18 +150,18 @@ export class PushDispatcher {
             batch,
             notificationForSound(plan.notification, sound),
             0,
-            alertId ? 'request' : covered?.receipts
+            alert ? 'request' : covered?.receipts
           )
-          for (const { slot, registration } of batch) {
+          for (const { slots, registration } of batch) {
             const { registrationId, tokenDigest } = registration
-            if (slot && tokenDigest) {
+            if (slots && tokenDigest) {
               const receipt = queued.then((results) => {
                 const result = results.get(registrationId)
                 return (
                   result && { digest: tokenDigest, registrationId, receiptId: result.receiptId }
                 )
               })
-              this.slots.recordDelivery(slot, receipt, alertId)
+              this.slots.recordDelivery(slots, registrationId, receipt, alert)
             }
           }
         }
@@ -221,8 +216,8 @@ export class PushDispatcher {
         return [target]
       }
       const holder = pushBurstHolder(deviceId, registration.tokenDigest)
-      const slot = this.slots.reserve(holder, pushBurstSubject(event), event.emittedAt)
-      return slot ? [{ ...target, slot }] : []
+      const slots = this.slots.reserve(holder, event, event.emittedAt)
+      return slots ? [{ ...target, slots }] : []
     })
     if (targets.length === 0) {
       return null
@@ -293,9 +288,7 @@ export class PushDispatcher {
             this.outcomes.record(entry.status)
           }
         }
-        if (dropDeadPushRegistrations(this.registry, targets, result.results)) {
-          this.onRegistrationsDropped?.()
-        }
+        dropDeadPushRegistrations(this.registry, targets, result.results)
         return queued
       }
       this.outcomes.record(result.reason)
