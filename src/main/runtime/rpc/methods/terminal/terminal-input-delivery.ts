@@ -9,6 +9,7 @@ import { InvalidArgumentError } from '../../core'
 import { isTerminalQueryReply } from '../../../../../shared/terminal/protocol/queries/terminal-query-reply'
 import type { RuntimeTerminalSend } from '../../../../../shared/terminal/runtime/runtime-terminal-send-contract'
 import type { OrcaRuntimeService } from '../../../orca-runtime'
+import type { TerminalViewsPart } from '../../../terminal/view/terminal-views-part'
 import type { RuntimeTerminalDriverState } from '../../../../../shared/remote-runtime/session-graph/runtime-session-contracts'
 import {
   TERMINAL_INPUT_MAX_BYTES,
@@ -48,7 +49,7 @@ export function isTerminalInputLockedForClient(
   ptyId: string,
   client: TerminalViewportClient | undefined
 ): boolean {
-  return isTerminalInputPaused(runtime, ptyId, terminalInputSourceForClient(client))
+  return isTerminalInputPaused(runtime.parts.views, ptyId, terminalInputSourceForClient(client))
 }
 
 export async function assertTerminalSendTextWithinLimit(text: string | undefined): Promise<void> {
@@ -159,7 +160,7 @@ export async function sendTerminalStreamInput(
       ...(clientId
         ? {
             reserveWrite: (writePtyId: string) => {
-              const claim = runtime.beginMobileInputFloor(writePtyId, clientId)
+              const claim = runtime.parts.views.beginMobileInputFloor(writePtyId, clientId)
               if (!claim) {
                 throw new Error('mobile_input_floor_unavailable')
               }
@@ -199,7 +200,7 @@ function streamInputOutcome(result: RuntimeTerminalSend): TerminalStreamInputOut
 }
 
 export type MobileInputFloorClaimHolder = {
-  current: ReturnType<OrcaRuntimeService['beginMobileInputFloor']>
+  current: ReturnType<TerminalViewsPart['beginMobileInputFloor']>
 }
 
 export async function commitMobileInputFloorClaim(
@@ -315,7 +316,7 @@ export function assertTerminalSendExactPtyBinding(
 }
 
 export function reserveTerminalSendInput(
-  runtime: Pick<OrcaRuntimeService, 'beginMobileInputFloor'>,
+  views: Pick<TerminalViewsPart, 'beginMobileInputFloor'>,
   claim: MobileInputFloorClaimHolder,
   mobileClientId: string | null | undefined,
   reserveReply?: (ptyId: string) => void,
@@ -327,7 +328,7 @@ export function reserveTerminalSendInput(
   return (ptyId) => {
     reserveReply?.(ptyId)
     if (mobileClientId) {
-      const next = runtime.beginMobileInputFloor(ptyId, mobileClientId)
+      const next = views.beginMobileInputFloor(ptyId, mobileClientId)
       // A send that names no client only borrowed the floor, so it finishes after that phone leaves.
       if (!next && requireMobileFloor) {
         throw new Error('mobile_input_floor_unavailable')
