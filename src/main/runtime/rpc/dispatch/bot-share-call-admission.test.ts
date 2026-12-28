@@ -162,7 +162,7 @@ beforeEach(() => {
       }
       // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the guard reads only the folder's path and host.
       return { worktree: { path }, executionHostId: 'local' } as Awaited<
-        ReturnType<OrcaRuntimeService['resolveRuntimeFileTarget']>
+        ReturnType<OrcaRuntimeService['parts']['commands']['resolveRuntimeFileTarget']>
       >
     }
   )
@@ -673,9 +673,17 @@ describe('the share guard', () => {
         'bots.chats',
         'bots.chats.own',
         'bots.chats.search',
-        ...'add,comment,edit,list,mark,opened,reassign,show,snooze,status'
-          .split(',')
-          .map((m) => `bots.items.owner.${m}`),
+        'bots.connection.set',
+        'bots.items.owner.add',
+        'bots.items.owner.comment',
+        'bots.items.owner.edit',
+        'bots.items.owner.list',
+        'bots.items.owner.mark',
+        'bots.items.owner.opened',
+        'bots.items.owner.reassign',
+        'bots.items.owner.show',
+        'bots.items.owner.snooze',
+        'bots.items.owner.status',
         'bots.list',
         'bots.offer.answer',
         'bots.roster',
@@ -689,7 +697,11 @@ describe('the share guard', () => {
         'bots.activity',
         'bots.discord.state',
         'bots.github.state',
+        'bots.lark.state',
         'bots.linear.state',
+        'bots.teams.disconnect',
+        'bots.teams.state',
+        'bots.telegram.state',
         'files.list',
         'files.read',
         'files.readChunk',
@@ -698,6 +710,9 @@ describe('the share guard', () => {
         'files.searchPaths',
         'files.stat',
         'files.watch',
+        'bots.teams.file',
+        'bots.teams.name',
+        'bots.teams.people',
         'bots.update'
       ].sort()
     )

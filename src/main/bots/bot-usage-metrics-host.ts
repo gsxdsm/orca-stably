@@ -243,7 +243,7 @@ async function buildBotAttributionTargets(
       const workerWorktreeIds = new Set<string>(worktreesByHome.get(homeWorkspaceId) ?? [])
 
       try {
-        const tabs = await runtime.listChatSessionTabs(homeWorkspaceId)
+        const tabs = await runtime.parts.chats.listChatSessionTabs(homeWorkspaceId)
         for (const tab of tabs) {
           const isHome = tab.sessionId === bot.chatSessionId
           const title = tab.title?.trim() || (isHome ? 'Home' : 'Side chat')
