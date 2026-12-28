@@ -1,6 +1,7 @@
 // This desktop repeats its paired servers' owner notices to its own phones and banners, and retires
 // any bot ask, its own or a server's, once the item is answered.
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
+import type { RuntimeHostPart } from '../runtime/construction/runtime-host-part'
 import type { MobileDesktopRelayHosts } from '../runtime/mobile-desktop-relay/mobile-desktop-relay-hosts'
 import { PairedServerOwnerNotices } from '../runtime/push/notifications/paired-server-owner-notices'
 import { parseExecutionHostId } from '../../shared/execution-host/execution-host'
@@ -40,8 +41,11 @@ export type OwnerNoticeRelayRuntime = Pick<
   | 'dispatchOwnerNotice'
   | 'liveMobileNotificationDeliveries'
   | 'onNotificationDispatched'
-  | 'requireStore'
->
+> & {
+  parts: {
+    host: Pick<RuntimeHostPart, 'requireStore'>
+  }
+}
 
 export function startOwnerNoticeRelay(
   runtime: OwnerNoticeRelayRuntime,
@@ -52,7 +56,7 @@ export function startOwnerNoticeRelay(
     notify: (notice) =>
       runtime.dispatchOwnerNotice(
         { ...notice, id: notificationDeliveryId(notice.id, notice.executionHost) },
-        runtime.requireStore().getSettings().notifications
+        runtime.parts.host.requireStore().getSettings().notifications
       ),
     dismiss: (id, executionHost) =>
       runtime.dismissMobileNotification(notificationDeliveryId(id, executionHost))

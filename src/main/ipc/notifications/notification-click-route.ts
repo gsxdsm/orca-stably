@@ -11,7 +11,7 @@ import {
 import type { BotItemNoticeTarget } from '../../../shared/bots/bot-item-notice-target'
 import type { BotOpenRequest } from '../../../shared/window-ownership/bot-open-request'
 import { workspaceIdentityFor } from '../../runtime/window-ownership/workspace-identity-resolution'
-import { quitTeardownStartGate } from '../../startup/quit/quit-teardown-start-gate'
+import { quitTeardownStartGate } from '../../host/quit-teardown-start-gate'
 import { selectWorkspace } from '../../window/ownership/workspace-selection'
 
 export type NotificationClickRoute = {
