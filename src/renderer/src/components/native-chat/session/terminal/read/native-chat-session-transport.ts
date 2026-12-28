@@ -15,6 +15,7 @@ import {
 import { translate } from '@/i18n/i18n'
 import { readNativeChatTaskSeedList } from '../../../../../../../shared/native-chat/input/native-chat-claude-task-updates'
 import { readNativeChatSubagentActivities } from '../../../../../../../shared/native-chat/input/native-chat-tool-subagents'
+import { subscribeBackendReady } from '@/runtime/hosts/wsl/wsl-distro-running-signal'
 
 /** Match local IPC so session consumers can read local or runtime-owned transcripts. */
 export type NativeChatSessionTransport = Pick<NativeChatApi, 'readSession' | 'subscribe'> & {
@@ -50,7 +51,48 @@ const localNativeChatTransport: NativeChatSessionTransport = {
 }
 
 const desktopNativeChatTransport: NativeChatSessionTransport = {
-  ...localNativeChatTransport,
+  readSession: localNativeChatTransport.readSession,
+  subscribe: (args, onFrame) => {
+    let cancelled = false
+    let generation = 0
+    let stopCurrent: (() => void) | null = null
+
+    const open = (reopen: boolean): void => {
+      const active = ++generation
+      stopCurrent?.()
+      stopCurrent = null
+      const nextArgs = reopen
+        ? { ...args, subscriptionId: `${args.subscriptionId}:r${active - 1}`, wakeWslDistro: false }
+        : args
+      const stop = window.api.nativeChat.subscribe(nextArgs, (frame) => {
+        if (!cancelled && active === generation) {
+          onFrame(frame)
+        }
+      })
+      if (cancelled || active !== generation) {
+        stop()
+        return
+      }
+      stopCurrent = stop
+    }
+
+    open(false)
+    const stopReady = subscribeBackendReady(() => {
+      if (!cancelled) {
+        open(true)
+      }
+    })
+
+    return () => {
+      if (cancelled) {
+        return
+      }
+      cancelled = true
+      stopReady()
+      stopCurrent?.()
+      stopCurrent = null
+    }
+  },
   pagesByCursor: true
 }
 
