@@ -141,7 +141,7 @@ export function createBotMigrationHandlers(
       const bot = getRequiredStringFlag(flags, 'bot')
       const out = getRequiredStringFlag(flags, 'out')
       const resolvedOut = resolveCallerFilePath(out, cwd)
-      const response = await callBots<{ bundle: BotMigrationBundleV1 }>(client, 'bots.export', {
+      const response = await callBots(client, 'bots.export', {
         bot
       })
       const bundle = BotMigrationBundleV1Schema.parse(response.result.bundle)
@@ -220,7 +220,7 @@ export function createBotMigrationHandlers(
         bundle = decodeMigrationBundleBytes(bytes, fileFlag)
       }
 
-      const response = await callBots<{ report: BotMigrationImportReport }>(client, 'bots.import', {
+      const response = await callBots(client, 'bots.import', {
         bundle,
         ...(name !== undefined ? { name } : {}),
         ...(agent !== undefined ? { agent } : {}),

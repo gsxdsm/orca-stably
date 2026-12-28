@@ -1,6 +1,7 @@
 import type { BotRosterClient, BotRosterEntry } from '../bot-roster'
 import type { BotToolSignInAttemptView } from '../bot-tool-sign-in'
 import type { BotOwnTool, BotToolProblem, BotTools } from '../bot-tools'
+import type { BotMigrationBundleV1, BotMigrationImportReport } from '../bots/bot-migration-bundle'
 import type { BotChatCloseOutcome, BotChatRow } from '../bots/chats/bot-chat-row'
 import type { BotConnectorsView } from '../bots/connectors/bot-connectors-view'
 import type { BotItemShown } from '../bots/items/bot-item-question-view'
@@ -101,11 +102,13 @@ export type BotRpcResults = {
   'bots.create': { bot: Bot }
   'bots.createOffer': { offered: boolean; message: string }
   'bots.discord.state': BotSlackResult<ConnectorDiscordState>
+  'bots.export': { bundle: BotMigrationBundleV1 }
   'bots.googleSetup.read': BotGoogleSetupAnswer
   'bots.googleSetup.write':
     | BotGoogleSetupAnswer
     | { routed: 'offer' | 'on' | 'server'; message: string }
   'bots.groups.list': { groups: BotGroup[] }
+  'bots.import': { report: BotMigrationImportReport }
   'bots.import.done': { message: string }
   'bots.import.plan': { message: string }
   'bots.import.sources': { sources: BotImportSource[] }
