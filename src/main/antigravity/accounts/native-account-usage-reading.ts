@@ -4,7 +4,7 @@ import type {
   AntigravityAccountUsage,
   ProviderRateLimits,
   RateLimitRuntimeTarget
-} from '../../../shared/agent-usage/rate-limits/rate-limit-types'
+} from '#shared/agent-usage/rate-limits/rate-limit-types'
 import { ANTIGRAVITY_USAGE_HOST_TARGET } from '../../rate-limits/providers/antigravity/antigravity-account-usage'
 import type {
   AntigravityAccountStore,
@@ -16,7 +16,7 @@ import {
   resolveStoredAntigravityEmail,
   type AntigravityNativeCredential
 } from '../credentials/native-credential-codec'
-import { readingNeedsSignIn } from '../../../shared/agent-usage/rate-limits/usage-sign-out'
+import { readingNeedsSignIn } from '#shared/agent-usage/rate-limits/usage-sign-out'
 import type { AntigravityLoginResolver } from './native-account-state'
 import type { AntigravityLoginReader, AntigravityQuietRead } from './native-account-login-view'
 import {

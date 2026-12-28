@@ -1,6 +1,4 @@
-import type { ClaudeRateLimitResetOutcome, ClaudeResetGrantsState } from './claude-reset-grants'
 import type { UsageHistoryByWindow } from './usage-window-history'
-export type * from './claude-reset-grants'
 
 export type RateLimitWindow = {
   /** Percentage of the window consumed (0–100). */
@@ -184,7 +182,7 @@ export type ProviderRateLimits = {
   prepaidBalance?: PrepaidAccountBalance | null
   /** Named per-model buckets (Gemini models, Antigravity models, Cursor plan pools). */
   buckets?: RateLimitBucket[]
-  /** Available earned rate-limit reset credits (Codex) or summary of usable Claude grants. */
+  /** Available earned rate-limit reset credits (Codex). */
   rateLimitResetCredits?: {
     availableCount: number
     /** Total earned reset credits, including spent or expired credits, if reported. */
@@ -197,8 +195,6 @@ export type ProviderRateLimits = {
       grantedAt: number | null
     }[]
   } | null
-  /** Active-account Claude reset grants read while a usage window is at 100%. */
-  claudeResetGrants?: ClaudeResetGrantsState | null
   /** Subscription plan tier for the active account (Codex `plan_type`, e.g. "plus"). */
   planType?: string | null
   /** Unix ms timestamp of the last successful data update. */
@@ -218,11 +214,6 @@ export type CodexRateLimitResetOutcome = 'reset' | 'nothingToReset' | 'noCredit'
 export type CodexRateLimitResetResult = {
   outcome: CodexRateLimitResetOutcome
   state: RateLimitState
-}
-
-export type ClaudeRateLimitResetResult = {
-  outcome: ClaudeRateLimitResetOutcome
-  state?: RateLimitState
 }
 
 export type RateLimitRuntimeTarget = {
@@ -361,8 +352,11 @@ export type AttributedProviderUsage = {
 /** The `login` of each reading the caller keeps while automatic usage is off; null when unknown. */
 export type HeldTargetUsageLogins = Partial<Record<RuntimeTargetUsageProvider, string | null>>
 
-/** Providers a runtime-target read covers; Copilot has no Orca-selected account, so it is always the System default. */
-export type TargetUsageReadProvider = RuntimeTargetUsageProvider | 'copilot'
+/** Providers with no Orca-selected account, so a target's reading is always its System default. */
+export type SystemDefaultUsageProvider = 'copilot' | 'grok'
+
+/** Providers a runtime-target read covers. */
+export type TargetUsageReadProvider = RuntimeTargetUsageProvider | SystemDefaultUsageProvider
 
 /** One runtime target's selected-account usage; a provider is absent when its account is unknown. */
 export type RuntimeTargetUsageRead = Partial<

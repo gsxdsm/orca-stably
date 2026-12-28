@@ -1,5 +1,5 @@
 import { request } from 'node:http'
-import type { NetworkProxySettings } from '../../../../shared/network/network-proxy'
+import type { AntigravityUsageProxySettings } from './antigravity-usage-proxy-env'
 import {
   localAccountRuntimeTargetKey,
   type LocalAccountRuntimeTarget
@@ -51,7 +51,7 @@ export type AntigravityUsageDependencies = {
 export type FetchAntigravityRateLimitsOptions = AntigravityUsageDependencies & {
   signal?: AbortSignal
   /** Accepted for callers shared with network providers. Loopback reads are direct. */
-  networkProxySettings?: NetworkProxySettings
+  networkProxySettings?: AntigravityUsageProxySettings
   target?: LocalAccountRuntimeTarget
   /** Returned as-is while no agy runs, so the last reading stays until its window resets. */
   previous?: ProviderRateLimits | null

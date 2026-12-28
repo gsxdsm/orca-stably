@@ -33,6 +33,7 @@ import type { MobileNativeChatListHandle } from './use-mobile-native-chat-tail-f
 import { useMobileNativeChatPreviousAlign } from '../use-mobile-native-chat-previous-align'
 import type { MobileNativeChatScrollRoots } from './mobile-native-chat-scroll-roots'
 import { scrollWritesStopMomentum } from './mobile-native-chat-scroll-motion'
+import { useMobileNativeChatSpacerSlack } from './use-mobile-native-chat-spacer-slack'
 import type { MobileNativeChatScrollEventTarget } from './mobile-native-chat-scroll-gesture'
 import {
   savedMobileNativeChatDrawn,
@@ -85,9 +86,12 @@ type Props = {
   onScroll: (event: NativeSyntheticEvent<NativeScrollEvent>) => void
   onNearTop?: () => void
   pinchAnchor?: MobileNativeChatPinchAnchor
+  /** The loaded rows don't fill the screen. */
+  onUnderfilled?: () => void
   /** The turn a send pinned is still running. */
   pinnedTurn?: () => boolean
   onSendPinned?: () => void
+  onSentRowGone?: (fromEnd: number) => void
 }
 
 // End anchoring preserves position when history prepends; restore after below-reader changes only at rest or on regroup.
@@ -111,8 +115,10 @@ export function MobileNativeChatPageList({
   onScroll,
   onNearTop,
   pinchAnchor,
+  onUnderfilled,
   pinnedTurn,
-  onSendPinned
+  onSendPinned,
+  onSentRowGone
 }: Props): ReactElement {
   const scroll = useRef<ScrollViewInstance>(null)
   const rowsBoxRef = useRef<HTMLDivElement | null>(null)
@@ -175,10 +181,12 @@ export function MobileNativeChatPageList({
     [held, resolveRow, heldFrom, heldAt]
   )
   const bottomSpacerHeight = chatWindow.sumBottomSpacerHeight(keys, rows, last, rowHeights, resolve)
+  const slack = useMobileNativeChatSpacerSlack(bottomSpacerHeight)
   const own = useRef<number | null>(null)
   const scrollMotion = useRef<chatWindow.ScrollMotion>({ scope: '', top: 0, dir: 'idle', width: 0 })
   chatWindow.syncScrollMotion(scrollMotion.current, rowKeys.scope)
   const ask = useRef(onNearTop)
+  const askToFill = useRef(onUnderfilled)
   // Read latest committed geometry from event handlers between renders.
   const { heights } = rowHeights
   const commit = { first, last, opening, n, rows, keys, indexOf, layoutKey, rowKeys, heights }
@@ -186,6 +194,7 @@ export function MobileNativeChatPageList({
   useLayoutEffect(() => {
     latest.current = { ...commit, rowHeights, resolveRow: resolve }
     ask.current = onNearTop
+    askToFill.current = onUnderfilled
   })
 
   const write = useCallback((s: MobileNativeChatScrollNode, to: number) => {
@@ -209,7 +218,7 @@ export function MobileNativeChatPageList({
 
   const sendPin = useMobileNativeChatSendPin(
     { rowBox, scroller, latest, write, resting, notePlace, forgetPlace, setDrawn },
-    { pinnedTurn, onSendPinned, onEndDistance }
+    { pinnedTurn, onSendPinned, onSentRowGone, onEndDistance }
   )
 
   const drawAndFetch = useCallback(
@@ -222,7 +231,6 @@ export function MobileNativeChatPageList({
         freshTail || isFollowing(),
         scrollMotion.current.dir,
         resting(),
-        !scrollWritesStopMomentum(),
         box
       )
       if (step.nextFirst !== cur.first || step.nextLast !== cur.last) {
@@ -236,6 +244,8 @@ export function MobileNativeChatPageList({
       }
       if (step.shouldFetchOlder) {
         ask.current?.()
+      } else if (step.underfilled) {
+        askToFill.current?.()
       }
     },
     [isFollowing, redraw, resting, rowBox, stepGate]
@@ -255,14 +265,15 @@ export function MobileNativeChatPageList({
 
   useLayoutEffect(() => {
     onSettledRef.current = (s: Scroller) => {
-      if (sendPin.dropRoom(s)) {
+      const slackReleased = slack.release()
+      if (sendPin.dropRoom(s) || slackReleased) {
         keepPlace(s, true)
       }
       if (latest.current.last < latest.current.n) {
         drawAndFetch(s)
       }
     }
-  }, [drawAndFetch, keepPlace, sendPin])
+  }, [drawAndFetch, keepPlace, sendPin, slack])
 
   useMobileNativeChatPageListHandle(ref, {
     scroller,
@@ -275,7 +286,8 @@ export function MobileNativeChatPageList({
     unhold,
     cancelAlign: align.cancelAlign,
     hasPreviousMessage: align.hasPreviousMessage,
-    revealPreviousMessage: align.revealPreviousMessage
+    revealPreviousMessage: align.revealPreviousMessage,
+    redraw
   })
 
   useMobileNativeChatPageItemJump({
@@ -299,7 +311,7 @@ export function MobileNativeChatPageList({
   const laidOut = useRef(layoutKey)
   const heldRenderItem = held?.renderItem
   const liveRenderInWindow = heldRenderItem && first >= heldFrom ? null : renderItem
-  const drawnBounds = useRef<{ h?: string; s: number }>({ s: bottomSpacerHeight })
+  const drawnBounds = useRef<{ h?: string }>({})
   const committedListRef = useRef<MobileNativeChatCommitStamp<
     ReactElement | null,
     ((row: Row) => ReactElement) | null
@@ -349,12 +361,9 @@ export function MobileNativeChatPageList({
       }
     }
     // Track bottom-spacer shrink (not `last` index) so history prepends do not look like below-viewport mounts.
-    const tailMounted = bottomSpacerHeight < drawnBounds.current.s
-    drawnBounds.current.s = bottomSpacerHeight
+    const force = slack.layout(rowsBoxRef.current, bottomSpacerHeight, !resting() && !isFollowing())
     // A send pin easing its row owns the scroll until it lands.
-    const freshTail = align.aligning.current
-      ? false
-      : !sendPin.layout(s) && keepPlace(s, tailMounted && !scrollWritesStopMomentum())
+    const freshTail = align.aligning.current ? false : !sendPin.layout(s) && keepPlace(s, force)
     // Off the tail, the text under the fingers stays put through the rewrap.
     const drift = pinched && !isFollowing() ? pinched() : 0
     if (Math.abs(drift) >= 0.5) {
@@ -401,6 +410,7 @@ export function MobileNativeChatPageList({
         sendPin.interrupt()
       }
       chatWindow.trackScrollMotion(scrollMotion.current, s.scrollTop, byReader)
+      slack.landAtEnd(s, write)
       if (byReader || !sendPin.easing()) {
         onEndDistance(Math.max(0, -s.scrollTop), byReader)
       }
@@ -424,7 +434,9 @@ export function MobileNativeChatPageList({
       notePlace,
       rowBox,
       drawAndFetch,
-      sendPin
+      sendPin,
+      slack,
+      write
     ]
   )
 

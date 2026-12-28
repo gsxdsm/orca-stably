@@ -32,6 +32,7 @@ export function useMobileNativeChatPageListHandle<
     cancelAlign?: () => void
     hasPreviousMessage?: (keys: readonly string[]) => boolean
     revealPreviousMessage?: (keys: readonly string[], animated: boolean) => void
+    redraw: () => void
   }
 ): void {
   const {
@@ -45,7 +46,8 @@ export function useMobileNativeChatPageListHandle<
     unhold,
     cancelAlign,
     hasPreviousMessage,
-    revealPreviousMessage
+    revealPreviousMessage,
+    redraw
   } = args
   useImperativeHandle(ref, () => {
     const toEnd = (eased: boolean) => {
@@ -72,6 +74,11 @@ export function useMobileNativeChatPageListHandle<
       easeToEnd: () => toEnd(true),
       expectSentRow: () => sendPin.expect(),
       forgetSentRow: () => sendPin.forget(),
+      sentRowAnswered: () => {
+        sendPin.answered()
+        // Its row may be gone already, with no other change to lay out.
+        redraw()
+      },
       scrollToOffset: ({ offset }) => {
         cancelAlign?.()
         const s = scroller()
@@ -87,6 +94,7 @@ export function useMobileNativeChatPageListHandle<
     hasPreviousMessage,
     isFollowing,
     latest,
+    redraw,
     revealPreviousMessage,
     scroller,
     sendPin,
