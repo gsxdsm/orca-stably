@@ -31,12 +31,13 @@ import type {
 } from '../../../../../../shared/native-chat/input/commands/native-chat-slash-commands'
 import type { NativeChatPickerItem } from '../../../../../../shared/native-chat/input/composer/native-chat-picker-items'
 import { nativeChatPickerCommands } from '../../../../../../shared/native-chat/input/commands/native-chat-skill-visibility'
-import { isNativeChatPickedSkillDraft } from '../../../../../../shared/native-chat/input/commands/native-chat-side-chat-command'
-import { setNativeChatComposerDraftSkillOrigin } from '../../drafts/native-chat-composer-draft-store'
-import { resolveStoredNativeChatSkillOrigin } from './native-chat-picked-skill-origin'
+import { setNativeChatComposerDraftSkillOrigin } from '@/store/native-chat/drafts/native-chat-composer-draft-store'
+import {
+  isLiveNativeChatSkillOrigin,
+  resolveNativeChatSkillOrigin
+} from './native-chat-picked-skill-origin'
 import { useNativeChatSkills } from './use-native-chat-skills'
 import { useNativeChatSendClassification } from './use-native-chat-send-classification'
-import { useNativeChatPreferredSuggestion } from './use-native-chat-preferred-suggestion'
 import { useNativeChatPickerDismissal } from './use-native-chat-picker-dismissal'
 
 export type NativeChatPickerState = {
@@ -55,8 +56,6 @@ export type NativeChatPickerState = {
   completeMention: (path: string, token?: Parameters<typeof applyMention>[4], from?: number) => void
   dismiss: (triggerKey: string) => void
   handleDraftOrCaretChange: (value: string, caret: number) => void
-  /** Arrow-key highlight moves; a catalog refresh keeps the row they land on until the next edit. */
-  navigateSuggestion: Dispatch<SetStateAction<number>>
 }
 
 export function useNativeChatPickerState(args: {
@@ -178,12 +177,6 @@ export function useNativeChatPickerState(args: {
         : derivedAutocomplete,
     [derivedAutocomplete, skillsChecking]
   )
-  const navigateSuggestion = useNativeChatPreferredSuggestion(
-    autocomplete,
-    draft,
-    caret,
-    setActiveSuggestion
-  )
 
   useEffect(() => {
     if (autocomplete.mode !== 'slash') {
@@ -232,7 +225,10 @@ export function useNativeChatPickerState(args: {
 
   const handleDraftOrCaretChange = useCallback(
     (value: string, nextCaret: number) => {
-      if (skillOriginRef.current && !isNativeChatPickedSkillDraft(skillOriginRef.current, value)) {
+      if (
+        skillOriginRef.current &&
+        !isLiveNativeChatSkillOrigin(draftScopeKey, value, skillOriginRef.current)
+      ) {
         skillOriginRef.current = null
       }
       if (!dismissed || dismissed.context !== dismissalContext) {
@@ -269,6 +265,7 @@ export function useNativeChatPickerState(args: {
       dismissalContext,
       dismissed,
       draft,
+      draftScopeKey,
       handleMentionChange,
       mentionNameMatches,
       pickerCommands,
@@ -279,9 +276,7 @@ export function useNativeChatPickerState(args: {
 
   const readSkillOrigin = useCallback(
     (value: string): string | null =>
-      skillOriginRef.current && isNativeChatPickedSkillDraft(skillOriginRef.current, value)
-        ? skillOriginRef.current
-        : resolveStoredNativeChatSkillOrigin(draftScopeKey, value),
+      resolveNativeChatSkillOrigin(draftScopeKey, value, skillOriginRef.current),
     [draftScopeKey]
   )
   const { classifySend, peekSendClassification } = useNativeChatSendClassification(
@@ -291,10 +286,8 @@ export function useNativeChatPickerState(args: {
   )
   const clearSkillOrigin = useCallback(() => {
     skillOriginRef.current = null
-    if (persistSkillOrigin) {
-      setNativeChatComposerDraftSkillOrigin(draftScopeKey, undefined)
-    }
-  }, [draftScopeKey, persistSkillOrigin])
+    onSkillOriginChange(null)
+  }, [onSkillOriginChange])
   const isPickedSkill = useCallback(
     (value: string) => readSkillOrigin(value) !== null,
     [readSkillOrigin]
@@ -310,7 +303,6 @@ export function useNativeChatPickerState(args: {
     completeItem,
     completeMention,
     dismiss,
-    handleDraftOrCaretChange,
-    navigateSuggestion
+    handleDraftOrCaretChange
   }
 }

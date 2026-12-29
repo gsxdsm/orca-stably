@@ -2,13 +2,14 @@ import { translate } from '../../i18n/mobile-i18n'
 import { triggerError } from '../../platform/haptics/haptics'
 import { githubTaskKey, sameGitHubTask, requireGitHubTaskTarget } from './github-task-identity'
 import type { GitlabGithubStatusActionsModel } from './use-mobile-tasks-gitlab-github-status-actions'
-import { useCallback } from 'react'
+import { useCallback, type Dispatch, type SetStateAction } from 'react'
 import type { TaskItem } from '../mobile-tasks-project-workspace-types'
 import {
   githubPullRequestUpdate,
   gitlabIssueUpdate,
   gitlabMergeRequestUpdate
 } from './mobile-task-item-state-operations'
+import { splitCommaList } from './mobile-tasks-reviewer-linear'
 
 export type useMobileTasksHostedMetadataActionsInput = Pick<
   GitlabGithubStatusActionsModel,
@@ -16,11 +17,13 @@ export type useMobileTasksHostedMetadataActionsInput = Pick<
   | 'actionItem'
   | 'detailPayload'
   | 'client'
+  | 'claimItemResult'
   | 'captureTaskListRefresh'
   | 'mutatingStatus'
   | 'setActionItem'
   | 'setDetailPayload'
   | 'setError'
+  | 'clearErrors'
   | 'setItemAddAssigneesDraft'
   | 'setItemAddLabelsDraft'
   | 'setItemRemoveAssigneesDraft'
@@ -36,11 +39,13 @@ export function useMobileTasksHostedMetadataActions<
     claimPublication,
     client,
     detailPayload,
+    claimItemResult,
     captureTaskListRefresh,
     tryBeginMutation,
     setActionItem,
     setDetailPayload,
     setError,
+    clearErrors,
     setItemAddAssigneesDraft,
     setItemAddLabelsDraft,
     setItemRemoveAssigneesDraft,
@@ -64,7 +69,7 @@ export function useMobileTasksHostedMetadataActions<
         return
       }
       const refreshList = captureTaskListRefresh()
-      setError('')
+      clearErrors(item)
       const isCurrent = claimPublication(item)
       try {
         const reply = await githubPullRequestUpdate.request(
@@ -90,7 +95,7 @@ export function useMobileTasksHostedMetadataActions<
               )
           )
         }
-        refreshList()
+        refreshList(undefined, 'github', item)
         if (!isCurrent()) {
           return
         }
@@ -134,7 +139,8 @@ export function useMobileTasksHostedMetadataActions<
             : translate(
                 'tasks.itemActions.updateGitHubPullRequestFailed',
                 'Failed to update GitHub pull request'
-              )
+              ),
+          item
         )
       } finally {
         finish()
@@ -163,7 +169,9 @@ export function useMobileTasksHostedMetadataActions<
         return
       }
       const refreshList = captureTaskListRefresh()
-      setError('')
+      const isCurrent = claimPublication(item)
+      const result = claimItemResult(item)
+      clearErrors(item)
       try {
         const updated =
           item.source.type === 'issue'
@@ -254,6 +262,10 @@ export function useMobileTasksHostedMetadataActions<
               : candidate
           )
         )
+        refreshList(undefined, 'gitlab')
+        if (!isCurrent()) {
+          return
+        }
         setDetailPayload((current) =>
           current?.provider === 'gitlab'
             ? {
@@ -264,27 +276,50 @@ export function useMobileTasksHostedMetadataActions<
               }
             : current
         )
-        setItemAddLabelsDraft('')
-        setItemRemoveLabelsDraft('')
+        clearSentDraft(setItemAddLabelsDraft, updates.addLabels)
+        clearSentDraft(setItemRemoveLabelsDraft, updates.removeLabels)
         if (item.source.type === 'issue') {
-          setItemAddAssigneesDraft('')
-          setItemRemoveAssigneesDraft('')
+          clearSentDraft(setItemAddAssigneesDraft, updates.addAssignees)
+          clearSentDraft(setItemRemoveAssigneesDraft, updates.removeAssignees)
         }
-        refreshList()
       } catch (err) {
+        if (!result.isSameHost()) {
+          return
+        }
         triggerError()
         setError(
           err instanceof Error
             ? err.message
-            : translate('tasks.itemActions.updateGitLabItemFailed', 'Failed to update GitLab item')
+            : translate('tasks.itemActions.updateGitLabItemFailed', 'Failed to update GitLab item'),
+          item
         )
       } finally {
         finish()
       }
     },
-    [client, detailPayload, captureTaskListRefresh, tryBeginMutation]
+    [
+      claimItemResult,
+      claimPublication,
+      client,
+      detailPayload,
+      captureTaskListRefresh,
+      tryBeginMutation
+    ]
   )
   return { ...model, updateGitHubPullRequestMetadata, updateGitLabIssueMetadata }
+}
+
+// Keeps text typed while the request was in flight.
+function clearSentDraft(setDraft: Dispatch<SetStateAction<string>>, sent: string[] | undefined) {
+  if (!sent) {
+    return
+  }
+  setDraft((current) => {
+    const draft = splitCommaList(current)
+    return draft.length === sent.length && draft.every((entry, index) => entry === sent[index])
+      ? ''
+      : current
+  })
 }
 
 export type HostedMetadataActionsModel = GitlabGithubStatusActionsModel &

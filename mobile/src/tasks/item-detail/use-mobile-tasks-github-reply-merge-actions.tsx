@@ -21,9 +21,11 @@ import {
   isCommentSendUnconfirmed,
   useMobileTaskCommentSendOutcome
 } from './use-mobile-task-comment-send-outcome'
+import { deleteDraftIfUnchanged } from './task-draft-rows'
 
 export type useMobileTasksGithubReplyMergeActionsInput = Pick<
   GithubCheckFileActionsModel,
+  | 'claimItemResult'
   | 'claimPublication'
   | 'actionItem'
   | 'detailPayload'
@@ -34,6 +36,7 @@ export type useMobileTasksGithubReplyMergeActionsInput = Pick<
   | 'setActionItem'
   | 'setDetailPayload'
   | 'setError'
+  | 'clearErrors'
   | 'setItemReplyDrafts'
   | 'setItems'
   | 'tryBeginMutation'
@@ -44,14 +47,15 @@ export function useMobileTasksGithubReplyMergeActions<
   Model extends useMobileTasksGithubReplyMergeActionsInput
 >(model: Model) {
   const {
+    claimItemResult,
     claimPublication,
     client,
-    detailPayload,
     itemReplyDrafts,
     captureTaskListRefresh,
     setActionItem,
     setDetailPayload,
     setError,
+    clearErrors,
     setItemReplyDrafts,
     setItems,
     tryBeginMutation,
@@ -81,19 +85,12 @@ export function useMobileTasksGithubReplyMergeActions<
       if (!finish) {
         return
       }
-      setError('')
+      clearErrors(item)
       const send = beginCommentSend(item)
       const isCurrent = claimPublication(item)
       const slot: CommentDraftSlot = `reply:${key}`
       const clearDraft = () =>
-        setItemReplyDrafts((current) => {
-          if ((current[key] ?? '').trim() !== body) {
-            return current
-          }
-          const next = { ...current }
-          delete next[key]
-          return next
-        })
+        setItemReplyDrafts((current) => deleteDraftIfUnchanged(current, key, body))
       const reviewAnchor =
         item.source.type === 'pr' &&
         comment.path &&
@@ -171,7 +168,8 @@ export function useMobileTasksGithubReplyMergeActions<
         setError(
           err instanceof Error
             ? err.message
-            : translate('tasks.itemActions.replyFailed', 'Failed to reply')
+            : translate('tasks.itemActions.replyFailed', 'Failed to reply'),
+          item
         )
       } finally {
         finish()
@@ -183,7 +181,8 @@ export function useMobileTasksGithubReplyMergeActions<
   const mergeHostedReview = useCallback(
     async (
       item: Extract<TaskItem, { provider: 'github' }> | Extract<TaskItem, { provider: 'gitlab' }>,
-      method: HostedReviewMergeMethod
+      method: HostedReviewMergeMethod,
+      expectedHeadSha: string | undefined
     ): Promise<void> => {
       if (!client) {
         return
@@ -199,7 +198,8 @@ export function useMobileTasksGithubReplyMergeActions<
           translate(
             'tasks.itemActions.githubMergeConflicts',
             'GitHub reports merge conflicts. Open in GitHub to continue.'
-          )
+          ),
+          item
         )
         return
       }
@@ -208,8 +208,8 @@ export function useMobileTasksGithubReplyMergeActions<
         return
       }
       const refreshList = captureTaskListRefresh()
-      setError('')
-      const isCurrent = claimPublication(item)
+      clearErrors(item)
+      const result = claimItemResult(item)
       try {
         const merged =
           item.provider === 'github'
@@ -221,11 +221,7 @@ export function useMobileTasksGithubReplyMergeActions<
                     prNumber: item.source.number,
                     prRepo: requireGitHubTaskTarget(item.source).repository,
                     method,
-                    expectedHeadSha:
-                      (detailPayload?.provider === 'github' &&
-                      detailPayload.targetKey === githubTaskKey(item.source)
-                        ? detailPayload.headSha
-                        : undefined) ?? item.source.headSha
+                    expectedHeadSha
                   },
                   { timeoutMs: 60_000 }
                 )
@@ -237,7 +233,8 @@ export function useMobileTasksGithubReplyMergeActions<
                     repo: `id:${item.source.repoId}`,
                     iid: item.source.number,
                     method,
-                    projectRef: item.source.projectRef
+                    projectRef: item.source.projectRef,
+                    expectedHeadSha
                   },
                   { timeoutMs: 60_000 }
                 )
@@ -248,34 +245,34 @@ export function useMobileTasksGithubReplyMergeActions<
           )
         }
         triggerSuccess()
-        refreshList()
-        if (!isCurrent()) {
-          return
-        }
-        setActionItem(null)
+        // A merge queue, or GitLab waiting for the pipeline, keeps it open for now.
+        const scheduled =
+          item.provider === 'github'
+            ? item.source.mergeQueueRequired === true ||
+              ('queued' in merged && merged.queued === true)
+            : 'autoMerge' in merged && merged.autoMerge === true
+        refreshList(scheduled ? undefined : item, item.provider, item)
+        result.publishSuccess(scheduled ? null : 'merged')
       } catch (err) {
-        if (!isCurrent()) {
+        if (!result.isSameHost()) {
           return
         }
         triggerError()
         setError(
           err instanceof Error
             ? err.message
-            : translate('tasks.itemActions.mergeFailed', 'Failed to merge')
+            : translate('tasks.itemActions.mergeFailed', 'Failed to merge'),
+          item
         )
       } finally {
         finish()
       }
     },
-    [claimPublication, client, captureTaskListRefresh, detailPayload, tryBeginMutation]
+    [claimItemResult, client, captureTaskListRefresh, tryBeginMutation]
   )
 
   const setLinearStatus = useCallback(
-    async (
-      item: Extract<TaskItem, { provider: 'linear' }>,
-      state: LinearState,
-      options: { closeDetail?: boolean } = {}
-    ): Promise<void> => {
+    async (item: Extract<TaskItem, { provider: 'linear' }>, state: LinearState): Promise<void> => {
       if (!client || !taskUiReady) {
         return
       }
@@ -284,18 +281,23 @@ export function useMobileTasksGithubReplyMergeActions<
         return
       }
       const refreshList = captureTaskListRefresh()
-      setError('')
+      clearErrors(item)
+      const result = claimItemResult(item)
       try {
         const reply = await linearIssueUpdate.request(client, {
           id: item.source.id,
           workspaceId: item.source.workspaceId,
           updates: { stateId: state.id }
         })
-        linearIssueUpdate.interpret(reply)
+        const updated = linearIssueUpdate.interpret(reply)
+        if (updated.ok === false) {
+          throw new Error(updated.error)
+        }
         const nextState = {
           name: state.name,
           type: state.type,
-          color: state.color ?? item.source.state.color
+          color: state.color ?? item.source.state.color,
+          position: state.position
         }
         setItems((current) =>
           current.map((entry) =>
@@ -308,30 +310,31 @@ export function useMobileTasksGithubReplyMergeActions<
           if (!current || current.provider !== 'linear' || current.source.id !== item.source.id) {
             return current
           }
-          if (options.closeDetail !== false) {
-            return null
+          return {
+            ...createLinearTask({ ...current.source, state: nextState }),
+            statusBeforeEdit: item.updatedAt ? item.status : undefined
           }
-          return createLinearTask({
-            ...current.source,
-            state: nextState
-          }) as Extract<TaskItem, { provider: 'linear' }>
         })
-        refreshList()
+        refreshList(undefined, 'linear')
       } catch (err) {
+        if (!result.isSameHost()) {
+          return
+        }
         triggerError()
         setError(
-          err instanceof Error
+          err instanceof Error && err.message
             ? err.message
             : translate(
                 'tasks.itemActions.updateLinearIssueFailed',
                 'Failed to update Linear issue'
-              )
+              ),
+          item
         )
       } finally {
         finish()
       }
     },
-    [client, captureTaskListRefresh, tryBeginMutation, taskUiReady]
+    [claimItemResult, client, captureTaskListRefresh, tryBeginMutation, taskUiReady]
   )
   return {
     ...model,
