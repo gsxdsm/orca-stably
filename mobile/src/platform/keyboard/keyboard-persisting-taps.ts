@@ -2,9 +2,8 @@ import { useCallback, useRef } from 'react'
 
 export type KeyboardPersistingTaps = 'always' | 'handled'
 
-// Why: native and test renderers have no DOM, so reaching HTMLElement there throws.
-// A native host ref can still sit under a defined HTMLElement without addEventListener.
-const hasDom = (): boolean => typeof HTMLElement !== 'undefined'
+// React Native exposes HTMLElement on native views without browser event listeners.
+const hasDom = (): boolean => typeof document !== 'undefined' && typeof HTMLElement !== 'undefined'
 
 function isDomElement(node: unknown): node is HTMLElement {
   return hasDom() && node instanceof HTMLElement && typeof node.addEventListener === 'function'

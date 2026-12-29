@@ -16,16 +16,20 @@ import {
 
 const WindowSafeAreaInsetsContext = createContext<EdgeInsets | null>(null)
 
-// Pad side cutouts/navigation bars once, then expose the padded frame and insets so descendants neither pad twice nor size past it.
+// Inset side cutouts/navigation bars once, then expose the inset frame and insets so descendants neither inset twice nor size past it.
+// `inset` false leaves both to whoever is inside, in the same tree, so changing it never remounts them.
 export function SideSafeArea({
   children,
+  inset = true,
   releaseSide = null
 }: {
   children: ReactNode
+  inset?: boolean
   releaseSide?: 'left' | 'right' | null
 }) {
   const insets = useSafeAreaInsets()
   const frame = useSafeAreaFrame()
+  const windowInsets = useContext(WindowSafeAreaInsetsContext)
   const [claims, setClaims] = useState(0)
   const claim = useCallback(() => {
     setClaims((count) => count + 1)
@@ -34,22 +38,21 @@ export function SideSafeArea({
   // A claiming screen takes the wider side, which is the status column's.
   const side = releaseSide ?? (claims > 0 ? (insets.right >= insets.left ? 'right' : 'left') : null)
   const released = useMemo<ReleasedSideInset | null>(
-    () => (side !== null && insets[side] > 0 ? { side, width: insets[side] } : null),
-    [side, insets]
+    () => (inset && side !== null && insets[side] > 0 ? { side, width: insets[side] } : null),
+    [inset, side, insets]
   )
-  const padLeft = released?.side === 'left' ? 0 : insets.left
-  const padRight = released?.side === 'right' ? 0 : insets.right
-  const areaInsets = useMemo(() => ({ ...insets, left: 0, right: 0 }), [insets])
+  const left = inset && released?.side !== 'left' ? insets.left : 0
+  const right = inset && released?.side !== 'right' ? insets.right : 0
+  const areaInsets = useMemo(
+    () => (inset ? { ...insets, left: 0, right: 0 } : insets),
+    [inset, insets]
+  )
   const areaFrame = useMemo(
-    () => ({
-      ...frame,
-      x: frame.x + padLeft,
-      width: Math.max(0, frame.width - padLeft - padRight)
-    }),
-    [frame, padLeft, padRight]
+    () => ({ ...frame, x: frame.x + left, width: Math.max(0, frame.width - left - right) }),
+    [frame, left, right]
   )
   const area = (
-    <WindowSafeAreaInsetsContext.Provider value={insets}>
+    <WindowSafeAreaInsetsContext.Provider value={windowInsets ?? insets}>
       <SideReleaseClaimContext.Provider value={claim}>
         <ReleasedSideInsetContext.Provider value={released}>
           <SafeAreaFrameContext.Provider value={areaFrame}>
@@ -64,7 +67,7 @@ export function SideSafeArea({
   // Margins, not padding: overflow clips to the padding box, and the clip keeps sliding screens out of the inset strips.
   // Native SafeAreaView measures its nearest native provider, so nest one inside this View; web reads the adjusted context.
   return (
-    <View style={[styles.area, { marginLeft: padLeft, marginRight: padRight }]}>
+    <View style={[styles.area, { marginLeft: left, marginRight: right }]}>
       {Platform.OS === 'web' ? area : <SafeAreaProvider>{area}</SafeAreaProvider>}
     </View>
   )

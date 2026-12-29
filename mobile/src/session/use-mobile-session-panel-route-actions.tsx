@@ -46,7 +46,7 @@ export function useMobileSessionPanelRouteActions(
   const { hostId, worktreeId, isFolderWorkspaceRoute, isFloatingWorkspaceRoute, router } =
     scope.route
   const { worktreeName, prRepoContextLoaded, prIsGithubRepo } = scope.workspace
-  const { activePanel, setActivePanel, setSessionContentRowWidth, canDockPanel } =
+  const { activePanel, setActivePanel, setSessionContentRowWidth, canDockPanel, canDockItems } =
     scope.screenLayout
   const { pendingDiffNotesDelivery, setPendingDiffNotesDelivery } = scope.diffNotes
   const { creating, creatingBrowser, creatingMarkdown, setCreateError } = scope.creation
@@ -77,7 +77,7 @@ export function useMobileSessionPanelRouteActions(
         : createTabAgentOptions.map((option) => ({
             id: `agent:${option.agent}`,
             label: option.label,
-            hint: t('session.usePanelRouteActions.newSessionHint', 'New agent session'),
+            hint: t('session.usePanelRouteActions.newSessionHint', 'New agent thread'),
             icon: Bot,
             onPress: () => {
               const delivery = pendingDiffNotesDelivery
@@ -98,7 +98,11 @@ export function useMobileSessionPanelRouteActions(
   // Why: the released strip is never dock space, whether the row or the chat pads for it.
   const handleSessionContentRowLayout = useCallback(
     (event: LayoutChangeEvent) => {
-      const width = Math.max(0, Math.round(event.nativeEvent.layout.width) - releasedWidth)
+      const rawWidth = Math.round(event.nativeEvent.layout.width)
+      if (rawWidth <= 0) {
+        return
+      }
+      const width = Math.max(0, rawWidth - releasedWidth)
       setSessionContentRowWidth((prev) => (prev === width ? prev : width))
     },
     [releasedWidth, setSessionContentRowWidth]
@@ -107,7 +111,8 @@ export function useMobileSessionPanelRouteActions(
   // `params` say where a pushed panel opens; a docked one is told by its own state.
   const handlePanelTap = (tapped: Exclude<ActivePanel, null>, params?: Record<string, string>) => {
     const action = resolvePanelAction({
-      canDock: canDockPanel && params?.[ITEM_ONLY_PARAM] !== '1',
+      canDock:
+        (tapped === 'items' ? canDockItems : canDockPanel) && params?.[ITEM_ONLY_PARAM] !== '1',
       tapped,
       current: activePanel
     })
