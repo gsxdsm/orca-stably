@@ -81,8 +81,6 @@ function terminalRuntime(): {
   const keys: string[] = []
   const state: { sends: number; beforeWrite: (() => void) | null } = { sends: 0, beforeWrite: null }
   const runtime = {
-    getTerminalHandleForPaneKey: (paneKey: string) =>
-      paneKey === SSH_PANE ? 'term-ssh' : paneKey === FOLDER_PANE ? 'term-folder' : 'term-shell',
     parts: {
       agents: {
         agentTransitions: {
@@ -93,6 +91,10 @@ function terminalRuntime(): {
           ],
           latestRow: (paneKey: string) => rows.get(paneKey) ?? null
         }
+      },
+      records: {
+        getTerminalHandleForPaneKey: (paneKey: string) =>
+          paneKey === SSH_PANE ? 'term-ssh' : paneKey === FOLDER_PANE ? 'term-folder' : 'term-shell'
       },
       input: {
         getTerminalPromptRequestBinding: (handle: string) => {
@@ -343,10 +345,12 @@ describe('agent prompt sources', () => {
     )
     // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the fake runtime implements the pane, handle, and send methods this test calls.
     const directory = createAgentPromptDirectory({
-      getTerminalHandleForPaneKey: () => null,
       parts: {
         agents: {
           agentTransitions: { trackedPanes: () => [], latestRow: () => null }
+        },
+        records: {
+          getTerminalHandleForPaneKey: () => null
         },
         input: {
           getTerminalPromptRequestBinding: () => {
@@ -429,10 +433,12 @@ describe('agent prompt sources', () => {
     )
     // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the fake runtime implements the pane, handle, and send methods this test calls.
     const directory = createAgentPromptDirectory({
-      getTerminalHandleForPaneKey: () => null,
       parts: {
         agents: {
           agentTransitions: { trackedPanes: () => [], latestRow: () => null }
+        },
+        records: {
+          getTerminalHandleForPaneKey: () => null
         },
         input: {
           getTerminalPromptRequestBinding: () => {
