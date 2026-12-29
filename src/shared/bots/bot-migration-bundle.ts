@@ -1,7 +1,7 @@
 // Orca-to-Orca bot migration bundle: versioned, host-independent, secret-free representation of a
 // bot's files, custom skills (including scripts), MCP tools config, automations, and open items.
 import * as z from 'zod'
-import { BOT_AGENTS } from '../bot-types'
+import { BotAgentSchema, type BotAgent } from '../bot-types'
 import {
   BOT_TOOL_ENV_NAME_PATTERN,
   BOT_TOOL_HEADER_NAME_PATTERN,
@@ -185,7 +185,7 @@ export const BotMigrationBundleV1Schema = lazyZodSchema(() =>
     exportedAt: z.string().min(1).max(64),
     bot: z.object({
       name: z.string().trim().min(1).max(200),
-      agent: z.enum(BOT_AGENTS),
+      agent: BotAgentSchema,
       avatar: z.string().max(200).optional(),
       avatarColor: z.string().max(64).optional(),
       avatarOutfit: z.string().max(64).optional(),
@@ -216,7 +216,7 @@ export type BotMigrationImportReport = {
   bot: {
     id: string | null
     name: string
-    agent: (typeof BOT_AGENTS)[number]
+    agent: BotAgent
     folder: string | null
   }
   migrated: {

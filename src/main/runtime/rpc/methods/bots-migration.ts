@@ -27,7 +27,7 @@ export const BOT_MIGRATION_METHODS = [
       if (!bot) {
         throw new InvalidArgumentError(`No bot named ${selector}.`)
       }
-      const automations = runtime.listAutomationsForScope({}).automations
+      const automations = runtime.parts.commands.automations.listForScope({}).automations
       const bundle = await exportBotMigrationBundle({
         bot,
         automations,
@@ -51,7 +51,7 @@ export const BOT_MIGRATION_METHODS = [
           bots: runtime.parts.bots.records,
           botsRoot: () => botsRootFolder(),
           createAutomation: async (input) => {
-            const automation = await runtime.createAutomation(input)
+            const automation = await runtime.parts.commands.automations.create(input)
             return { id: automation.id }
           },
           itemsStore: runtime.parts.bots.botItems.store()

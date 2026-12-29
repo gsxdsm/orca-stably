@@ -1,5 +1,5 @@
 import * as z from 'zod'
-import { BOT_AGENTS } from '../bot-types'
+import { BotAgentSchema } from '../bot-types'
 import { BotMigrationBundleV1Schema } from '../bots/bot-migration-bundle'
 import { lazyZodSchema } from '../schema/lazy-zod-schema'
 
@@ -13,7 +13,7 @@ export const BotMigrationImportParams = lazyZodSchema(() =>
   z.strictObject({
     bundle: BotMigrationBundleV1Schema,
     name: z.string().trim().min(1).max(200).optional(),
-    agent: z.enum(BOT_AGENTS).optional(),
+    agent: BotAgentSchema.optional(),
     enableAutomations: z.boolean().optional(),
     dryRun: z.boolean().optional()
   })
