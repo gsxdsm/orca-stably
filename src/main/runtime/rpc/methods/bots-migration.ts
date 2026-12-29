@@ -18,12 +18,12 @@ export const BOT_MIGRATION_METHODS = [
     params: BotMigrationExportParams,
     handler: async ({ bot: selector }, context) => {
       const { runtime } = context
-      runtime.bots.assertEnabled()
+      runtime.parts.bots.records.assertEnabled()
       ownerOnly(context, 'Run `orca bot export` from your own terminal, not from a bot chat.')
       const key = selector.toLowerCase()
       const bot =
-        runtime.bots.list().find((entry) => entry.id === selector) ??
-        runtime.bots.list().find((entry) => entry.name.toLowerCase() === key)
+        runtime.parts.bots.records.list().find((entry) => entry.id === selector) ??
+        runtime.parts.bots.records.list().find((entry) => entry.name.toLowerCase() === key)
       if (!bot) {
         throw new InvalidArgumentError(`No bot named ${selector}.`)
       }
@@ -31,7 +31,7 @@ export const BOT_MIGRATION_METHODS = [
       const bundle = await exportBotMigrationBundle({
         bot,
         automations,
-        itemsStore: runtime.botItems.store()
+        itemsStore: runtime.parts.bots.botItems.store()
       })
       return { bundle }
     }
@@ -44,17 +44,17 @@ export const BOT_MIGRATION_METHODS = [
     params: BotMigrationImportParams,
     handler: async ({ bundle, name, agent, enableAutomations, dryRun }, context) => {
       const { runtime } = context
-      runtime.bots.assertEnabled()
+      runtime.parts.bots.records.assertEnabled()
       ownerOnly(context, 'Run `orca bot import` from your own terminal, not from a bot chat.')
       const report = await importBotMigrationBundle(
         {
-          bots: runtime.bots,
+          bots: runtime.parts.bots.records,
           botsRoot: () => botsRootFolder(),
           createAutomation: async (input) => {
             const automation = await runtime.createAutomation(input)
             return { id: automation.id }
           },
-          itemsStore: runtime.botItems.store()
+          itemsStore: runtime.parts.bots.botItems.store()
         },
         bundle,
         {
