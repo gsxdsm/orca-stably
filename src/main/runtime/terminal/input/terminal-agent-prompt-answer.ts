@@ -5,19 +5,15 @@ import {
   type PendingPrompt
 } from '../../../../shared/agent-status/contracts/agent-pending-prompt'
 import type { AgentStatusIpcPayload } from '../../../../shared/agent-status/contracts/agent-status-ipc-payload'
-import type { OrcaRuntimeService } from '../../orca-runtime'
+import type { TerminalRecordsPart } from '../records/terminal-records-part'
 import { writeFencedAgentKeys } from './terminal-agent-fenced-keys'
 import type { AgentPromptExpectedBinding } from './agent-prompt-write-options'
+import type { TerminalInputPart } from './terminal-input-part'
 
-export type TerminalAgentPromptAnswerRuntime = Pick<
-  OrcaRuntimeService,
-  'getTerminalHandleForPaneKey'
-> & {
+export type TerminalAgentPromptAnswerRuntime = {
   parts: {
-    input: Pick<
-      OrcaRuntimeService['parts']['input'],
-      'getTerminalPromptRequestBinding' | 'sendTerminal'
-    >
+    input: Pick<TerminalInputPart, 'getTerminalPromptRequestBinding' | 'sendTerminal'>
+    records: Pick<TerminalRecordsPart, 'getTerminalHandleForPaneKey'>
   }
 }
 
@@ -135,9 +131,10 @@ export class TerminalAgentPromptAnswers {
     runtime: TerminalAgentPromptAnswerRuntime,
     target: PanePromptTarget
   ): PanePrompt | null {
-    const handle = runtime.getTerminalHandleForPaneKey(target.paneKey)
+    const handle = runtime.parts.records.getTerminalHandleForPaneKey(target.paneKey)
     const row = handle ? this.readHookRow(target.paneKey) : null
-    if (!handle || !row) {
+    // Hydration restamps this flag. That row is not a prompt the current process showed.
+    if (!handle || !row || row.restoredUnconfirmed === true) {
       return null
     }
     let binding: AgentPromptExpectedBinding

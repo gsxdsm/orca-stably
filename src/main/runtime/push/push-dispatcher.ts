@@ -4,7 +4,6 @@ import {
   allowsMobilePushDelivery,
   mobilePushAlertContent
 } from '../../../shared/notifications/mobile-push-alert'
-import { attachMobilePushPrompt } from '../../../shared/mobile-push-prompt'
 import type { MobileNotificationEvent } from './notifications/runtime-mobile-notification-controller'
 import { isAgentSessionQuestionAttentionKey } from '../../../shared/agent-session/view/agent-session-attention'
 import {
@@ -16,6 +15,11 @@ import {
 } from './push-burst-slots'
 import { captureNotificationReplyTarget } from './notification-reply-target'
 import type { PushSendResult, PushGatewayClient, PushSendNotification } from './push-gateway-client'
+import {
+  capturePushPrompt,
+  notificationForSound,
+  notificationWithAgentPrompt
+} from './push-dispatcher-prompt'
 import { PushOutcomeCounters } from './push-outcome-counters'
 import type {
   PushCoverageRequest,
@@ -87,6 +91,7 @@ export class PushDispatcher {
 
   start(): void {
     this.stopped = false
+    this.promptCategory?.refresh()
   }
 
   stop(): void {
@@ -99,6 +104,8 @@ export class PushDispatcher {
       return
     }
     const replyTarget = captureNotificationReplyTarget(event, this.replyFor)
+    // Before the coverage wait, so a newer prompt in this pane cannot replace the one that raised the alert.
+    capturePushPrompt(event, { gate: this.promptCategory, promptFor: this.promptFor })
     const answer =
       event.type === 'notification' && this.coverage
         ? mirrorCoverage(this.registry, event, this.coverage)
@@ -142,7 +149,7 @@ export class PushDispatcher {
           const batch = targets.slice(start, start + MAX_REGISTRATIONS_PER_SEND)
           const queued = this.deliver(
             batch,
-            { ...plan.notification, ...(!sound ? { sound: false } : {}) },
+            notificationForSound(plan.notification, sound),
             0,
             alert ? 'request' : covered?.receipts
           )
@@ -217,41 +224,25 @@ export class PushDispatcher {
     if (targets.length === 0) {
       return null
     }
-    const redacted =
-      this.deliveryMode === 'redacted' || isAgentSessionQuestionAttentionKey(event.notificationId)
     // Question previews cannot be recalled while gateway delivery is disabled.
-    const notification = buildMobilePushNotificationPayload(
-      redacted ? 'redacted' : this.deliveryMode,
-      event,
-      content
-    )
-    if (redacted) {
+    const effectiveMode = isAgentSessionQuestionAttentionKey(event.notificationId)
+      ? 'redacted'
+      : this.deliveryMode
+    const notification = buildMobilePushNotificationPayload(effectiveMode, event, content)
+    if (effectiveMode === 'redacted') {
       return { targets, notification }
     }
     this.replyCategory?.refresh()
     const replyTarget = this.replyCategory?.allows()
       ? captureNotificationReplyTarget(event, this.replyFor, capturedReplyTarget)
       : null
-    const withPrompt =
-      content.agentState === 'needs-input' ? this.withPrompt(event, notification) : notification
+    const withPrompt = notificationWithAgentPrompt(notification, event, {
+      gate: this.promptCategory,
+      promptFor: this.promptFor
+    })
     return {
       targets,
       notification: { ...withPrompt, ...notificationReplyFields(withPrompt, replyTarget) }
-    }
-  }
-
-  /** A lookup failure must still deliver the alert the host already built. */
-  private withPrompt(
-    event: MobileNotificationEvent,
-    notification: PushSendNotification
-  ): PushSendNotification {
-    try {
-      this.promptCategory?.refresh()
-      const prompt = this.promptFor?.(event) ?? null
-      return attachMobilePushPrompt(notification, prompt, this.promptCategory?.allows() === true)
-    } catch (error) {
-      console.warn('[push] prompt fields omitted', error)
-      return notification
     }
   }
 

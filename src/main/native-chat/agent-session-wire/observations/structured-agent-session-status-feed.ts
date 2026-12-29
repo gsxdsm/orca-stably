@@ -1,4 +1,4 @@
-/* eslint-disable max-lines -- Why: the fork's additions sit beside upstream's in this owner after the upstream merge. */
+/* eslint-disable max-lines -- Why: the fork's publishedActionablePrompts accessor sits beside upstream's in this owner after the upstream merge. */
 import { StructuredAgentSessionAcceptedSends } from './structured-agent-session-accepted-sends'
 import type { AgentSessionStatusSummary } from '../../../../shared/agent-session/agent-session-wire'
 import { createSavedStructuredStatusGroup } from './structured-agent-session-saved-status'

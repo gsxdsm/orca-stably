@@ -242,8 +242,7 @@ export class StructuredAgentSessionClientDelivery {
     this.publishJournal(sessionId, journal, false)
   }
 
-  publishedActionablePrompts = (sessionId: string) =>
-    this.statusFeed.publishedActionablePrompts(sessionId)
+  publishedActionablePrompts = (id: string) => this.statusFeed.publishedActionablePrompts(id)
 
   readCurrentWork = async (sessionId: string, options?: { signal?: AbortSignal }) => {
     const journal = this.sessions.get(sessionId)?.journal
