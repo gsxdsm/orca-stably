@@ -110,8 +110,8 @@ export class DesktopPushService {
     this.stopped = false
     this.promptCategory.refresh()
     this.dispatcher.start()
-    this.runtime.setMobilePushRegistrar(this)
-    this.unsubscribe = this.runtime.onNotificationDispatched((event) => {
+    this.runtime.parts.events.mobileNotifications.setPushRegistrar(this)
+    this.unsubscribe = this.runtime.parts.events.mobileNotifications.onDispatched((event) => {
       this.dispatcher.enqueue(event)
     })
     // Unpairing queues a delete without going through this service; drain on that too.
@@ -128,7 +128,7 @@ export class DesktopPushService {
     this.unsubscribe?.()
     this.unsubscribe = null
     this.runtimeRpc.setOnPushUnregisterQueued(null)
-    this.runtime.setMobilePushRegistrar(null)
+    this.runtime.parts.events.mobileNotifications.setPushRegistrar(null)
   }
 
   test(deviceId: string): Promise<MobilePushTestResult> {
