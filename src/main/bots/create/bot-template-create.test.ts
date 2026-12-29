@@ -82,6 +82,7 @@ function makeTestController(botsRoot: string): {
     deleteBotAutomations: async () => {},
     botsRoot: () => botsRoot,
     slackIconsRoot: () => join(botsRoot, '.slack-icons'),
+    shareRolesFile: () => join(botsRoot, 'bot-share-roles.json'),
     filesystem: localBotHomeFilesystem
   })
 
