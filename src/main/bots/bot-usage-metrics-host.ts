@@ -216,7 +216,7 @@ async function buildBotAttributionTargets(
     }
   }
 
-  const automations = runtime.listAutomationsForScope().automations
+  const automations = runtime.parts.commands.automations.listForScope().automations
   const automationsByBotId = new Map<string, typeof automations>()
   for (const auto of automations) {
     const botId = auto.bot?.botId
@@ -261,7 +261,9 @@ async function buildBotAttributionTargets(
       const botAutos = automationsByBotId.get(bot.id) ?? []
       if (botAutos.length > 0) {
         try {
-          const runsByAuto = await runtime.listAutomationRunsByAutomation(botAutos.map((a) => a.id))
+          const runsByAuto = await runtime.parts.commands.automations.listRunsByAutomation(
+            botAutos.map((a) => a.id)
+          )
           for (const auto of botAutos) {
             const runs = runsByAuto.get(auto.id) ?? []
             for (const run of runs) {

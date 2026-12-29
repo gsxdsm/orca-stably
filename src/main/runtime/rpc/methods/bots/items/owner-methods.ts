@@ -47,6 +47,7 @@ import { listOwnerItems } from './owner-reads'
 import { botItemEventsForClient, botItemsForClient } from './waiting-compat'
 import type { AddedReplyField } from '#shared/rpc-contract/added-reply-field'
 import type { RpcResultByMethod } from '#shared/rpc-contract/rpc-result-by-method'
+import { MEMBER_SCOPED } from '../../../callers/rpc-method-callers'
 
 type ShownItem = Extract<RpcResultByMethod['bots.items.owner.show'], { item: object }>
 type ShowAdds<Field extends keyof ShownItem> = AddedReplyField<ShownItem, Field>
@@ -57,7 +58,7 @@ const LIST = defineMethod({
   name: 'bots.items.owner.list',
   permission: 'workspace',
   share: SHARE_BY_BOT,
-  callers: { phone: 'execution-host', teammate: { class: 'scoped', hostWindow: 'none' } },
+  callers: { phone: 'execution-host', teammate: MEMBER_SCOPED },
   params: BotItemsOwnerList,
   handler: listOwnerItems
 })
@@ -69,7 +70,7 @@ const SHOW = defineMethod({
   name: 'bots.items.owner.show',
   permission: 'workspace',
   share: SHARE_BY_BOT,
-  callers: { phone: 'execution-host', teammate: { class: 'scoped', hostWindow: 'none' } },
+  callers: { phone: 'execution-host', teammate: MEMBER_SCOPED },
   params: BotItemsOwnerShow,
   handler: async (params, context) => {
     ownerActor(context)
@@ -141,7 +142,7 @@ const STATUS = defineMethod({
   name: 'bots.items.owner.status',
   permission: 'workspace',
   share: SHARE_BY_BOT,
-  callers: { phone: 'execution-host', teammate: { class: 'scoped', hostWindow: 'none' } },
+  callers: { phone: 'execution-host', teammate: MEMBER_SCOPED },
   params: BotItemsOwnerStatus,
   handler: async (params, context) => {
     const actor = ownerActor(context)
@@ -194,7 +195,7 @@ const SNOOZE = defineMethod({
   name: 'bots.items.owner.snooze',
   permission: 'workspace',
   share: SHARE_BY_BOT,
-  callers: { phone: 'execution-host', teammate: { class: 'scoped', hostWindow: 'none' } },
+  callers: { phone: 'execution-host', teammate: MEMBER_SCOPED },
   params: BotItemsOwnerSnooze,
   handler: async (params, context) => {
     const actor = ownerActor(context)
@@ -226,7 +227,7 @@ const OPENED = defineMethod({
   name: 'bots.items.owner.opened',
   permission: 'workspace',
   share: SHARE_BY_BOT,
-  callers: { phone: 'execution-host', teammate: { class: 'scoped', hostWindow: 'none' } },
+  callers: { phone: 'execution-host', teammate: MEMBER_SCOPED },
   params: BotItemsOwnerOpened,
   handler: async (params, context) => {
     ownerActor(context)
@@ -248,7 +249,7 @@ const MARK = defineMethod({
   name: 'bots.items.owner.mark',
   permission: 'workspace',
   share: SHARE_BY_BOT,
-  callers: { phone: 'execution-host', teammate: { class: 'scoped', hostWindow: 'none' } },
+  callers: { phone: 'execution-host', teammate: MEMBER_SCOPED },
   params: BotItemsOwnerMark,
   handler: async (params, context) => {
     ownerActor(context)
