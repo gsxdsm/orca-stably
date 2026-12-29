@@ -269,65 +269,67 @@ describe('bot items owner add & edit', () => {
           orchestration: {
             getOrchestrationDb: () => null,
             getExistingOrchestrationDb: () => null
+          },
+          bots: {
+            lookAround: { botOfLook: () => null, botOfTidyUp: () => null },
+            records: {
+              assertEnabled: () => {},
+              list: () => [BOT_ACTIVE, BOT_PAUSED]
+            },
+            botItems: {
+              store: () => store,
+              chatRootOf: (id: string) => id,
+              chatTitleOf: () => 'Home Chat',
+              chatSource: () => ({ kind: 'home', title: 'Home Chat' }),
+              changed,
+              sendOwedMail,
+              views: async (records: ReturnType<BotItemsStore['get']>[]) =>
+                records.map((r) => ({
+                  uid: r!.uid,
+                  number: r!.number,
+                  title: r!.title,
+                  description: r!.description,
+                  doneMeans: r!.doneMeans,
+                  status: r!.status,
+                  version: r!.version,
+                  links: [],
+                  owner: { botId: r!.ownerBotId, name: 'Builder Bot' },
+                  chat: { id: r!.chatId, kind: 'home', title: 'Home Chat', gone: false },
+                  createdAt: r!.createdAt,
+                  updatedAt: r!.updatedAt,
+                  lastActivityAt: r!.lastActivityAt,
+                  lastEventId: `e${r!.lastEventId}`,
+                  othersLastEventId: `e${r!.lastEventId}`
+                }))
+            }
           }
-        },
-        lookAround: { botOfLook: () => null, botOfTidyUp: () => null },
-        bots: {
-          assertEnabled: () => {},
-          list: () => [BOT_ACTIVE, BOT_PAUSED]
-        },
-        botItems: {
-          store: () => store,
-          chatRootOf: (id: string) => id,
-          chatTitleOf: () => 'Home Chat',
-          chatSource: () => ({ kind: 'home', title: 'Home Chat' }),
-          changed,
-          sendOwedMail,
-          views: async (records: ReturnType<BotItemsStore['get']>[]) =>
-            records.map((r) => ({
-              uid: r!.uid,
-              number: r!.number,
-              title: r!.title,
-              description: r!.description,
-              doneMeans: r!.doneMeans,
-              status: r!.status,
-              version: r!.version,
-              links: [],
-              owner: { botId: r!.ownerBotId, name: 'Builder Bot' },
-              chat: { id: r!.chatId, kind: 'home', title: 'Home Chat', gone: false },
-              createdAt: r!.createdAt,
-              updatedAt: r!.updatedAt,
-              lastActivityAt: r!.lastActivityAt,
-              lastEventId: `e${r!.lastEventId}`,
-              othersLastEventId: `e${r!.lastEventId}`
-            }))
         }
       }
     } as unknown as RpcContext
 
     // Active bot with startImmediately (default true) wakes bot
-    const activeRes = (await addMethod.handler(
+    const activeRes = await addMethod.handler(
       { botId: BOT_ACTIVE.id, title: 'Wake active bot' },
       context
-    )) as { item: { uid: string; status: string }; woke: boolean }
+    )
     expect(activeRes.woke).toBe(true)
     expect(activeRes.item.status).toBe('working')
     expect(changed).toHaveBeenCalledTimes(1)
     expect(sendOwedMail).toHaveBeenCalledTimes(1)
 
     // Paused bot does NOT wake even when startImmediately=true
-    const pausedRes = (await addMethod.handler(
+    const pausedRes = await addMethod.handler(
       { botId: BOT_PAUSED.id, title: 'Queue for paused bot', startImmediately: true },
       context
-    )) as { item: { uid: string }; woke: boolean }
+    )
     expect(pausedRes.woke).toBe(false)
     expect(sendOwedMail).toHaveBeenCalledTimes(1)
 
     // Edit active item wakes bot and notifies changed
-    const editRes = (await editMethod.handler(
+    const editRes = await editMethod.handler(
       { botId: BOT_ACTIVE.id, item: activeRes.item.uid, title: 'Wake active bot v2' },
       context
-    )) as { item: { title: string }; woke: boolean }
+    )
     expect(editRes.item.title).toBe('Wake active bot v2')
     expect(editRes.woke).toBe(true)
     expect(sendOwedMail).toHaveBeenCalledTimes(2)

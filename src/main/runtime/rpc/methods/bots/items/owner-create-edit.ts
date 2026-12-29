@@ -25,12 +25,12 @@ export const BOT_ITEM_OWNER_ADD_METHOD = defineMethod({
   handler: async (params, context) => {
     const actor = ownerActor(context)
     const { runtime } = context
-    runtime.bots.assertEnabled()
+    runtime.parts.bots.records.assertEnabled()
     const share = actingTeammateOf(context)
     if (share && params.botId !== share.botId) {
       throw new BotItemError('not_found', 'No such bot on this computer.')
     }
-    const bot = runtime.bots.list().find((entry) => entry.id === params.botId)
+    const bot = runtime.parts.bots.records.list().find((entry) => entry.id === params.botId)
     if (!bot) {
       throw new BotItemError('not_found', 'No such bot on this computer.')
     }
@@ -53,7 +53,7 @@ export const BOT_ITEM_OWNER_ADD_METHOD = defineMethod({
         )
       }
     }
-    const { botItems } = runtime
+    const { botItems } = runtime.parts.bots
     const root = (id: string) => botItems.chatRootOf(id)
     const chatId = root(sid)
     const source = botItems.chatSource(bot, chatId, root, botItems.chatTitleOf(chatId))
@@ -106,7 +106,7 @@ export const BOT_ITEM_OWNER_EDIT_METHOD = defineMethod({
   params: BotItemsOwnerEdit,
   handler: async (params, context) => {
     const actor = ownerActor(context)
-    const { botItems } = context.runtime
+    const { botItems } = context.runtime.parts.bots
     const store = botItems.store()
     const record = await resolveItem(store, params.item)
     assertItemsOfBot(params.botId, [record])
