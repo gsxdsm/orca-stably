@@ -1,6 +1,7 @@
 // This desktop repeats its paired servers' owner notices to its own phones and banners, and retires
 // any bot ask, its own or a server's, once the item is answered.
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
+import type { RuntimeBots } from '../runtime/agent-session/runtime-bots-contract'
 import type { RuntimeHostPart } from '../runtime/construction/runtime-host-part'
 import type { MobileDesktopRelayHosts } from '../runtime/mobile-desktop-relay/mobile-desktop-relay-hosts'
 import { PairedServerOwnerNotices } from '../runtime/push/notifications/paired-server-owner-notices'
@@ -36,13 +37,13 @@ async function serverItemStatus(
 
 export type OwnerNoticeRelayRuntime = Pick<
   OrcaRuntimeService,
-  | 'botItems'
   | 'dismissMobileNotification'
   | 'dispatchOwnerNotice'
   | 'liveMobileNotificationDeliveries'
   | 'onNotificationDispatched'
 > & {
   parts: {
+    bots: Pick<RuntimeBots, 'botItems'>
     host: Pick<RuntimeHostPart, 'requireStore'>
   }
 }
@@ -71,7 +72,7 @@ export function startOwnerNoticeRelay(
       ),
     itemStatus: async (itemUid, executionHost) => {
       if (!executionHost) {
-        const store = await runtime.botItems.existingStore(false)
+        const store = await runtime.parts.bots.botItems.existingStore(false)
         return store ? ((await store.get(itemUid))?.status ?? null) : null
       }
       const host = parseExecutionHostId(executionHost)
