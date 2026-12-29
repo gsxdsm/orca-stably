@@ -1,8 +1,8 @@
 // This desktop repeats its paired servers' owner notices to its own phones and banners, and retires
 // any bot ask, its own or a server's, once the item is answered.
-import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import type { RuntimeBots } from '../runtime/agent-session/runtime-bots-contract'
 import type { RuntimeHostPart } from '../runtime/construction/runtime-host-part'
+import type { RuntimeEvents } from '../runtime/events/runtime-events-contract'
 import type { MobileDesktopRelayHosts } from '../runtime/mobile-desktop-relay/mobile-desktop-relay-hosts'
 import { PairedServerOwnerNotices } from '../runtime/push/notifications/paired-server-owner-notices'
 import { parseExecutionHostId } from '../../shared/execution-host/execution-host'
@@ -35,15 +35,10 @@ async function serverItemStatus(
   return shown.success ? shown.data.item.status : undefined
 }
 
-export type OwnerNoticeRelayRuntime = Pick<
-  OrcaRuntimeService,
-  | 'dismissMobileNotification'
-  | 'dispatchOwnerNotice'
-  | 'liveMobileNotificationDeliveries'
-  | 'onNotificationDispatched'
-> & {
+export type OwnerNoticeRelayRuntime = {
   parts: {
     bots: Pick<RuntimeBots, 'botItems'>
+    events: Pick<RuntimeEvents, 'mobileNotifications'>
     host: Pick<RuntimeHostPart, 'requireStore'>
   }
 }
@@ -52,22 +47,23 @@ export function startOwnerNoticeRelay(
   runtime: OwnerNoticeRelayRuntime,
   hosts: MobileDesktopRelayHosts
 ): () => void {
+  const { mobileNotifications } = runtime.parts.events
   const relay = new PairedServerOwnerNotices({
     hosts,
     notify: (notice) =>
-      runtime.dispatchOwnerNotice(
+      mobileNotifications.dispatchOwnerNotice(
         { ...notice, id: notificationDeliveryId(notice.id, notice.executionHost) },
         runtime.parts.host.requireStore().getSettings().notifications
       ),
     dismiss: (id, executionHost) =>
-      runtime.dismissMobileNotification(notificationDeliveryId(id, executionHost))
+      mobileNotifications.dismiss(notificationDeliveryId(id, executionHost))
   })
   const stopRelay = relay.start()
   const stopRetirement = startBotItemAskRetirement({
-    liveDeliveries: () => runtime.liveMobileNotificationDeliveries(),
-    dismiss: (id) => runtime.dismissMobileNotification(id),
+    liveDeliveries: () => mobileNotifications.liveDeliveries(),
+    dismiss: (id) => mobileNotifications.dismiss(id),
     onDispatched: (listener) =>
-      runtime.onNotificationDispatched((event) =>
+      mobileNotifications.onDispatched((event) =>
         listener(event.type === 'notification' ? event.notificationId : undefined)
       ),
     itemStatus: async (itemUid, executionHost) => {
