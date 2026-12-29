@@ -199,7 +199,7 @@ async function readAllHostUsageSessions(): Promise<NormalizedUsageSession[]> {
 async function buildBotAttributionTargets(
   runtime: OrcaRuntimeService
 ): Promise<BotAttributionTarget[]> {
-  const bots = runtime.bots.list()
+  const bots = runtime.parts.bots.records.list()
   if (bots.length === 0) {
     return []
   }

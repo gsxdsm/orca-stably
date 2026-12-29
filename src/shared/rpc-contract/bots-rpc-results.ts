@@ -40,6 +40,7 @@ import type { BotOwnedShare, BotSharePublished } from '../bots/sharing/bot-share
 import type { BotRowLineChat } from '../bots/sidebar/bot-row-line'
 import type { BotOwnSkillsView, BotSkillProjectView } from '../bots/skills/bot-skill-projects'
 import type { BotMemoryHistoryView } from '../bots/soul-memory/bot-memory-history'
+import type { BotUsageMetricsResponse } from '../bots/bot-usage-metrics'
 import type { BotTidyUpView } from '../bots/soul-memory/bot-tidy-up'
 import type { ConnectorCloudStatus } from '../bots/connectors/connector-cloud-status'
 import type {
@@ -248,6 +249,7 @@ export type BotRpcResults = {
   'bots.memory.forget': { forgot: boolean }
   'bots.memory.history': { rows: BotMemoryHistoryView[] }
   'bots.memory.undo': { undone: boolean }
+  'bots.metrics.usage': BotUsageMetricsResponse
   'bots.offer.abandon': BotRemoteOfferReceipt
   'bots.offer.answer': { sent: boolean }
   'bots.offer.create': BotRemoteOfferReceipt
