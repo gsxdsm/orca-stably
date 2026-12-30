@@ -123,7 +123,8 @@ describe('Mobile Home multi-machine bots sorting & deduplication', () => {
       hydrated: new Set(['mac-studio', 'orca-ha']),
       worktreeInfo: {},
       now: 1000,
-      t
+      t,
+      intlLocale: 'en-US'
     })
 
     const macFirst = homeBotRows(
@@ -204,7 +205,8 @@ describe('Mobile Home multi-machine bots sorting & deduplication', () => {
       hydrated: new Set(['mac-studio', 'orca-ha']),
       worktreeInfo: {},
       now: 1000,
-      t
+      t,
+      intlLocale: 'en-US'
     })
 
     expect(result.rows.map((row) => row.title)).toEqual(['Home Assistant', 'Central Command'])
@@ -301,7 +303,8 @@ describe('Mobile Home multi-machine bots sorting & deduplication', () => {
       t: ((_key: string, fallback?: string, params?: Record<string, unknown>) =>
         (fallback ?? _key).replace(/\{\{(\w+)\}\}/g, (_, k) =>
           String(params?.[k] ?? '')
-        )) as Translate
+        )) as Translate,
+      intlLocale: 'en-US'
     })
 
     // Relayed orca-ha bot with 2 working workers sorts above idle Mac bot with newer createdAt/activityAt

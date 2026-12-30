@@ -166,6 +166,7 @@ export function liveComputerRows(args: {
   ownWork: HomeBotOwnWork | undefined
   now: number
   t: Translate
+  intlLocale: string
 }): { rows: HomeBotRow[]; nextTimeChangeAt: number } {
   const { place, answer, own, groups, groupBots, homes, ownWork, now, t } = args
   const workersOf = workersByHome(args.worktreeInfo, {
@@ -198,7 +199,7 @@ export function liveComputerRows(args: {
             }
           : {})
       },
-      t
+      args
     )
     rows.push(row)
     nextTimeChangeAt = Math.min(
