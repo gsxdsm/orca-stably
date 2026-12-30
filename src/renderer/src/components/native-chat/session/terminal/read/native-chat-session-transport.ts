@@ -1,3 +1,4 @@
+import { HOSTS_BEFORE, isMethodMissing } from '#shared/older-versions/hosts-before'
 import type {
   NativeChatApi,
   NativeChatAppendedMessages
@@ -15,6 +16,7 @@ import {
 import { translate } from '@/i18n/i18n'
 import { readNativeChatTaskSeedList } from '../../../../../../../shared/native-chat/input/native-chat-claude-task-updates'
 import { readNativeChatSubagentActivities } from '../../../../../../../shared/native-chat/input/native-chat-tool-subagents'
+import { subscribeBackendReady } from '@/runtime/hosts/wsl/wsl-distro-running-signal'
 
 /** Match local IPC so session consumers can read local or runtime-owned transcripts. */
 export type NativeChatSessionTransport = Pick<NativeChatApi, 'readSession' | 'subscribe'> & {
@@ -33,7 +35,7 @@ export const RUNTIME_NATIVE_CHAT_RECONNECT_MS = 2_000
 
 /** Label only method/version blocks as update requirements; transient failures need generic copy (KTD-4). */
 export function toRuntimeNativeChatErrorMessage(err: unknown): string {
-  if (err instanceof RuntimeRpcCallError && err.code === 'method_not_found') {
+  if (isMethodMissing(err, HOSTS_BEFORE.v1_4_105)) {
     return runtimeTooOldMessage()
   }
   if (isRuntimeCompatBlockError(err)) {
@@ -50,7 +52,48 @@ const localNativeChatTransport: NativeChatSessionTransport = {
 }
 
 const desktopNativeChatTransport: NativeChatSessionTransport = {
-  ...localNativeChatTransport,
+  readSession: localNativeChatTransport.readSession,
+  subscribe: (args, onFrame) => {
+    let cancelled = false
+    let generation = 0
+    let stopCurrent: (() => void) | null = null
+
+    const open = (reopen: boolean): void => {
+      const active = ++generation
+      stopCurrent?.()
+      stopCurrent = null
+      const nextArgs = reopen
+        ? { ...args, subscriptionId: `${args.subscriptionId}:r${active - 1}`, wakeWslDistro: false }
+        : args
+      const stop = window.api.nativeChat.subscribe(nextArgs, (frame) => {
+        if (!cancelled && active === generation) {
+          onFrame(frame)
+        }
+      })
+      if (cancelled || active !== generation) {
+        stop()
+        return
+      }
+      stopCurrent = stop
+    }
+
+    open(false)
+    const stopReady = subscribeBackendReady(() => {
+      if (!cancelled) {
+        open(true)
+      }
+    })
+
+    return () => {
+      if (cancelled) {
+        return
+      }
+      cancelled = true
+      stopReady()
+      stopCurrent?.()
+      stopCurrent = null
+    }
+  },
   pagesByCursor: true
 }
 

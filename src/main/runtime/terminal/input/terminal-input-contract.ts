@@ -1,4 +1,5 @@
 import type { TerminalAgent } from '#shared/agent-status/identity/terminal-agent'
+import type { NativeChatTerminalActivity } from '#shared/native-chat/native-chat-terminal-queue'
 import type {
   RuntimeTerminalInteractiveWait,
   RuntimeTerminalWait,
@@ -29,6 +30,7 @@ import type {
   TerminalTurnStopTarget,
   TerminalTurnStops
 } from '../stop/terminal-turn-stops'
+import type { MainSurfaces } from '../surface/main-surfaces-contract'
 import type { TerminalViews } from '../view/terminal-views-contract'
 import type { TerminalInputHolds } from '../wait/terminal-input-holds'
 import type { WaitBlockedChecks } from '../wait/wait-blocked-checks'
@@ -66,7 +68,10 @@ export type TerminalInput = {
   readUnsentText(ptyId: string): Promise<boolean | null>
   /** The PTY a handle names right now, read without resolving or refusing the handle. */
   handlePtyId(handle: string): string | undefined
+  getHermesChatActivity(handle: string): NativeChatTerminalActivity
   sendTerminal: PluginHookedTerminalInput['send']
+  /** The bytes that submit the prompt of the agent in this terminal. */
+  readTerminalSubmitInput(ptyId: string): Promise<string>
   getTerminalInteractiveWait(
     handle: string
   ): Promise<RuntimeTerminalInteractiveWait | null | undefined>
@@ -91,6 +96,8 @@ export type TerminalInput = {
     blockedReason: RuntimeTerminalWaitBlockedReason | null
   ): RuntimeTerminalWait
   readTerminalAgentPromptAftermath: AgentPromptReceipts['readAftermath']
+  /** Settles a hook report's turn start as it arrives; a prompt's own observer may have stopped waiting. */
+  settleHookTurnStart(row: { paneKey: string; terminalHandle?: string }): void
   resolvePtyExitWaiters(pty: RuntimePtyWorktreeRecord, ptyId: string): void
   resolvePtyTuiIdleWaiters(pty: RuntimePtyWorktreeRecord, ptyId: string): void
   /** The PTY exited or was pruned: its hold ends and its mail is retried through the current owner. */
@@ -118,6 +125,7 @@ export type TerminalInput = {
 }
 
 export type TerminalInputDeps = {
+  mainSurfaces: MainSurfaces
   host: RuntimeHost
   orchestration: RuntimeOrchestration
   records: TerminalRecords
@@ -146,23 +154,3 @@ export type TerminalInputDeps = {
   resume: Late<AgentResume, 'sleptAgentWakes' | 'sleptAgents'>
   workers: Late<AgentWorkers, 'hasOpenApproval' | 'workerStopInput'>
 }
-
-/** What the runtime service offers its callers from here. */
-export const TERMINAL_INPUT_API = [
-  'composerHoldsUnsentText',
-  'evaluateLaunchDraftPluginHook',
-  'forgetTerminalAgentPromptRequest',
-  'getHermesChatActivity',
-  'getTerminalInteractiveWait',
-  'getTerminalPromptRequestBinding',
-  'noteRuntimeTerminalInput',
-  'observeTerminalAgentPrompt',
-  'readOpenCodeStartupPromptOwner',
-  'readUnsentText',
-  'registerCarriedLaunchPromptDelivery',
-  'sendTerminal',
-  'sendTerminalAgentPrompt',
-  'terminalLimit',
-  'waitForTerminal',
-  'writeTerminalPreviewInput'
-] as const

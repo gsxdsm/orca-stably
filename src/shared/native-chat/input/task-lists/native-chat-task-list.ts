@@ -63,12 +63,6 @@ export function nativeChatTaskListTool(name: string): NativeChatTaskListTool | n
   return taskListFormat(name)?.tool ?? null
 }
 
-function record(value: unknown): Record<string, unknown> | null {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : null
-}
-
 function nonemptyString(value: unknown): string | undefined {
   return typeof value === 'string' && value.trim() ? value.trim() : undefined
 }

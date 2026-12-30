@@ -15,6 +15,7 @@ import { isClaudeInjectedUserMessage } from './claude-internal-message-content'
 import {
   isClaudeToolUseContent,
   isClaudeToolResultContent,
+  claudeToolReferenceName,
   claudeToolResultText,
   claudeToolResultFailed
 } from '../../../../shared/agent-hook-listener/providers/claude/transcripts/claude-tool-content'
@@ -155,7 +156,8 @@ function resultText(value: unknown): string {
         return [entry]
       }
       const part = claudeRecord(entry)
-      return part?.type === 'text' && typeof part.text === 'string' ? [part.text] : []
+      const text = part?.type === 'text' ? part.text : claudeToolReferenceName(part)
+      return typeof text === 'string' ? [text] : []
     })
     .join('\n')
 }

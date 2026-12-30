@@ -18,6 +18,7 @@ type StructuredChatController = Pick<
   | 'trimHistory'
   | 'readCurrent'
   | 'taskList'
+  | 'catchUpFailed'
   | 'contextClear'
   | 'historyWindow'
 >
@@ -62,6 +63,7 @@ export function useStructuredChatLiveSession(
             : 'ready',
       readCurrent: controller.readCurrent,
       taskList: controller.taskList,
+      catchUpFailed: controller.catchUpFailed,
       conversationKey: controller.contextClear.conversationKey,
       ...(controller.historyWindow.shown
         ? { returnToLive: controller.historyWindow.returnToLive }
