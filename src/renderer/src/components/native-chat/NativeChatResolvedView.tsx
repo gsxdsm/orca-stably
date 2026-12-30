@@ -56,6 +56,8 @@ import { useNativeChatLocalCommandAnswer } from './session/options/terminal/use-
 import { useNativeChatTerminalQueue } from './use-native-chat-terminal-queue'
 import { NativeChatQueuedMessageList } from './queue/NativeChatQueuedMessageList'
 import { appStoreActions } from '@/store/actions'
+import { useLatestHandler } from '@/lib/use-latest-handler'
+import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
 
 export function NativeChatResolvedView({
   paneKey,
@@ -141,10 +143,12 @@ export function NativeChatResolvedView({
   )
   const delivery = useNativeChatPendingDelivery({
     paneKey,
+    terminalTabId,
     agent,
     session,
     composerRef,
-    workingEpoch: sendWorkingEpoch
+    workingEpoch: sendWorkingEpoch,
+    turnEpoch
   })
   const { pending, record, clear } = delivery
   // Slash commands are local session-scoped feedback, not user turns; cap and cache their markers.
@@ -164,12 +168,13 @@ export function NativeChatResolvedView({
     clearNativeChatLaunchPrompt(terminalTabId)
   }, [clearNativeChatLaunchPrompt, paneLaunchPrompt, session.messages, terminalTabId])
   const onOptimisticSend = useNativeChatOptimisticSend(record, setWorkingInterrupted)
-  const onSlashCommand = useCallback(
-    (command: string, output?: string) => {
-      setCommandMarkers(appendCommandMarkerCache(commandMarkerScope, command, Date.now(), output))
-    },
-    [commandMarkerScope]
-  )
+  // Why stable: a per-frame identity would rebuild the session-options surface on every transcript update.
+  const onSlashCommand = useLatestHandler((command: string, output?: string) => {
+    const { messages, readPhase } = session
+    const remote = Boolean(runtimeEnvironmentId) || isWebClientLocation()
+    const transcript = { messages, readPhase, remote }
+    setCommandMarkers(appendCommandMarkerCache(commandMarkerScope, command, transcript, output))
+  })
 
   const { launchPromptMessage, sessionAfterCommandBoundaries } = useNativeChatDeliveryProjection(
     paneLaunchPrompt,
@@ -375,7 +380,8 @@ export function NativeChatResolvedView({
               onOptimisticSendCanceled={delivery.cancel}
               optimisticSendOutcome={{
                 reject: delivery.reject,
-                holdUnconfirmed: delivery.holdUnconfirmed
+                holdUnconfirmed: delivery.holdUnconfirmed,
+                returnToComposer: delivery.returnToComposer
               }}
               onSlashCommand={onSlashCommand}
               onSubmitted={revealLatest}

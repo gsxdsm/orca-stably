@@ -12,6 +12,8 @@ export type PageBackConsumers = {
   readonly press: () => void
   // Same walk as press, without the shell's unclaimed handoff. A page control reports that itself.
   readonly dispatch: () => boolean
+  // True when a press now would only pop the page's stack: no sheet, leave guard or bare claim above it.
+  readonly popsStack: () => boolean
   // Reassert held state after init because ready clears the shell claim; when unheld, its false state is already established and needs no extra frame.
   readonly reassert: () => void
   readonly clear: () => void
@@ -70,6 +72,7 @@ export function createPageBackConsumers(args: {
       }
     },
     dispatch: () => taken(),
+    popsStack: () => held.at(-1)?.hold?.placement === 'default-pop',
     reassert: () => {
       if (held.length > 0) {
         args.publishClaim(true)

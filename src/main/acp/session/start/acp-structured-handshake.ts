@@ -31,6 +31,7 @@ import { settleAcpSteering, startAcpSteering } from '../../turns/acp-steering-su
 import { startAcpSessionClassified } from '../../launch/acp-auth-error-classifier'
 import type { AcpStructuredConnection } from '../../process/acp-structured-connection'
 import type { AcpStructuredLane } from '../../journal/acp-structured-lane'
+import { readAcpUsageLimitReset } from '../../turns/acp-usage-limit-reset'
 import { notifyAcpAuthObserved } from '../../launch/acp-launch-invocation'
 import type { AcpStructuredLaunch } from '../../launch/acp-structured-launch-resolution'
 import type { AcpStructuredOptions } from '../../options/acp-structured-options'
@@ -243,6 +244,15 @@ export async function initializeAcpStructuredSession(
   // `asked` is not awaited: a slow answer must not hold the chat's start.
   const { announced: steering, asked } = startAcpSteering(child, initialized)
   assertStarting()
+  if (
+    spec.agent === 'cursor' &&
+    started.kind === 'new' &&
+    !connection.kept &&
+    launch.handoffFrom &&
+    launch.handoffFrom !== spec.agent
+  ) {
+    liveLane.translator.context.awaitHandoffUsage()
+  }
   liveLane.apply(liveLane.translator.contextModels(started.response.models, now()))
   const { deferred, permissionFallback } = await applyAcpHandshakePermissionMode({
     child,
@@ -275,6 +285,7 @@ export async function initializeAcpStructuredSession(
   child.childStops = childStops
   child.lane = liveLane
   cursorSync.bindAcpResumeCursor(child, deps, resumeCursor)
+  readAcpUsageLimitReset(child, now)
   child.turns = new AcpStructuredTurns({
     connection,
     withdrawRequests: () => prompts.withdrawAll(),
