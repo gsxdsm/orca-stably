@@ -24,6 +24,7 @@ export function MobileBotTasksGroupList({
   selectedItem,
   showMachineBadges,
   now,
+  online,
   onSelect,
   onLongPress,
   onAnswered,
@@ -35,6 +36,7 @@ export function MobileBotTasksGroupList({
   selectedItem: SelectedBotTaskItem | null
   showMachineBadges: boolean
   now: number
+  online: boolean
   onSelect: (entry: BotTaskRowEntry) => void
   onLongPress: (entry: BotTaskRowEntry) => void
   onAnswered: () => void
@@ -54,6 +56,7 @@ export function MobileBotTasksGroupList({
               id={id}
               items={syntheticItems}
               total={rows.length}
+              online={online}
               onMoreClosed={null}
               onCancelAll={null}
               isUnseen={(synthetic) => entryByUid.get(synthetic.uid)?.unseen ?? false}

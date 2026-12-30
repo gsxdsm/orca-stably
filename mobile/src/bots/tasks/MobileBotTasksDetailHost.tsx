@@ -128,6 +128,8 @@ export function MobileBotTasksDetailHost({
       openBotItemWorker(worker, {
         client: target.client,
         loaded: [],
+        hostId: target.pairedHostId,
+        executionHost: target.executionHost,
         open: (found) => {
           if (!found.worktreeId) {
             return

@@ -265,6 +265,7 @@ export function MobileBotTasksScreen(): React.JSX.Element {
             selectedItem={selectedItem}
             showMachineBadges={showMachineBadges}
             now={now}
+            online={connectedHosts.length > 0}
             onSelect={(row) => setSelectedItem({ target: row.target, uid: row.item.uid })}
             onLongPress={setRowMenuEntry}
             onAnswered={bumpReads}

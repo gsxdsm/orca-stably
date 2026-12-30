@@ -135,9 +135,11 @@ function parseProviderSessions(
       estimatedCostUsd = estimateCodexCostUsd(model, {
         inputTokens: totalInput,
         cachedInputTokens: cacheReadTokens,
+        cacheWriteTokens,
         outputTokens,
         longContextInputTokens: asNumber(raw.longContextInputTokens),
         longContextCachedInputTokens: asNumber(raw.longContextCachedInputTokens),
+        longContextCacheWriteTokens: asNumber(raw.longContextCacheWriteTokens),
         longContextOutputTokens: asNumber(raw.longContextOutputTokens)
       })
     } else if (provider === 'opencode' && typeof raw.estimatedCostUsd === 'number') {
@@ -194,16 +196,16 @@ async function readAllHostUsageSessions(): Promise<NormalizedUsageSession[]> {
 async function buildBotAttributionTargets(
   runtime: OrcaRuntimeService
 ): Promise<BotAttributionTarget[]> {
-  const bots = runtime.bots.list()
+  const bots = runtime.parts.bots.records.list()
   if (bots.length === 0) {
     return []
   }
 
   const homeKeys = bots.map((bot) => folderWorkspaceKey(bot.folderWorkspaceId))
-  const lineage = await runtime.listWorkspaceLineage().catch(() => ({}))
+  const lineage = await runtime.parts.projects.listWorkspaceLineage().catch(() => ({}))
   const worktreesByHome = worktreesUnderHomes(lineage, homeKeys)
 
-  const statusRows = runtime.getAgentStatusSnapshotFn?.() ?? []
+  const statusRows = runtime.parts.host.getAgentStatusSnapshotFn?.() ?? []
   const providerSessionByTabId = new Map<string, string>()
   for (const row of statusRows) {
     if (row.tabId && row.providerSession?.id) {
@@ -211,7 +213,7 @@ async function buildBotAttributionTargets(
     }
   }
 
-  const automations = runtime.listAutomationsForScope().automations
+  const automations = runtime.parts.commands.automationController.listForScope().automations
   const automationsByBotId = new Map<string, typeof automations>()
   for (const auto of automations) {
     const botId = auto.bot?.botId
@@ -238,7 +240,7 @@ async function buildBotAttributionTargets(
       const workerWorktreeIds = new Set<string>(worktreesByHome.get(homeWorkspaceId) ?? [])
 
       try {
-        const tabs = await runtime.listChatSessionTabs(homeWorkspaceId)
+        const tabs = await runtime.parts.chats.listChatSessionTabs(homeWorkspaceId)
         for (const tab of tabs) {
           const isHome = tab.sessionId === bot.chatSessionId
           const title = tab.title?.trim() || (isHome ? 'Home' : 'Side chat')
@@ -256,7 +258,9 @@ async function buildBotAttributionTargets(
       const botAutos = automationsByBotId.get(bot.id) ?? []
       if (botAutos.length > 0) {
         try {
-          const runsByAuto = await runtime.listAutomationRunsByAutomation(botAutos.map((a) => a.id))
+          const runsByAuto = await runtime.parts.commands.automationController.listRunsByAutomation(
+            botAutos.map((a) => a.id)
+          )
           for (const auto of botAutos) {
             const runs = runsByAuto.get(auto.id) ?? []
             for (const run of runs) {

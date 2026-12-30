@@ -12,9 +12,10 @@ import { RPC_PARAMS_BY_METHOD } from '../../../shared/rpc-contract/rpc-params-ca
 import { folderWorkspaceKey } from '../../../shared/workspace/identity/workspace-scope'
 import { setStructuredAgentSessionHost } from '../../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import type { StructuredAgentSessionHost } from '../../native-chat/agent-session-wire/host/structured-agent-session-host'
+import { botWorkChoiceTexts } from '#shared/bots/settings/bot-work-choice-texts'
+import { BOT_WORK_CHOICE_DEFAULTS } from '#shared/bots/settings/bot-work-choices'
 import { agentSessionRecordFixture } from '../../native-chat/testing/agent-session-record-test-fixture'
-import { BOT_ITEMS_METHODS } from '../../runtime/rpc/methods/bots-items'
-import { MOBILE_BOT_RPC_METHODS } from '../../runtime/rpc/server/runtime-rpc-mobile-bot-methods'
+import { BOT_ITEMS_METHODS } from '../../runtime/rpc/methods/bots/items/bots-items'
 import type { RpcContext } from '../../runtime/rpc/core'
 import { BotItemError } from './bot-item-error'
 import { botItemChangeMail } from './bot-items-mail-text'
@@ -90,7 +91,10 @@ describe('bot items owner add & edit', () => {
 
     const { mails } = store.owedMail(0)
     expect(mails).toHaveLength(1)
-    const formatted = botItemChangeMail(mails[0]!.changes)
+    const formatted = botItemChangeMail(
+      mails[0]!.changes,
+      botWorkChoiceTexts(BOT_WORK_CHOICE_DEFAULTS)
+    )
     expect(formatted).not.toBeNull()
     expect(formatted!.subject).toContain('Your owner created it and asked you to start now')
     expect(formatted!.body).toContain(
@@ -250,40 +254,47 @@ describe('bot items owner add & edit', () => {
     const sendOwedMail = vi.fn(async () => {})
     const context = {
       runtime: {
-        ensureStructuredAgentSessionHost: async () => {},
-        lookAround: { botOfLook: () => null, botOfTidyUp: () => null },
-        bots: {
-          assertEnabled: () => {},
-          list: () => [BOT_ACTIVE, BOT_PAUSED]
-        },
-        botItems: {
-          store: () => store,
-          chatRootOf: (id: string) => id,
-          chatTitleOf: () => 'Home Chat',
-          chatSource: () => ({ kind: 'home', title: 'Home Chat' }),
-          changed,
-          sendOwedMail,
-          views: async (records: ReturnType<BotItemsStore['get']>[]) =>
-            records.map((r) => ({
-              uid: r!.uid,
-              number: r!.number,
-              title: r!.title,
-              description: r!.description,
-              doneMeans: r!.doneMeans,
-              status: r!.status,
-              version: r!.version,
-              links: [],
-              owner: { botId: r!.ownerBotId, name: 'Builder Bot' },
-              chat: { id: r!.chatId, kind: 'home', title: 'Home Chat', gone: false },
-              createdAt: r!.createdAt,
-              updatedAt: r!.updatedAt,
-              lastActivityAt: r!.lastActivityAt,
-              lastEventId: `e${r!.lastEventId}`,
-              othersLastEventId: `e${r!.lastEventId}`
-            }))
-        },
-        getOrchestrationDb: () => null,
-        getExistingOrchestrationDb: () => null
+        parts: {
+          chatHost: { ensureStructuredAgentSessionHost: async () => {} },
+          chats: { hasPublishedStructuredAgentSessionTab: () => true },
+          bots: {
+            lookAround: { botOfLook: () => null, botOfTidyUp: () => null },
+            records: {
+              assertEnabled: () => {},
+              list: () => [BOT_ACTIVE, BOT_PAUSED]
+            },
+            botItems: {
+              store: () => store,
+              chatRootOf: (id: string) => id,
+              chatTitleOf: () => 'Home Chat',
+              chatSource: () => ({ kind: 'home', title: 'Home Chat' }),
+              changed,
+              sendOwedMail,
+              views: async (records: ReturnType<BotItemsStore['get']>[]) =>
+                records.map((r) => ({
+                  uid: r!.uid,
+                  number: r!.number,
+                  title: r!.title,
+                  description: r!.description,
+                  doneMeans: r!.doneMeans,
+                  status: r!.status,
+                  version: r!.version,
+                  links: [],
+                  owner: { botId: r!.ownerBotId, name: 'Builder Bot' },
+                  chat: { id: r!.chatId, kind: 'home', title: 'Home Chat', gone: false },
+                  createdAt: r!.createdAt,
+                  updatedAt: r!.updatedAt,
+                  lastActivityAt: r!.lastActivityAt,
+                  lastEventId: `e${r!.lastEventId}`,
+                  othersLastEventId: `e${r!.lastEventId}`
+                }))
+            }
+          },
+          orchestration: {
+            getOrchestrationDb: () => null,
+            getExistingOrchestrationDb: () => null
+          }
+        }
       }
     } as unknown as RpcContext
 
@@ -319,9 +330,15 @@ describe('bot items owner add & edit', () => {
     expect(BOT_RUNTIME_CAPABILITIES).toContain(BOTS_ITEM_OWNER_ADD_CAPABILITY)
     expect(BOT_RUNTIME_CAPABILITIES).toContain(BOTS_ITEM_OWNER_EDIT_CAPABILITY)
 
-    expect(MOBILE_BOT_RPC_METHODS).toContain('bots.items.owner.add')
-    expect(MOBILE_BOT_RPC_METHODS).toContain('bots.items.owner.edit')
-    expect(MOBILE_BOT_RPC_METHODS).toContain('bots.items.owner.reassign')
+    expect(BOT_ITEMS_METHODS.find((m) => m.name === 'bots.items.owner.add')?.callers.phone).toBe(
+      'execution-host'
+    )
+    expect(BOT_ITEMS_METHODS.find((m) => m.name === 'bots.items.owner.edit')?.callers.phone).toBe(
+      'execution-host'
+    )
+    expect(
+      BOT_ITEMS_METHODS.find((m) => m.name === 'bots.items.owner.reassign')?.callers.phone
+    ).toBe('execution-host')
 
     expect(RPC_PARAMS_BY_METHOD).toHaveProperty('bots.items.owner.add')
     expect(RPC_PARAMS_BY_METHOD).toHaveProperty('bots.items.owner.edit')
