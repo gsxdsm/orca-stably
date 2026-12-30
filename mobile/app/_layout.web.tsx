@@ -3,12 +3,11 @@ import { useWindowDimensions, View } from 'react-native'
 import { Slot, usePathname } from 'expo-router'
 import { SafeAreaFrameContext, SafeAreaInsetsContext } from 'react-native-safe-area-context'
 import { ZERO_SAFE_AREA_INSETS } from '../src/mobile-web-shell/bridge/page-geometry/bridge-safe-area-insets'
-import { DetailCardHostProvider } from '../src/components/detail-cards/detail-card-host'
+import { SideRailProvider } from '../src/layout/side-rail'
 import { SideSafeArea } from '../src/layout/side-safe-area'
+import { isAppPagePathname } from '../src/mobile-web-shell/page-storage/page-storage-keys'
 import { usePageBridgeClient } from '../src/transport/connection/client-context.web'
-import { colors } from '../src/theme/mobile-theme'
-import { themedStyleSheet } from '../src/theme/themed-styles'
-import { useMobileColorScheme } from '../src/theme/use-mobile-color-scheme'
+import { themedStyleSheet, useThemedStyles } from '../src/theme/themed-styles'
 import { isOverlayPageRoute } from '../src/new-workspace/overlay-page-route'
 import { usePageGeometry } from '../src/layout/reserved-regions.web'
 import { useDuoRailFreeBand } from '../src/session/duo-rail-free-band'
@@ -18,7 +17,7 @@ const SESSION_ROUTE = /^\/h\/[^/]+\/session\//
 
 // Provide shell insets below ExpoRoot (WebView CSS env insets are zero); pad only sides to avoid DefaultNavigator’s duplicate all-edge SafeAreaView.
 export default function PageRootLayout() {
-  useMobileColorScheme()
+  const styles = useThemedStyles(stylesSheet)
   const client = usePageBridgeClient()
   const insets = useSyncExternalStore(
     client.onSafeAreaInsetsUpdate,
@@ -45,23 +44,31 @@ export default function PageRootLayout() {
   return (
     <SafeAreaFrameContext.Provider value={frame}>
       <SafeAreaInsetsContext.Provider value={insets}>
-        <View style={[styles.root, transparent && styles.transparent]}>
-          <DetailCardHostProvider>
+        <View
+          style={[
+            styles.root,
+            isAppPagePathname(pathname) && styles.appPage,
+            transparent && styles.transparent
+          ]}
+        >
+          <SideRailProvider>
             <SideSafeArea releaseSide={releaseSide}>
               <Slot />
             </SideSafeArea>
-          </DetailCardHostProvider>
+          </SideRailProvider>
         </View>
       </SafeAreaInsetsContext.Provider>
     </SafeAreaFrameContext.Provider>
   )
 }
 
-const styles = themedStyleSheet(() => ({
+const stylesSheet = themedStyleSheet((colors) => ({
   root: {
     flex: 1,
     backgroundColor: colors.bgBase
   },
+  // Shows in the side strips, which the app's own screens leave to it.
+  appPage: { backgroundColor: colors.groupedPage },
   transparent: {
     backgroundColor: 'transparent'
   }

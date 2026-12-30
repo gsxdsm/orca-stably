@@ -1,11 +1,16 @@
 import { Pressable, Text, View } from 'react-native'
 import type { ExecutionHostId } from '../../../../src/shared/execution-host/execution-host'
-import { folderIdOfSelector } from '../../../../src/shared/workspace/identity/workspace-scope'
 import { useMobileTranslation } from '../../i18n/use-mobile-translation'
 import type { RpcClient } from '../../transport/rpc/rpc-client-contract'
 import type { Worktree } from '../../worktree/workspace-list/workspace-list-types'
-import { hostScreenStyles as styles } from '../host-screen-styles'
-import { useWorkspaceDeleteLoss, type WorkspaceDeleteLoss } from './workspace-delete-loss'
+import { hostScreenStylesSheet } from '../host-screen-styles'
+import {
+  isFolderWorkspaceRemoval,
+  useWorkspaceDeleteLoss,
+  type WorkspaceDeleteLoss
+} from './workspace-delete-loss'
+import { useThemedStyles } from '../../theme/themed-styles'
+import { shortBranchName } from '../../worktree/row-presentation/worktree-display-name'
 
 type Translate = ReturnType<typeof useMobileTranslation>
 
@@ -70,14 +75,16 @@ export function WorkspaceDeleteConfirmSheet(props: {
   hostId: string
   rowClient: RpcClient | null
   routeHost: ExecutionHostId | undefined
+  computer?: string
   onCancel: () => void
   onDelete: () => void
 }) {
+  const styles = useThemedStyles(hostScreenStylesSheet)
   const { row, onCancel, onDelete } = props
   const t = useMobileTranslation()
   const loss = useWorkspaceDeleteLoss(props)
   const name = row.displayName || row.repo
-  const isFolder = folderIdOfSelector(row.worktreeId) !== undefined
+  const isFolder = isFolderWorkspaceRemoval(row)
   const line = lossLine(loss, t)
   const detail = lossDetail(loss, t)
   return (
@@ -85,7 +92,7 @@ export function WorkspaceDeleteConfirmSheet(props: {
       <View style={styles.confirmContent}>
         <Text style={styles.confirmTitle}>
           {isFolder
-            ? t('hostScreen.deleteConfirm.removeTitle', 'Remove Workspace')
+            ? t('hostScreen.deleteConfirm.removeTitle', 'Remove workspace')
             : t('common.delete', 'Delete')}
         </Text>
         <Text style={styles.confirmMessage}>
@@ -100,10 +107,11 @@ export function WorkspaceDeleteConfirmSheet(props: {
                 'Delete "{{name}}" ({{branch}})?',
                 {
                   name,
-                  branch: row.branch
+                  branch: shortBranchName(row.branch)
                 }
               )}
         </Text>
+        {props.computer ? <Text style={styles.confirmMessage}>{props.computer}</Text> : null}
         {row.recipeEnvironment ? (
           <Text style={styles.confirmMessage}>
             {row.recipeEnvironment.destroys === false
@@ -123,6 +131,14 @@ export function WorkspaceDeleteConfirmSheet(props: {
         {detail ? (
           <Text style={styles.confirmDetail} numberOfLines={2}>
             {detail}
+          </Text>
+        ) : null}
+        {loss.kind === 'known' && loss.ignoredFiles?.archiveHookOnlyInCheckout ? (
+          <Text style={styles.confirmDetail}>
+            {t(
+              'hostScreen.deleteConfirm.archiveHookOnlyInCheckout',
+              "The archive script won't run: it's in the checkout's orca.yaml, but the project root has no orca.yaml."
+            )}
           </Text>
         ) : null}
       </View>

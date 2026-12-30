@@ -1,6 +1,8 @@
-// The four measured windows. Each drives the app the way a user or agent does, then the probes read the counters.
+// The measured windows. Each drives the app the way a user or agent does, then the probes read the counters.
 import fs from 'node:fs'
 import path from 'node:path'
+import { measureCombinedLoadWindow, runCombinedLoad } from './fleet-gate-combined-load.mjs'
+import { windowMetrics } from './fleet-gate-report.mjs'
 
 const STREAM_PANES = 10
 const STREAM_EVENTS_PER_SECOND = 20
@@ -278,28 +280,50 @@ async function typeIntoComposer({ page, windowMs }) {
     return { note: `focus held by ${focusHolder}`, undriven: `focus held by ${focusHolder}` }
   }
   const lengthBefore = await textLength()
+  const ptyEchoInstalled = target.terminal
+    ? await page.evaluate(() => Boolean(globalThis.__fleetGateRenderer?.startTypingEcho?.()))
+    : false
   const typingStarted = Date.now()
   const deadline = typingStarted + windowMs
   let typed = 0
-  while (Date.now() < deadline) {
-    await page.keyboard.type(typed % 20 === 19 ? ' ' : 'a')
-    typed += 1
-    await sleep(Math.max(0, typingStarted + (typed * 1_000) / TYPING_CHARS_PER_SECOND - Date.now()))
+  let ptyEchoed = 0
+  try {
+    while (Date.now() < deadline) {
+      await page.keyboard.type(typed % 20 === 19 ? ' ' : 'a')
+      typed += 1
+      await sleep(
+        Math.max(0, typingStarted + (typed * 1_000) / TYPING_CHARS_PER_SECOND - Date.now())
+      )
+    }
+    if (ptyEchoInstalled) {
+      const drainUntil = Date.now() + 500
+      while (Date.now() < drainUntil) {
+        const snap = await page.evaluate(() =>
+          globalThis.__fleetGateRenderer?.snapshotTypingEcho?.()
+        )
+        ptyEchoed = Math.min(typed, snap?.echoed ?? ptyEchoed)
+        if (ptyEchoed >= typed) {
+          break
+        }
+        await sleep(50)
+      }
+    }
+  } finally {
+    if (ptyEchoInstalled) {
+      await page.evaluate(() => globalThis.__fleetGateRenderer?.stopTypingEcho?.()).catch(() => {})
+    }
   }
   const grew = (await textLength()) - lengthBefore
   const planned = Math.floor((windowMs / 1_000) * TYPING_CHARS_PER_SECOND)
   // Delivery is judged against the plan, not just the keys sent, so the two allowances can't compound.
   const enough = planned * (1 - MAX_MISSED_SHARE)
-  // Receipts: a terminal's keys reach main as pty:write (checked by the runner); a composer's land in its text.
+  const delivered = target.terminal ? ptyEchoed : grew
   return {
-    note: `${String(typed)} keys into ${target.label}`,
-    ptyWritesNeeded: target.terminal ? Math.ceil(enough) : 0,
+    note: `${String(delivered)}/${String(typed)} keys into ${target.label}`,
     undriven:
-      typed < planned * (1 - MAX_MISSED_SHARE)
-        ? `${String(typed)} of ${String(planned)} planned keys typed`
-        : !target.terminal && grew < enough
-          ? `${String(grew)} of ${String(planned)} planned keys reached the input`
-          : null,
+      delivered < enough
+        ? `${String(delivered)} of ${String(planned)} planned keys reached the input`
+        : null,
     // Run by the runner after its snapshot: leave the draft empty so the next window starts the same way.
     cleanup: async () => {
       for (let index = 0; index < typed; index += 1) {
@@ -520,5 +544,77 @@ export const SCENARIOS = {
   },
   typing: typeIntoComposer,
   streaming: streamAgentStatus,
-  switch: switchWorkspaces
+  switch: switchWorkspaces,
+  'combined-load': runCombinedLoad
+}
+
+/** Runs one measured window (standard or multi-segment combined-load) and records its metrics. */
+export async function measureScenarioWindow({
+  name,
+  app,
+  page,
+  userDataDir,
+  windowMs,
+  runDir,
+  stub,
+  renderer,
+  storeMeasured,
+  resetMainProbe,
+  snapshotMainProbe
+}) {
+  let driven
+  let elapsed
+  let main
+  let rendererSnapshot
+  if (name === 'combined-load') {
+    const outcome = await measureCombinedLoadWindow({
+      app,
+      page,
+      windowMs,
+      runDir,
+      stub,
+      renderer,
+      resetMainProbe,
+      snapshotMainProbe
+    })
+    driven = outcome.undriven ? { ...outcome.driven, undriven: outcome.undriven } : outcome.driven
+    elapsed = outcome.elapsedMs
+    main = outcome.main
+    rendererSnapshot = outcome.renderer
+  } else {
+    await SCENARIO_SETUP[name]?.(page)
+    await resetMainProbe(app)
+    await renderer.reset()
+    const started = Date.now()
+    driven = await SCENARIOS[name]({ page, userDataDir, windowMs })
+    elapsed = Date.now() - started
+    main = await snapshotMainProbe(app)
+    rendererSnapshot = await renderer.snapshot()
+    // After the snapshot, so a scenario's cleanup (e.g. typing's backspaces) is never measured or counted.
+    await driven.cleanup?.()
+  }
+  const undriven = driven.undriven ?? null
+  const rendererForMetrics = storeMeasured
+    ? rendererSnapshot
+    : rendererSnapshot && {
+        ...rendererSnapshot,
+        pubs: Number.NaN,
+        noop: Number.NaN,
+        wakeups: Number.NaN
+      }
+  return {
+    driven: { ...driven, cleanup: undefined },
+    undriven,
+    elapsedMs: elapsed,
+    metrics:
+      main && rendererForMetrics && elapsed > 0
+        ? windowMetrics(main, rendererForMetrics, elapsed)
+        : null,
+    topOut: Object.entries(main?.outByChannel ?? {})
+      .slice(0, 3)
+      .map(([channel, row]) => `${channel} ${row.n} (${row.noop} no-op)`),
+    topIn: Object.entries(main?.inByChannel ?? {})
+      .slice(0, 3)
+      .map(([channel, row]) => `${channel} ${row.n}`)
+  }
 }

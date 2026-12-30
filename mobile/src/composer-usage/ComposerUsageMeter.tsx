@@ -2,11 +2,12 @@ import { useContext, useEffect, useState } from 'react'
 import { Pressable, Text, View } from 'react-native'
 import {
   composerInputStylesSheet,
-  MESSAGE_TEXT_INSET
+  MESSAGE_PADDING_HORIZONTAL
 } from '../components/composer-input/composer-input-styles'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
 import { radii, spacing, typography } from '../theme/mobile-theme'
 import { themedStyleSheet, useThemedStyles } from '../theme/themed-styles'
+import { useMobileColors } from '../theme/use-mobile-color-scheme'
 import { useAccountsSnapshot } from './accounts-snapshot-store'
 import {
   formatUsageWindowLength,
@@ -54,6 +55,7 @@ type Reading = {
 }
 
 function useComposerUsageReading(agent: string | null | undefined): Reading | null {
+  const colors = useMobileColors()
   const t = useMobileTranslation()
   const client = useContext(ComposerUsageClientContext)
   // Before a hook status names the agent, the host's own identification of the tab still does.
@@ -78,7 +80,7 @@ function useComposerUsageReading(agent: string | null | undefined): Reading | nu
   return {
     usage,
     readout,
-    color: usagePaceColor(computeUsagePace(entry.window, now), readout.used),
+    color: usagePaceColor(computeUsagePace(entry.window, now), readout.used, colors),
     length,
     resetsIn: usageResetLabel(entry.window, now),
     resetsInCompact: usageResetLabel(entry.window, now, 'compact'),
@@ -333,7 +335,7 @@ const stylesSheet = themedStyleSheet((colors) => ({
     alignItems: 'center',
     gap: spacing.sm,
     minHeight: 20,
-    paddingHorizontal: MESSAGE_TEXT_INSET,
+    paddingHorizontal: MESSAGE_PADDING_HORIZONTAL,
     marginBottom: spacing.xs,
     borderRadius: radii.pill
   },

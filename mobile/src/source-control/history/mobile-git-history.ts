@@ -1,5 +1,6 @@
-import { translate } from '../../i18n/mobile-i18n'
-import { getUiIntlLocale } from '../../i18n/ui-intl-locale'
+import { translate, type Translate } from '../../i18n/mobile-i18n'
+import { userOpenKey } from '../../query/user-open-intent'
+import { formatEventTime } from '../../i18n/event-time-format'
 import type {
   MobileGitHistoryBranchRange,
   MobileGitHistoryItem,
@@ -17,69 +18,18 @@ export type MobileCommitRow = {
   subject: string
   author: string
   parentId: string | null
-  relativeTime: string
+  timestamp: number | null
 }
 
-export function formatCommitTime(timestampMs: number | null | undefined, nowMs: number): string {
-  // Epoch zero is valid; test nullishness instead of truthiness.
-  if (timestampMs == null) {
-    return ''
-  }
-  const delta = nowMs - timestampMs
-  if (delta < 60_000) {
-    return translate('sourceControl.gitHistory.justNow', 'just now')
-  }
-  const minutes = Math.floor(delta / 60_000)
-  if (minutes < 60) {
-    const count = minutes
-    return count === 1
-      ? translate('sourceControl.gitHistory.minutes_one', '{{count}}m', { count })
-      : translate('sourceControl.gitHistory.minutes_other', '{{count}}m', { count })
-  }
-  const hours = Math.floor(minutes / 60)
-  if (hours < 24) {
-    const count = hours
-    return count === 1
-      ? translate('sourceControl.gitHistory.hours_one', '{{count}}h', { count })
-      : translate('sourceControl.gitHistory.hours_other', '{{count}}h', { count })
-  }
-  const days = Math.floor(hours / 24)
-  if (days < 30) {
-    const count = days
-    return count === 1
-      ? translate('sourceControl.gitHistory.days_one', '{{count}}d', { count })
-      : translate('sourceControl.gitHistory.days_other', '{{count}}d', { count })
-  }
-  const months = Math.floor(days / 30)
-  if (months < 12) {
-    const count = months
-    return count === 1
-      ? translate('sourceControl.gitHistory.months_one', '{{count}}mo', { count })
-      : translate('sourceControl.gitHistory.months_other', '{{count}}mo', { count })
-  }
-  const count = Math.floor(months / 12)
-  return count === 1
-    ? translate('sourceControl.gitHistory.years_one', '{{count}}y', { count })
-    : translate('sourceControl.gitHistory.years_other', '{{count}}y', { count })
-}
-
-export function toMobileCommitRow(item: MobileGitHistoryItem, nowMs: number): MobileCommitRow {
+export function toMobileCommitRow(item: MobileGitHistoryItem, t: Translate): MobileCommitRow {
   return {
     id: item.id,
     shortId: item.displayId ?? item.id.slice(0, 7),
-    subject:
-      item.subject || translate('sourceControl.gitHistory.noCommitMessage', '(no commit message)'),
+    subject: item.subject || t('sourceControl.gitHistory.noCommitMessage', '(no commit message)'),
     author: item.author ?? '',
     parentId: item.parentIds[0] ?? null,
-    relativeTime: formatCommitTime(item.timestamp, nowMs)
+    timestamp: item.timestamp ?? null
   }
-}
-
-export function mapMobileCommitRows(
-  result: MobileGitHistoryResult,
-  nowMs: number
-): MobileCommitRow[] {
-  return result.items.map((item) => toMobileCommitRow(item, nowMs))
 }
 
 export type MobileGitHistoryPageRequest = {
@@ -88,19 +38,23 @@ export type MobileGitHistoryPageRequest = {
   skip: number
 }
 
+/** The key a tap opening Commits (or a route pushed to it) notes, so the list's first read may start a stopped WSL distro. */
+export const gitHistoryOpenKey = (worktreeId: string) => userOpenKey('git-history', worktreeId)
+
 export async function fetchMobileGitHistory(
   client: UnvalidatedRpcRequestPort,
   worktreeId: string,
-  page?: MobileGitHistoryPageRequest
+  page?: MobileGitHistoryPageRequest,
+  /** A user act (opening the list, Refresh, Retry) may start a stopped WSL distro. */
+  wakeWslDistro = false
 ): Promise<MobileGitHistoryResult> {
-  const params = page
-    ? {
-        worktree: `id:${worktreeId}`,
-        limit: MOBILE_GIT_HISTORY_PAGE_SIZE,
-        skip: page.skip,
-        ...(page.baseRef ? { baseRef: page.baseRef, branchOnly: true } : {})
-      }
-    : { worktree: `id:${worktreeId}`, limit: MOBILE_GIT_HISTORY_PAGE_SIZE }
+  const params = {
+    worktree: `id:${worktreeId}`,
+    limit: MOBILE_GIT_HISTORY_PAGE_SIZE,
+    ...(page ? { skip: page.skip } : {}),
+    ...(page?.baseRef ? { baseRef: page.baseRef, branchOnly: true } : {}),
+    ...(wakeWslDistro ? { wakeWslDistro: true } : {})
+  }
   // Transport rejection must escape as its original error object.
   const reply = await gitHistoryRead.request(client, params)
   try {
@@ -118,6 +72,7 @@ export async function fetchMobileGitHistory(
 export type MobileGitHistoryPages = {
   items: MobileGitHistoryItem[]
   branch: MobileGitHistoryBranchRange | undefined
+  headRevision: string | undefined
   hasMore: boolean
   // Older hosts ignore skip and would repeat page one.
   canPage: boolean
@@ -136,10 +91,33 @@ export function appendMobileGitHistoryPage(
   return {
     items: previous ? [...previous.items, ...fresh] : result.items,
     branch: result.branch ?? previous?.branch,
+    headRevision: result.currentRef?.revision,
     hasMore: canPage && result.hasMore === true,
     canPage,
     nextSkip: (result.skip ?? 0) + result.items.length
   }
+}
+
+/** An offset belongs to the HEAD and base revisions that produced the loaded rows. */
+export async function readNextMobileGitHistoryPage(
+  pages: MobileGitHistoryPages,
+  readPage: (skip: number) => Promise<MobileGitHistoryResult>,
+  isCurrent: () => boolean
+): Promise<MobileGitHistoryPages | null> {
+  const result = await readPage(pages.nextSkip)
+  if (!isCurrent()) {
+    return null
+  }
+  const sameBase = pages.branch?.baseRef.revision === result.branch?.baseRef.revision
+  if (sameBase && pages.headRevision === result.currentRef?.revision) {
+    return appendMobileGitHistoryPage(pages, result)
+  }
+  const first = await readPage(0)
+  // New commits on top of the old HEAD leave the loaded rows valid, so keep the user's place.
+  const onlyAdvanced = sameBase && first.items.some((item) => item.id === pages.headRevision)
+  return onlyAdvanced
+    ? appendMobileGitHistoryPage(pages, result)
+    : appendMobileGitHistoryPage(null, first)
 }
 
 export type MobileCommitListRow = MobileCommitRow & {
@@ -163,9 +141,9 @@ export type MobileCommitsView =
     }
   | { kind: 'flat'; rows: MobileCommitListRow[] }
 
-function toMobileCommitListRow(item: MobileGitHistoryItem, nowMs: number): MobileCommitListRow {
+function toMobileCommitListRow(item: MobileGitHistoryItem, t: Translate): MobileCommitListRow {
   return {
-    ...toMobileCommitRow(item, nowMs),
+    ...toMobileCommitRow(item, t),
     insertions: item.statistics?.insertions ?? 0,
     deletions: item.statistics?.deletions ?? 0
   }
@@ -173,16 +151,16 @@ function toMobileCommitListRow(item: MobileGitHistoryItem, nowMs: number): Mobil
 
 export function buildMobileCommitsView(
   pages: MobileGitHistoryPages,
-  nowMs: number
+  t: Translate
 ): MobileCommitsView {
   const { branch } = pages
   if (!branch) {
-    return { kind: 'flat', rows: pages.items.map((item) => toMobileCommitListRow(item, nowMs)) }
+    return { kind: 'flat', rows: pages.items.map((item) => toMobileCommitListRow(item, t)) }
   }
   const notPushed: MobileCommitListRow[] = []
   const onOrigin: MobileCommitListRow[] = []
   for (const item of pages.items) {
-    ;(item.pushed === true ? onOrigin : notPushed).push(toMobileCommitListRow(item, nowMs))
+    ;(item.pushed === true ? onOrigin : notPushed).push(toMobileCommitListRow(item, t))
   }
   return {
     kind: 'branch',
@@ -206,7 +184,11 @@ export type MobileCommitDetail = {
   date: string
 }
 
-export function buildMobileCommitDetail(item: MobileGitHistoryItem): MobileCommitDetail {
+export function buildMobileCommitDetail(
+  item: MobileGitHistoryItem,
+  t: Translate,
+  intlLocale: string
+): MobileCommitDetail {
   const lines = (item.message ?? item.subject ?? '').split(/\r?\n/)
   const coAuthors: string[] = []
   const bodyLines = lines.slice(1).filter((line) => {
@@ -218,27 +200,16 @@ export function buildMobileCommitDetail(item: MobileGitHistoryItem): MobileCommi
   })
   const author = item.author ?? ''
   return {
-    subject:
-      item.subject || translate('sourceControl.gitHistory.noCommitMessage', '(no commit message)'),
+    subject: item.subject || t('sourceControl.gitHistory.noCommitMessage', '(no commit message)'),
     body: bodyLines.join('\n').trim(),
     author:
       coAuthors.length > 0
-        ? translate(
-            'sourceControl.commitDetail.authorWithCoAuthors',
-            '{{author}}, with {{coAuthors}}',
-            {
-              author,
-              coAuthors: coAuthors.join(', ')
-            }
-          )
-        : author,
-    date:
-      item.timestamp == null
-        ? ''
-        : new Date(item.timestamp).toLocaleString(getUiIntlLocale(), {
-            dateStyle: 'medium',
-            timeStyle: 'short'
+        ? t('sourceControl.commitDetail.authorWithCoAuthors', '{{author}}, with {{coAuthors}}', {
+            author,
+            coAuthors: coAuthors.join(', ')
           })
+        : author,
+    date: item.timestamp == null ? '' : formatEventTime(item.timestamp, intlLocale)
   }
 }
 
@@ -277,7 +248,10 @@ function timelineItems(
   }))
 }
 
-export function buildMobileCommitsListItems(view: MobileCommitsView): MobileCommitsListItem[] {
+export function buildMobileCommitsListItems(
+  view: MobileCommitsView,
+  t: Translate
+): MobileCommitsListItem[] {
   if (view.kind === 'flat') {
     return timelineItems(view.rows, null, false)
   }
@@ -287,7 +261,7 @@ export function buildMobileCommitsListItems(view: MobileCommitsView): MobileComm
     items.push({
       kind: 'section',
       key: 'not-pushed',
-      title: translate('sourceControl.commits.notPushed', 'Not pushed {{count}}', {
+      title: t('sourceControl.commits.notPushed', 'Not pushed {{count}}', {
         count: view.notPushedCount
       }),
       push: true
@@ -298,7 +272,7 @@ export function buildMobileCommitsListItems(view: MobileCommitsView): MobileComm
     items.push({
       kind: 'section',
       key: 'on-origin',
-      title: translate('sourceControl.commits.onOrigin', 'On origin {{count}}', {
+      title: t('sourceControl.commits.onOrigin', 'On origin {{count}}', {
         count: view.onOriginCount
       }),
       push: false

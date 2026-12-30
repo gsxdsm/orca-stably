@@ -1,3 +1,5 @@
+import { translate } from '../i18n/mobile-i18n'
+import { useHostUpdateToast } from '../host-update-notice/HostUpdateNotice'
 import {
   useCallback,
   useEffect,
@@ -16,7 +18,8 @@ import {
 } from '../dictation/use-mobile-dictation-destination'
 import {
   dictationFailureMessage,
-  isDictationSetupRequiredError
+  isDictationSetupRequiredError,
+  isDictationHostUpdateRefusal
 } from '../dictation/mobile-dictation-setup'
 import { useMobileDictationLeaveHold } from '../dictation/mobile-dictation-leave-hold'
 import { useMobileDictationHost } from '../dictation/mobile-dictation-host'
@@ -29,13 +32,16 @@ import type {
   MobileDictationScreenRoute,
   MobileScreenDictationScope
 } from './mobile-screen-dictation-scope'
+import { errorMessage } from '../../../src/shared/errors/error-message'
 
 // A screen's side of the page's one dictation: start it here, show it in place while this screen is in front, and insert where it started.
 export function useMobileScreenDictation(
   scope: MobileScreenDictationScope,
   nativeChatController: MobileDictationChat,
   sendLiveTerminalInput: (handle: string, bytes: string) => Promise<boolean>,
-  route: MobileDictationScreenRoute
+  route: MobileDictationScreenRoute,
+  /** A page of this screen's own is in front of it (a session's agent Items), whose fields it fills. */
+  ownPageInFront = false
 ) {
   const {
     hostId,
@@ -58,7 +64,9 @@ export function useMobileScreenDictation(
   const sessionKey = route.key
   const routeName = route.name
   const [instance] = useState(() => ({}))
-  const [inFront, setInFront] = useState(true)
+  // The screen's own navigation: bringing it back pops what was pushed over it, never another session's screen.
+  const navigation = useNavigation()
+  const [inFront, setInFront] = useState(() => navigation.isFocused())
   useFocusEffect(
     useCallback(() => {
       setInFront(true)
@@ -67,7 +75,7 @@ export function useMobileScreenDictation(
   )
   const shown = mobileDictationShownOnScreen({
     ownedHere: host.owner?.sessionKey === sessionKey,
-    inFront
+    inFront: inFront || ownPageInFront
   })
   // Only the screen showing the dictation re-renders on its every word; the rest see one idle object and whether it is busy.
   const dictation = useSyncExternalStore(
@@ -75,21 +83,24 @@ export function useMobileScreenDictation(
     shown ? host.getDictation : host.getIdleDictation
   )
   const busyElsewhere = useSyncExternalStore(host.subscribe, host.getUnderway) && !shown
-  // The screen's own navigation: bringing it back pops what was pushed over it, never another session's screen.
-  const navigation = useNavigation()
-
+  // A refusal only a newer Orca fixes names this screen's computer, or the server it runs on.
+  const hostUpdate = useHostUpdateToast(hostId)
   // Share dictation error handling for start rejection and live errors so disabled host setup always opens the setup sheet.
   const reportDictationFailure = useCallback(
     (err: unknown) => {
-      const message = err instanceof Error ? err.message : String(err)
+      const message = errorMessage(err)
       if (isDictationSetupRequiredError(message)) {
         setShowDictationSetup(true)
         return
       }
       triggerError()
-      showToast(dictationFailureMessage(message))
+      showToast({
+        message: dictationFailureMessage(message, translate, hostUpdate.message),
+        // A refusal only a newer Orca fixes carries the shared notice's Update.
+        action: isDictationHostUpdateRefusal(message) ? hostUpdate.action : null
+      })
     },
-    [setShowDictationSetup, showToast]
+    [hostUpdate, setShowDictationSetup, showToast]
   )
 
   const clipboard = useClipboardWriter()
@@ -165,10 +176,7 @@ export function useMobileScreenDictation(
         sessionKey,
         shown: () => screenRef.current.shown,
         insert: (text) => screenRef.current.insert(text),
-        reportFailure: (err) => {
-          dictationRouteContextRef.current = null
-          screenRef.current.reportFailure(err)
-        },
+        reportFailure: (err) => screenRef.current.reportFailure(err),
         toast: (message) => screenRef.current.showToast(message),
         bringToFront: (paneKey) => {
           const current = navigationRef.current
@@ -184,7 +192,7 @@ export function useMobileScreenDictation(
           })
         }
       }),
-    [attach, dictationRouteContextRef, instance, routeName, sessionKey]
+    [attach, instance, routeName, sessionKey]
   )
   // The pill reads shown() on the host's render.
   useEffect(() => refresh(), [refresh, shown])
@@ -195,9 +203,8 @@ export function useMobileScreenDictation(
     dictationTerms,
     silenceSeconds,
     dictationNeedsSetupRef,
-    closeDictationSetup,
-    refreshDictationMode
-  } = useMobileSessionDictationSetup(scope)
+    closeDictationSetup
+  } = useMobileSessionDictationSetup(scope, inFront || ownPageInFront)
   // Starting needs the host (unless the phone hears chat itself), but a reconnect must not end a recording: the host keeps the session through it.
   const dictationCanStart = showNativeChat
     ? connState === 'connected' || phoneDictation.ready
@@ -216,7 +223,9 @@ export function useMobileScreenDictation(
     if (!dictationCanStart) {
       return
     }
-    if (dictationNeedsSetupRef.current && !phoneDictation.readyRef.current) {
+    const needsSetup = dictationNeedsSetupRef.current
+    const usesHost = phoneDictation.usesHostRef.current
+    if (needsSetup && usesHost) {
       // Explain setup before the OS microphone prompt: mic access cannot help until the host can transcribe.
       setShowDictationSetup(true)
       return
@@ -224,16 +233,21 @@ export function useMobileScreenDictation(
     const routeContext = activeHandle ? { handle: activeHandle } : null
     dictationRouteContextRef.current = routeContext
     const target = destination.captureDestination(showNativeChat, activeHandle)
+    route.onStart?.()
     // A refused start comes back through this screen's reportFailure while it is shown, or the host's toast.
     void startHost({
       instance,
       sessionKey,
       client,
+      setupIfHost: needsSetup && usesHost === null,
+      hostId,
       target:
         target?.field === 'chat'
-          ? target.scope === null
-            ? null
-            : { field: 'chat', scope: target.scope }
+          ? route.awayDraft
+            ? { field: 'draft', draft: route.awayDraft }
+            : target.scope === null
+              ? null
+              : { field: 'chat', scope: target.scope, question: target.question }
           : target,
       title: route.title,
       paneKey: route.paneKey,
@@ -247,18 +261,21 @@ export function useMobileScreenDictation(
     })
   }, [
     computerName,
+    hostId,
     activeHandle,
     busyElsewhere,
     client,
     destination.captureDestination,
     dictationCanStart,
     dictationRouteContextRef,
+    route.onStart,
+    route.awayDraft,
     route.title,
     route.paneKey,
     route.href,
     startHost,
     instance,
-    phoneDictation.readyRef,
+    phoneDictation.usesHostRef,
     removeFillerWords,
     dictationTerms,
     silenceSeconds,
@@ -307,7 +324,6 @@ export function useMobileScreenDictation(
     handleDictationToggle,
     handleDictationPressIn,
     handleDictationPressOut,
-    closeDictationSetup,
-    refreshDictationMode
+    closeDictationSetup
   }
 }
