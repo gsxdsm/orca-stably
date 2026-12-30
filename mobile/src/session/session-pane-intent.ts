@@ -7,6 +7,9 @@ import {
  *  intent, and treats any later delivery of the same intent as an echo. */
 export const SESSION_PANE_INTENT_PARAM = 'paneIntent'
 
+// A session opened in its host list's place, so Back returns to what it was opened from, not a list nobody visited.
+export const STANDALONE_SESSION_PARAM = 'standalone'
+
 let paneIntents = 0
 
 export function nextPaneIntent(): string {
