@@ -4,7 +4,7 @@ import { openOpenCodeDatabaseReadonly } from '../ai-vault/scanners/opencode/sqli
 import { asRecord } from '../ai-vault/parsing/session-record-fields'
 import { extractString } from '../../shared/text/trimmed-string'
 import { timestampMs } from '../ai-vault/parsing/session-record-time'
-import { columnExists, tableExists } from '../opencode-usage/schema-helpers'
+import { columnExists, tableExists } from '../sqlite/sqlite-schema-probes'
 import type { NativeChatBlock, NativeChatMessage } from '../../shared/native-chat/native-chat-types'
 import { openCodeTranscriptPageLimit } from '../../shared/agent-session/lifecycle/provider-handles/opencode-transcript-page-limit'
 import { agentSessionHostStatusBody } from '../../shared/agent-session/view/agent-session-host-status-rows'

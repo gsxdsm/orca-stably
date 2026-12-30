@@ -46,6 +46,8 @@ export type NativeChatLiveSession = NativeChatSession & {
   retainHistory?: () => (keepLoaded?: boolean) => void
   /** Release browsed pages at the reader's own return to the newest reply; false while a hold keeps them. */
   trimHistory?: () => boolean | void
+  /** Where the page being left starts, or null, for a source that trims a chat nobody shows. */
+  keepPageFrom?: (sequence: number | null) => void
   /** Use raw read phase for history decisions; a working hook can hide loading in session status. */
   readPhase: ReadState['phase']
   /** True only when caught up to host state; terminal-backed reads cannot prove what arrived while hidden. */
@@ -62,6 +64,8 @@ export type NativeChatLiveSession = NativeChatSession & {
   ) => Promise<
     { messages: NativeChatMessage[]; hasMore?: boolean; beforeOffset?: number } | { error: string }
   >
+  /** Catching up lost contact and is retrying, so older history is offered by hand meanwhile. */
+  catchUpFailed?: boolean
 }
 
 export type UseNativeChatLiveSessionArgs = {
