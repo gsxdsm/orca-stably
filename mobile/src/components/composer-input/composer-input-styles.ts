@@ -175,11 +175,11 @@ export const composerInputStylesSheet = themedStyleSheet((colors) => ({
     alignItems: 'center',
     gap: spacing.sm
   },
-  actionSpacer: {
-    flex: 1
-  },
   trailingActionsEnd: {
     marginLeft: 'auto'
+  },
+  actionSpacer: {
+    flex: 1
   },
   controlButton: {
     ...roundControl,
