@@ -40,6 +40,7 @@ import { useShellConnectorReturnOwner } from './session/shell-connector-returns'
 import { useShellStackPop } from './routing/use-shell-stack-pop'
 import { usePageLocationOnFold } from './page-geometry/page-location-on-fold'
 import { usePageOpenTarget } from './routing/page-open-target'
+import { useDocumentReportEpoch } from './session/use-shell-document-facts'
 import { useMobileWebShellSession } from './session/use-mobile-web-shell-session'
 import { useShellBanner } from './session/use-shell-update-check'
 import { useShellPageStorageRefresh } from './page-storage/use-shell-page-storage-refresh'
@@ -147,6 +148,7 @@ export function MobileWebShellScreen({
     reportPageBackClaim,
     reportSwapSafe,
     pageReady,
+    documentLoaded,
     pageFrame,
     backClaimed,
     ownsHostArea,
@@ -172,7 +174,6 @@ export function MobileWebShellScreen({
   })
   const readySessionId = state.kind === 'ready' ? state.sessionId : null
   const keyRail = useShellKeyRail({ sessionId: readySessionId, overlay, routeGrants })
-  const connectorReturn = useShellConnectorReturnOwner(!overlay, readySessionId)
   // The session page lays its chat across the status column, so this screen gives up its padding while focused.
   const [shellFocused, setShellFocused] = useState(false)
   useFocusEffect(
@@ -189,20 +190,30 @@ export function MobileWebShellScreen({
       !overlay &&
       routeGrants.includes(BRIDGE_TERMINAL_KEY_RAIL_GRANT)
   )
-  // What this document last reported about itself; a new document starts unknown.
-  const [pageLocation, setPageLocation] = useState<{ sessionId: string; href: string } | null>(null)
+  // What this document last reported about itself; a restarted document starts unknown.
+  const reportEpoch = useDocumentReportEpoch(documentLoaded)
+  const [pageLocation, setPageLocation] = useState<{
+    sessionId: string
+    epoch: number
+    href: string
+  } | null>(null)
   const [pageCover, setPageCover] = useState<{
     sessionId: string
+    epoch: number
     covered: boolean
     free: BridgeSideStripFree | null
   } | null>(null)
-  const currentCover = pageCover?.sessionId === readySessionId ? pageCover : null
+  const currentCover =
+    pageCover?.sessionId === readySessionId && pageCover.epoch === reportEpoch ? pageCover : null
   const stripRoom = pageSideStripRoom({
     ownsHostArea,
     routeGrants,
     covered: currentCover?.covered ?? null,
     free: currentCover?.free ?? null,
-    location: pageLocation?.sessionId === readySessionId ? pageLocation.href : null,
+    location:
+      pageLocation?.sessionId === readySessionId && pageLocation.epoch === reportEpoch
+        ? pageLocation.href
+        : null,
     keyRailClaimed: keyRail.keys.length > 0
   })
   // A chat that leaves part of the column empty shares it with the rings only when the user wants them there.
@@ -217,6 +228,7 @@ export function MobileWebShellScreen({
           : null
       : null
   )
+  const connectorReturn = useShellConnectorReturnOwner(!overlay, readySessionId)
   const {
     snapshot,
     unreadable,
@@ -355,7 +367,7 @@ export function MobileWebShellScreen({
     onPageLocation: (href, trail) => {
       const place = openTarget.recordLocation(href, trail)
       if (readySessionId !== null) {
-        setPageLocation({ sessionId: readySessionId, href })
+        setPageLocation({ sessionId: readySessionId, epoch: reportEpoch, href })
       }
       return onPageLocation ? onPageLocation(href) : holdPageLocation(place, ownsHostArea)
     },
@@ -363,7 +375,7 @@ export function MobileWebShellScreen({
     onPageSwapSafe: reportSwapSafe,
     onSideStripCover: (covered, free) => {
       if (readySessionId !== null) {
-        setPageCover({ sessionId: readySessionId, covered, free })
+        setPageCover({ sessionId: readySessionId, epoch: reportEpoch, covered, free })
       }
     },
     onTerminalKeyRailClaim: keyRail.reportClaim,

@@ -143,6 +143,7 @@ export function createBridgeRpcClient(options: BridgeRpcClientOptions): BridgeRp
     }
   })
 
+  // The last cover the page reported, resent to each new init like the rail claim.
   let sideStripCover: Parameters<BridgeRpcClient['notifySideStripCover']> | null = null
 
   // A swipe the page follows ends here instead of in a `back` frame; a committed one goes Back the same way.

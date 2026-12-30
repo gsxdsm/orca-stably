@@ -90,7 +90,9 @@ export function MessageBox({
   const ref = inputRef ?? ownRef
   const [fieldHeight, setFieldHeight] = useState(0)
   const contentHeight = useTextInputContentHeight(ref, value)
-  const hasActions = leading !== undefined || trailing !== undefined || onSend !== undefined
+  const hasMiddle = middle !== undefined && middle !== null
+  const hasActions =
+    leading !== undefined || trailing !== undefined || onSend !== undefined || hasMiddle
   const lineHeight = large ? LARGE_LINE_HEIGHT : COMPOSER_LINE_HEIGHT
   const minHeight = lines
     ? linesHeight(lines.min, lineHeight)
@@ -132,8 +134,9 @@ export function MessageBox({
             monospace && styles.mono,
             contentHeight !== undefined &&
               fitTextInputHeight(Math.max(minHeight, contentHeight), maxHeight),
-            (hideText || inputOverlay !== undefined) && { color: 'transparent' },
-            !editable && styles.disabled
+            hideText && { color: 'transparent' },
+            !editable && styles.disabled,
+            inputOverlay !== undefined && styles.hiddenText
           ]}
           {...inputProps}
         />
@@ -149,7 +152,9 @@ export function MessageBox({
           ) : null}
           {middle}
           {trailing || onSend ? (
-            <View style={[styles.trailingActions, !inline && styles.trailingActionsEnd]}>
+            <View
+              style={[styles.trailingActions, !inline && !hasMiddle && styles.trailingActionsEnd]}
+            >
               {trailing}
               {onSend ? (
                 <ComposerSendButton

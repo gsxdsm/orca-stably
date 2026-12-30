@@ -35,6 +35,7 @@ export type MobileWebShellSessionView = {
   readonly reportSwapSafe: (safe: boolean, round: number) => void
   // Project document facts into React state: page-ready alone changes no session-state identity to trigger a render.
   readonly pageReady: boolean
+  readonly documentLoaded: boolean
   // Project paint for the same reason: the ready state itself does not change.
   readonly pageFrame: ShellPageFrame
   // Project Back claims so claim-only events still rerender.

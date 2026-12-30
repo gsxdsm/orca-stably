@@ -29,12 +29,12 @@ export function useMobileNativeChatPageListHandle<
     touching: RefObject<boolean>
     isFollowing: () => boolean
     unhold: () => void
-    cancelAlign?: () => void
-    hasPreviousMessage?: (keys: readonly string[]) => boolean
-    revealPreviousMessage?: (keys: readonly string[], animated: boolean) => void
     redraw: () => void
     /** Going to the end ends a status-bar tap's trip to the top. */
     cancelTopTrip: () => void
+    cancelAlign?: () => void
+    hasPreviousMessage?: MobileNativeChatListHandle['hasPreviousMessage']
+    revealPreviousMessage?: MobileNativeChatListHandle['revealPreviousMessage']
   }
 ): void {
   const {
@@ -46,11 +46,11 @@ export function useMobileNativeChatPageListHandle<
     touching,
     isFollowing,
     unhold,
+    redraw,
+    cancelTopTrip,
     cancelAlign,
     hasPreviousMessage,
-    revealPreviousMessage,
-    redraw,
-    cancelTopTrip
+    revealPreviousMessage
   } = args
   useImperativeHandle(ref, () => {
     const toEnd = (eased: boolean) => {
@@ -95,7 +95,12 @@ export function useMobileNativeChatPageListHandle<
         }
       },
       hasPreviousMessage,
-      revealPreviousMessage
+      revealPreviousMessage: revealPreviousMessage
+        ? (keys, animated) => {
+            cancelTopTrip()
+            revealPreviousMessage(keys, animated)
+          }
+        : undefined
     }
   }, [
     cancelAlign,

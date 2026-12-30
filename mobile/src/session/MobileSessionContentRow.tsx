@@ -16,14 +16,14 @@ import {
   type MobileSessionCommandDockController
 } from './MobileSessionCommandDock'
 import {
+  MobileSessionConnectionBanner,
+  type MobileSessionConnectionBannerController
+} from './MobileSessionConnectionBanner'
+import {
   ComposerUsageClientContext,
   ComposerUsageTabAgentContext
 } from '../composer-usage/composer-usage-client-context'
 import { getMobileTerminalTabHostAgentIdentity } from './tabs/mobile-terminal-tab-agent'
-import {
-  MobileSessionConnectionBanner,
-  type MobileSessionConnectionBannerController
-} from './MobileSessionConnectionBanner'
 import {
   sideStripMargin,
   sideStripPadding,

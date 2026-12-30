@@ -389,36 +389,36 @@ export function MobileNativeChatView({
         {...{ permission, onRespondPermission, question, onAnswerQuestion, onCollapsePrompt }}
         {...{ questionAttachTo, onAnswerInTerminal, notice, collapsedPrompt: collapsed }}
       />
-      <DuoRailComposerTop
-        keyboardInset={keyboardInset}
+      <MobileNativeChatComposerSlot
         hidden={promptOwnsInput || offlineQueue.composerHidden}
+        readOnly={member}
       >
-        <MobileNativeChatComposerSlot
-          hidden={promptOwnsInput || offlineQueue.composerHidden}
-          readOnly={member}
-        >
         {questionAnswer.strip}
-        <MobileNativeChatDraftComposer
-          {...composerFit}
-          draftScopeKey={composerScopeKey}
-          structured={structuredActivityUi ? structured : null}
-          {...{ draftKey, sendSurfaceId, readOnly: member }}
-          {...{ onChangeText: onComposerTextChange, onSend: questionAnswer.send }}
-          {...{ getSendCompletionGeneration, getComposerEditGeneration, inputRef, sendFollowUp }}
-          steerHead={tray.steerHead}
-          {...{ agent, sessionOptions, contextUsage }}
-          {...{ onAttachImage, onPasteImages, attachments, onRemoveAttachment }}
-          {...{ isAttaching, onMicPress, micActive, micStarting, micProcessing }}
-          {...{ dictationMode, onMicPressIn, onMicPressOut }}
-          {...offlineQueue.composerLock}
-          sendDisabled={!structuredActivityUi && hasPrompt}
-          placeholder={questionAnswer.placeholder ?? composerPlaceholder}
-          promptSuggestion={hasPrompt || offlineQueue.sends.length ? null : promptSuggestion}
-          {...{ filePaths, onNeedFiles, fileReference, skillDiscovery, onNeedSkills }}
-          stop={canStop ? { onStop, held: turnIndicator?.stopRequestInFlight === true } : null}
-        />
-        </MobileNativeChatComposerSlot>
-      </DuoRailComposerTop>
+        <DuoRailComposerTop
+          keyboardInset={keyboardInset}
+          hidden={promptOwnsInput || offlineQueue.composerHidden}
+        >
+          <MobileNativeChatDraftComposer
+            {...composerFit}
+            draftScopeKey={composerScopeKey}
+            structured={structuredActivityUi ? structured : null}
+            {...{ draftKey, sendSurfaceId, readOnly: member }}
+            {...{ onChangeText: onComposerTextChange, onSend: questionAnswer.send }}
+            {...{ getSendCompletionGeneration, getComposerEditGeneration, inputRef, sendFollowUp }}
+            steerHead={tray.steerHead}
+            {...{ agent, sessionOptions, contextUsage }}
+            {...{ onAttachImage, onPasteImages, attachments, onRemoveAttachment }}
+            {...{ isAttaching, onMicPress, micActive, micStarting, micProcessing }}
+            {...{ dictationMode, onMicPressIn, onMicPressOut }}
+            {...offlineQueue.composerLock}
+            sendDisabled={!structuredActivityUi && hasPrompt}
+            placeholder={questionAnswer.placeholder ?? composerPlaceholder}
+            promptSuggestion={hasPrompt || offlineQueue.sends.length ? null : promptSuggestion}
+            {...{ filePaths, onNeedFiles, fileReference, skillDiscovery, onNeedSkills }}
+            stop={canStop ? { onStop, held: turnIndicator?.stopRequestInFlight === true } : null}
+          />
+        </DuoRailComposerTop>
+      </MobileNativeChatComposerSlot>
     </>
   )
 

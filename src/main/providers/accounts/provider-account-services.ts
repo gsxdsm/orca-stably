@@ -1,9 +1,8 @@
-/* eslint-disable max-lines -- Why: the fork's additions sit beside upstream's in this owner after the upstream merge. */
 // Keep Electron imports out: both desktop and orcad bundle these account services.
 import { join } from 'node:path'
 import { getAppEnvironment, hasAppEnvironment } from '../../../shared/app-lifecycle/app-environment'
-import { UsageHistoryRecorder } from '../../rate-limits/usage-history/usage-history-recorder'
 import { setAntigravityAccountSwitchingEnabled } from '../../antigravity/accounts/native-account-host'
+import { UsageHistoryRecorder } from '../../rate-limits/usage-history/usage-history-recorder'
 import { getClaudeAgentViewService } from '../../claude/agent-view/agent-view-service'
 import {
   ensureAgentHookBirthProof,
@@ -60,9 +59,6 @@ export function createProviderAccountServices(
   const reconcileAgentView = createAgentViewReconciler(store, agentView)
   reconcileAgentView(ensureAgentHookBirthProof(store))
   const rateLimits = new RateLimitService()
-  if (options.readingsFilePath) {
-    rateLimits.setReadingsStore(new UsageReadingsStore(options.readingsFilePath))
-  }
   rateLimits.setUsageHistoryRecorder(
     new UsageHistoryRecorder(
       hasAppEnvironment()
@@ -70,6 +66,9 @@ export function createProviderAccountServices(
         : null
     )
   )
+  if (options.readingsFilePath) {
+    rateLimits.setReadingsStore(new UsageReadingsStore(options.readingsFilePath))
+  }
   const accountSwitchingEnabled = () => true
   rateLimits.setLiveUsageAccountResolver(providerLiveUsageAccounts(() => store.getSettings()))
   rateLimits.setAccountUsageDeltasEnabled(accountSwitchingEnabled)
