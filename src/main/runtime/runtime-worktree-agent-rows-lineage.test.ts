@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import type { AgentStatusIpcPayload } from '#shared/agent-status/contracts/agent-status-ipc-payload'
 import type { RuntimeWorktreePsSummary } from '../../shared/worktree/catalog/runtime-worktree-contracts'
 import { attachRuntimeWorktreeAgentRows } from './workspaces/process-listing/runtime-worktree-agent-rows'
 import type { RuntimeWorktreeAgentSource } from './workspaces/process-listing/runtime-worktree-agent-source'
@@ -8,10 +9,22 @@ function source(
   worktreeId: string,
   terminalHandle: string
 ): RuntimeWorktreeAgentSource {
+  const status: AgentStatusIpcPayload = {
+    paneKey,
+    worktreeId,
+    terminalHandle,
+    connectionId: null,
+    state: 'done',
+    agentType: 'hermes',
+    prompt: paneKey,
+    receivedAt: 2,
+    stateStartedAt: 1
+  }
   return {
     paneKey,
     worktreeId,
     terminalHandle,
+    status,
     connectionId: null,
     state: 'done',
     agentType: 'hermes',
@@ -26,7 +39,14 @@ function source(
 }
 
 function workingSource(paneKey: string, worktreeId: string): RuntimeWorktreeAgentSource {
-  return { ...source(paneKey, worktreeId, 'term'), state: 'working', updatedAt: Date.now() }
+  const base = source(paneKey, worktreeId, 'term')
+  const updatedAt = Date.now()
+  return {
+    ...base,
+    state: 'working',
+    updatedAt,
+    status: { ...base.status, state: 'working', receivedAt: updatedAt }
+  }
 }
 
 function summary(worktreeId: string): RuntimeWorktreePsSummary {

@@ -9,7 +9,6 @@ import { asRecord } from '../../ai-vault/parsing/session-record-fields'
 import { extractString } from '../../../shared/text/trimmed-string'
 import { parseJsonObject } from '../../ai-vault/parsing/session-json-object'
 import { timestampMs } from '../../ai-vault/parsing/session-record-time'
-import { imageSourcePathFromText } from '../../../shared/native-chat/transcript/images/native-chat-image-transcript-markers'
 import { nativeChatSubagentStateFromStatus } from '../../../shared/native-chat/input/native-chat-tool-subagents'
 import { claudeEditPatch } from './claude-edit-patch'
 import {

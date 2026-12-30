@@ -361,7 +361,13 @@ export function MobileNativeChatView({
     loadEarlier: loadEarlierNearTop && onLoadEarlier
   })
   const headerHasMore = historyHasMore && !(underfill.stopped && historyOlderPages === 'idle')
-  const header = mobileNativeChatListHeader(headerHasMore, historyOlderPages, loadEarlier, styles, t)
+  const header = mobileNativeChatListHeader(
+    headerHasMore,
+    historyOlderPages,
+    loadEarlier,
+    styles,
+    t
+  )
   // Changing text size, face or spacing relays out every row, so preserve the page’s reading anchor.
   const layoutKey = `${fontScale}:${font}:${lineSpacing}`
   // Kept stable, or an unchanged footer would lay the held list out again.

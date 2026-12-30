@@ -18,14 +18,15 @@ import type {
   NativeChatMessage,
   NativeChatTurnLifecycle
 } from '../../../../../src/shared/native-chat/native-chat-types'
+import type { NativeChatTranscriptPage } from '../../../../../src/shared/native-chat/transcript/streaming/native-chat-transcript-frames'
 import type { RpcClient } from '../../../transport/rpc/rpc-client-contract'
+import { nativeChatSessionPageRead } from '../agent-session/mobile-native-chat-page-read-operations'
 import type { NativeChatSubagentActivity } from '../../../../../src/shared/native-chat/input/native-chat-activity'
 import {
   readNativeChatTaskSeedList,
   type NativeChatTaskSeedList
 } from '../../../../../src/shared/native-chat/input/native-chat-claude-task-updates'
 import { readNativeChatSubagentActivities } from '../../../../../src/shared/native-chat/input/native-chat-tool-subagents'
-import { readMobileNativeChatOlderPage } from '../mobile-native-chat-older-page'
 import {
   applyMobileNativeChatStreamFrame,
   type MobileNativeChatStreamFrame
@@ -68,6 +69,7 @@ export type MobileNativeChatSession = MobileSessionItemPresentation & {
 }
 
 const INITIAL_LIMIT = 40
+const PAGE = 60
 const MAX_MESSAGES = 2000
 
 // OpenCode rows carry their own page cursor, even when trimming drops the snapshot cursor.
@@ -423,7 +425,6 @@ export function useMobileNativeChatSession(args: {
     setList,
     supersede
   ])
-
 
   // Show the cached rows through any unsettled read: a reopen paints at once, and a disconnect or error can't blank the conversation.
   const held = useHeldTranscript(settledReady ? null : identity)

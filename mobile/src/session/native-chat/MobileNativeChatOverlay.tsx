@@ -119,16 +119,11 @@ export function MobileNativeChatOverlayContent({
   linkOpenMode,
   onRunInTerminal,
   hostOutage = null,
-<<<<<<< HEAD
-  onOpenAccounts
-}: Props): React.JSX.Element {
-  const initialSubagentId = useRef(takePendingSubagentFocus(worktreeId)).current
-=======
   onOpenAccounts,
   accountSignIn,
   onToast
 }: MobileNativeChatOverlayProps): React.JSX.Element | null {
->>>>>>> origin/mod/native-chat-tasks-subagents
+  const initialSubagentId = useRef(takePendingSubagentFocus(worktreeId)).current
   const session = controller.nativeChatSession
   const agent = controller.nativeChatAgent ?? ''
   const fullContent = useMobileNativeChatMessageDetail(
@@ -221,6 +216,7 @@ export function MobileNativeChatOverlayContent({
   const noticeView = useMemo(
     () => ({
       hostName,
+      view: 'chat' as const,
       ...(agent ? { agentName: tuiAgentDisplayName(agent) ?? agent } : {}),
       onRunInTerminal: runInTerminal,
       usageLimit,

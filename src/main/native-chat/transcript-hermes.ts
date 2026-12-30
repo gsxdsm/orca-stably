@@ -37,13 +37,11 @@ export const hermesTranscriptDeps: OpenCodeTranscriptDeps = {
         .slice(0, 32)
     } catch (error) {
       signal?.throwIfAborted()
-      if (
-        !(
-          error instanceof Error &&
-          'code' in error &&
-          (error.code === 'ENOENT' || error.code === 'ENOTDIR')
-        )
-      ) {
+      if (!(
+        error instanceof Error &&
+        'code' in error &&
+        (error.code === 'ENOENT' || error.code === 'ENOTDIR')
+      )) {
         throw error
       }
     }

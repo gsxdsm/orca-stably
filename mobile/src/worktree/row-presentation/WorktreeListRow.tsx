@@ -281,9 +281,13 @@ function WorktreeListRowComponent({
                 {showRepoChip && (
                   <View
                     style={styles.repoChip}
-                    accessibilityLabel={t('components.worktreeListRow.project', 'Project {{repo}}', {
-                      repo: item.repo
-                    })}
+                    accessibilityLabel={t(
+                      'components.worktreeListRow.project',
+                      'Project {{repo}}',
+                      {
+                        repo: item.repo
+                      }
+                    )}
                   >
                     <MobileRepoIcon repoIcon={repoIcon} size={11} color={repoColor} />
                   </View>

@@ -17,25 +17,15 @@ import type { Translate } from '../../i18n/mobile-i18n'
 import { useMobileTranslation } from '../../i18n/use-mobile-translation'
 import { hostScreenStylesSheet as stylesSheet } from '../host-screen-styles'
 import type { HostScreenController } from '../use-host-screen-controller'
-<<<<<<< HEAD
-import { ListGroup, SectionHeader } from '../../components/list/ListGroup'
+import { ListGroup, ListRow, SectionHeader } from '../../components/list/ListGroup'
 import { DrillRow, SwitchRow } from './workspace-option-rows'
-import {
-  WORKSPACE_OPTION_CONTROLS,
-  type WorkspaceOptionHost,
-  type WorkspaceOptionProps
-} from './workspace-option-controls'
+import { WORKSPACE_OPTION_CONTROLS, type WorkspaceOptionProps } from './workspace-option-controls'
+import { useHostWorkspaceOptionsModel, type WorkspaceOptionsModel } from './workspace-options-model'
+import { useThemedStyles } from '../../theme/themed-styles'
 import {
   setSelectableSidebarSessions,
   useSelectableSidebarSessions
 } from '../selectable-sidebar-sessions'
-=======
-import { ListGroup, ListRow, SectionHeader } from '../../components/list/ListGroup'
-import { DrillRow } from './workspace-option-rows'
-import { WORKSPACE_OPTION_CONTROLS, type WorkspaceOptionProps } from './workspace-option-controls'
-import { useHostWorkspaceOptionsModel, type WorkspaceOptionsModel } from './workspace-options-model'
-import { useThemedStyles } from '../../theme/themed-styles'
->>>>>>> origin/mod/native-chat-tasks-subagents
 
 function workspaceOptionLabels(t: Translate): Record<WorkspaceViewOptionKey, string> {
   return {
