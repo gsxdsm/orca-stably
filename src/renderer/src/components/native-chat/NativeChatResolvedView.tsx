@@ -375,6 +375,7 @@ export function NativeChatResolvedView({
               canSend={canSend}
               isWorking={isWorking}
               onStop={stopAgent}
+              turnId={`${turnEpoch}:${workingEpoch}`}
               onOptimisticSend={onOptimisticSend}
               enqueueTerminalMessage={terminalQueue.available ? terminalQueue.enqueue : undefined}
               onOptimisticSendCanceled={delivery.cancel}

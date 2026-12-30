@@ -272,6 +272,7 @@ function RailBotItemsDrawer({
               total={
                 id === 'closed' ? Math.max(closedTotal, groups.closed.length) : groups[id].length
               }
+              online={shownTargets.some((target) => target.online)}
               onMoreClosed={
                 id === 'closed' && !needsYouOnly && moreClosed.length > 0
                   ? async () => {
