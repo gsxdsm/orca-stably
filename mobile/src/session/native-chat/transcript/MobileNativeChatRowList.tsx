@@ -25,8 +25,10 @@ import {
   previousMessageTarget,
   tailOffsetBeforeFirstScroll
 } from './mobile-native-chat-previous-message'
+import { MobileNativeChatLeaveTailContext } from './viewport/mobile-native-chat-leave-tail-context'
 import {
   createMobileNativeChatRowVisibilityStore,
+  MobileNativeChatRowOnScreenContext,
   MobileNativeChatRowVisibilityContext
 } from './viewport/mobile-native-chat-row-visibility'
 import {
@@ -79,7 +81,9 @@ type Props = Pick<
 export function MobileNativeChatRowList(props: Props): ReactElement {
   return (
     <MobileNativeChatPromptCardStateContext value={props.promptCardState}>
-      <MobileNativeChatRows {...props} />
+      <MobileNativeChatLeaveTailContext value={props.tail.onRowToggle}>
+        <MobileNativeChatRows {...props} />
+      </MobileNativeChatLeaveTailContext>
     </MobileNativeChatPromptCardStateContext>
   )
 }
@@ -125,6 +129,7 @@ function MobileNativeChatNativeRowList({
   pinchGesture
 }: Props): ReactElement {
   const [visibility] = useState(createMobileNativeChatRowVisibilityStore)
+  const [onScreen] = useState(createMobileNativeChatRowVisibilityStore)
   const listRef = useRef({ rows, keyOf: rowKeys.keyOf })
   useLayoutEffect(() => {
     listRef.current = { rows, keyOf: rowKeys.keyOf }
@@ -149,6 +154,7 @@ function MobileNativeChatNativeRowList({
           }
         }
       }
+      onScreen.setVisible(next)
       if (anchor && maxIndex >= minIndex) {
         const { rows: currentRows, keyOf } = listRef.current
         const matched = currentRows[anchor.index]
@@ -166,7 +172,7 @@ function MobileNativeChatNativeRowList({
       }
       visibility.setVisible(next)
     },
-    [visibility]
+    [visibility, onScreen]
   )
   const flatRef = useRef<FlatList<NativeChatMessage>>(null)
   const bag = useRef<NativeJumpBag | null>(null)
@@ -306,105 +312,110 @@ function MobileNativeChatNativeRowList({
 
   return (
     <MobileNativeChatRowVisibilityContext value={visibility}>
-      <MobileNativeChatPinchZoom gesture={pinchGesture}>
-        <NativeJumpContext.Provider value={jump}>
-          <FlatList
-            ref={flatRef}
-            // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: The cell forwards the native VirtualizedList style, layout, and focus props.
-            CellRendererComponent={PreviousMessageCell as never}
-            data={rows}
-            keyExtractor={rowKeys.keyOf}
-            renderItem={renderItem}
-            initialNumToRender={16}
-            maxToRenderPerBatch={8}
-            windowSize={7}
-            updateCellsBatchingPeriod={50}
-            contentContainerStyle={contentContainerStyle}
-            // Let link/file taps land while the composer keyboard is up
-            // instead of being swallowed by the dismiss gesture.
-            keyboardShouldPersistTaps="handled"
-            onScroll={(event) => {
-              const y = event.nativeEvent.contentOffset.y
-              jump.contentOffsetY = y
-              jump.viewportHeight =
-                event.nativeEvent.layoutMeasurement?.height || jump.viewportHeight
-              jump.offsetTrusted ||= y > 0
-              onScroll(event)
-            }}
-            onScrollToIndexFailed={(info) => {
-              const pending = jump.retry
-              if (!pending || pending.left <= 0) {
-                return
-              }
-              pending.left -= 1
-              // averageItemLength 0 would scroll to the top and drop the pending row.
-              if (info.averageItemLength > 0) {
-                withOwnedScroll(jump, () => {
-                  flatRef.current?.scrollToOffset({
-                    offset: info.averageItemLength * info.index,
-                    animated: pending.animated
-                  })
-                })
-              }
-              requestAnimationFrame(() => {
-                if (jump.retry !== pending) {
+      <MobileNativeChatRowOnScreenContext value={onScreen}>
+        <MobileNativeChatPinchZoom gesture={pinchGesture}>
+          <NativeJumpContext.Provider value={jump}>
+            <FlatList
+              ref={flatRef}
+              // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: The cell forwards the native VirtualizedList style, layout, and focus props.
+              CellRendererComponent={PreviousMessageCell as never}
+              data={rows}
+              keyExtractor={rowKeys.keyOf}
+              renderItem={renderItem}
+              initialNumToRender={16}
+              maxToRenderPerBatch={8}
+              windowSize={7}
+              updateCellsBatchingPeriod={50}
+              contentContainerStyle={contentContainerStyle}
+              // Let link/file taps land while the composer keyboard is up
+              // instead of being swallowed by the dismiss gesture.
+              keyboardShouldPersistTaps="handled"
+              onScroll={(event) => {
+                const y = event.nativeEvent.contentOffset.y
+                jump.contentOffsetY = y
+                jump.viewportHeight =
+                  event.nativeEvent.layoutMeasurement?.height || jump.viewportHeight
+                jump.offsetTrusted ||= y > 0
+                onScroll(event)
+              }}
+              onScrollToIndexFailed={(info) => {
+                const pending = jump.retry
+                if (!pending || pending.left <= 0) {
                   return
                 }
-                withOwnedScroll(jump, () => {
-                  flatRef.current?.scrollToIndex({
-                    index: info.index,
-                    viewPosition: 0,
-                    animated: pending.animated
+                pending.left -= 1
+                // averageItemLength 0 would scroll to the top and drop the pending row.
+                if (info.averageItemLength > 0) {
+                  withOwnedScroll(jump, () => {
+                    flatRef.current?.scrollToOffset({
+                      offset: info.averageItemLength * info.index,
+                      animated: pending.animated
+                    })
+                  })
+                }
+                requestAnimationFrame(() => {
+                  if (jump.retry !== pending) {
+                    return
+                  }
+                  withOwnedScroll(jump, () => {
+                    flatRef.current?.scrollToIndex({
+                      index: info.index,
+                      viewPosition: 0,
+                      animated: pending.animated
+                    })
                   })
                 })
-              })
-            }}
-            onScrollBeginDrag={() => {
-              if (jump.ownScroll) {
-                return
-              }
-              jump.offsetTrusted = true
-              jump.retry = null
-              jump.inflightKey = null
-              tail.beginUserScroll()
-            }}
-            onScrollEndDrag={tail.endUserDrag}
-            onMomentumScrollBegin={tail.beginMomentum}
-            onMomentumScrollEnd={(event) => {
-              const offset = event.nativeEvent.contentOffset.y
-              jump.contentOffsetY = offset
-              jump.offsetTrusted ||= offset > 0
-              if (jump.suppressMomentum || jump.ownScroll) {
-                return
-              }
-              const landed = jump.inflightKey ? jump.layouts.get(jump.inflightKey) : undefined
-              // The stop along the way is short of the committed row. Only a real landing ends the chain.
-              if (landed !== undefined && Math.abs(offset - landed) <= PREVIOUS_MESSAGE_ALIGN_PX) {
+              }}
+              onScrollBeginDrag={() => {
+                if (jump.ownScroll) {
+                  return
+                }
+                jump.offsetTrusted = true
+                jump.retry = null
                 jump.inflightKey = null
-              } else if (
-                jump.inflightKey &&
-                jump.stoppedAt !== null &&
-                Math.abs(offset - jump.stoppedAt) <= PREVIOUS_MESSAGE_ALIGN_PX
-              ) {
-                return
-              }
-              tail.endMomentum(event)
-            }}
-            scrollEventThrottle={32}
-            onContentSizeChange={tail.pinToTailAfterContentResize}
-            onLayout={(event) => {
-              jump.viewportHeight = event.nativeEvent.layout.height
-              tail.pinToTail()
-            }}
-            maintainVisibleContentPosition={mobileNativeChatRowAnchor(hasHeader)}
-            viewabilityConfig={VIEWABILITY_CONFIG}
-            onViewableItemsChanged={onViewableItemsChanged}
-            ListHeaderComponent={header ?? undefined}
-            ListFooterComponent={footer ?? undefined}
-            ListEmptyComponent={emptyStateView ?? undefined}
-          />
-        </NativeJumpContext.Provider>
-      </MobileNativeChatPinchZoom>
+                tail.beginUserScroll()
+              }}
+              onScrollEndDrag={tail.endUserDrag}
+              onMomentumScrollBegin={tail.beginMomentum}
+              onMomentumScrollEnd={(event) => {
+                const offset = event.nativeEvent.contentOffset.y
+                jump.contentOffsetY = offset
+                jump.offsetTrusted ||= offset > 0
+                if (jump.suppressMomentum || jump.ownScroll) {
+                  return
+                }
+                const landed = jump.inflightKey ? jump.layouts.get(jump.inflightKey) : undefined
+                // The stop along the way is short of the committed row. Only a real landing ends the chain.
+                if (
+                  landed !== undefined &&
+                  Math.abs(offset - landed) <= PREVIOUS_MESSAGE_ALIGN_PX
+                ) {
+                  jump.inflightKey = null
+                } else if (
+                  jump.inflightKey &&
+                  jump.stoppedAt !== null &&
+                  Math.abs(offset - jump.stoppedAt) <= PREVIOUS_MESSAGE_ALIGN_PX
+                ) {
+                  return
+                }
+                tail.endMomentum(event)
+              }}
+              scrollEventThrottle={32}
+              onContentSizeChange={tail.pinToTailAfterContentResize}
+              onLayout={(event) => {
+                jump.viewportHeight = event.nativeEvent.layout.height
+                tail.pinToTail(event)
+              }}
+              maintainVisibleContentPosition={mobileNativeChatRowAnchor(hasHeader)}
+              viewabilityConfig={VIEWABILITY_CONFIG}
+              onViewableItemsChanged={onViewableItemsChanged}
+              ListHeaderComponent={header ?? undefined}
+              ListFooterComponent={footer ?? undefined}
+              ListEmptyComponent={emptyStateView ?? undefined}
+            />
+          </NativeJumpContext.Provider>
+        </MobileNativeChatPinchZoom>
+      </MobileNativeChatRowOnScreenContext>
     </MobileNativeChatRowVisibilityContext>
   )
 }

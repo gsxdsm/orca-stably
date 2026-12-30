@@ -193,13 +193,15 @@ function tailOf(
     pageListProps: {
       ref: listRef,
       isFollowing: () => false,
+      detachedByOpenRow: () => false,
       onEndDistance,
       onPlaceRestored: () => {},
       pinnedTurn: () => false,
       onSendPinned: () => {},
       onSentRowGone: () => {},
       onLeaveTail: () => {},
-      onReturnToTail: () => {}
+      onReturnToTail: () => {},
+      onLaidOut: () => {}
     },
     showJumpToTail: false,
     showPreviousMessage: true,
@@ -212,6 +214,7 @@ function tailOf(
     sendWithPin: (send) => send(),
     onStructuredSendSettled: () => {},
     releaseFollow: () => {},
+    onRowToggle: () => {},
     beginUserScroll,
     endUserDrag: () => {},
     beginMomentum: () => {},

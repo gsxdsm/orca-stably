@@ -95,6 +95,7 @@ export const PAIR_HANDLERS: Record<string, CommandHandler> = {
         '--grant-desktop-control applies only to an access link, not --mobile'
       )
     }
+    requirePairingOwner(client)
     const params: PairingCreateOfferParams = {
       scope: mobile ? 'mobile' : 'runtime',
       address: getOptionalStringFlag(flags, 'address'),
@@ -113,11 +114,11 @@ export const PAIR_HANDLERS: Record<string, CommandHandler> = {
     if (client.isRemote) {
       throw new RuntimeClientError(
         'invalid_argument',
-        'Run `orca pair mobile [target-host]` against your local Orca desktop (without --environment or --host) so the QR opens on screen.'
+        'Run `orca pair mobile [target-host]` against your local Orca desktop (with --environment local) so the QR opens on screen.'
       )
     }
     const targetHost = getOptionalStringFlag(flags, 'target-host')?.trim() || undefined
-    const response = await client.call<{ opened: boolean; host: string }>(
+    const response = await client.call(
       'desktop.openMobilePairing',
       targetHost ? { environmentId: targetHost } : {}
     )
