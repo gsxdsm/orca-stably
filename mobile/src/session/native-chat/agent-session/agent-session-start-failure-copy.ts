@@ -6,6 +6,7 @@ import {
 import type { Translate } from '../../../i18n/mobile-i18n'
 import {
   offlineWslDriveProjectText,
+  offlineWslDriveWorkspaceText,
   offlineWslProjectText
 } from '../../../automations/automation-offline-wsl-project-text'
 
@@ -216,11 +217,7 @@ export function startFailureCopy(t: Translate) {
     codexSystemHomeMissing: () =>
       t('session.failure.codexSystemHomeMissing', COPY.codexSystemHomeMissing),
     agentCommandNotRunnable: (values) =>
-      t(
-        'session.failure.agentCommandNotRunnable',
-        "{{agent}}'s Command in Settings → Agents must be a program path or name Orca can find, with no arguments or variables. Change it or reset it.",
-        values
-      ),
+      t('session.failure.agentCommandNotRunnable', COPY.agentCommandNotRunnable, values),
     agentCommandFailed: (values) =>
       t(
         'session.failure.agentCommandFailed',
@@ -253,13 +250,7 @@ export function startFailureCopy(t: Translate) {
       ),
     wslOffline: ({ distro = '' }) => offlineWslProjectText(distro, t),
     wslDriveOffline: ({ distro = '' }) => offlineWslDriveProjectText(distro, t),
-    // The phone cannot remove the workspace, so it does not reuse the shared copy.
-    wslDriveWorkspaceOffline: (values) =>
-      t(
-        'session.failure.wslDriveWorkspaceOffline',
-        'This workspace is inside {{distro}}, which Orca no longer opens from Windows. On your computer, remove it from Orca (its files stay in {{distro}}), or open it from a WSL terminal.',
-        values
-      ),
+    wslDriveWorkspaceOffline: ({ distro = '' }) => offlineWslDriveWorkspaceText(distro, t),
     conversationOpenElsewhere: (values) =>
       t(
         'session.failure.conversationOpenElsewhere',

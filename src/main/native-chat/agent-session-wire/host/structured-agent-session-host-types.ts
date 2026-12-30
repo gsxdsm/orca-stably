@@ -93,6 +93,7 @@ type StructuredAgentSessionChildClose = {
   /** Retain the first Stop cause through all joined requests. */
   readonly cause: StructuredAgentSessionStopCause
   readonly evictedBy?: StructuredAgentSessionEvictedBy
+  onEvicted?: () => void
   /** Quit leftovers recover as crash state on next open. */
   readonly quit?: true
   /** Caller confirmed the child was idle before stopping it (idle sweep/release or idle quit). */
@@ -207,10 +208,12 @@ export type StructuredAgentSessionHostDeps = {
   resolveLaunchArgs?: (
     provider: AgentSessionRecord['provider']
   ) => Promise<string[] | undefined> | string[] | undefined
-  resolveLaunchEnv?: (
-    provider: AgentSessionRecord['provider']
-  ) => Promise<Record<string, string> | undefined> | Record<string, string> | undefined
-  /** The account `agent` launches under in this chat's location, for a queued cross-agent send. */
+  /** The environment a chat of `provider` starts from now; its saved conversations are found there. */
+  resolveLaunchEnv?: (provider: AgentSessionRecord['provider']) => Promise<Record<string, string>>
+  openCodeProfileStatus?: (
+    record: AgentSessionRecord
+  ) => 'present' | 'removed' | 'unknown' | undefined
+  /** Resolve the target login on this chat's host, including a replacement for a removed profile. */
   resolveSwitchAccountHome?: accounts.SwitchAccountHomeResolver
   /** Release gate for send-bound agent selections; production uses the shared gate. */
   isProviderSwitchReleased?: () => boolean
@@ -289,6 +292,8 @@ export type StructuredAgentSessionHostDeps = {
    *  drop exactly the failures nobody sees in the UI. */
   logger: StructuredAgentSessionLogger
   onRequestFailure?: (failure: failures.StructuredAgentSessionRequestFailure) => void
+  /** A kept provider ended before it could be reattached, and its journal has settled. */
+  onKeptAgentGone?: (sessionId: string, fence: number, journal: AgentSessionJournal) => void
   /** A provider died on its own with no running or failed request to carry the news. */
   onIdleProviderDeath?: (death: failures.StructuredAgentSessionIdleDeath) => void
   /** A person's close ended a running provider; must not throw. */
