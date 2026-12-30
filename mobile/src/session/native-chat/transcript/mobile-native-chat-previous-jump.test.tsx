@@ -260,7 +260,6 @@ function Host(props: {
     header: null,
     footer: null,
     emptyStateView: null,
-    promptCardState: null,
     onScroll: () => {},
     hasHeader: false,
     // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: The mocked gesture detector does not use the gesture.

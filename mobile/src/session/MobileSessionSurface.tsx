@@ -40,11 +40,6 @@ import {
 import { SESSION_PANE_INTENT_PARAM } from './session-pane-intent'
 import { useSessionRailBack } from './use-duo-rail-back'
 import { useSessionRouteRequest } from './use-session-route-request'
-import { useReleasedSideInset } from '../layout/released-side-inset'
-import { sideStripPadding } from './session-side-strip-inset'
-import { DuoRailBackButton } from './DuoRailBackButton'
-import { DuoRailJumpHost, DuoRailJumpOverlay } from './duo-rail-jump-controls'
-import { useKeyboardOcclusion } from '../platform/keyboard/keyboard-occlusion'
 
 // Read the keyboard here, so a keyboard change re-renders only these shells and not the whole session.
 function KeyboardDuoRailJumpHost(

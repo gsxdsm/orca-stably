@@ -45,11 +45,10 @@ function startStream(client: RpcClient, entry: Entry): () => void {
       typeof payload === 'object' &&
       'type' in payload &&
       (payload.type === 'ready' || payload.type === 'snapshot') &&
-      'snapshot' in payload
+      'snapshot' in payload &&
+      accept(payload.snapshot)
     ) {
-      if (accept(payload.snapshot)) {
-        sawStream = true
-      }
+      sawStream = true
     }
   })
   // Hosts without the stream still answer the one-shot list; a streamed snapshot is never older.

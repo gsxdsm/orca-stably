@@ -86,6 +86,8 @@ export function useRailBotItemOpeners({
     }
     cancelRef.current?.()
     openBotItemWorker(worker, {
+      hostId: target.pairedHostId,
+      executionHost: target.executionHost,
       client: target.client,
       loaded: [],
       open: (found) => {

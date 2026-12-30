@@ -291,7 +291,6 @@ export function MobileNativeChatPageList({
     scroller,
     write,
     notePlace,
-    keepPlace,
     latest,
     revealUndrawn: (index) => {
       const { keys: rows, n, rowKeys: scoped } = latest.current

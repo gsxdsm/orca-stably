@@ -5,19 +5,22 @@ import {
   wslOfflineSentence
 } from '../../../../../src/shared/agent-session/failures/agent-session-wsl-offline'
 import type { AgentSessionRefusalReference } from '../../../../../src/shared/agent-session/failures/agent-session-wire-refusals'
-import type { TuiAgent } from '../../../../../src/shared/agent-launch/catalog/tui-agent'
+import type { StructuredAgentId } from '../../../../../src/shared/agent-session/lifecycle/provider-handles/agent-session-provider-handle'
 import { TUI_AGENT_DISPLAY_NAMES } from '../../../../../src/shared/agent-launch/catalog/tui-agent-display-names'
 
-export const unconfirmedMessage = (agent: TuiAgent): string =>
+const agentDisplayName = (agent: StructuredAgentId): string =>
+  (TUI_AGENT_DISPLAY_NAMES as Record<string, string>)[agent] ?? agent
+
+export const unconfirmedMessage = (agent: StructuredAgentId): string =>
   translate(
     'chat.agentSession.launchUnconfirmed',
     'The {{agent}} chat result could not be confirmed.',
-    { agent: TUI_AGENT_DISPLAY_NAMES[agent] }
+    { agent: agentDisplayName(agent) }
   )
 
-export const failedMessage = (agent: TuiAgent): string =>
+export const failedMessage = (agent: StructuredAgentId): string =>
   translate('chat.agentSession.launchFailed', 'Could not open {{agent}} chat.', {
-    agent: TUI_AGENT_DISPLAY_NAMES[agent]
+    agent: agentDisplayName(agent)
   })
 
 /** Why a chat in an offline WSL project was refused; null for any other refusal. */

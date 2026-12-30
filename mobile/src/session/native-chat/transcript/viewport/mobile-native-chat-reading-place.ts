@@ -185,7 +185,7 @@ export function mobileNativeChatRowAtPageY(
   y: number
 ): { row: Tagged; fraction: number } | undefined {
   const rows = drawnRows(scroller)
-  const row = rows[firstRowEndingBelow(rows, y)]
+  const row = rows[firstRowEndingBelow(rows, y).index]
   if (!row) {
     return undefined
   }

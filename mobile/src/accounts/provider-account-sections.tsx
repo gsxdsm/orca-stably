@@ -9,8 +9,7 @@ import { hostRpcErrorText } from '../transport/rpc/rpc-refusal-message'
 import type { RpcClient } from '../transport/rpc/rpc-client-contract'
 import { ProviderUsageWindows } from './ProviderUsageWindows'
 import { UsageStatusNote } from './usage/UsageStatusNote'
-import { getOtherUsageProviders } from './usage/usage-selectors'
-import { MOBILE_USAGE_PROVIDER_IDS } from './usage/provider-usage-meters'
+import { getOtherUsageProviders, MOBILE_USAGE_PROVIDER_IDS } from './usage/usage-selectors'
 import { ProviderUsageSection } from './provider-usage-section'
 import {
   ManagedDataAccountSection,
@@ -158,7 +157,10 @@ export function ProviderAccountSections({
         switchBlocked={switchBlocked}
         onSelect={selectAntigravity}
       />
-      {MOBILE_USAGE_PROVIDER_IDS.map((provider) => (
+      {MOBILE_USAGE_PROVIDER_IDS.filter(
+        (provider): provider is Exclude<typeof provider, 'antigravity'> =>
+          provider !== 'antigravity'
+      ).map((provider) => (
         <ProviderUsageSection key={provider} provider={provider} snapshot={snapshot} now={now} />
       ))}
       {/* Usage only; these accounts are managed on desktop. */}
