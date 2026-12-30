@@ -2,7 +2,7 @@
 // more), the close note, Status (what it waits on under it) and Snoozed while it is, Chat, Done means,
 // Links, Activity, and the comment box docked at the bottom. The agent's question docks chat's answer
 // card in the box's place. Up and down under the box step through the list it opened from, "4 of 6".
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useMemo, useRef, useState } from 'react'
 import { ScrollView, Text, View, type TextInputInstance } from 'react-native'
 import { House, MessageSquare, Pencil } from 'lucide-react-native'
 import {
@@ -24,7 +24,6 @@ import { useMobileTranslation, useMobileUiLocale } from '../../i18n/use-mobile-t
 import { useThemedStyles } from '../../theme/themed-styles'
 import { useMobileColors } from '../../theme/use-mobile-color-scheme'
 import { MobileNativeChatFloatingControls } from '../../session/native-chat/lower-region/MobileNativeChatFloatingControls'
-import { MobileBotTextButton } from '../core/MobileBotTextButton'
 import { NavBarButton } from '../../components/nav-bar/NavBarButton'
 import {
   MobileBotItemAssigneeRow,
@@ -60,7 +59,7 @@ import { MobileBotItemStepRow } from './MobileBotItemStepRow'
 import { useBotItemPageTitleScroll } from './use-bot-item-page-title-scroll'
 import { MobileBotItemDescription } from './MobileBotItemDescription'
 import { usePhoneBotItemPendingComments } from './use-phone-bot-item-pending-comments'
-import { botItemCommentDraftKey, useBotItemCommentDraftEmpty } from './bot-item-comment-drafts'
+import { useBotItemCommentDraftEmpty } from './bot-item-comment-drafts'
 import { useMobileNativeChatDraftInputs } from '../../session/native-chat/composer/drafts/mobile-native-chat-draft-inputs'
 import { useBotItemQuestionSteps } from './use-phone-bot-item-question-steps'
 import { MobileNativeChatComposerMenuHost } from '../../session/native-chat/composer/menus/MobileNativeChatComposerMenuHost'
@@ -93,7 +92,7 @@ export function MobileBotItemPage(props: MobileBotItemPageProps) {
     events: view.events,
     hostName,
     showToast,
-    draftKey: botItemCommentDraftKey(hostId, uid),
+    draftKey: itemKey,
     shareViewer: bot.shareViewer
   })
   // From the comment box or the answer card: shown at once, then sent to the host.
@@ -111,7 +110,7 @@ export function MobileBotItemPage(props: MobileBotItemPageProps) {
   }
   // `waitingLine`: the question the comment box names, until a reply is on its way.
   // Its words and photos, as the comment box keeps them: a draft's start takes the line named then.
-  const noWords = useBotItemCommentDraftEmpty(botItemCommentDraftKey(hostId, uid))
+  const noWords = useBotItemCommentDraftEmpty(itemKey)
   const photos = useMobileNativeChatDraftInputs(uid, 'images')
   const boxEmpty = noWords && photos.length === 0
   const { sent, quick, fromBox, waitingLine, replyMark } = useBotItemQuestionSteps(
@@ -122,17 +121,20 @@ export function MobileBotItemPage(props: MobileBotItemPageProps) {
     pending.shown,
     boxEmpty
   )
-  const openAsk = view.item ? botItemOpenAsk(view.item, view.events) : null
+  const openAsk = useMemo(
+    () => (view.item ? botItemOpenAsk(view.item, view.events) : null),
+    [view.item, view.events]
+  )
   // A reply already on its way answers its question, before the host's read says so.
   const replying = pending.shown.some((entry) => isBotItemReplyingTo(entry, openAsk?.askId ?? null))
   const { askOpen, askShown, ...ask } = useMobileBotItemAskSlot({
     itemKey,
     ask: openAsk,
-    online: online && !view.failed,
+    online,
     replying,
     host: view.item ? { item: view.item, events: view.events } : null,
     send: quick,
-    commentScope: `bot-item-comment:${uid}`,
+    commentScope: `bot-item-comment:${itemKey}`,
     hasDraft: !boxEmpty
   })
   const commentField = useRef<TextInputInstance>(null)
@@ -243,20 +245,6 @@ export function MobileBotItemPage(props: MobileBotItemPageProps) {
                 </Text>
                 {item.description ? <MobileBotItemDescription text={item.description} /> : null}
               </View>
-              {view.failed ? (
-                <ListGroup>
-                  <ListRow
-                    title={t('bots.items.readFailedShort', 'Couldn’t load items.')}
-                    subtitle={t('bots.items.lastRead', 'Showing the last items read.')}
-                    accessory={
-                      <MobileBotTextButton
-                        label={t('bots.items.retry', 'Retry')}
-                        onPress={view.retry}
-                      />
-                    }
-                  />
-                </ListGroup>
-              ) : null}
               {closed && item.closeNote ? (
                 <View style={styles.note}>
                   <Text style={styles.noteText}>
@@ -280,7 +268,7 @@ export function MobileBotItemPage(props: MobileBotItemPageProps) {
                     </View>
                   }
                   picker
-                  disabled={!online || view.failed}
+                  disabled={!online}
                   onPress={() => setSheet({ kind: 'status', item })}
                 />
                 {item.snoozedUntil !== null && isBotItemSnoozed(item, now) ? (
@@ -294,7 +282,7 @@ export function MobileBotItemPage(props: MobileBotItemPageProps) {
                       </Text>
                     }
                     picker
-                    disabled={!online || view.failed}
+                    disabled={!online}
                     onPress={() => setSheet({ kind: 'snooze', items: [item] })}
                   />
                 ) : null}
@@ -347,6 +335,7 @@ export function MobileBotItemPage(props: MobileBotItemPageProps) {
                   answeredThisVisit={answered.ids}
                   asking={askOpen}
                   hasEarlier={view.hasEarlier}
+                  earlierFailed={view.earlierFailed}
                   onLoadEarlier={view.loadEarlier}
                   onExpandEarlier={jump.tail.releaseFollow}
                 />
@@ -381,7 +370,7 @@ export function MobileBotItemPage(props: MobileBotItemPageProps) {
                   bot,
                   showToast
                 }}
-                online={online && !view.failed}
+                online={online}
                 // While the card holds the answer, the box is a plain comment: one place to type the answer.
                 question={waitingQuestion}
                 fieldRef={commentField}

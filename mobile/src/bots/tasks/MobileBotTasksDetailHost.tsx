@@ -3,15 +3,13 @@ import { useRouter } from 'expo-router'
 import { chatPaneKey } from '../../../../src/shared/agent-session/view/structured-agent-session-projection'
 import type { BotChatTreeWorker } from '../../../../src/shared/bots/chat-tree/bot-chat-tree'
 import type { BotItem } from '../../../../src/shared/bots/items/bot-items'
-import {
-  LOCAL_EXECUTION_HOST_ID,
-  parseExecutionHostId
-} from '../../../../src/shared/execution-host/execution-host'
+import { LOCAL_EXECUTION_HOST_ID } from '../../../../src/shared/execution-host/execution-host'
 import { HostStatusGatesContext } from '../../components/host-connection/host-protocol-gates-context'
 import { useMobileTranslation } from '../../i18n/use-mobile-translation'
 import type { MobileGroupRoomTarget } from '../../session/native-chat/agent-session/mobile-group-member-room'
 import { openMobileStructuredSession } from '../../session/native-chat/agent-session/open-mobile-structured-session'
 import { botCardChatOpener } from '../../session/native-chat/transcript/bot-cards/mobile-bot-card-chat-open'
+import type { MobileSessionRouteParams } from '../../session/mobile-session-route'
 import { useOpenMobileSession } from '../../session/use-open-mobile-session'
 import { useHostStatusGates } from '../../transport/connection/host-status-gates'
 import { useRpcClientContext } from '../../transport/connection/client-context'
@@ -127,6 +125,9 @@ export function MobileBotTasksDetailHost({
       const workerDeps = {
         client: target.client,
         loaded: [] as readonly BotChatTreeWorker[],
+        hostId: target.pairedHostId,
+        executionHost: target.executionHost,
+        getAllClients: rpcClients.getAllClients,
         hostContext: {
           hostId: target.pairedHostId,
           ...(target.executionHost !== LOCAL_EXECUTION_HOST_ID
@@ -134,49 +135,24 @@ export function MobileBotTasksDetailHost({
             : {}),
           getAllClients: rpcClients.getAllClients
         },
-        open: (
-          found: BotChatTreeWorker,
-          resolvedHost?: { hostId: string; executionHost?: typeof target.executionHost }
-        ) => {
-          if (!found.worktreeId) {
-            return
-          }
-          if (resolvedHost) {
-            openMobileSession({
-              hostId: resolvedHost.hostId,
-              worktreeId: found.worktreeId,
-              ...(found.paneKey ? { paneKey: found.paneKey } : {}),
-              ...(resolvedHost.executionHost &&
-              resolvedHost.executionHost !== LOCAL_EXECUTION_HOST_ID
-                ? { executionHost: resolvedHost.executionHost }
-                : {})
-            })
-            return
-          }
-          const workerHost = parseExecutionHostId(found.hostId)
-          const executionHost =
-            workerHost?.kind === 'runtime' && target.executionHost === LOCAL_EXECUTION_HOST_ID
-              ? workerHost.id
-              : target.executionHost
-          openMobileSession({
-            hostId: target.pairedHostId,
-            worktreeId: found.worktreeId,
-            ...(found.paneKey ? { paneKey: found.paneKey } : {}),
-            ...(executionHost !== LOCAL_EXECUTION_HOST_ID ? { executionHost } : {})
-          })
-        },
+        open: (session: MobileSessionRouteParams) => openMobileSession(session),
         room: (
           { groupId, threadId }: MobileGroupRoomTarget,
-          resolvedHost?: { hostId: string; executionHost?: typeof target.executionHost }
-        ) =>
+          resolvedHost?: string | { hostId: string; executionHost?: typeof target.executionHost }
+        ) => {
+          const resolvedHostId =
+            typeof resolvedHost === 'string' ? resolvedHost : resolvedHost?.hostId
+          const resolvedExecutionHost =
+            typeof resolvedHost === 'string' ? LOCAL_EXECUTION_HOST_ID : resolvedHost?.executionHost
           router.push(
             botGroupRouteHref(
-              resolvedHost?.hostId ?? target.pairedHostId,
+              resolvedHostId ?? target.pairedHostId,
               groupId,
-              resolvedHost?.executionHost ?? target.executionHost,
+              resolvedExecutionHost ?? target.executionHost,
               threadId
             )
-          ),
+          )
+        },
         current: () => live,
         showToast
       }
