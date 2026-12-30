@@ -39,12 +39,18 @@ export async function openSidebarBotHome(
   openWorktreeSession(item, sessionId ? chatPaneKey(sessionId) : undefined)
 }
 
-export function useSidebarBotHomeOpen(args: {
+export function useSidebarBotHomeOpen<TExtra extends readonly unknown[] = []>(args: {
   client: RpcClient | null
   clientForRow: (item: Pick<Worktree, 'hostId'>) => RpcClient | null
   connState: ConnectionState
   hostCapabilities: readonly string[]
-  openWorktreeSession: (item: SidebarBotHomeRow, paneKey?: string, onArrive?: () => void) => void
+  openWorktreeSession: ((
+    item: SidebarBotHomeRow,
+    paneKey?: string,
+    onArrive?: () => void,
+    ...rest: TExtra
+  ) => void) &
+    ((item: SidebarBotHomeRow, paneKey?: string) => void)
   state: { serverWorkspaces: ServerWorkspaces; setServerNotice: (notice: string | null) => void }
 }) {
   const {
@@ -63,9 +69,9 @@ export function useSidebarBotHomeOpen(args: {
     []
   )
   const openWorktree = useCallback(
-    (item: SidebarBotHomeRow, paneKey?: string, onArrive?: () => void) => {
+    (item: SidebarBotHomeRow, paneKey?: string, onArrive?: () => void, ...rest: TExtra) => {
       openSeqRef.current += 1
-      openWorktreeSession(item, paneKey, onArrive)
+      openWorktreeSession(item, paneKey, onArrive, ...rest)
     },
     [openWorktreeSession]
   )
