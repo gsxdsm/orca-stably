@@ -26,7 +26,7 @@ import {
   wslGatedReaddir
 } from './transcript-filesystem/wsl-transcript-fs-access'
 
-type NativeChatLineDecoder = (line: string, fallbackId: string) => NativeChatMessage | null
+import type { NativeChatLineDecoder } from './transcript-decoding/transcript-decoded-line'
 
 const CODEX_THREAD_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const CLAUDE_CHILD_ID = /^[A-Za-z0-9_-]{1,128}$/

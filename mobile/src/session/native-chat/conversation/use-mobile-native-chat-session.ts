@@ -1,4 +1,3 @@
-/* eslint-disable max-lines -- Why: task-seed frames sit beside the history reader until the older-page reader moves it out. */
 import type { MobileSessionItemPresentation } from '../../mobile-session-item-target'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { EMPTY_NATIVE_CHAT_TRANSCRIPT } from '../../../../../src/shared/native-chat/transcript/messages/native-chat-transcript-retention'
@@ -10,8 +9,6 @@ import type {
   NativeChatMessage,
   NativeChatTurnLifecycle
 } from '../../../../../src/shared/native-chat/native-chat-types'
-import type { NativeChatTranscriptPage } from '../../../../../src/shared/native-chat/transcript/streaming/native-chat-transcript-frames'
-import { buildNativeChatSubscriptionId } from '../../../../../src/shared/native-chat/transcript/streaming/native-chat-stream-unsubscribe'
 import type { RpcClient } from '../../../transport/rpc/rpc-client-contract'
 import type { NativeChatSubagentActivity } from '../../../../../src/shared/native-chat/input/native-chat-activity'
 import {
@@ -19,22 +16,17 @@ import {
   type NativeChatTaskSeedList
 } from '../../../../../src/shared/native-chat/input/native-chat-claude-task-updates'
 import { readNativeChatSubagentActivities } from '../../../../../src/shared/native-chat/input/native-chat-tool-subagents'
-import { nativeChatSessionPageRead } from '../agent-session/mobile-native-chat-page-read-operations'
+import { readMobileNativeChatOlderPage } from '../mobile-native-chat-older-page'
 import {
   applyMobileNativeChatStreamFrame,
   type MobileNativeChatStreamFrame
 } from '../transcript/ingestion/mobile-native-chat-stream-frame'
-import { randomV4Uuid } from '../../../platform/random-v4-uuid'
+import { keepMobileNativeChatStreamOpen } from '../transcript/ingestion/mobile-native-chat-stream-keeper'
 import {
   useMobileOlderPageLoader,
   type OlderPagePhase
 } from '../transcript/ingestion/use-mobile-older-page-loader'
-import {
-  cacheMobileNativeChatTranscript,
-  heldMobileNativeChatTranscript,
-  mobileNativeChatResumePoint,
-  mobileNativeChatTranscriptCache
-} from '../transcript/persistence/mobile-native-chat-transcript-cache'
+import * as cache from '../transcript/persistence/mobile-native-chat-transcript-cache'
 import { terminalChatTranscriptIdentity } from '../transcript/persistence/mobile-native-chat-transcript-store'
 import { noteChatTranscript } from '../transcript/persistence/mobile-native-chat-transcript-writer'
 import { useStoredChatTranscript } from '../transcript/persistence/use-stored-chat-transcript'
@@ -68,33 +60,20 @@ export type MobileNativeChatSession = MobileSessionItemPresentation & {
 }
 
 const INITIAL_LIMIT = 40
-const PAGE = 60
 const MAX_MESSAGES = 2000
 
-function nextPageWindow(
-  limit: number,
-  listLength: number
-): { nextLimit: number; pageLimit: number } | null {
-  // Live output grows the list past the last read, so the next page counts from what is held.
-  const held = Math.max(limit, listLength)
-  const nextLimit = Math.min(held + PAGE, MAX_MESSAGES)
-  return nextLimit > held ? { nextLimit, pageLimit: nextLimit - held } : null
-}
-
-type ReadSessionResult =
-  | (Pick<NativeChatTranscriptPage, 'messages'> &
-      Partial<Pick<NativeChatTranscriptPage, 'hasMore' | 'beforeOffset'>>)
-  | { error: string }
 // Retain paged history across contiguous replay; ordered read windows replace while live appends merge by id.
 export function useMobileNativeChatSession(args: {
   client: RpcClient | null
+  // Resubscribe after transport loss while keeping cached rows visible through the outage.
+  connected?: boolean
   /** Stable host/workspace source; unlike `client`, it survives manual reconnect. */
   sourceIdentity: string
   agent: string | null
   sessionId: string | null
   transcriptPath: string | null
 }): MobileNativeChatSession {
-  const { client, sourceIdentity, agent, sessionId, transcriptPath } = args
+  const { client, connected = true, sourceIdentity, agent, sessionId, transcriptPath } = args
   const [messages, setMessages] = useState<NativeChatMessage[]>([])
   const identity = terminalChatTranscriptIdentity(sourceIdentity, agent, sessionId, transcriptPath)
   const initialStatus: MobileNativeChatStatus =
@@ -140,7 +119,7 @@ export function useMobileNativeChatSession(args: {
   useEffect(() => {
     if (settledReady) {
       const beforeOffset = beforeOffsetRef.current
-      cacheMobileNativeChatTranscript(identity, { messages, hasMore, beforeOffset })
+      cache.cacheMobileNativeChatTranscript(identity, { messages, hasMore, beforeOffset })
       noteChatTranscript(
         identity,
         messages,
@@ -152,7 +131,7 @@ export function useMobileNativeChatSession(args: {
   const readingStore = useStoredChatTranscript({
     // A tab that names no session (or a structured one) has no copy of its own.
     identity: agent && sessionId ? identity : null,
-    read: !mobileNativeChatTranscriptCache.has(identity),
+    read: !cache.mobileNativeChatTranscriptCache.has(identity),
     turnSettled:
       settledReady && (lifecycle?.identity !== identity || lifecycle.lifecycle?.state !== 'working')
   })
@@ -168,36 +147,28 @@ export function useMobileNativeChatSession(args: {
     supersede()
     limitRef.current = INITIAL_LIMIT
     snapshotSeenRef.current = false
-    const cached = readingStore ? undefined : heldMobileNativeChatTranscript(identity)
-    if (cached && !mobileNativeChatTranscriptCache.has(identity)) {
-      cacheMobileNativeChatTranscript(identity, cached)
+    const cached = readingStore ? undefined : cache.heldMobileNativeChatTranscript(identity)
+    if (cached && !cache.mobileNativeChatTranscriptCache.has(identity)) {
+      cache.cacheMobileNativeChatTranscript(identity, cached)
     }
-    const resumeAfter = cached ? mobileNativeChatResumePoint(cached.messages) : null
     const holdsCachedRows = Boolean(cached?.messages.length)
     setList(cached?.messages ?? EMPTY_NATIVE_CHAT_TRANSCRIPT)
+    setRead(null)
     setError(undefined)
     setHasMore(cached?.hasMore ?? false)
     beforeOffsetRef.current = cached?.beforeOffset ?? null
-    if (!client || !agent || readingStore) {
-      return
-    }
-    if (!sessionId) {
+    if (!client || !connected || !agent || !sessionId || readingStore) {
       return
     }
 
-    const unsubscribe = client.subscribe(
-      'nativeChat.subscribe',
-      {
-        agent,
-        sessionId,
-        limit: limitRef.current,
-        // Use a distinct token per screen so another viewer cannot evict this host feed.
-        subscriptionId: buildNativeChatSubscriptionId(agent, sessionId, randomV4Uuid()),
-        capabilities: { transcriptPending: 1, transcriptSourceOrder: 1, taskList: 1 },
-        ...(transcriptPath ? { transcriptPath } : {}),
-        ...(resumeAfter ? { resumeAfter } : {})
-      },
-      (raw) => {
+    const unsubscribe = keepMobileNativeChatStreamOpen({
+      client,
+      agent,
+      sessionId,
+      transcriptPath,
+      limit: INITIAL_LIMIT,
+      heldRows: () => mergerRef.current.list,
+      onFrame: (raw, resuming) => {
         if (cancelled) {
           return
         }
@@ -214,7 +185,7 @@ export function useMobileNativeChatSession(args: {
           setTaskSeed(null)
         }
         // No file yet says nothing about rows this subscription already holds: unsettle the read, keep the rows.
-        if (resumeAfter && frame.type === 'snapshot' && frame.pending) {
+        if (resuming && frame.type === 'snapshot' && frame.pending) {
           setRead({ client, identity, status: 'awaiting-transcript' })
           return
         }
@@ -273,14 +244,24 @@ export function useMobileNativeChatSession(args: {
         }
         setRead({ client, identity, status: applied.pending ? 'awaiting-transcript' : 'ready' })
       }
-    )
+    })
 
     return () => {
       cancelled = true
       supersede()
       unsubscribe()
     }
-  }, [client, agent, sessionId, transcriptPath, identity, readingStore, setList, supersede])
+  }, [
+    client,
+    connected,
+    agent,
+    sessionId,
+    transcriptPath,
+    identity,
+    readingStore,
+    setList,
+    supersede
+  ])
 
   const loadEarlier = useCallback(() => {
     if (!client || !agent || !sessionId || !hasMore) {
@@ -288,68 +269,44 @@ export function useMobileNativeChatSession(args: {
     }
     // Capture the page’s session so late replies cannot land in a newly selected chat.
     const requestSessionId = sessionId
+    const beforeOffset = beforeOffsetRef.current
     loadOlderPages(async ({ timeoutMs, isCurrent }) => {
-      const page = nextPageWindow(limitRef.current, mergerRef.current.list.length)
-      if (!page) {
+      const page = await readMobileNativeChatOlderPage({
+        client,
+        agent,
+        sessionId,
+        transcriptPath,
+        limit: limitRef.current,
+        list: () => mergerRef.current.list,
+        beforeOffset,
+        timeoutMs,
+        stillCurrent: () =>
+          isCurrent() &&
+          sessionIdRef.current === requestSessionId &&
+          beforeOffsetRef.current === beforeOffset
+      })
+      if (page === 'failed') {
+        return 'failed'
+      }
+      if (page === 'stale') {
+        return 'end'
+      }
+      if (page === 'none') {
         setHasMore(false)
         return 'end'
       }
-      const { nextLimit, pageLimit } = page
-      const beforeOffset = beforeOffsetRef.current
-      const response = await nativeChatSessionPageRead.request(
-        client,
-        {
-          agent,
-          sessionId,
-          limit: beforeOffset === null ? nextLimit : pageLimit,
-          capabilities: { transcriptSourceOrder: 1 },
-          ...(beforeOffset === null ? {} : { beforeOffset }),
-          ...(transcriptPath ? { transcriptPath } : {})
-        },
-        { timeoutMs, budgetSpansConnect: true }
-      )
-      const accepted = nativeChatSessionPageRead.interpret(response)
-      if (!accepted.accepted) {
-        return 'failed'
+      limitRef.current = page.nextLimit
+      if (page.beforeOffset !== beforeOffset) {
+        beforeOffsetRef.current = page.beforeOffset
       }
-      // Accepted legacy-union replies may be absent/null; validate before using the in operator.
-      const payload = accepted.value
-      if (payload === null || typeof payload !== 'object') {
-        return 'failed'
-      }
-      // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: main cast this payload unread; the reader hands back the same result.
-      const result = payload as ReadSessionResult
-      if ('error' in result) {
-        return 'failed'
-      }
-      // Apply pages only to their captured window/cursor; otherwise retry from the new window.
-      if (
-        !isCurrent() ||
-        sessionIdRef.current !== requestSessionId ||
-        beforeOffsetRef.current !== beforeOffset
-      ) {
-        return 'end'
-      }
-      limitRef.current = nextLimit
-      let more: boolean
-      if (beforeOffset !== null && result.beforeOffset != null) {
-        beforeOffsetRef.current = result.beforeOffset
-        setList([...result.messages, ...mergerRef.current.list])
-        more = nextLimit < MAX_MESSAGES && (result.hasMore ?? result.messages.length >= pageLimit)
-      } else {
-        // Legacy hosts return a growing tail instead of cursor pages; preserve rows streamed during the read.
-        const live = mergerRef.current.list
-        const after = live.findIndex((message) => message.id === result.messages.at(-1)?.id)
-        setList(after === -1 ? result.messages : [...result.messages, ...live.slice(after + 1)])
-        more = result.messages.length >= nextLimit
-      }
-      setHasMore(more)
-      return more ? 'drew' : 'end'
+      setList(page.messages)
+      setHasMore(page.hasMore)
+      return page.hasMore ? 'drew' : 'end'
     })
   }, [client, agent, sessionId, transcriptPath, hasMore, setList, loadOlderPages])
 
   // Show the cached rows through any unsettled read: a reopen paints at once, and a disconnect or error can't blank the conversation.
-  const held = settledReady ? undefined : heldMobileNativeChatTranscript(identity)
+  const held = settledReady ? undefined : cache.heldMobileNativeChatTranscript(identity)
   const visibleMessages = settledReady ? messages : (held?.messages ?? EMPTY_NATIVE_CHAT_TRANSCRIPT)
 
   return {

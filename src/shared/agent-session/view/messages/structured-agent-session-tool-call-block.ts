@@ -9,6 +9,11 @@ import type {
   NativeChatBlock,
   NativeChatToolCallBlock
 } from '../../../native-chat/native-chat-types'
+import {
+  mcpAppVersion,
+  type AgentJournalMcpApp,
+  type NativeChatMcpAppRef
+} from '../../../native-chat/mcp-apps/native-chat-mcp-app'
 
 export type StructuredAgentSessionToolAction = AgentJournalToolCallItem | AgentJournalDiffItem
 
@@ -70,6 +75,13 @@ export function structuredAgentSessionToolCallBlock(
     ...(action.exitCode !== undefined ? { exitCode: action.exitCode } : {}),
     ...(action.durationMs !== undefined ? { durationMs: action.durationMs } : {}),
     ...(action.webSearchResults !== undefined ? { webSearchResults: action.webSearchResults } : {}),
-    ...(action.outputImagePaths !== undefined ? { outputImagePaths: action.outputImagePaths } : {})
+    ...(action.outputImagePaths !== undefined ? { outputImagePaths: action.outputImagePaths } : {}),
+    ...(action.readImagePaths !== undefined ? { readImagePaths: action.readImagePaths } : {}),
+    ...(action.mcpApp !== undefined ? { mcpApp: nativeChatMcpAppRef(action.mcpApp, itemId) } : {})
   }
+}
+
+function nativeChatMcpAppRef(saved: AgentJournalMcpApp, itemId: string): NativeChatMcpAppRef {
+  const { snapshotPath: _snapshot, documentPath: _document, ...app } = saved
+  return { ...app, itemId, version: mcpAppVersion(saved) }
 }

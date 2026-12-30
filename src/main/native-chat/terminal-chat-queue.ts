@@ -6,7 +6,7 @@ import type {
 import type { AgentSessionQueuedMessage } from '../../shared/agent-session/requests/agent-session-queued-message-wire'
 import { agentSessionSendBodyFingerprint } from '../../shared/agent-session/requests/structured-agent-session-send-mutation'
 import { computePublishedQueuedMessages } from './agent-session-wire/delivery/structured-agent-session-queued-publication'
-import type { AgentSessionJournal } from './agent-session-journal/journal-store'
+import type { AgentSessionJournal } from './agent-session-journal/store/journal-store'
 import { agentSessionFailureFact } from '../../shared/agent-session/failures/agent-session-failure'
 import { agentSessionFailureWords } from '../../shared/agent-session/failures/agent-session-failure-words'
 import { queuedMessagesPublishedBytesRefusal } from './agent-session-wire/delivery/structured-agent-session-queued-published-bytes'
@@ -14,7 +14,7 @@ import { QUEUED_MESSAGE_PAUSED_SEND_FAILED } from '../../shared/agent-session/re
 import type { AgentJournalMessageItem } from '../../shared/agent-session/journal/agent-session-journal-types'
 
 async function publishedQueue(journal: AgentSessionJournal): Promise<AgentSessionQueuedMessage[]> {
-  return computePublishedQueuedMessages(await journal.queuedMessages.list())
+  return computePublishedQueuedMessages(await journal.queuedMessages.list(), [], false)
 }
 
 /** A terminal chat's queue: cards wait in the journal and go to the terminal one at a time when it is idle. */

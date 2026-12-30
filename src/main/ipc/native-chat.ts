@@ -1,5 +1,5 @@
 import { DESKTOP_READ_WINDOW } from '../native-chat/transcript-watching/transcript-watch-contract'
-import { ipcMain } from 'electron'
+import { ipcMain, type IpcMainEvent } from 'electron'
 import type { AgentType } from '../../shared/agent-status/contracts/agent-status-types'
 import type {
   NativeChatMessage,
@@ -7,7 +7,6 @@ import type {
 } from '../../shared/native-chat/native-chat-types'
 import type { NativeChatSubagentActivity } from '../../shared/native-chat/input/native-chat-activity'
 import type { NativeChatTaskSeedList } from '../../shared/native-chat/input/native-chat-claude-task-updates'
-import { clearNativeChatTranscriptCache } from '../native-chat/transcript-read-cache'
 import { nativeChatReadSessionBounds } from './native-chat-read-bounds'
 import { readNativeChatTranscriptTail } from '../native-chat/transcript-live-tail'
 import { getStructuredAgentSessionHost } from '../native-chat/agent-session-wire/host/structured-agent-session-registry'
@@ -19,12 +18,15 @@ import {
   handleSubscribe,
   teardownSubscription
 } from './native-chat-subscribe'
+import type { IpcHandleRegistrar } from './lazy-ipc-handle-group'
+import { resolveSessionFilePath } from '../native-chat/session-file-resolver'
+import type { GrokTranscriptLookup } from '../../shared/native-chat/grok-transcript-lookup'
 
-export { clearNativeChatTranscriptCache }
 export {
   _getNativeChatPendingSubscriptionCountForTest,
   _getNativeChatSenderCleanupCountForTest,
-  clearNativeChatSubscriptions
+  clearNativeChatSubscriptions,
+  teardownSubscription
 }
 
 export type NativeChatReadSessionArgs = {
@@ -34,7 +36,7 @@ export type NativeChatReadSessionArgs = {
   limit?: number
   /** Hook-authoritative path when session IDs no longer identify transcript filenames. */
   transcriptPath?: string
-  /** The user opened or paged this chat: may start its stopped WSL distro (E9). Absent never does. */
+  /** The user opened or paged this chat: may start its stopped WSL distro. Absent never does. */
   wakeWslDistro?: boolean
   /** Byte offset of an older page. Absent reads the newest window. */
   beforeOffset?: number
@@ -70,7 +72,7 @@ export type NativeChatSubscribeArgs = {
   /** Authoritative transcript path from the agent hook (providerSession). */
   transcriptPath?: string
   limit?: number
-  /** The user opened this chat: may start its stopped WSL distro (E9). Absent never does. */
+  /** The user opened this chat: may start its stopped WSL distro. Absent never does. */
   wakeWslDistro?: boolean
   /** Ask for the whole-file task list. Absent keeps the frame stream unchanged. */
   capabilities?: { taskList?: 1 }
@@ -104,21 +106,27 @@ export type NativeChatAppendedPayload = {
         taskList: NativeChatTaskSeedList | null
         subagents?: readonly NativeChatSubagentActivity[]
       }
+    /** Desktop-only: rows already shown, rewritten in place under the same ids. */
+    | { type: 'updated'; messages: NativeChatMessage[] }
 }
 
-export function registerNativeChatHandlers(): void {
-  ipcMain.handle('nativeChat:readSession', (_event, args: NativeChatReadSessionArgs) =>
+export function registerNativeChatHandleChannels(ipc: IpcHandleRegistrar = ipcMain): void {
+  ipc.handle('nativeChat:readSession', (_event, args: NativeChatReadSessionArgs) =>
     readSession(args)
   )
-  ipcMain.on('nativeChat:subscribe', (event, args: NativeChatSubscribeArgs) => {
-    void handleSubscribe(event, args)
-  })
-  ipcMain.on('nativeChat:unsubscribe', (event, args: { subscriptionId: string }) => {
-    teardownSubscription(event.sender.id, args.subscriptionId)
-  })
+  ipc.handle('nativeChat:resolveGrokTranscriptPath', (_event, lookup: GrokTranscriptLookup) =>
+    resolveSessionFilePath('grok', lookup.sessionId, { cwd: lookup.cwd, hostOnly: true })
+  )
   // Failure output is local-only because paired hosts do not transmit agent output.
-  ipcMain.handle('nativeChat:conversationNameFailureOutput', (_event, sessionId: unknown) => {
+  ipc.handle('nativeChat:conversationNameFailureOutput', (_event, sessionId: unknown) => {
     const naming = getStructuredAgentSessionHost()?.deps.conversationNaming
     return typeof sessionId === 'string' ? (naming?.failureOutput(sessionId) ?? null) : null
   })
+}
+
+export function handleNativeChatSubscribeEvent(
+  event: IpcMainEvent,
+  args: NativeChatSubscribeArgs
+): void {
+  void handleSubscribe(event, args)
 }

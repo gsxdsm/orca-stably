@@ -1,8 +1,8 @@
+/* eslint-disable max-lines -- Why: the fork's additions sit beside upstream's in this owner after the upstream merge. */
 import {
   NATIVE_CHAT_INTERRUPTED_STATUS_TEXT,
   type NativeChatBlock,
   type NativeChatEditPatch,
-  type NativeChatEditPatchHunk,
   type NativeChatMessage
 } from '../../../shared/native-chat/native-chat-types'
 import { asRecord } from '../../ai-vault/parsing/session-record-fields'
@@ -11,14 +11,17 @@ import { parseJsonObject } from '../../ai-vault/parsing/session-json-object'
 import { timestampMs } from '../../ai-vault/parsing/session-record-time'
 import { imageSourcePathFromText } from '../../../shared/native-chat/transcript/images/native-chat-image-transcript-markers'
 import { nativeChatSubagentStateFromStatus } from '../../../shared/native-chat/input/native-chat-tool-subagents'
+import { claudeEditPatch } from './claude-edit-patch'
 import { claudeContentBlocks, movePendingToolResultImages } from './transcript-record-blocks'
 import { isClaudeToolResultContent } from '../../../shared/agent-hook-listener/providers/claude/transcripts/claude-tool-content'
 import { isKnownRasterImageMimeType } from '../../../shared/file-preview/raster-image-preview-limits'
+import { dropClaudeLeadingSystemReminders } from '../../../shared/agent-hook-listener/providers/claude/transcripts/claude-leading-system-reminder'
 import { unwrapClaudePastedContentBlock } from '../../../shared/agent-hook-listener/providers/claude/transcripts/claude-pasted-content'
 import { unwrapClaudeBashInputBlock } from '../../../shared/agent-hook-listener/providers/claude/transcripts/claude-bash-input'
 import { claudeTaskNotificationMessage } from '../transcript-claude-task-notification'
 import { claudeInterruptedMessageId } from './transcript-turn-markers'
 import { claudeStopHookFeedbackRow } from '../../claude/structured/journal/claude-stop-hook-feedback'
+import { claudeCompactionRow } from '../../claude/structured/journal/claude-journal-compactions'
 import { structuredAgentSessionStatusBlock } from '../../../shared/agent-session/view/structured-agent-session-status-block'
 import {
   claudeMessageWithoutSyntheticText,
@@ -28,10 +31,6 @@ import {
 import { NATIVE_CHAT_PROVIDER_TURN_START_PRESENTATION } from '../../../shared/native-chat/transcript/turns/native-chat-provider-turn-start'
 import { claudeLocalCommandReplyText } from '../../claude/transcripts/claude-local-command-reply'
 
-const MAX_EDIT_PATCH_HUNKS = 40
-const MAX_EDIT_PATCH_HUNK_LINES = 400
-
-/** Render resolved result hunks; call-side snippet pairs cannot supply real file line numbers. */
 function stampClaudeSyncSubagent(
   blocks: NativeChatBlock[],
   record: Record<string, unknown>
@@ -48,42 +47,10 @@ function stampClaudeSyncSubagent(
       return block
     }
     attached = true
-    return { ...block, subagent: { id, state } }
+    const stamped = { ...block, subagent: { id, state } }
+    movePendingToolResultImages(block, stamped)
+    return stamped
   })
-}
-
-function claudeEditPatch(record: Record<string, unknown>): NativeChatEditPatch | null {
-  const result = asRecord(record.toolUseResult)
-  const raw = result?.structuredPatch
-  if (!Array.isArray(raw) || raw.length === 0) {
-    return null
-  }
-  const hunks: NativeChatEditPatchHunk[] = []
-  for (const entry of raw.slice(0, MAX_EDIT_PATCH_HUNKS)) {
-    const hunk = asRecord(entry)
-    const lines = hunk?.lines
-    if (
-      typeof hunk?.oldStart !== 'number' ||
-      typeof hunk.newStart !== 'number' ||
-      !Array.isArray(lines)
-    ) {
-      continue
-    }
-    hunks.push({
-      oldStart: hunk.oldStart,
-      oldLines: typeof hunk.oldLines === 'number' ? hunk.oldLines : 0,
-      newStart: hunk.newStart,
-      newLines: typeof hunk.newLines === 'number' ? hunk.newLines : 0,
-      lines: lines
-        .slice(0, MAX_EDIT_PATCH_HUNK_LINES)
-        .flatMap((line) => (typeof line === 'string' ? [line] : []))
-    })
-  }
-  if (hunks.length === 0) {
-    return null
-  }
-  const filePath = extractString(result?.filePath)
-  return { ...(filePath ? { filePath } : {}), hunks }
 }
 
 function withEditPatch(blocks: NativeChatBlock[], patch: NativeChatEditPatch): NativeChatBlock[] {
@@ -107,6 +74,13 @@ export function decodeClaudeTranscriptLine(
   if (!parsed) {
     return null
   }
+  return decodeClaudeTranscriptRecord(parsed, fallbackId)
+}
+
+function decodeClaudeTranscriptRecord(
+  parsed: Record<string, unknown>,
+  fallbackId: string
+): NativeChatMessage | null {
   const notification = claudeTaskNotificationMessage(parsed, fallbackId)
   if (notification) {
     return notification
@@ -132,6 +106,15 @@ export function decodeClaudeTranscriptLine(
       ...parent
     }
   }
+  if (role === 'system' && record.subtype === 'compact_boundary' && record.isSidechain !== true) {
+    return {
+      id: recordMessageId,
+      role: 'system',
+      blocks: [structuredAgentSessionStatusBlock(claudeCompactionRow(record))],
+      timestamp,
+      source: 'transcript'
+    }
+  }
   if (role !== 'user' && role !== 'assistant') {
     return null
   }
@@ -147,7 +130,7 @@ export function decodeClaudeTranscriptLine(
     }
   }
   const message = asRecord(record.message)
-  const editPatch = claudeEditPatch(record)
+  const editPatch = claudeEditPatch(record.toolUseResult)
   const contentBlocks = claudeContentBlocks(message?.content)
   const decodedBlocks = editPatch ? withEditPatch(contentBlocks, editPatch) : contentBlocks
   if (decodedBlocks.length === 0) {
@@ -176,7 +159,7 @@ export function decodeClaudeTranscriptLine(
     // Decode ! command echoes so harness filtering cannot hide them and strand the local echo.
     blocks:
       role === 'user'
-        ? settledBlocks.map((block) =>
+        ? dropClaudeLeadingSystemReminders(settledBlocks).map((block) =>
             unwrapClaudeBashInputBlock(unwrapClaudePastedContentBlock(block))
           )
         : settledBlocks,
@@ -316,6 +299,10 @@ export function mayBeClaudeConversationRecord(line: string): boolean {
   } catch {
     return true
   }
+  return mayBeClaudeConversationEntry(record)
+}
+
+function mayBeClaudeConversationEntry(record: unknown): boolean {
   if (!record || typeof record !== 'object' || Array.isArray(record)) {
     return true
   }

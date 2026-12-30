@@ -11,7 +11,11 @@ type BookEntry = NativeChatTask & { id?: string }
 
 /** A task row that still knows its provider id, so a later TaskUpdate matches it. */
 export type NativeChatTaskSeed = NativeChatTask & { id?: string }
-export type NativeChatTaskSeedList = { tasks: NativeChatTaskSeed[]; explanation?: string }
+export type NativeChatTaskSeedList = {
+  tasks: NativeChatTaskSeed[]
+  explanation?: string
+  planId?: string
+}
 
 export type NativeChatTaskBook = {
   replace(list: NativeChatTaskSeedList): void

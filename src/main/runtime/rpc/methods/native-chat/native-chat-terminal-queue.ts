@@ -1,7 +1,7 @@
 import { defineMethod } from '../../core'
 import type { OrcaRuntimeService } from '../../../orca-runtime'
 import { NativeChatTerminalQueueRequest } from '../../../../../shared/native-chat/native-chat-terminal-queue'
-import { openAgentSessionJournal } from '../../../../native-chat/agent-session-journal/journal-store-factory'
+import { openAgentSessionJournal } from '../../../../native-chat/agent-session-journal/store/journal-store-factory'
 import { TerminalChatQueue } from '../../../../native-chat/terminal-chat-queue'
 import { getStructuredAgentSessionHost } from '../../../../native-chat/agent-session-wire/host/structured-agent-session-registry'
 
@@ -130,6 +130,7 @@ export const NATIVE_CHAT_TERMINAL_QUEUE_METHODS = [
   defineMethod({
     name: 'nativeChat.terminalQueue',
     permission: 'workspace',
+    share: 'not-shared',
     params: NativeChatTerminalQueueRequest,
     handler: async ({ terminal, action }, { runtime }) => {
       const queue = await terminalQueue(runtime, terminal)

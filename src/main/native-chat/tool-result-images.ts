@@ -9,14 +9,14 @@ import { IMAGE_FILE_MIME_TYPES } from '../../shared/file-preview/image-mime-type
 import { asRecord } from '../ai-vault/parsing/session-record-fields'
 import { extractString } from '../../shared/text/trimmed-string'
 import { parseJsonObject } from '../ai-vault/parsing/session-json-object'
-import { RUNTIME_PREVIEWABLE_BINARY_MAX_BYTES } from '../runtime/files/file-preview-budget'
+import { LOCAL_PREVIEWABLE_BINARY_MAX_BYTES } from '../runtime/files/file-preview-budget'
 import { getAgentSessionAttachmentStore } from './agent-session-attachments/agent-session-attachment-store-registry'
 import {
   takePendingToolResultImages,
   type ToolResultImageSource
 } from './transcript-decoding/transcript-record-blocks'
 
-const SPOOL_BASE64_MAX_CHARS = Math.ceil(RUNTIME_PREVIEWABLE_BINARY_MAX_BYTES / 3) * 4 + 8
+const SPOOL_BASE64_MAX_CHARS = Math.ceil(LOCAL_PREVIEWABLE_BINARY_MAX_BYTES / 3) * 4 + 8
 
 export type ToolImageSpool = (bytes: Buffer, extension: string) => string | null
 
@@ -200,7 +200,7 @@ function decodeImageBytes(base64: string): Buffer | null {
     return null
   }
   const bytes = Buffer.from(base64, 'base64')
-  if (bytes.byteLength === 0 || bytes.byteLength > RUNTIME_PREVIEWABLE_BINARY_MAX_BYTES) {
+  if (bytes.byteLength === 0 || bytes.byteLength > LOCAL_PREVIEWABLE_BINARY_MAX_BYTES) {
     return null
   }
   return bytes

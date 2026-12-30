@@ -1,10 +1,11 @@
 import type {
-  AgentJournalItemBody,
-  AgentJournalMessageItem
+  AgentJournalMessageItem,
+  AgentJournalToolCallItem
 } from '../../../../shared/agent-session/journal/agent-session-journal-types'
 import type { AgentJournalItemIdentity } from '../../../../shared/agent-session/journal/agent-session-journal-identity'
 import type {
   NativeChatBlock,
+  NativeChatEditPatch,
   NativeChatImageRefBlock
 } from '../../../../shared/native-chat/native-chat-types'
 import { journalPayload } from '../../../native-chat/agent-session-journal/item-lifecycle/journal-payload-bounds'
@@ -199,7 +200,8 @@ export function claudeToolBody(input: {
   tool: ClaudeToolUse
   result?: ClaudeToolResult
   images?: readonly NativeChatImageRefBlock[]
-}): AgentJournalItemBody {
+  editPatch?: NativeChatEditPatch | null
+}): AgentJournalToolCallItem {
   const images = journalToolImages(input.images)
   return {
     kind: 'tool-call',
@@ -208,7 +210,8 @@ export function claudeToolBody(input: {
     callId: input.tool.id,
     state: input.result ? (input.result.failed ? 'failed' : 'completed') : 'running',
     ...(input.result ? { output: journalPayload(input.result.output) } : {}),
-    ...(images.length > 0 ? { images } : {})
+    ...(images.length > 0 ? { images } : {}),
+    ...(input.editPatch ? { editPatch: input.editPatch } : {})
   }
 }
 
