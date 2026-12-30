@@ -40,7 +40,7 @@ import {
 } from '../../../shared/remote-runtime/orcad-lifecycle/orcad-idle-exit'
 import type { WslOrcadHostTarget } from './wsl-orcad-host-target'
 import { pinnedWslHostLinuxUser } from './wsl-orcad-host-user'
-import { isNoBootRefusal } from './wsl-orcad-connection-errors'
+import { isNoBootRefusal } from './connection/wsl-orcad-connection-errors'
 
 export type WslOrcadHostTransport = OrcadHostTransport & {
   getTarget(): WslOrcadHostTarget
@@ -252,7 +252,7 @@ export function createWslOrcadHostTransport(
       },
       // Without systemd, nohup children die with wsl.exe; launch orcad in a new session.
       orcadLaunchDetach: 'setsid',
-      // D1b-2: bind launches to the registration the guest cannot read itself.
+      // Bind launches to the registration the guest cannot read itself.
       // An idle orcad alone keeps the distro running, so it exits sooner here than on SSH.
       orcadLaunchEnv: async () => {
         const id = await (options.readDistroRegistryId ?? readWslDistroRegistryIdShared)(
