@@ -3,14 +3,69 @@
 // Builder owns declarations and manifest checks MobileWebBundleRouteSchema. Haptics census derives required token from every reachable seam.
 // Every route offers the device store; without it (an older shell) the page keeps its data in memory only.
 const DEVICE_STORE_GRANT = 'native.store.rows'
+// Home and folder creation can open the launcher inside their current page.
+const LAUNCHER_DICTATION_GRANTS = [
+  'native.audio.start',
+  'native.audio.read',
+  'native.audio.stop',
+  'native.speech.act',
+  'native.a11y.announce'
+]
+// Every route lists relayed servers; with this a page hides those the phone pairs with directly.
+const DIRECT_PAIRINGS_GRANT = 'native.pairings.installations'
+// Every route follows the iOS edge swipe and goes Back itself; an older or Android shell sends `back`.
+const BACK_SWIPE_PROGRESS_GRANT = 'backSwipeProgress'
 
-export const MOBILE_WEB_PAGE_ROUTES = [
+// What an app page asks the app itself to do.
+const APP_GRANTS = ['navigate', 'storage', 'externalLink', 'haptics', 'native.app.act']
+
+/** The app's own screens, over every paired computer. Only a signed page draws them. */
+export const MOBILE_WEB_APP_PAGE_ROUTES = [
+  // New bot takes photos and copies as a computer's list does.
+  {
+    pathname: '/',
+    grants: APP_GRANTS,
+    optionalGrants: [
+      'native.clipboard.write',
+      'native.clipboard.read',
+      'native.media.pick',
+      'native.media.read',
+      'native.media.release',
+      'native.link.open',
+      'native.a11y.announce',
+      // The tab bar stands in the iPhone Duo's side strip.
+      'sideStrip',
+      DIRECT_PAIRINGS_GRANT
+    ]
+  },
+  // Troubleshooting, pairing and sign-in stay the app's own: they must work when no page does.
+  ...[
+    '/settings',
+    '/appearance-settings',
+    '/browser-settings',
+    '/native-chat-settings',
+    '/terminal-settings',
+    '/host-settings',
+    '/terminal-font-settings',
+    '/terminal-keys',
+    '/notifications',
+    '/voice-settings',
+    '/about'
+  ].map((pathname) => ({ pathname, grants: APP_GRANTS, optionalGrants: ['native.link.open'] }))
+]
+
+const DECLARED_PAGE_ROUTES = [
   // Home needs navigate/storage for session hops and app pins; shared protocol-wall Update action needs externalLink. Wide ownsHostArea permits sidebar.
   // New bot's import copies the message for the old bot; Shared links' Copy link writes and From a link's Paste reads.
   {
     pathname: '/h/[hostId]',
     grants: ['navigate', 'storage', 'externalLink', 'haptics'],
-    optionalGrants: [DEVICE_STORE_GRANT, 'native.clipboard.write', 'native.clipboard.read'],
+    optionalGrants: [
+      DEVICE_STORE_GRANT,
+      'native.clipboard.write',
+      'native.clipboard.read',
+      ...LAUNCHER_DICTATION_GRANTS
+    ],
     canOwnHostArea: true,
     canOwnHostAreaAcrossLayouts: true
   },
@@ -30,7 +85,8 @@ export const MOBILE_WEB_PAGE_ROUTES = [
   {
     pathname: '/h/[hostId]/automations',
     grants: ['navigate', 'storage', 'externalLink', 'haptics'],
-    optionalGrants: [DEVICE_STORE_GRANT]
+    // A run's Copy run ID writes the clipboard; an older shell reports it couldn't copy.
+    optionalGrants: [DEVICE_STORE_GRANT, 'native.clipboard.write']
   },
   // Accounts needs navigate/storage/externalLink for Back/shared layout wall; haptics census requires seam grant.
   {
@@ -39,27 +95,39 @@ export const MOBILE_WEB_PAGE_ROUTES = [
     optionalGrants: [DEVICE_STORE_GRANT]
   },
   // MCP servers needs navigate/storage for Back and the shared layout wall, externalLink for a server's sign-in page.
+  // A sign-in link too long for an older shell is copied instead; without the clipboard the page says it couldn't.
   {
     pathname: '/h/[hostId]/mcp',
     grants: ['navigate', 'storage', 'externalLink', 'haptics'],
-    optionalGrants: [DEVICE_STORE_GRANT]
+    optionalGrants: [DEVICE_STORE_GRANT, 'native.clipboard.write']
   },
-  // Create Workspace overlay needs navigate to close/open session; shared form/layout supply other grants.
+  // Create Workspace overlay needs navigate to close/open session; shared form/layout supply other grants. Its mic dictates as a chat's.
   {
     pathname: '/h/[hostId]/new-workspace',
-    grants: ['navigate', 'storage', 'externalLink', 'haptics'],
-    optionalGrants: [DEVICE_STORE_GRANT]
+    grants: [
+      'navigate',
+      'storage',
+      'externalLink',
+      'haptics',
+      'native.audio.start',
+      'native.audio.read',
+      'native.audio.stop'
+    ],
+    optionalGrants: ['native.speech.act', 'native.a11y.announce', DEVICE_STORE_GRANT]
   },
   // Explorer grants cover preview too so push stays in document under opening session’s grants; uncovered target hands off and reopens under its own.
   // externalLink serves layout wall/in-document Markdown preview; clipboard.write serves preview Source Copy. Census checks relation.
   {
     pathname: '/h/[hostId]/files/[worktreeId]',
     grants: ['navigate', 'storage', 'externalLink', 'haptics', 'native.clipboard.write'],
-    // Older shells cannot open PDFs; the preview asks for an app update instead.
+    // Older shells cannot open PDFs or Office files; the preview asks for an app update instead. Without native.file.share the row sheet has no Share; without native.video.save a video preview has no Save.
     // Match preview grants for in-document navigation; older shells render inert HTML links.
     optionalGrants: [
       'externalNavigation',
       'native.pdf.view',
+      'native.document.view',
+      'native.file.share',
+      'native.video.save',
       'native.image.act',
       DEVICE_STORE_GRANT
     ]
@@ -71,6 +139,9 @@ export const MOBILE_WEB_PAGE_ROUTES = [
     optionalGrants: [
       'externalNavigation',
       'native.pdf.view',
+      'native.document.view',
+      'native.file.share',
+      'native.video.save',
       'native.image.act',
       DEVICE_STORE_GRANT
     ]
@@ -80,12 +151,19 @@ export const MOBILE_WEB_PAGE_ROUTES = [
   {
     pathname: '/h/[hostId]/source-control/[worktreeId]',
     grants: ['navigate', 'storage', 'externalLink', 'haptics', 'native.clipboard.write'],
-    optionalGrants: [DEVICE_STORE_GRANT]
+    optionalGrants: [DEVICE_STORE_GRANT, ...LAUNCHER_DICTATION_GRANTS]
   },
   // Review grants cover Back/native-session navigation, shared layout, PR links and copy-notes.
   // Match hub grants so both directions stay in-document under opening session’s capabilities; census detects future mismatch.
   {
     pathname: '/h/[hostId]/review/[worktreeId]',
+    grants: ['navigate', 'storage', 'externalLink', 'haptics', 'native.clipboard.write'],
+    optionalGrants: [DEVICE_STORE_GRANT]
+  },
+  // A bot's Items page, pushed over its session in the same document, which draws it under its own grants;
+  // these stay within the session's so the push stays in-document.
+  {
+    pathname: '/h/[hostId]/items/[worktreeId]',
     grants: ['navigate', 'storage', 'externalLink', 'haptics', 'native.clipboard.write'],
     optionalGrants: [DEVICE_STORE_GRANT]
   },
@@ -108,9 +186,43 @@ export const MOBILE_WEB_PAGE_ROUTES = [
     ],
     optionalGrants: [
       'externalNavigation',
+      'native.media.skipped',
       'native.image.act',
       'native.speech.act',
       'native.a11y.announce',
+      DEVICE_STORE_GRANT
+    ]
+  },
+  // A shared agent's page and its chats run on the phone's own link to the agent's host, which only a
+  // shell that serves its watch and Send again (the shared-agents verb) can give them. Its chats take
+  // photos and dictation as a chat's do (audio all-or-none, the phone's recognizer optional); New chat
+  // and Back navigate, and Copy writes the clipboard.
+  {
+    pathname: '/h/[hostId]/shared/[environmentId]',
+    grants: ['navigate', 'storage', 'externalLink', 'haptics', 'native.sharedagents.act'],
+    optionalGrants: [DEVICE_STORE_GRANT]
+  },
+  {
+    pathname: '/h/[hostId]/shared/[environmentId]/[sessionId]',
+    grants: [
+      'navigate',
+      'storage',
+      'externalLink',
+      'haptics',
+      'native.clipboard.write',
+      'native.media.pick',
+      'native.media.read',
+      'native.media.release',
+      'native.audio.start',
+      'native.audio.read',
+      'native.audio.stop',
+      'native.sharedagents.act'
+    ],
+    optionalGrants: [
+      'externalNavigation',
+      'native.media.skipped',
+      'native.image.act',
+      'native.speech.act',
       DEVICE_STORE_GRANT
     ]
   },
@@ -126,6 +238,7 @@ export const MOBILE_WEB_PAGE_ROUTES = [
       'externalLink',
       'haptics',
       'screencastBinary',
+      'sideStripCover',
       'native.clipboard.write',
       'native.clipboard.read',
       'native.media.pick',
@@ -135,18 +248,30 @@ export const MOBILE_WEB_PAGE_ROUTES = [
       'native.audio.read',
       'native.audio.stop'
     ],
-    // Optional media.name falls back to the file type; terminalKeyRail falls back to the page's row; the image viewer drops its actions without native.image.act; dictation uses the computer without native.speech.act; without native.a11y.announce only the page's live region speaks; without native.link.open a link counts as opened once the shell takes it; without sideStripCover the shell guesses from the location whether the chat is under its usage rings.
+    // Optional media.name falls back to the file type; terminalKeyRail falls back to the page's row; the image viewer drops its actions without native.image.act; the docked Files has no Share without native.file.share; dictation uses the computer without native.speech.act; without native.a11y.announce only the page's live region speaks; without native.link.open a link counts as opened once the shell takes it. sideStripCover lives in grants above because optionalGrants is at the 16-grant route cap and every installed Orca Dev shell implements it.
     optionalGrants: [
       'externalNavigation',
       'native.media.name',
+      'native.media.skipped',
       'native.pdf.view',
+      'native.document.view',
+      'native.file.share',
+      'native.video.save',
       'native.image.act',
       'native.speech.act',
       'native.a11y.announce',
       'native.link.open',
       'terminalKeyRail',
-      'sideStripCover',
       DEVICE_STORE_GRANT
     ]
   }
 ]
+
+export const MOBILE_WEB_PAGE_ROUTES = DECLARED_PAGE_ROUTES.map((route) => ({
+  ...route,
+  optionalGrants: [
+    ...(route.optionalGrants ?? []),
+    DIRECT_PAIRINGS_GRANT,
+    BACK_SWIPE_PROGRESS_GRANT
+  ]
+}))

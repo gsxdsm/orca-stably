@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import {
   ActivityIndicator,
   FlatList,
@@ -20,22 +20,25 @@ import {
   resolveDefaultSmartMode,
   SMART_MODE_OPTIONS,
   type SmartModeAvailabilityInput,
+  type SourcePage,
   type SmartModeOption
 } from '../mobile-smart-source-modes'
 import type { MrStateFilter } from '../mobile-composer-source-types'
 import { lookupGitHubItemByOwnerRepo, type PasteRepoCandidate } from '../smart-source-paste-intent'
 import { useSmartWorkspaceSource } from '../use-smart-workspace-source'
 import type { MobileComposerSource } from '../use-mobile-composer-source'
-import { colors, pressedStyle } from '../../../theme/mobile-theme'
-import { useMobileColorScheme } from '../../../theme/use-mobile-color-scheme'
+import { pressedStyle } from '../../../theme/mobile-theme'
+import { useMobileColors } from '../../../theme/use-mobile-color-scheme'
 import { useMobileTranslation } from '../../../i18n/use-mobile-translation'
 import { BottomDrawer } from '../../../components/bottom-drawer/BottomDrawer'
-import { smartWorkspaceSourceDrawerStyles as styles } from './smart-workspace-source-drawer-styles'
+import { smartWorkspaceSourceDrawerStylesSheet } from './smart-workspace-source-drawer-styles'
 import { TextField } from '../../../components/composer-input/TextField'
 import { SmartSourceModeIcon } from './SmartSourceModeIcon'
 import { SmartWorkspaceSourceRow } from './SmartWorkspaceSourceRow'
 import { SheetHeader } from '../../../components/nav-bar/SheetHeader'
 import { runAfterInteractions } from '../../../platform/after-interactions'
+import { useThemedStyles } from '../../../theme/themed-styles'
+import { RisenSheetRows } from '../../../components/bottom-drawer/second-tap-guard'
 
 // Delay focus like MobileSearchField: native autoFocus may not raise keyboard during drawer animation.
 const SOURCE_INPUT_FOCUS_DELAY_MS = 120
@@ -44,6 +47,7 @@ type Props = {
   visible: boolean
   client: RpcClient | null
   composer: MobileComposerSource
+  page?: SourcePage
   availability: SmartModeAvailabilityInput
   repoId: string | null
   repos: readonly PasteRepoCandidate[]
@@ -52,41 +56,15 @@ type Props = {
   jiraSites?: readonly JiraSite[]
   sshReady: boolean
   onRepoChange: (repoId: string) => void
-  onClose: () => void
+  /** `picked` is absent when it closes without a pick. */
+  onClose: (picked?: 'name' | 'source') => void
 }
 
 const NO_JIRA_SITES: readonly JiraSite[] = []
 
-export function SmartWorkspaceSourceDrawer({
-  visible,
-  client,
-  composer,
-  availability,
-  repoId,
-  repos,
-  linearWorkspaceId,
-  jiraSiteId,
-  jiraSites = NO_JIRA_SITES,
-  sshReady,
-  onRepoChange,
-  onClose
-}: Props) {
-  useMobileColorScheme()
-  const t = useMobileTranslation()
-  const availableModes = useMemo(() => resolveAvailableSmartModes(availability), [availability])
-  const [mode, setMode] = useState<SmartNameMode>(() => resolveDefaultSmartMode(availability))
-  const [mrStateFilter, setMrStateFilter] = useState<MrStateFilter>('opened')
+function useSourceSearchFocus(visible: boolean) {
   const inputRef = useRef<TextInputInstance>(null)
-  // Reseed only on open so a recreated availability object cannot reset the picked mode.
-  const [wasVisible, setWasVisible] = useState(visible)
-  if (wasVisible !== visible) {
-    setWasVisible(visible)
-    if (visible) {
-      setMode(resolveDefaultSmartMode(availability))
-    }
-  }
-
-  // Focus after opening interactions settle; docked field shares composer.name with form.
+  // Focus after opening interactions settle; native autoFocus alone may show no keyboard.
   useEffect(() => {
     if (!visible) {
       return
@@ -105,28 +83,68 @@ export function SmartWorkspaceSourceDrawer({
     }
   }, [visible])
 
-  const effectiveMode = availableModes.includes(mode) ? mode : (availableModes[0] ?? 'text')
+  return inputRef
+}
+
+export function SmartWorkspaceSourceDrawer({
+  visible,
+  client,
+  composer,
+  availability,
+  page,
+  repoId,
+  repos,
+  linearWorkspaceId,
+  jiraSiteId,
+  jiraSites = NO_JIRA_SITES,
+  sshReady,
+  onRepoChange,
+  onClose
+}: Props) {
+  const styles = useThemedStyles(smartWorkspaceSourceDrawerStylesSheet)
+  const colors = useMobileColors()
+  const t = useMobileTranslation()
+  const availableModes = useMemo(() => resolveAvailableSmartModes(availability), [availability])
+  const [mode, setMode] = useState<SmartNameMode>(() => resolveDefaultSmartMode(availability))
+  const [mrStateFilter, setMrStateFilter] = useState<MrStateFilter>('opened')
+  // Its own text: a search is not a workspace name until it is chosen as one.
+  const [query, setQuery] = useState('')
+  const inputRef = useSourceSearchFocus(visible)
+  // Reseed only on open so a recreated availability object cannot reset the picked mode.
+  const [wasVisible, setWasVisible] = useState(visible)
+  if (wasVisible !== visible) {
+    setWasVisible(visible)
+    if (visible) {
+      setQuery('')
+      setMode(resolveDefaultSmartMode(availability))
+    }
+  }
+
+  const effectiveMode =
+    page?.mode ?? (availableModes.includes(mode) ? mode : (availableModes[0] ?? 'text'))
+  // A number or URL identifies the item itself, as in desktop's Add menu.
+  const itemType = /^\s*(?:#?\d+\s*$|https?:)/i.test(query) ? undefined : page?.githubType
+  const searchQuery = itemType ? `is:${itemType} ${query.trim() || 'is:open'}` : query
 
   // Keep pasted Jira URLs reachable in Smart mode without repo connection; resolving one issue does not touch repo.
-  const jiraUrlIntent =
-    availability.jiraAvailable && isBlockingJiraUrlIntent(effectiveMode, composer.name)
+  const jiraUrlIntent = availability.jiraAvailable && isBlockingJiraUrlIntent(effectiveMode, query)
   // Only Linear/Jira search works without repo; other provider/branch searches need connected repo-backed target.
   const searchEnabled =
     visible && (effectiveMode === 'linear' || effectiveMode === 'jira' || jiraUrlIntent || sshReady)
 
   const {
-    rows,
+    rows: results,
     loading,
     error,
     needsGitHubRemote,
-    emptyHint,
+    emptyHint: modeHint,
     crossRepoPrompt,
     dismissCrossRepoPrompt
   } = useSmartWorkspaceSource({
     client,
     enabled: searchEnabled,
     mode: effectiveMode,
-    query: composer.name,
+    query: searchQuery,
     repoId,
     githubAvailable: availability.githubAvailable,
     gitlabAvailable: availability.gitlabAvailable,
@@ -138,6 +156,10 @@ export function SmartWorkspaceSourceDrawer({
     jiraSites,
     repos
   })
+
+  const rows = itemType
+    ? results.filter((row) => row.kind === 'github' && row.item.type === itemType)
+    : results
 
   function handleSelectRow(row: SourceRow): void {
     switch (row.kind) {
@@ -163,8 +185,28 @@ export function SmartWorkspaceSourceDrawer({
         composer.handleSmartJiraIssueSelect(row.issue)
         break
     }
-    onClose()
+    onClose(row.kind === 'use-name' || row.kind === 'create-branch' ? 'name' : 'source')
   }
+
+  // On every tab the field says it takes a name, so Done and Return keep one; a pasted link is not a name.
+  function finish(): void {
+    const name = query.trim()
+    if (!name || (effectiveMode !== 'text' && name.includes('://'))) {
+      onClose()
+      return
+    }
+    composer.setName(name)
+    onClose('name')
+  }
+
+  // A switch lookup can finish after the user replaces the URL or leaves the drawer.
+  const activePrompt = useRef(crossRepoPrompt)
+  useLayoutEffect(() => {
+    activePrompt.current = crossRepoPrompt
+    return () => {
+      activePrompt.current = null
+    }
+  }, [crossRepoPrompt])
 
   async function handleAcceptCrossRepo(): Promise<void> {
     if (!client || !crossRepoPrompt) {
@@ -179,16 +221,25 @@ export function SmartWorkspaceSourceDrawer({
         link.number,
         link.type
       )
-      if (item) {
+      if (item && activePrompt.current === crossRepoPrompt) {
         onRepoChange(matchingRepo.id)
         composer.handleSmartGitHubItemSelect(item)
-        onClose()
+        onClose('source')
       }
     } catch {
-      dismissCrossRepoPrompt()
+      if (activePrompt.current === crossRepoPrompt) {
+        dismissCrossRepoPrompt()
+      }
     }
   }
 
+  const emptyHint = !page?.githubType
+    ? modeHint
+    : query.trim()
+      ? null
+      : page.githubType === 'issue'
+        ? t('tasks.taskViewOptions.noOpenIssues', 'No open issues')
+        : t('tasks.taskViewOptions.noOpenPullRequests', 'No open pull requests')
   const showEmpty =
     !loading && !error && !needsGitHubRemote && effectiveMode !== 'text' && rows.length === 0
 
@@ -199,7 +250,7 @@ export function SmartWorkspaceSourceDrawer({
   return (
     <BottomDrawer
       visible={visible}
-      onClose={onClose}
+      onClose={() => onClose()}
       dragContentToDismiss={false}
       contentScrollable={false}
       fillAvailable
@@ -211,15 +262,20 @@ export function SmartWorkspaceSourceDrawer({
         <View style={styles.header}>
           <SheetHeader
             title={
-              availability.textOnly
+              page?.title ??
+              (availability.textOnly
                 ? t('components.smartWorkspaceSourceDrawer.workspaceName', 'Workspace name')
-                : t('components.smartWorkspaceSourceDrawer.startFrom', 'Start from')
+                : t('components.smartWorkspaceSourceDrawer.startFrom', 'Start from'))
             }
-            trailing={{ label: t('common.done', 'Done'), onPress: onClose }}
+            trailing={
+              page
+                ? { label: t('common.cancel', 'Cancel'), onPress: () => onClose() }
+                : { label: t('common.done', 'Done'), onPress: finish }
+            }
           />
         </View>
 
-        <View style={styles.results}>
+        <RisenSheetRows style={styles.results}>
           {crossRepoPrompt ? (
             <View style={styles.crossRepo}>
               <Text style={styles.crossRepoText}>
@@ -311,7 +367,7 @@ export function SmartWorkspaceSourceDrawer({
               <SmartWorkspaceSourceRow row={item} onPress={() => handleSelectRow(item)} />
             )}
           />
-        </View>
+        </RisenSheetRows>
 
         <View style={styles.dock}>
           {effectiveMode === 'gitlab' ? (
@@ -329,7 +385,7 @@ export function SmartWorkspaceSourceDrawer({
                     onPress={() => setMrStateFilter(option.id)}
                   >
                     <Text style={[styles.chipText, selected && styles.chipTextSelected]}>
-                      {option.label}
+                      {option.label(t)}
                     </Text>
                   </Pressable>
                 )
@@ -337,43 +393,49 @@ export function SmartWorkspaceSourceDrawer({
             </View>
           ) : null}
 
-          <View style={styles.tabRow}>
-            {modeTabs.map((option) => {
-              const selected = option.id === effectiveMode
-              const tint = selected ? colors.textPrimary : colors.textSecondary
-              return (
-                <Pressable
-                  key={option.id}
-                  style={({ pressed }) => [
-                    styles.tab,
-                    selected && styles.tabSelected,
-                    pressed && pressedStyle
-                  ]}
-                  onPress={() => setMode(option.id)}
-                >
-                  <SmartSourceModeIcon icon={option.icon} color={tint} />
-                  <Text style={[styles.tabText, selected && styles.tabTextSelected]}>
-                    {option.label}
-                  </Text>
-                </Pressable>
-              )
-            })}
-          </View>
+          {page ? null : (
+            <View style={styles.tabRow}>
+              {modeTabs.map((option) => {
+                const selected = option.id === effectiveMode
+                const tint = selected ? colors.textPrimary : colors.textSecondary
+                return (
+                  <Pressable
+                    key={option.id}
+                    style={({ pressed }) => [
+                      styles.tab,
+                      selected && styles.tabSelected,
+                      pressed && pressedStyle
+                    ]}
+                    onPress={() => setMode(option.id)}
+                  >
+                    <SmartSourceModeIcon icon={option.icon} color={tint} />
+                    <Text style={[styles.tabText, selected && styles.tabTextSelected]}>
+                      {option.label(t)}
+                    </Text>
+                  </Pressable>
+                )
+              })}
+            </View>
+          )}
 
           <TextField
             inputRef={inputRef}
-            value={composer.name}
-            onChangeText={composer.setName}
-            placeholder={t(
-              'components.smartWorkspaceSourceDrawer.searchPlaceholder',
-              'Type a name or search a source'
-            )}
+            value={query}
+            onChangeText={setQuery}
+            placeholder={
+              page
+                ? t('home.start.search', 'Search')
+                : t(
+                    'components.smartWorkspaceSourceDrawer.searchPlaceholder',
+                    'Type a name or search a source'
+                  )
+            }
             autoCapitalize="none"
             autoCorrect={false}
             // Still request native auto-focus; the delayed ref focus is the reliable path.
             autoFocus
-            returnKeyType="done"
-            onSubmitEditing={onClose}
+            returnKeyType={page ? 'search' : 'done'}
+            onSubmitEditing={page ? undefined : finish}
             blurOnSubmit={false}
           />
         </View>
@@ -383,6 +445,6 @@ export function SmartWorkspaceSourceDrawer({
 }
 
 function SourceRowSeparator() {
-  useMobileColorScheme()
+  const styles = useThemedStyles(smartWorkspaceSourceDrawerStylesSheet)
   return <View style={styles.separator} />
 }

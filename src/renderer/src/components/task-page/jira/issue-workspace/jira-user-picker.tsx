@@ -75,6 +75,7 @@ export function JiraUserPicker({
   const [query, setQuery] = useState('')
   const [users, setUsers] = useState<JiraUser[]>([])
   const [loading, setLoading] = useState(false)
+  const [failed, setFailed] = useState(false)
   const knownUserId = query.trim()
 
   useEffect(() => {
@@ -88,11 +89,13 @@ export function JiraUserPicker({
         .then((found) => {
           if (!cancelled) {
             setUsers(found)
+            setFailed(false)
           }
         })
         .catch(() => {
           if (!cancelled) {
             setUsers([])
+            setFailed(true)
           }
         })
         .finally(() => {
@@ -119,6 +122,7 @@ export function JiraUserPicker({
     )
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- translate() reads the UI language implicitly.
   }, [label, selectedUser, value, languageRevision, t])
+  const searchLabel = t('components.jiraUserPicker.search', 'Search users')
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -137,9 +141,10 @@ export function JiraUserPicker({
       </PopoverTrigger>
       <PopoverContent className="popover-scroll-content scrollbar-sleek w-64 p-1" align="start">
         <Input
+          aria-label={searchLabel}
           value={query}
           onChange={(event) => setQuery(event.target.value)}
-          placeholder={t('components.jiraUserPicker.search', 'Search users')}
+          placeholder={searchLabel}
           className="mb-1 h-7 text-[12px]"
           autoFocus
         />
@@ -156,7 +161,7 @@ export function JiraUserPicker({
             {option.label}
           </button>
         ))}
-        {users.length === 0 && !loading ? (
+        {users.length === 0 && !loading && !failed ? (
           <p className="px-2 py-1.5 text-[12px] text-muted-foreground">
             {t('components.jiraUserPicker.empty', 'No users found')}
           </p>

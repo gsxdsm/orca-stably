@@ -1,14 +1,24 @@
 import { StyleSheet } from 'react-native'
-import { colors, spacing, typography, radii } from '../theme/mobile-theme'
+import { spacing, type, typography, radii } from '../theme/mobile-theme'
+import { LIST_ROW_PADDING } from '../components/list/ListGroup'
 import { themedStyleSheet } from '../theme/themed-styles'
 
-export const styles = themedStyleSheet(() => ({
+export const stylesSheet = themedStyleSheet((colors) => ({
+  // A grouped page, as Settings and Edit computer are: sheetGroup groups on the grey page.
   container: {
     flex: 1,
-    backgroundColor: colors.bgBase
+    backgroundColor: colors.groupedPage
   },
+  bar: { backgroundColor: colors.groupedPage },
   scroll: {
     paddingHorizontal: spacing.lg,
+    paddingTop: spacing.sm
+  },
+  // Settings' note under a group: 13/18 secondary at the rows' text edge.
+  groupNote: {
+    ...type.footnote,
+    color: colors.textSecondary,
+    paddingHorizontal: LIST_ROW_PADDING,
     paddingTop: spacing.sm
   },
   section: {
@@ -102,10 +112,8 @@ export const styles = themedStyleSheet(() => ({
     paddingHorizontal: spacing.sm,
     paddingTop: spacing.sm
   },
-  footerHintText: {
-    flex: 1,
-    fontSize: typography.metaSize,
-    color: colors.textMuted,
-    lineHeight: 18
+  fetchingDetail: {
+    alignItems: 'flex-start',
+    marginTop: spacing.xs
   }
 }))
