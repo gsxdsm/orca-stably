@@ -1,6 +1,10 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { routesFromLiveModels } from '../../../../shared/agent-launch/model-routes/agent-model-routes'
-import { agentSessionRefusalNotice } from '../../../../shared/agent-session/failures/agent-session-refusal-notice'
+import {
+  agentSessionWriteNoticeEnglish,
+  agentSessionWriteNoticeParts
+} from '../../../../shared/agent-session/failures/agent-session-refusal-notice'
+import { agentSessionRefusalFailure } from '../../../../shared/agent-session/failures/agent-session-write-failure'
 import { bindAgentModelRouteStore } from '../../../agent-launch/model-routes/agent-model-route-store'
 import type { AgentSessionRecordStore } from '../../../runtime/agent-session/records/agent-session-record-store'
 import { recordStructuredAgentSessionOptionIntent } from './structured-agent-session-option-intent'
@@ -127,9 +131,14 @@ describe('recordStructuredAgentSessionOptionIntent model route guard', () => {
     if (!fromDisappeared.ok) {
       expect(fromDisappeared.refusal.code).toBe('agent_session_operation_invalid')
       expect(fromDisappeared.refusal.details).toEqual({ reason: 'modelRouteCrossed' })
-      expect(agentSessionRefusalNotice(fromDisappeared.refusal, 'option')).toBe(
-        ROUTE_CROSSED_MESSAGE
-      )
+      expect(
+        agentSessionWriteNoticeEnglish(
+          agentSessionWriteNoticeParts(
+            agentSessionRefusalFailure(fromDisappeared.refusal),
+            'option'
+          )
+        )
+      ).toBe(ROUTE_CROSSED_MESSAGE)
     }
 
     // Started chat crossing between two live route sources: refused with modelRouteCrossed.
@@ -141,7 +150,11 @@ describe('recordStructuredAgentSessionOptionIntent model route guard', () => {
     expect(acrossRoutes.ok).toBe(false)
     if (!acrossRoutes.ok) {
       expect(acrossRoutes.refusal.details).toEqual({ reason: 'modelRouteCrossed' })
-      expect(agentSessionRefusalNotice(acrossRoutes.refusal, 'option')).toBe(ROUTE_CROSSED_MESSAGE)
+      expect(
+        agentSessionWriteNoticeEnglish(
+          agentSessionWriteNoticeParts(agentSessionRefusalFailure(acrossRoutes.refusal), 'option')
+        )
+      ).toBe(ROUTE_CROSSED_MESSAGE)
     }
 
     // Started chat switching within the same route source: still allowed.

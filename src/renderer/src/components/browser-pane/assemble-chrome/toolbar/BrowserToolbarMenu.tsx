@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { toast } from 'sonner'
-import { emitBrowserCookieImportToast } from '@/lib/browser/cookies/browser-cookie-import-toast'
 import { useAppStore } from '@/store/index'
+import { useAppStoreEntry, useAppStoreFields, useAppStoreKey } from '@/store/use-app-store-keys'
 import { useMountedRef } from '@/hooks/useMountedRef'
 import { shouldShowBrowserImportHint } from '../profile-routing/browser-import-hint-visibility'
 import type {
@@ -17,7 +17,6 @@ import { BrowserToolbarProfileDialogs } from '../profile-routing/browser-toolbar
 import { useTranslate } from '@/i18n/use-translate'
 import type { BrowserChromeOverflowMenuProps } from './browser-chrome-toolbar'
 import type { BrowserPageSiteDisplaySource } from './browser-page-site-display-source'
-import { browserCookieImportFailureText } from '@/lib/browser/cookies/browser-cookie-import-error-copy'
 import { useBrowserPageCookieImport } from '../profile-routing/use-browser-page-cookie-import'
 import { useBrowserCookieRefresh } from '../profile-routing/use-browser-cookie-refresh'
 import { switchServerBrowserPageProfile } from '../profile-routing/server-browser-page-profile-switch'
@@ -90,25 +89,24 @@ export function BrowserToolbarMenu({
     ? toRuntimeExecutionHostId(profileEnvironmentId)
     : LOCAL_EXECUTION_HOST_ID
   const showsCookieImport = !streamedPage
-  const listedProfiles = useAppStore((s) => s.browserSessionProfilesByHostId[profileHostId])
+  const listedProfiles = useAppStoreEntry('browserSessionProfilesByHostId', profileHostId)
   const browserSessionProfiles = listedProfiles ?? NO_PROFILES
   const fetchBrowserSessionProfiles = appStoreActions.fetchBrowserSessionProfiles
   const switchBrowserTabProfile = appStoreActions.switchBrowserTabProfile
   const createBrowserSessionProfile = appStoreActions.createBrowserSessionProfile
-  const importCookiesFromBrowser = appStoreActions.importCookiesFromBrowser
   const readPageSite = (): string | null =>
     browserCookieImportPageSite(
       useAppStore
         .getState()
         .browserPagesByWorkspace[workspaceId]?.find((page) => page.id === browserPageId)?.url
     )
-  const importCookiesToProfile = appStoreActions.importCookiesToProfile
-  const browserSessionImportState = useAppStore((s) => s.browserSessionImportState)
-  const browserCookieTourStepActive = useAppStore(
+  const browserSessionImportState = useAppStoreKey('browserSessionImportState')
+  const browserCookieTourStepActive = useAppStoreFields(
+    ['activeContextualTourId', 'activeContextualTourStepIndex'],
     (s) => s.activeContextualTourId === 'browser' && s.activeContextualTourStepIndex === 1
   )
-  const browserImportHintHidden = useAppStore((s) => s.browserImportHintHidden)
-  const persistedUIReady = useAppStore((s) => s.persistedUIReady)
+  const browserImportHintHidden = useAppStoreKey('browserImportHintHidden')
+  const persistedUIReady = useAppStoreKey('persistedUIReady')
   // Force the menu open for the tour unless a new tab page is already showing the Import hint.
   const importHintOnPage =
     isBlankTab && shouldShowBrowserImportHint({ persistedUIReady, browserImportHintHidden })
@@ -288,62 +286,6 @@ export function BrowserToolbarMenu({
     )
   }
 
-  const handleImportFromBrowser = async (
-    browserFamily: string,
-    browserProfile?: string
-  ): Promise<void> => {
-    const result = await importCookiesFromBrowser(
-      effectiveProfileId,
-      browserFamily,
-      browserProfile,
-      pageRoute
-    )
-    if (result.ok) {
-      const browser = detectedBrowsers.find((b) => b.family === browserFamily)
-      emitBrowserCookieImportToast(
-        result.summary,
-        browserProfile
-          ? t(
-              'auto.components.browser.pane.BrowserToolbarMenu.c5f0e4d3b2a1',
-              'Imported {{value0}} cookies from {{value1}} ({{value2}}).',
-              {
-                value0: result.summary.importedCookies,
-                value1: browser?.label ?? browserFamily,
-                value2: browserProfile
-              }
-            )
-          : t(
-              'auto.components.browser.pane.BrowserToolbarMenu.d6a1f5e4c3b2',
-              'Imported {{value0}} cookies from {{value1}}.',
-              {
-                value0: result.summary.importedCookies,
-                value1: browser?.label ?? browserFamily
-              }
-            ),
-        result
-      )
-    } else {
-      toast.error(browserCookieImportFailureText(result))
-    }
-  }
-
-  const handleImportFromFile = async (): Promise<void> => {
-    const result = await importCookiesToProfile(effectiveProfileId, pageRoute)
-    if (result.ok) {
-      emitBrowserCookieImportToast(
-        result.summary,
-        t(
-          'auto.components.browser.pane.BrowserToolbarMenu.53bbe3dab4',
-          'Imported {{value0}} cookies from file.',
-          { value0: result.summary.importedCookies }
-        ),
-        result
-      )
-    } else if (result.reason !== 'canceled') {
-      toast.error(browserCookieImportFailureText(result))
-    }
-  }
-
   return (
     <>
       <BrowserToolbarMenuDropdown
@@ -366,7 +308,6 @@ export function BrowserToolbarMenu({
         cookieImport={
           showsCookieImport
             ? {
-                browserPageId,
                 effectiveProfileId,
                 detectedBrowsers,
                 detectedBrowsersLoaded,
@@ -376,9 +317,6 @@ export function BrowserToolbarMenu({
                 readPageSite,
                 pickerOpen: importPickerOpen,
                 onPickerOpenChange: setImportPickerOpen,
-                onImportFromBrowser: (browserFamily, browserProfile) =>
-                  void handleImportFromBrowser(browserFamily, browserProfile),
-                onImportFromFile: () => void handleImportFromFile(),
                 refreshSource: cookieRefresh.source,
                 isRefreshingCookies: cookieRefresh.refreshing,
                 onRefreshCookies: () => cookieRefresh.refresh(false)
