@@ -1,3 +1,5 @@
+import { botWorkChoiceTexts } from '#shared/bots/settings/bot-work-choice-texts'
+import { BOT_WORK_CHOICE_DEFAULTS } from '#shared/bots/settings/bot-work-choices'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -13,8 +15,8 @@ import { folderWorkspaceKey } from '../../../shared/workspace/identity/workspace
 import { setStructuredAgentSessionHost } from '../../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import type { StructuredAgentSessionHost } from '../../native-chat/agent-session-wire/host/structured-agent-session-host'
 import { agentSessionRecordFixture } from '../../native-chat/testing/agent-session-record-test-fixture'
-import { BOT_ITEMS_METHODS } from '../../runtime/rpc/methods/bots-items'
-import { MOBILE_BOT_RPC_METHODS } from '../../runtime/rpc/server/runtime-rpc-mobile-bot-methods'
+import { BOT_ITEMS_METHODS } from '../../runtime/rpc/methods/bots/items/bots-items'
+import { DECLARED_RPC_CALLERS } from '../../runtime/rpc/callers/declared-rpc-callers.generated'
 import type { RpcContext } from '../../runtime/rpc/core'
 import { BotItemError } from './bot-item-error'
 import { botItemChangeMail } from './bot-items-mail-text'
@@ -90,7 +92,10 @@ describe('bot items owner add & edit', () => {
 
     const { mails } = store.owedMail(0)
     expect(mails).toHaveLength(1)
-    const formatted = botItemChangeMail(mails[0]!.changes)
+    const formatted = botItemChangeMail(
+      mails[0]!.changes,
+      botWorkChoiceTexts(BOT_WORK_CHOICE_DEFAULTS)
+    )
     expect(formatted).not.toBeNull()
     expect(formatted!.subject).toContain('Your owner created it and asked you to start now')
     expect(formatted!.body).toContain(
@@ -250,66 +255,81 @@ describe('bot items owner add & edit', () => {
     const sendOwedMail = vi.fn(async () => {})
     const context = {
       runtime: {
-        ensureStructuredAgentSessionHost: async () => {},
-        lookAround: { botOfLook: () => null, botOfTidyUp: () => null },
-        bots: {
-          assertEnabled: () => {},
-          list: () => [BOT_ACTIVE, BOT_PAUSED]
-        },
-        botItems: {
-          store: () => store,
-          chatRootOf: (id: string) => id,
-          chatTitleOf: () => 'Home Chat',
-          chatSource: () => ({ kind: 'home', title: 'Home Chat' }),
-          changed,
-          sendOwedMail,
-          views: async (records: ReturnType<BotItemsStore['get']>[]) =>
-            records.map((r) => ({
-              uid: r!.uid,
-              number: r!.number,
-              title: r!.title,
-              description: r!.description,
-              doneMeans: r!.doneMeans,
-              status: r!.status,
-              version: r!.version,
-              links: [],
-              owner: { botId: r!.ownerBotId, name: 'Builder Bot' },
-              chat: { id: r!.chatId, kind: 'home', title: 'Home Chat', gone: false },
-              createdAt: r!.createdAt,
-              updatedAt: r!.updatedAt,
-              lastActivityAt: r!.lastActivityAt,
-              lastEventId: `e${r!.lastEventId}`,
-              othersLastEventId: `e${r!.lastEventId}`
-            }))
-        },
-        getOrchestrationDb: () => null,
-        getExistingOrchestrationDb: () => null
+        parts: {
+          chatHost: {
+            ensureStructuredAgentSessionHost: async () => {}
+          },
+          chats: {
+            hasPublishedStructuredAgentSessionTab: () => true,
+            projectStructuredAgentSessionTab: () => {}
+          },
+          tabClose: {
+            canSaveMainLayout: () => false
+          },
+          orchestration: {
+            getOrchestrationDb: () => null,
+            getExistingOrchestrationDb: () => null
+          },
+          bots: {
+            lookAround: { botOfLook: () => null, botOfTidyUp: () => null },
+            records: {
+              assertEnabled: () => {},
+              list: () => [BOT_ACTIVE, BOT_PAUSED]
+            },
+            botItems: {
+              store: () => store,
+              chatRootOf: (id: string) => id,
+              chatTitleOf: () => 'Home Chat',
+              chatSource: () => ({ kind: 'home', title: 'Home Chat' }),
+              changed,
+              sendOwedMail,
+              views: async (records: ReturnType<BotItemsStore['get']>[]) =>
+                records.map((r) => ({
+                  uid: r!.uid,
+                  number: r!.number,
+                  title: r!.title,
+                  description: r!.description,
+                  doneMeans: r!.doneMeans,
+                  status: r!.status,
+                  version: r!.version,
+                  links: [],
+                  owner: { botId: r!.ownerBotId, name: 'Builder Bot' },
+                  chat: { id: r!.chatId, kind: 'home', title: 'Home Chat', gone: false },
+                  createdAt: r!.createdAt,
+                  updatedAt: r!.updatedAt,
+                  lastActivityAt: r!.lastActivityAt,
+                  lastEventId: `e${r!.lastEventId}`,
+                  othersLastEventId: `e${r!.lastEventId}`
+                }))
+            }
+          }
+        }
       }
     } as unknown as RpcContext
 
     // Active bot with startImmediately (default true) wakes bot
-    const activeRes = (await addMethod.handler(
+    const activeRes = await addMethod.handler(
       { botId: BOT_ACTIVE.id, title: 'Wake active bot' },
       context
-    )) as { item: { uid: string; status: string }; woke: boolean }
+    )
     expect(activeRes.woke).toBe(true)
     expect(activeRes.item.status).toBe('working')
     expect(changed).toHaveBeenCalledTimes(1)
     expect(sendOwedMail).toHaveBeenCalledTimes(1)
 
     // Paused bot does NOT wake even when startImmediately=true
-    const pausedRes = (await addMethod.handler(
+    const pausedRes = await addMethod.handler(
       { botId: BOT_PAUSED.id, title: 'Queue for paused bot', startImmediately: true },
       context
-    )) as { item: { uid: string }; woke: boolean }
+    )
     expect(pausedRes.woke).toBe(false)
     expect(sendOwedMail).toHaveBeenCalledTimes(1)
 
     // Edit active item wakes bot and notifies changed
-    const editRes = (await editMethod.handler(
+    const editRes = await editMethod.handler(
       { botId: BOT_ACTIVE.id, item: activeRes.item.uid, title: 'Wake active bot v2' },
       context
-    )) as { item: { title: string }; woke: boolean }
+    )
     expect(editRes.item.title).toBe('Wake active bot v2')
     expect(editRes.woke).toBe(true)
     expect(sendOwedMail).toHaveBeenCalledTimes(2)
@@ -319,9 +339,18 @@ describe('bot items owner add & edit', () => {
     expect(BOT_RUNTIME_CAPABILITIES).toContain(BOTS_ITEM_OWNER_ADD_CAPABILITY)
     expect(BOT_RUNTIME_CAPABILITIES).toContain(BOTS_ITEM_OWNER_EDIT_CAPABILITY)
 
-    expect(MOBILE_BOT_RPC_METHODS).toContain('bots.items.owner.add')
-    expect(MOBILE_BOT_RPC_METHODS).toContain('bots.items.owner.edit')
-    expect(MOBILE_BOT_RPC_METHODS).toContain('bots.items.owner.reassign')
+    expect(DECLARED_RPC_CALLERS['bots.items.owner.add']).toEqual({
+      phone: 'execution-host',
+      teammate: { class: 'scoped', hostWindow: 'none' }
+    })
+    expect(DECLARED_RPC_CALLERS['bots.items.owner.edit']).toEqual({
+      phone: 'execution-host',
+      teammate: { class: 'scoped', hostWindow: 'none' }
+    })
+    expect(DECLARED_RPC_CALLERS['bots.items.owner.reassign']).toEqual({
+      phone: 'execution-host',
+      teammate: { class: 'scoped', hostWindow: 'none' }
+    })
 
     expect(RPC_PARAMS_BY_METHOD).toHaveProperty('bots.items.owner.add')
     expect(RPC_PARAMS_BY_METHOD).toHaveProperty('bots.items.owner.edit')
