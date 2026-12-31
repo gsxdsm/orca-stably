@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto'
 import { basename } from 'node:path'
 import type { McpFileAgent } from '../../../shared/mcp-servers/mcp-servers'
 import type { ManagedTomlMarkers } from '../../agent-hooks/installation/configuration/managed-toml-ownership'
-import { cmdShimArgument } from '../../bots/bot-tools-claude'
+import { cmdShimArguments } from '../../windows/windows-cmd-shim-command'
 
 export type McpAgentFileEntry = { command: string; args: string[]; env: Record<string, string> }
 
@@ -22,7 +22,7 @@ export function mcpAgentFileEntry(
   const env = { ORCA_USER_DATA_PATH: instance.userDataPath }
   // A dev build's launcher is a .cmd script, which the agents can only start through cmd.
   return platform === 'win32' && /\.(cmd|bat)$/i.test(instance.launcher)
-    ? { command: 'cmd', args: ['/c', instance.launcher, ...args.map(cmdShimArgument)], env }
+    ? { command: 'cmd', args: ['/c', instance.launcher, ...cmdShimArguments(args)], env }
     : { command: instance.launcher, args, env }
 }
 
@@ -56,6 +56,11 @@ export function mcpHostServerNameOfEntry(
   return entryEnv?.ORCA_USER_DATA_PATH === userDataPath && entryName.endsWith(suffix)
     ? entryName.slice(0, entryName.length - suffix.length)
     : null
+}
+
+/** Where this instance holds an agent's file while it decides whether it can delete it. */
+export function mcpAgentFileHeldPath(path: string, userDataPath: string): string {
+  return `${path}.orca-held-${instanceHash(userDataPath).slice(0, 12)}`
 }
 
 /** The marker lines around this instance's block in a TOML file. */
