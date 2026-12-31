@@ -5,6 +5,7 @@ import { openBotItemFile } from '../bots/items/bot-item-file-open'
 import { MobileBotItemPage } from '../bots/items/MobileBotItemPage'
 import type { BotItemSheet } from '../bots/items/MobileBotItemSheets'
 import type { PhoneBotItemStepper } from '../bots/items/use-phone-bot-item-walk'
+import type { ToastContent } from '../components/feedback/toast-content'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
 import { useRouteHandoff } from '../navigation/route-handoff'
 import { TargetHostGatesProvider } from './RailBotItemTargetHost'
@@ -29,7 +30,7 @@ export function RailBotItemPage({
   shown: { uid: string; stepper: PhoneBotItemStepper | null }
   target: RailBotTarget
   reads: number
-  showToast: (message: string) => void
+  showToast: (toast: string | ToastContent) => void
   onBack: () => void
   setSheet: (sheet: BotItemSheet) => void
   onOpenChat: (item: BotItem) => void

@@ -6,6 +6,7 @@ import { botGroupRouteHref } from '../bots/bot-group-room-host'
 import { botHomeWorktreeId } from '../bots/core/host-bots-read'
 import { openBotItemWorker } from '../bots/items/bot-item-worker-open'
 import { useOpenBotHome } from '../bots/chats/use-open-bot-home'
+import type { ToastContent } from '../components/feedback/toast-content'
 import { useRouteHandoff } from '../navigation/route-handoff'
 import { openMobileStructuredSession } from '../session/native-chat/agent-session/open-mobile-structured-session'
 import { botCardChatOpener } from '../session/native-chat/transcript/bot-cards/mobile-bot-card-chat-open'
@@ -18,7 +19,7 @@ export function useRailBotItemOpeners({
   showToast
 }: {
   onClose: () => void
-  showToast: (message: string) => void
+  showToast: (toast: string | ToastContent) => void
 }) {
   const openMobileSession = useOpenMobileSession()
   const openBotHome = useOpenBotHome()
