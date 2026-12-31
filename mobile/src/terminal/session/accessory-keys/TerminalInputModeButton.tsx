@@ -4,7 +4,7 @@ import { useMobileTranslation } from '../../../i18n/use-mobile-translation'
 import type { MobileSessionGroups } from '../../../session/mobile-session-groups'
 import { useThemedStyles } from '../../../theme/themed-styles'
 import { useMobileColors } from '../../../theme/use-mobile-color-scheme'
-import { TERMINAL_KEY_HIT_SLOP, terminalDockStylesSheet } from './terminal-dock-styles'
+import { TERMINAL_KEY_REACH, terminalDockStylesSheet } from './terminal-dock-styles'
 
 export type TerminalInputModeButtonController = Pick<
   MobileSessionGroups,
@@ -33,7 +33,7 @@ export function TerminalInputModeButton({
         !canCompose && styles.disabled
       ]}
       disabled={!canCompose}
-      hitSlop={TERMINAL_KEY_HIT_SLOP}
+      hitSlop={TERMINAL_KEY_REACH}
       onPress={toggleInputMode}
       accessibilityRole="button"
       accessibilityLabel={

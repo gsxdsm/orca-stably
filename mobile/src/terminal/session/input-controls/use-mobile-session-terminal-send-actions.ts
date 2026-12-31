@@ -23,7 +23,7 @@ import { useAgentSendKeyboardDismissal } from './use-agent-send-keyboard-dismiss
 import { useTerminalMessageSendAction } from './use-terminal-message-send-action'
 import type { TerminalLiveInputSender } from '../../live-input/terminal-live-input-sender'
 import { useOptionalHostProtocolGates } from '../../../components/host-connection/host-protocol-gates-context'
-import { classifyPredictiveInput } from '../../../../../src/shared/terminal/predictive-echo/policy'
+import { classifyPredictiveInput } from '#shared/terminal/predictive-echo/policy'
 
 const TERMINAL_KEYBOARD_DISMISS_ACTION_SHEET_FALLBACK_MS = 450
 
@@ -65,7 +65,7 @@ export function useMobileSessionTerminalSendActions(scope: MobileSessionTerminal
   const { sessionTabActionSheetKeyboardHideSubRef, sessionTabActionSheetRequestSeqRef } =
     scope.deferredActions
   const { getSendCompletionGeneration } = scope.nativeChat
-  const { scheduleDelayedAction, showToast } = scope.feedback
+  const { scheduleDelayedAction, showToast, refusesInputWhileReconnecting } = scope.feedback
   const { terminalScrollOnUserInput } = scope.hostSettings
   const hostPlatform = useOptionalHostProtocolGates()?.hostPlatform
   const predictiveSeqRef = useRef(0)
@@ -126,7 +126,8 @@ export function useMobileSessionTerminalSendActions(scope: MobileSessionTerminal
       !targetHandle ||
       targetHandle !== activeHandle ||
       !canSend ||
-      !isDeliveryTargetCurrent()
+      !isDeliveryTargetCurrent() ||
+      refusesInputWhileReconnecting()
     ) {
       return false
     }

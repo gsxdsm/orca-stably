@@ -1,4 +1,13 @@
-import { useCallback, useMemo, useRef, useState, type Dispatch, type SetStateAction } from 'react'
+import {
+  useCallback,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type Dispatch,
+  type SetStateAction
+} from 'react'
+import type { MobileDictationDraftWriter } from './mobile-dictation-away-insert'
 import { insertDictationText, type MobileDictationAnchor } from './mobile-dictation-text-insertion'
 import {
   captureMobileNativeChatTextDestination,
@@ -17,6 +26,7 @@ type MobileDictationTarget =
       scope: string | null
       question: string | null
       anchor: MobileDictationAnchor | null
+      writer?: MobileDictationDraftWriter
     }
   // Live terminal input: the words show on that terminal's status row.
   | { field: 'live'; handle: string }
@@ -25,16 +35,25 @@ type MobileDictationTarget =
   | null
 
 // Where a dictation's words go, read once when it starts: a chat composer or the terminal's live input.
-export function useMobileDictationDestination({
-  chatComposerScopeKey,
-  setChatComposerText
-}: {
-  chatComposerScopeKey?: string | null
-  setChatComposerText: Dispatch<SetStateAction<string>>
-}) {
+export function useMobileDictationDestination(
+  {
+    chatComposerScopeKey,
+    setChatComposerText
+  }: {
+    chatComposerScopeKey?: string | null
+    setChatComposerText: Dispatch<SetStateAction<string>>
+  },
+  underway: boolean
+) {
   const chatRef = useRef<MobileNativeChatTextDestination | undefined>(undefined)
   const [target, setTarget] = useState<MobileDictationTarget>(null)
   const targetRef = useRef<MobileDictationTarget>(null)
+  // A cancellation or an off-screen finish no longer needs the original editor.
+  useLayoutEffect(() => {
+    if (!underway && chatRef.current?.writer) {
+      chatRef.current = undefined
+    }
+  }, [underway])
   const captureDestination = useCallback(
     (chatShown: boolean, terminalHandle: string | null, messageMode = false) => {
       const chat = captureMobileNativeChatTextDestination()
@@ -48,7 +67,8 @@ export function useMobileDictationDestination({
               question: chat
                 ? (chat.question ?? null)
                 : scope && readMobileNativeChatBoxQuestion(scope),
-              anchor: chat?.anchor ?? null
+              anchor: chat?.anchor ?? null,
+              writer: chat?.writer
             }
           : terminalHandle
             ? { field: messageMode ? 'message' : 'live', handle: terminalHandle }

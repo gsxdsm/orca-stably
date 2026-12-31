@@ -1,7 +1,11 @@
 /* eslint-disable max-lines -- Why: the fork's additions sit beside upstream's in this owner after the upstream merge. */
 import { MobileSlackMirrorItem } from '../slack-mirror/MobileSlackMirrorItem'
 import { getNativeChatAgentProfile } from '../../../../../src/shared/native-chat/input/commands/native-chat-agent-profiles'
-import { recordMobileNativeChatSkillPick } from './drafts/mobile-native-chat-draft-store'
+import {
+  recordMobileNativeChatSkillPick,
+  useMobileNativeChatComposerDraftUnsaved
+} from './drafts/mobile-native-chat-draft-store'
+import { MobileNativeChatDraftUnsavedLine } from './drafts/MobileNativeChatDraftUnsavedLine'
 import { useMobileNativeChatComposerDictation } from './dictation/use-mobile-native-chat-composer-dictation'
 import {
   pruneMobileNativeChatDraftSkills,
@@ -9,7 +13,7 @@ import {
 } from './drafts/mobile-native-chat-draft-inputs'
 import { MobileNativeChatComposerAllocation } from './field/MobileNativeChatComposerAllocation'
 import { useRef } from 'react'
-import { Keyboard, View, type HostInstance, type TextInputInstance } from 'react-native'
+import { View, type HostInstance, type TextInputInstance } from 'react-native'
 import Animated from 'react-native-reanimated'
 import { useMobileTranslation } from '../../../i18n/use-mobile-translation'
 import { MobileNativeChatComposerSuggestions } from './menus/MobileNativeChatComposerMenu'
@@ -49,10 +53,12 @@ import { useMobileNativeChatOrcaCommands } from './commands/use-mobile-native-ch
 import type { MobileNativeChatComposerProps as Props } from './mobile-native-chat-composer-props'
 import { MobileNativeChatMcpTray } from '../mcp/MobileNativeChatMcpTray'
 import { MobileNativeChatEdgeTabs } from './hidden-characters/MobileNativeChatEdgeTabs'
-import { MobileNativeChatActionGap } from './MobileNativeChatActionGap'
-import { ComposerUsageStrip } from '../../../composer-usage/ComposerUsageMeter'
+import { useKeyboardLeaving } from '../../../platform/keyboard/keyboard-leaving'
+import { dismissKeyboard } from '../../../platform/keyboard/keyboard-occlusion'
 import { tuiAgentDisplayName } from '../../../../../src/shared/agent-launch/catalog/tui-agent-display-names'
 import { useThemedStyles } from '../../../theme/themed-styles'
+import { MobileNativeChatActionGap } from './MobileNativeChatActionGap'
+import { ComposerUsageStrip } from '../../../composer-usage/ComposerUsageMeter'
 
 const NO_FILE_PATHS: string[] = []
 const NO_ATTACHMENTS: PendingNativeChatImage[] = []
@@ -117,7 +123,10 @@ export function MobileNativeChatComposer({
   const groupRef = useRef<HostInstance>(null)
   // This composer's ✕, which its own held mic may be released over.
   const cancelRef = useRef<HostInstance>(null)
-  const { focused, fieldFocusProps } = useMobileComposerFocus(draftScopeKey)
+  const { focused: holdsFocus, fieldFocusProps } = useMobileComposerFocus(draftScopeKey)
+  const keyboardLeaving = useKeyboardLeaving()
+  // The box folds with the keyboard, not when the field lets go of the focus after it.
+  const focused = holdsFocus && !keyboardLeaving
   const options = sessionOptions?.controller
   const pickerState = useMobileNativeChatPickerPresentation(options?.optionPickerRequest)
   const files = structured?.files ?? NO_FILES
@@ -173,6 +182,7 @@ export function MobileNativeChatComposer({
     roomMentions,
     mentionBots,
     onNeedFiles,
+    focused,
     fileReference,
     skillDiscovery,
     onNeedSkills,
@@ -198,8 +208,9 @@ export function MobileNativeChatComposer({
   const filesUploading = files.some((file) => file.path === null)
   const micLive = micActive || micStarting === true || micProcessing === true
   // An attachment alone is a valid send (desktop parity), so it rides even with no text.
+  // Saving an emptied edit deletes its message.
   const canSend =
-    (value.trim().length > 0 || attachmentCount > 0) &&
+    (editSession !== undefined || value.trim().length > 0 || attachmentCount > 0) &&
     !disabled &&
     !sendDisabled &&
     !sending &&
@@ -230,7 +241,7 @@ export function MobileNativeChatComposer({
         // Why: the turn is now the agent's — the keyboard would cover the reply.
         // A rejected send keeps it up so the handed-back draft stays editable.
         if (!editSession && !keepFocus) {
-          Keyboard.dismiss()
+          dismissKeyboard()
         }
       }
     )
@@ -258,6 +269,10 @@ export function MobileNativeChatComposer({
     />
   ) : null
   const dictationFailed = useMobileNativeChatDictationFailed()
+  const draftUnsaved = useMobileNativeChatComposerDraftUnsaved(
+    draftScopeKey,
+    !editSession && !readOnly
+  )
   const composerIdle =
     !editSession &&
     value === '' &&
@@ -270,9 +285,10 @@ export function MobileNativeChatComposer({
     composerIdle &&
     !focused &&
     !dictationFailed &&
+    !draftUnsaved &&
     pickerState[0] == null &&
     !mobileNativeChatContextNearLimit(modes.context.usage)
-  const collapse = useMobileNativeChatComposerCollapse(collapsed, fitScreenCorners, !!widthToggle)
+  const collapse = useMobileNativeChatComposerCollapse(collapsed)
   const fieldPlaceholder =
     goal.placeholder ?? placeholder ?? t('chat.composer.askAnything', 'Ask anything')
   const followUp = goal.sendFollowUp(sendFollowUp)
@@ -304,16 +320,23 @@ export function MobileNativeChatComposer({
         {editSession ? null : <MobileNativeChatMcpTray panel={structured?.mcpPanel} />}
         {orca.usageSheet}
         {goal.strip}
-        {editSession ? null : <ComposerUsageStrip agent={agent} spanSideStrip />}
         {readOnly ? null : (
-          <MobileNativeChatEdgeTabs {...{ value, onChangeText, fieldRef, hidden, editSession }} />
+          <MobileNativeChatEdgeTabs
+            {...{ value, fieldRef, hidden, editSession }}
+            onChangeText={(text) => {
+              onChangeText(text)
+              menu.placeCaret(text.length)
+            }}
+          />
         )}
         <Animated.View style={[frame.bar, collapse.frame]} testID="native-chat-composer">
           <View
             style={[frame.content, collapsed && styles.barContentPill]}
             onLayout={collapse.onContentLayout}
           >
+            {editSession || collapsed ? null : <ComposerUsageStrip agent={agent} spanSideStrip />}
             {collapsed ? null : <MobileNativeChatContextLimitLine {...modes.context} />}
+            {collapsed || !draftUnsaved ? null : <MobileNativeChatDraftUnsavedLine />}
             <MobileNativeChatComposerAttachments
               {...{ images: attachments, files, imageSource }}
               onRemoveImage={readOnly || editSession?.locked ? undefined : onRemoveAttachment}
@@ -323,9 +346,10 @@ export function MobileNativeChatComposer({
               {collapsed && editable ? <InputFocusBackdrop inputRef={fieldRef} /> : null}
               <MobileNativeChatComposerPromptSuggestionSurface
                 ref={fieldRef}
-                {...{ collapsed, fieldPlaceholder, mentionBots, draftScopeKey }}
+                {...{ collapsed, fieldPlaceholder, mentionBots, draftScopeKey, onWebPaste }}
                 promptSuggestion={composerPromptSuggestion}
                 onAcceptSuggestion={menu.acceptSuggestion}
+                roomMentions={roomMentions}
                 value={menu.display.text}
                 skillToken={menu.skillToken}
                 onChangeText={menu.onFieldChange}
@@ -346,7 +370,6 @@ export function MobileNativeChatComposer({
                   }
                 }}
                 {...fieldFocusProps}
-                onWebPaste={onWebPaste}
                 // Controlled only transiently right after an autocomplete insert.
                 selection={menu.pendingSelection ?? undefined}
                 dictationPreview={shownDictationPreview(dictation.preview)}
@@ -369,6 +392,7 @@ export function MobileNativeChatComposer({
                   onAttachFiles={structured?.onAttachFiles}
                   structured={structured !== null}
                   isAttaching={isAttaching}
+                  field={{ focused, ref: fieldRef }}
                   disabled={disabled || offline}
                   menu={menu}
                   plan={modes.plan}
@@ -386,11 +410,10 @@ export function MobileNativeChatComposer({
                   />
                 )}
               </MobileNativeChatDictationLeading>
-              <MobileNativeChatActionGap
-                collapsed={collapsed}
-                agent={editSession ? null : agent}
-                toggle={widthToggle}
-              />
+              {/* The pill's field lies over the row's middle, so the usage slot and toggle wait for the full form. */}
+              {collapsed ? null : (
+                <MobileNativeChatActionGap agent={editSession ? null : agent} toggle={widthToggle} />
+              )}
               {editSession ? mic : null}
               {editSession ? (
                 <MobileNativeChatEditActions

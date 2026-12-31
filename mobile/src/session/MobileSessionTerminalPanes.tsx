@@ -13,6 +13,7 @@ import type { MobileSessionGroups } from './mobile-session-groups'
 
 export type MobileSessionTerminalPanesController = Pick<
   MobileSessionGroups,
+  | 'connection'
   | 'terminalState'
   | 'terminalPreferences'
   | 'preferenceFocus'
@@ -28,6 +29,7 @@ export type MobileSessionTerminalPanesController = Pick<
   | 'panes'
   | 'hostSettings'
   | 'markdownActions'
+  | 'terminalSubscriber'
 >
 
 export function MobileSessionTerminalPanes({
@@ -57,11 +59,12 @@ export function MobileSessionTerminalPanes({
     handleTerminalInteraction,
     handleTerminalTap,
     setTerminalWebViewRef,
+    keepTerminalLastRows,
     handleTerminalWebReady
   } = controller.terminalWebview
   const { visibleTerminalHandles } = controller.visiblePanes
   const { handleTerminalSwipeDown } = controller.liveInput
-  const { releaseTerminalDocument } = controller.subscriptions
+  const { releaseTerminalDocument, terminalResume } = controller.subscriptions
   const { notifyTerminalCellBoxChange } = controller.keyboardState
   const { handleFileTap } = controller.fileActions
   const { handleTerminalInput, handleTerminalQueryReply } = controller.terminalInput
@@ -122,6 +125,7 @@ export function MobileSessionTerminalPanes({
             onTextScaleChange={commitPinchedTextScale}
             onRef={setTerminalWebViewRef}
             onDocumentReleased={releaseTerminalDocument}
+            onLeave={keepTerminalLastRows}
             onWebReady={handleTerminalWebReady}
             onCellBoxChange={notifyTerminalCellBoxChange}
             onSelectionMode={handleSelectionMode}
@@ -139,6 +143,9 @@ export function MobileSessionTerminalPanes({
             onTerminalSwipeBack={requestLeaveSession}
             onFileTap={handleFileTap}
             onOpenUrl={onOpenUrl}
+            terminalResume={terminalResume}
+            connected={controller.connection.connState === 'connected'}
+            onRetry={controller.terminalSubscriber.retryTerminal}
           />
         )}
       </MountedTerminalPanes>

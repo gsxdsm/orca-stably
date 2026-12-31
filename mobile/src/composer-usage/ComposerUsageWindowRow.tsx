@@ -2,8 +2,8 @@ import { StyleSheet, Text, View } from 'react-native'
 import { formatResetDuration } from '../../../src/shared/agent-usage/rate-limits/rate-limit-reset-format'
 import { UsageBar } from '../accounts/usage/UsageBar'
 import type { Translate } from '../i18n/mobile-i18n'
-import { intlLocaleFor } from '../i18n/ui-intl-locale'
-import { useMobileTranslation, useMobileUiLocale } from '../i18n/use-mobile-translation'
+import { getUiIntlLocale } from '../i18n/ui-intl-locale'
+import { useMobileTranslation } from '../i18n/use-mobile-translation'
 import { spacing, typography, type MobilePalette } from '../theme/mobile-theme'
 import { themedStyleSheet, useThemedStyles } from '../theme/themed-styles'
 import { useMobileColors } from '../theme/use-mobile-color-scheme'
@@ -69,17 +69,12 @@ function paceCopy(
   }
 }
 
-function resetCopy(
-  entry: UsageWindowEntry,
-  now: number,
-  t: Translate,
-  locale: string
-): string | null {
+function resetCopy(entry: UsageWindowEntry, now: number, t: Translate): string | null {
   const { resetsAt, resetDescription } = entry.window
   if (resetsAt == null) {
     return resetDescription
   }
-  const when = new Date(resetsAt).toLocaleString(locale, {
+  const when = new Date(resetsAt).toLocaleString(getUiIntlLocale(), {
     weekday: 'short',
     hour: 'numeric',
     minute: '2-digit'
@@ -94,11 +89,10 @@ export function ComposerUsageWindowRow({ entry, now }: { entry: UsageWindowEntry
   const colors = useMobileColors()
   const styles = useThemedStyles(stylesSheet)
   const t = useMobileTranslation()
-  const locale = intlLocaleFor(useMobileUiLocale())
   const display = useComposerUsageDisplay()
   const used = Math.round(Math.max(0, Math.min(100, entry.window.usedPercent)))
   const pace = paceCopy(computeUsagePace(entry.window, now), t, colors)
-  const reset = resetCopy(entry, now, t, locale)
+  const reset = resetCopy(entry, now, t)
   return (
     <View style={styles.row} testID={`composer-usage-window-${entry.id}`}>
       <View style={styles.titleRow}>

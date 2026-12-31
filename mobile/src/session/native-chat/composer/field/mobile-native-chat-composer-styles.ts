@@ -1,3 +1,4 @@
+import { GLASS_ON, glassSurface } from '../../../../components/glass/glass-surface'
 import { spacing } from '../../../../theme/mobile-theme'
 import { themedStyleSheet, useThemedStyles } from '../../../../theme/themed-styles'
 import {
@@ -16,8 +17,12 @@ export const COMPOSER_TUCK = 12
 export const COMPOSER_BOX_EDGE = 1
 /** The pill's inset and the gap between its +, field and send slot. */
 export const COMPOSER_PILL_GAP = COMPOSER_PILL_INSET
-// The field's 2 pt text inset sits inside this, so its line centres on the 38 pt row.
-const PILL_FIELD_TOP = COMPOSER_PILL_GAP + (COMPOSER_CONTROL_SIZE - COMPOSER_LINE_HEIGHT) / 2 - 2
+/** The field's 2 pt text inset sits inside this, so its line centres on the 38 pt row at any system text size. */
+export const pillFieldTop = (textScale: number) =>
+  Math.max(
+    0,
+    COMPOSER_PILL_GAP + (COMPOSER_CONTROL_SIZE - COMPOSER_LINE_HEIGHT * textScale) / 2 - 2
+  )
 
 const composerInset = {
   paddingHorizontal: spacing.lg,
@@ -29,8 +34,12 @@ export const mobileNativeChatComposerStylesSheet = themedStyleSheet((colors, sch
   // The box draws its look and holds its height; the content inside sets the padding.
   const bar = {
     ...composerInputStylesSheet.resolve(scheme).box,
+    ...glassSurface('composer', scheme, {}),
     padding: 0,
-    justifyContent: 'flex-end' as const
+    justifyContent: 'flex-end' as const,
+    // Glass draws its own rim; the edge stays, since the eased height counts it.
+    borderWidth: COMPOSER_BOX_EDGE,
+    ...(GLASS_ON && { borderColor: 'transparent' })
   }
   return {
     composerInset,
@@ -59,7 +68,6 @@ export const mobileNativeChatComposerStylesSheet = themedStyleSheet((colors, sch
       // The pill's full height, so the space above and below the field takes its taps too.
       top: 0,
       bottom: 0,
-      paddingTop: PILL_FIELD_TOP,
       // Over the action row, whose leading side would otherwise take the field's taps.
       zIndex: 1
     },

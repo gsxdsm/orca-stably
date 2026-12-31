@@ -10,6 +10,7 @@ import {
   NATIVE_CHAT_FAB_GAP,
   NATIVE_CHAT_FAB_SIZE
 } from '../mobile-native-chat-view-styles'
+import { GLASS_ON } from '../../../components/glass/glass-surface'
 import { useMobileTranslation } from '../../../i18n/use-mobile-translation'
 import type { DuoRailControlFrame, DuoRailJumpFrames } from '../../../layout/duo-status-row'
 
@@ -95,6 +96,7 @@ function ChatJumpButton({
     >
       <Animated.View style={{ opacity: shownValue, transform: [{ scale }] }}>
         <Pressable
+          accessibilityRole="button"
           accessibilityLabel={shown ? label : undefined}
           disabled={!shown}
           focusable={shown}
@@ -176,7 +178,8 @@ export function MobileNativeChatFloatingControls({
         })
   return (
     <>
-      {canvasFades ? <MobileNativeChatCanvasFades /> : null}
+      {/* Rows fade into the canvas under the tabs and above the composer, not at a hard edge; glass lets them run on under both. */}
+      {canvasFades && !GLASS_ON ? <MobileNativeChatCanvasFades /> : null}
       <View
         pointerEvents="box-none"
         style={rail ? StyleSheet.absoluteFill : styles.floatingControls}
