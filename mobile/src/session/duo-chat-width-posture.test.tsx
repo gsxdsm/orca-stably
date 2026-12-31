@@ -18,7 +18,9 @@ vi.mock('@react-native-async-storage/async-storage', () => ({
     multiGet: async (keys: readonly string[]) => keys.map((key) => [key, store.get(key) ?? null])
   }
 }))
-vi.mock('../layout/use-shell-side-rail', () => ({ useShellSideRail: () => true }))
+vi.mock('../layout/side-rail', () => ({
+  useSideRailStrip: () => ({ side: 'right', width: 84, top: 150, bottom: 0, height: 530 })
+}))
 vi.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 34, left: 0 })
 }))
