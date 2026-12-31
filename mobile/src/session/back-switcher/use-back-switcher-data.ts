@@ -16,7 +16,7 @@ import { loadHosts, peekHosts } from '../../host-catalog/host-store'
 import {
   HOST_LIST_TARGET,
   NO_HOST_LIST_INPUT,
-  cachedHostWorktrees,
+  cachedHostCatalog,
   hostWorktreeCatalogKey
 } from '../../host-screen/catalog/host-list-queries'
 import { useMobileTranslation } from '../../i18n/use-mobile-translation'
@@ -120,7 +120,7 @@ export function useBackSwitcherData(): BackSwitcherData {
     () => lastSnapshotBots
   )
   const [worktrees, setWorktrees] = useState<readonly Worktree[]>(
-    () => cachedHostWorktrees(queryClient, hostId) ?? EMPTY_WORKTREES
+    () => cachedHostCatalog(queryClient, hostId)?.worktrees ?? EMPTY_WORKTREES
   )
   const [answersByHost, setAnswersByHost] = useState<Map<string, readonly BotComputerAnswer[]>>(
     () => {
