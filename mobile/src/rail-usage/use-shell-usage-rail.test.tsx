@@ -24,6 +24,13 @@ vi.mock('react-native', () => ({
   StyleSheet: { create: (styles: unknown) => styles },
   useWindowDimensions: () => ({ width: 466, height: 680 })
 }))
+vi.mock('../components/nav-bar/NavBarButton', () => ({
+  NavBarButtonGroup: ({ children }: React.PropsWithChildren) => children,
+  RailCapsule: 'RailCapsule'
+}))
+vi.mock('../platform/keyboard/keyboard-persisting-taps', () => ({
+  useKeyboardPersistingTaps: () => undefined
+}))
 vi.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 0, left: 0, right: 84, bottom: 0 })
 }))

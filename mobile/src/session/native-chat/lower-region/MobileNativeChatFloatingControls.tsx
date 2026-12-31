@@ -11,6 +11,10 @@ import {
   stylesSheet
 } from '../mobile-native-chat-view-styles'
 import { GLASS_ON } from '../../../components/glass/glass-surface'
+import { NavBarButton } from '../../../components/nav-bar/NavBarButton'
+import { NavRailButton } from '../../../components/nav-bar/NavRailButton'
+import { useNavRail, useNavRailRoomOverKeyboard } from '../../../layout/nav-rail'
+import { useIsStepping } from '../../../navigation/open-beside'
 import { useMobileTranslation } from '../../../i18n/use-mobile-translation'
 import { MobileEdgeFade } from '../../../components/list/MobileEdgeFade'
 import { useThemedStyles } from '../../../theme/themed-styles'
@@ -132,6 +136,7 @@ export function MobileNativeChatFloatingControls({
   showPreviousMessage = false,
   onJumpToPrevious,
   canvasFades = false,
+  staysOver = false,
   rail
 }: {
   showJumpToTail: boolean
@@ -141,7 +146,13 @@ export function MobileNativeChatFloatingControls({
   /** A chat on the chat canvas; bot screens on other grounds draw none. */
   canvasFades?: boolean
   rail?: DuoRailJumpFrames | null
+  /** Keeps the jump here where a side strip would take it: a terminal's keys fill that. */
+  staysOver?: boolean
 }): React.JSX.Element {
+  const overKeyboard = useNavRailRoomOverKeyboard() !== null
+  // Feed's steps need its place in the strip, so it floats over the chat.
+  const stepping = useIsStepping()
+  const inRail = useNavRail() && !staysOver && !overKeyboard && !stepping
   const styles = useThemedStyles(stylesSheet)
   const colors = useMobileColors()
   const t = useMobileTranslation()
@@ -179,13 +190,23 @@ export function MobileNativeChatFloatingControls({
           inputRange: [0, 1],
           outputRange: [rail.latest.top, rail.previous.top]
         })
+  const jumpLabel = t('session.nativeChatFloatingControls.scrollToLatest', 'Scroll to latest')
   return (
     <>
       {/* Rows fade into the canvas under the tabs and above the composer, not at a hard edge; glass lets them run on under both. */}
       {canvasFades && !GLASS_ON ? <MobileNativeChatCanvasFades /> : null}
+      {!rail && inRail && showJumpToTail ? (
+        <NavRailButton slot="latest">
+          <NavBarButton icon={ArrowDown} accessibilityLabel={jumpLabel} onPress={onJumpToTail} />
+        </NavRailButton>
+      ) : null}
       <View
         pointerEvents="box-none"
-        style={rail ? StyleSheet.absoluteFill : styles.floatingControls}
+        style={
+          rail
+            ? StyleSheet.absoluteFill
+            : [styles.floatingControls, inRail && styles.floatingControlsInRail]
+        }
       >
         <ChatJumpButton
           shown={showPreviousMessage}
@@ -203,7 +224,7 @@ export function MobileNativeChatFloatingControls({
           shownValue={tailShown}
           bottom={rail ? undefined : 0}
           frame={rail ? railFrame(rail.latest.top, rail.latest) : undefined}
-          label={t('session.nativeChatFloatingControls.scrollToLatest', 'Scroll to latest')}
+          label={jumpLabel}
           onPress={onJumpToTail}
           icon={<ArrowDown size={iconSize} color={colors.textPrimary} strokeWidth={iconStroke} />}
         />

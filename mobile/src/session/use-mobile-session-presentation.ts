@@ -5,8 +5,6 @@ import { useHostRequestStalled } from '../query/host-request-stall'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
 import { useInitialSessionTerminalAutoCreate } from '../terminal/session/creation/use-initial-session-terminal-autocreate'
 import { mobileSessionStatusLabel } from '../transport/connection/mobile-session-connection-copy'
-import { sessionCommandDockShown } from './mobile-session-command-dock-shown'
-import { useDirectionPadAvailable, useShellSideRail } from '../layout/use-shell-side-rail'
 import {
   isSessionErrorVerdict,
   sessionConnectionVerdict,
@@ -123,18 +121,11 @@ export function useMobileSessionPresentation(
       ? // The tab count lives in the tab bar, so the header names the branch, or the project when the branch repeats the title.
         (place ?? (showLoadingState ? '' : mobileSessionStatusLabel('connected', t)))
       : statusLine.withRetrySuffix
-        ? t('session.presentation.tapToRetry', '{{status}} — tap to retry', {
+        ? t('session.presentation.tapToRetry', '{{status}} · Retry', {
             status: statusLine.label
           })
         : statusLine.label
 
-  const [sideRail, padAvailable] = [useShellSideRail(), useDirectionPadAvailable()]
-  // On the Duo's rail layout the chat composer also drops to the bottom edge.
-  const dockBottomInset =
-    (sessionCommandDockShown(scope) && (sideRail || padAvailable)) ||
-    (sideRail && scope.nativeChat.showNativeChat)
-      ? 0
-      : insets.bottom
   return {
     presentedConnState,
     hostRequestStalled,
@@ -149,6 +140,6 @@ export function useMobileSessionPresentation(
     statusDot,
     place,
     terminalSummary,
-    dockBottomInset
+    dockBottomInset: insets.bottom
   }
 }

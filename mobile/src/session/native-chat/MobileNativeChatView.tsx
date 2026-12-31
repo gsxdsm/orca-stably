@@ -24,6 +24,7 @@ import { useMobileTranslation } from '../../i18n/use-mobile-translation'
 import { MobileNativeChatInputLockStatus } from './composer/field/MobileNativeChatInputLockStatus'
 import { stylesSheet } from './mobile-native-chat-view-styles'
 import { MobileNativeChatRidingColumn } from './composer/menus/MobileNativeChatRidingColumn'
+import * as Install from './install/MobileNativeChatInstall'
 import { MobileNativeChatEmptyStateView } from './transcript/viewport/MobileNativeChatEmptyStateView'
 import { mobileNativeChatListFooter } from './transcript/viewport/mobile-native-chat-list-footer'
 import { mobileNativeChatListHeader } from './transcript/viewport/mobile-native-chat-list-header'
@@ -130,6 +131,7 @@ export function MobileNativeChatView({
   onMicPressOut,
   inputLockReason,
   hostOutage = null,
+  agentInstall = null,
   sendErrorMessage,
   onClearSendError,
   onDismissSendError,
@@ -386,9 +388,11 @@ export function MobileNativeChatView({
     t,
     turnIndicator?.afterStop
   )
-  const emptyStateView = emptyState ? (
+  const emptyStateView = !emptyState ? null : agentInstall && status === 'ready' ? (
+    <Install.MobileNativeChatInstallHero install={agentInstall} />
+  ) : (
     <MobileNativeChatEmptyStateView copy={emptyState} onRetry={onRetryRead} />
-  ) : null
+  )
 
   // The queue sits above a shown prompt card in a closed box, rather than tucking into the composer.
   const lowerContent = (
@@ -419,9 +423,10 @@ export function MobileNativeChatView({
         {...{ permission, onRespondPermission, question, onAnswerQuestion, onCollapsePrompt }}
         {...{ questionAttachTo, onAnswerInTerminal, notice, collapsedPrompt: collapsed }}
       />
+      <Install.MobileNativeChatInstallStrip install={agentInstall} emptyChat={data.length === 0} />
       <MobileNativeChatComposerSlot
-        hidden={promptOwnsInput || offlineQueue.composerHidden}
-        readOnly={member}
+        {...{ hidden: promptOwnsInput || offlineQueue.composerHidden, readOnly: member }}
+        dimmed={agentInstall !== null}
       >
         {questionAnswer.strip}
         <DuoRailComposerTop
@@ -435,12 +440,14 @@ export function MobileNativeChatView({
             {...{ draftKey, sendSurfaceId, readOnly: member }}
             {...{ onChangeText: onComposerTextChange, onSend: questionAnswer.send }}
             {...{ getSendCompletionGeneration, getComposerEditGeneration, inputRef, sendFollowUp }}
-            steerHead={tray.steerHead}
-            {...{ agent, sessionOptions, contextUsage }}
+            {...{ steerHead: tray.steerHead, agent, sessionOptions, contextUsage }}
             {...{ onAttachImage, onPasteImages, attachments, onRemoveAttachment }}
             {...{ isAttaching, onMicPress, micActive, micStarting, micProcessing }}
             {...{ dictationMode, onMicPressIn, onMicPressOut }}
-            {...offlineQueue.composerLock}
+            {...{
+              ...offlineQueue.composerLock,
+              ...Install.mobileInstallComposerLock(agentInstall)
+            }}
             sendDisabled={botPaused || (!structuredActivityUi && hasPrompt)}
             placeholder={questionAnswer.placeholder ?? composerPlaceholder}
             promptSuggestion={hasPrompt || offlineQueue.sends.length ? null : promptSuggestion}
