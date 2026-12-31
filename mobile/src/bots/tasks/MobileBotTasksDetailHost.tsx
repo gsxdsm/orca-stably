@@ -7,6 +7,7 @@ import {
   LOCAL_EXECUTION_HOST_ID,
   parseExecutionHostId
 } from '../../../../src/shared/execution-host/execution-host'
+import type { ToastContent } from '../../components/feedback/toast-content'
 import { HostStatusGatesContext } from '../../components/host-connection/host-protocol-gates-context'
 import { useMobileTranslation } from '../../i18n/use-mobile-translation'
 import type { MobileGroupRoomTarget } from '../../session/native-chat/agent-session/mobile-group-member-room'
@@ -50,7 +51,7 @@ export function MobileBotTasksDetailHost({
   onBack: () => void
   onItemMutated: () => void
   onItemMovedAcrossHosts: (createdItem: BotItem, target: MobileBotTarget) => void
-  showToast: (message: string) => void
+  showToast: (toast: string | ToastContent) => void
 }): React.JSX.Element {
   const { target, uid } = selected
   const [sheet, setSheet] = useState<BotItemSheet | null>(null)
@@ -235,10 +236,11 @@ function TargetDetailInner({
   onCommentBoxHeight: (height: number) => void
   onItemMutated: () => void
   onItemMovedAcrossHosts: (createdItem: BotItem, target: MobileBotTarget) => void
-  showToast: (message: string) => void
+  showToast: (toast: string | ToastContent) => void
 }): React.JSX.Element {
   const moves = useBotItemMoves({
     client: target.client,
+    hostKey: target.hostKey,
     hostName: target.hostName,
     showToast
   })

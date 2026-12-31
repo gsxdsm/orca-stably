@@ -13,6 +13,7 @@ import {
   type BotItem,
   type BotItemStatus
 } from '../../../../src/shared/bots/items/bot-items'
+import type { ToastContent } from '../../components/feedback/toast-content'
 import { ActionSheetModal, type ActionSheetAction } from '../../components/sheets/ActionSheetModal'
 import { ConfirmModal } from '../../components/sheets/ConfirmModal'
 import { HostStatusGatesContext } from '../../components/host-connection/host-protocol-gates-context'
@@ -47,7 +48,7 @@ export function MobileBotTaskRowActionSheet({
   onOpen: (entry: BotTaskRowEntry) => void
   onMutated: () => void
   onMovedAcrossHosts: (createdItem: BotItem, target: MobileBotTarget) => void
-  showToast: (message: string) => void
+  showToast: (toast: string | ToastContent) => void
 }): React.JSX.Element | null {
   if (!entry) {
     return null
@@ -80,7 +81,7 @@ function RowActionSheetInner({
   onOpen: (entry: BotTaskRowEntry) => void
   onMutated: () => void
   onMovedAcrossHosts: (createdItem: BotItem, target: MobileBotTarget) => void
-  showToast: (message: string) => void
+  showToast: (toast: string | ToastContent) => void
 }): React.JSX.Element {
   const { target } = entry
   const gates = useHostStatusGates({
@@ -118,7 +119,7 @@ function RowActionSheetBound({
   onOpen: (entry: BotTaskRowEntry) => void
   onMutated: () => void
   onMovedAcrossHosts: (createdItem: BotItem, target: MobileBotTarget) => void
-  showToast: (message: string) => void
+  showToast: (toast: string | ToastContent) => void
 }): React.JSX.Element {
   const t = useMobileTranslation()
   const { target, item } = entry
@@ -127,6 +128,7 @@ function RowActionSheetBound({
   >(null)
   const moves = useBotItemMoves({
     client: target.client,
+    hostKey: target.hostKey,
     hostName: target.hostName,
     showToast
   })
