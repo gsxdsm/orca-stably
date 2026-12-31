@@ -2,15 +2,15 @@
 // workspace/tab keeps panes scanned per status, metadata-only continuity, or wide-tab
 // change constant at N and 10N workspaces and panes.
 import { afterEach, describe, expect, it } from 'vitest'
-import { isAiVaultTitleAgent } from '../../../../../shared/ai-vault/contracts/ai-vault-session-title'
-import type {
-  AgentStatusEntry,
-  AgentType
-} from '../../../../../shared/agent-status/contracts/agent-status-types'
+import {
+  isAiVaultTitleAgent,
+  type AiVaultTitleAgent
+} from '#shared/ai-vault/contracts/ai-vault-session-title'
+import type { AgentStatusEntry, AgentType } from '#shared/agent-status/contracts/agent-status-types'
 import type {
   TerminalPaneLayoutNode,
   TerminalTab
-} from '../../../../../shared/workspace-layout/terminal-tab-types'
+} from '#shared/workspace-layout/terminal-tab-types'
 import { useAppStore } from '@/store/index'
 import {
   replaceRecordEntries,
@@ -154,7 +154,7 @@ afterEach(resetStore)
 function measureFleetAtScale(workspaceCount: number) {
   seedFleet(workspaceCount)
   let predicateCalls = 0
-  const countingIsAgent = (agent: AgentType | null | undefined): agent is 'claude' | 'codex' => {
+  const countingIsAgent = (agent: AgentType | null | undefined): agent is AiVaultTitleAgent => {
     predicateCalls += 1
     return isAiVaultTitleAgent(agent)
   }
@@ -270,7 +270,7 @@ function measureWideTabAtScale(paneCount: number) {
   })
 
   let predicateCalls = 0
-  const countingIsAgent = (agent: AgentType | null | undefined): agent is 'claude' | 'codex' => {
+  const countingIsAgent = (agent: AgentType | null | undefined): agent is AiVaultTitleAgent => {
     predicateCalls += 1
     return isAiVaultTitleAgent(agent)
   }

@@ -1,16 +1,14 @@
 import { defineFixture } from '../../../../component-fixtures/component-fixture'
 import { RuntimeRpcCallError } from '@/runtime/rpc/calls/runtime-rpc-result'
-import type {
-  GitStatusEntry,
-  GitStatusResult
-} from '../../../../../../shared/git/status/git-status-types'
-import type { Repo } from '../../../../../../shared/repository/repo-types'
+import type { GitStatusEntry, GitStatusResult } from '#shared/git/status/git-status-types'
+import type { Repo } from '#shared/repository/repo-types'
 import {
   LOCKED_WORKTREE_REMOVAL_PREFIX,
-  RUNNING_AGENT_SESSION_REMOVAL_PREFIX
-} from '../../../../../../shared/worktree/removal/removal'
-import type { WorktreeAtRiskLocalFiles } from '../../../../../../shared/worktree/removal/at-risk-local-files'
-import type { Worktree } from '../../../../../../shared/worktree/types'
+  RUNNING_AGENT_SESSION_REMOVAL_PREFIX,
+  WORKTREE_TEARDOWN_FORCE_HINT
+} from '#shared/worktree/removal/removal'
+import type { WorktreeAtRiskLocalFiles } from '#shared/worktree/removal/at-risk-local-files'
+import type { Worktree } from '#shared/worktree/types'
 import type { WorktreeDeleteState } from '@/store/slices/worktrees/teardown/worktree-delete-state-types'
 import DeleteWorktreeDialog from './DeleteWorktreeDialog'
 import { toWorktreeDeleteIdentities } from './worktree-delete-request'
@@ -264,7 +262,7 @@ export const scanPending = lineageFixture(
 export const runningAgentFailure = lineageFixture({
   deleteState: {
     isDeleting: false,
-    error: `${RUNNING_AGENT_SESSION_REMOVAL_PREFIX} session-42 (claude-code). Retry with force delete (--force) to remove it anyway.`,
+    error: `${RUNNING_AGENT_SESSION_REMOVAL_PREFIX} session-42 (claude-code). ${WORKTREE_TEARDOWN_FORCE_HINT}`,
     canForceDelete: true,
     forceDeleteReason: 'running-agent-session'
   },
@@ -275,8 +273,7 @@ export const detachFailureLongMessage = lineageFixture(
   {
     deleteState: {
       isDeleting: false,
-      error:
-        "Could not detach all child workspaces. The parent was not deleted. Couldn't keep fix-terminal-scroll-sync: another window changed workspaces.",
+      error: 'Workspace not deleted: its child workspaces changed while this was open. Try again.',
       canForceDelete: false,
       forceDeleteReason: null
     },

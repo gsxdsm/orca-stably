@@ -36,15 +36,12 @@ vi.mock('../transport/connection/client-context.web', () => ({
     page.client
       ? {
           getShellSession: () =>
-            page.shellPath === null ? null : { route: { pathname: page.shellPath } },
-          claimBack: (handler: () => boolean) => {
-            page.claim = handler
-            return () => {
-              page.claim = null
-            }
-          }
+            page.shellPath === null ? null : { route: { pathname: page.shellPath } }
         }
-      : null
+      : null,
+  usePageBackClaim: (claim: (() => boolean) | null) => {
+    page.claim = page.client ? claim : null
+  }
 }))
 
 import { useSessionPageBackToHostList } from './use-session-page-back-to-host-list.web'

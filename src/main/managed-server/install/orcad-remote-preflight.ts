@@ -1,13 +1,15 @@
 import { randomUUID } from 'node:crypto'
-import { ORCAD_NODE_RUNTIME_IDENTITY } from '../../../shared/remote-runtime/orcad-distribution/orcad-node-runtime-identity'
-import { ORCAD_NODE_RUNTIME_MARKER_FILENAME } from '../../../shared/remote-runtime/orcad-distribution/orcad-artifacts'
-import { ORCAD_STANDALONE_POSIX_EXECUTABLE } from '../../../shared/remote-runtime/orcad-distribution/orcad-standalone-executable'
+import { ORCAD_NODE_RUNTIME_IDENTITY } from '#shared/remote-runtime/orcad-distribution/orcad-node-runtime-identity'
+import { ORCAD_NODE_RUNTIME_MARKER_FILENAME } from '#shared/remote-runtime/orcad-distribution/orcad-artifacts'
+import { ORCAD_STANDALONE_POSIX_EXECUTABLE } from '#shared/remote-runtime/orcad-distribution/orcad-standalone-executable'
 import {
   ORCAD_PROFILE_PREFLIGHT_FLAG,
   ORCAD_PROFILE_PREFLIGHT_TIMEOUT_MS,
+  ORCAD_RECORD_STARTUP_QUALIFICATION_ENV,
   parseOrcadProfilePreflight,
+  type OrcadPreflightRuntimeIdentity,
   type OrcadProfilePreflightResponse
-} from '../../../shared/remote-runtime/orcad-distribution/orcad-profile-preflight'
+} from '#shared/remote-runtime/orcad-distribution/orcad-profile-preflight'
 import { assertPosixOrcadHost } from './orcad-remote-host-support'
 import {
   orcadWindowsNodeCommandLine,
@@ -19,8 +21,8 @@ import { ORCAD_WINDOWS_RUNTIME_MARKER } from '../host-state/orcad-windows-host-s
 import { orcadNodeSlotRuntimeCommand, selectOrcadSlotEntryCommand } from './orcad-remote-runtime'
 import { execCommand, isSshCommandExitError } from '../../ssh/remote-exec/remote-exec-command'
 import { SYSTEM_SSH_TRANSPORT_EXIT_CODE } from '../../ssh/system-transport/system-ssh-operation-lifecycle'
-import { errorMessage } from '../../../shared/errors/error-message'
-import { quotePosixShell } from '../../../shared/shell/launch/shell-argument-quoting'
+import { errorMessage } from '#shared/errors/error-message'
+import { quotePosixShell } from '#shared/shell/launch/shell-argument-quoting'
 import {
   isWindowsRemoteHost,
   joinRemotePath,
@@ -40,7 +42,8 @@ export function orcadProfilePreflightCommand(
   host: RemoteHostPlatform,
   directory: string,
   nonce: string,
-  probeDaemonsUnder?: string
+  probeDaemonsUnder?: string,
+  recordStartupQualification = false
 ): string {
   assertPosixOrcadHost(host)
   const standalone = quotePosixShell(
@@ -52,6 +55,7 @@ export function orcadProfilePreflightCommand(
   )
   const launch = [
     'ORCA_BACKGROUND_LAUNCH=1',
+    ...(recordStartupQualification ? [`${ORCAD_RECORD_STARTUP_QUALIFICATION_ENV}=1`] : []),
     '"$orcad_runtime"',
     '${orcad_entry:+"$orcad_entry"}',
     ORCAD_PROFILE_PREFLIGHT_FLAG,
@@ -61,7 +65,7 @@ export function orcadProfilePreflightCommand(
   return (
     `if [ -x ${standalone} ]; then orcad_runtime=${standalone}; orcad_entry=; ` +
     `elif [ -e ${marker} ]; then ${orcadNodeSlotRuntimeCommand(host, directory)}${selectOrcadSlotEntryCommand(host, directory)}; ` +
-    `else exit 78; fi; ${launch}`
+    `else exit 78; fi; unset BUN_BE_BUN BUN_OPTIONS; ${launch}`
   )
 }
 
@@ -71,7 +75,11 @@ export async function preflightInstalledOrcad(options: {
   host: RemoteHostPlatform
   remoteInstallDir: string
   probeDaemonsUnder?: string
+  /** POSIX only: the candidate records its startup qualification once its full check passes. */
+  recordStartupQualification?: boolean
   fullVersion: string
+  /** Override for cross-version updates whose bundled Node differs from the running build's pin. */
+  expectedRuntimeIdentity?: OrcadPreflightRuntimeIdentity
   signal?: AbortSignal
 }): Promise<OrcadProfilePreflightResponse> {
   const nonce = randomUUID()
@@ -81,7 +89,8 @@ export async function preflightInstalledOrcad(options: {
         options.host,
         options.remoteInstallDir,
         nonce,
-        options.probeDaemonsUnder
+        options.probeDaemonsUnder,
+        options.recordStartupQualification
       )
   const output = await execPreflightCommand(options.conn, command, {
     signal: options.signal,
@@ -91,7 +100,10 @@ export async function preflightInstalledOrcad(options: {
   return parseOrcadProfilePreflight(
     output,
     nonce,
-    [ORCAD_NODE_RUNTIME_IDENTITY, { runtime: 'bun', runtimeVersion: '*' }],
+    options.expectedRuntimeIdentity ?? [
+      ORCAD_NODE_RUNTIME_IDENTITY,
+      { runtime: 'bun', runtimeVersion: '*' }
+    ],
     options.fullVersion
   )
 }

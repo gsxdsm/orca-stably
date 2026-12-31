@@ -1,12 +1,10 @@
 import { useEffect, useState } from 'react'
-import { Pressable, Text, View } from 'react-native'
 import { ActionSheetContent } from '../components/sheets/ActionSheetModal'
 import { BottomDrawer } from '../components/bottom-drawer/BottomDrawer'
+import { ConfirmContent } from '../components/sheets/ConfirmModal'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
-import { useThemedStyles } from '../theme/themed-styles'
-import { hostScreenStylesSheet } from './host-screen-styles'
 import type { SidebarSessionAction } from './sidebar-session-action'
-import { FORK_SIDEBAR_SESSIONS_ENABLED } from '../../../src/shared/fork-sidebar-sessions-flag'
+import { FORK_SIDEBAR_SESSIONS_ENABLED } from '#shared/fork-sidebar-sessions-flag'
 
 type Props = {
   session: SidebarSessionAction | null
@@ -125,41 +123,18 @@ function SessionCloseConfirm({
   onCancel: () => void
   onConfirm: () => void
 }) {
-  const styles = useThemedStyles(hostScreenStylesSheet)
   const t = useMobileTranslation()
   return (
-    <View>
-      <View style={styles.confirmContent}>
-        <Text style={styles.confirmTitle}>{t('common.close', 'Close')}</Text>
-        <Text style={styles.confirmMessage} numberOfLines={2}>
-          {t('hostScreen.hostScreenOverlays.closeSessionConfirm', 'Close "{{name}}"?', {
-            name: label
-          })}
-        </Text>
-      </View>
-      <View style={styles.confirmButtons}>
-        <Pressable
-          style={({ pressed }) => [
-            styles.confirmBtn,
-            styles.confirmBtnCancel,
-            pressed && styles.confirmBtnPressed
-          ]}
-          onPress={onCancel}
-        >
-          <Text style={styles.confirmBtnCancelText}>{t('common.cancel', 'Cancel')}</Text>
-        </Pressable>
-        <Pressable
-          disabled={closing}
-          style={({ pressed }) => [
-            styles.confirmBtn,
-            styles.confirmBtnDestructive,
-            pressed && !closing && styles.confirmBtnPressed
-          ]}
-          onPress={onConfirm}
-        >
-          <Text style={styles.confirmBtnDestructiveText}>{t('common.close', 'Close')}</Text>
-        </Pressable>
-      </View>
-    </View>
+    <ConfirmContent
+      title={t('common.close', 'Close')}
+      message={t('hostScreen.hostScreenOverlays.closeSessionConfirm', 'Close "{{name}}"?', {
+        name: label
+      })}
+      confirmLabel={t('common.close', 'Close')}
+      destructive
+      confirmInSheet={{ ready: true, busy: closing }}
+      onConfirm={onConfirm}
+      onCancel={onCancel}
+    />
   )
 }

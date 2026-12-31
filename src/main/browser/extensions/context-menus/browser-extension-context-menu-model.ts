@@ -7,7 +7,7 @@ import type { StoredContextMenuItem } from '../profile-storage/browser-extension
  */
 
 type MenuItemId = string | number
-export type ContextMenuCreateProperties = Partial<Omit<StoredContextMenuItem, 'id'>> & {
+type ContextMenuCreateProperties = Partial<Omit<StoredContextMenuItem, 'id'>> & {
   id: MenuItemId
 }
 export type ContextMenuUpdateProperties = Partial<Omit<StoredContextMenuItem, 'id'>> & {
@@ -72,7 +72,7 @@ function settleRadios(
 }
 
 /** One checked item per run of adjacent radios sharing a parent (Chromium's SanitizeRadioList). */
-export function sanitizeRadioRuns(items: StoredContextMenuItem[]): StoredContextMenuItem[] {
+function sanitizeRadioRuns(items: StoredContextMenuItem[]): StoredContextMenuItem[] {
   const result = items.map((item) => ({ ...item }))
   const parents = new Set(result.map((item) => item.parentId ?? null))
   for (const parent of parents) {
@@ -159,8 +159,14 @@ export function updateContextMenuItem(
       ([key, value]) => value !== undefined && !(unchecksRadio && key === 'checked')
     )
   )
-  next[index] = { ...next[index], ...definedChanges, id: next[index].id }
-  return settleRadios(next, next[index], properties.checked === true)
+  const updated = { ...next[index], ...definedChanges, id: next[index].id }
+  if (properties.parentId === undefined) {
+    next[index] = updated
+  } else {
+    next.splice(index, 1)
+    next.push(updated)
+  }
+  return settleRadios(next, updated, properties.checked === true)
 }
 
 export function removeContextMenuItem(

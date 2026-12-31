@@ -1,6 +1,6 @@
 import { acpSpawnWindowKey, type AcpLaunchGate } from '../launch/acp-launch-gate'
 import type { ProviderAcquisitionConnection } from '../../provider-process/provider-acquisition-starts'
-import type { AgentSessionAccountHome } from '../../../shared/agent-session/lifecycle/accounts/agent-session-account-home'
+import type { AgentSessionAccountHome } from '#shared/agent-session/lifecycle/accounts/agent-session-account-home'
 import { AgentModelCatalogListingStoppedError } from '../../native-chat/agent-model-catalog/agent-model-catalog-failures'
 
 /** Sign-in, account-type changes and runtime removal stop a listing's server before they change
@@ -34,19 +34,21 @@ export async function enterAcpListingGate(
     release?.()
   }
   let retainedConnection: ProviderAcquisitionConnection | undefined
-  let retainedExited = false
+  const exited = new WeakSet<ProviderAcquisitionConnection>()
+  const hasExited = (connection: ProviderAcquisitionConnection): boolean =>
+    exited.has(connection) || connection.lastCloseResult?.root === 'exited'
   return {
     signal: entered?.signal ?? signal,
     retain: <C extends ProviderAcquisitionConnection>(connection: C): C => {
       retainedConnection = connection
-      retainedExited = false
       gate?.retain(connection)
       connection.onExit(() => {
-        retainedExited = true
+        exited.add(connection)
         sessionStarted()
       })
       return connection
     },
+    hasExited,
     stopped: (error: unknown): unknown =>
       entered?.signal.aborted && !signal?.aborted
         ? new AgentModelCatalogListingStoppedError(String(error))
@@ -57,11 +59,7 @@ export async function enterAcpListingGate(
       sessionStarted()
     },
     leave: () => {
-      if (
-        !retainedConnection ||
-        retainedExited ||
-        retainedConnection.lastCloseResult?.root === 'exited'
-      ) {
+      if (!retainedConnection || hasExited(retainedConnection)) {
         sessionStarted()
       }
       entered?.leave()

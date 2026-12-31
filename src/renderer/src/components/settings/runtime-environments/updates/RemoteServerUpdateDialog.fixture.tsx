@@ -1,5 +1,5 @@
-import type { RemoteServerUpdateEntry } from '../../../../../../shared/remote-runtime/host-updates/remote-server-update-coordinator'
-import type { RemoteServerUpdateSupport } from '../../../../../../shared/remote-runtime/host-catalog/remote-server-update'
+import type { RemoteServerUpdateEntry } from '#shared/remote-runtime/host-updates/remote-server-update-coordinator'
+import type { RemoteServerUpdateSupport } from '#shared/remote-runtime/host-catalog/remote-server-update'
 import { defineFixture } from '../../../../component-fixtures/component-fixture'
 import { RemoteServerUpdateDialog } from './RemoteServerUpdateDialog'
 
@@ -98,4 +98,22 @@ export const offlineServerDetailsOpen = defineFixture({
   interact: () => {
     document.querySelector<HTMLButtonElement>('[aria-expanded="false"]')?.click()
   }
+})
+
+const manyServers = [
+  ...entries,
+  ...Array.from({ length: 6 }, (_, index): RemoteServerUpdateEntry => {
+    const name = `build-box-${index + 1}`
+    return { ...manual(name, null), phase: 'available', liveTabCount: 1, liveLeafCount: 1 }
+  })
+]
+
+export const manyServersWithUpdates = defineFixture({
+  width: 640,
+  store: {
+    remoteServerUpdateDialogOpen: true,
+    remoteServerUpdates: new Map(manyServers.map((entry) => [entry.environmentId, entry])),
+    refreshRemoteServerUpdates: async () => undefined
+  },
+  render: () => <RemoteServerUpdateDialog />
 })
