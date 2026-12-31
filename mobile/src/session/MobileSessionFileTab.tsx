@@ -12,11 +12,13 @@ export type MobileSessionFileTabController = Pick<
 export function MobileSessionFileTab({
   controller,
   tab,
-  executionHost
+  executionHost,
+  keyboardLift = 0
 }: {
   controller: MobileSessionFileTabController
   tab: NonNullable<MobileSessionGroups['bulkClose']['activeFileTab']>
   executionHost: ReturnType<typeof useWorkspaceExecutionHost>
+  keyboardLift?: number
 }) {
   const t = useMobileTranslation()
   const { hostId, worktreeId } = controller.route
@@ -55,7 +57,7 @@ export function MobileSessionFileTab({
               comments: diffComments,
               sendingCommentIds: sendingDiffCommentIds,
               busy: diffCommentBusy,
-              onStart: () => void controller.documentReaders.readFileTab(tab),
+              readAgain: () => controller.documentReaders.readFileTab(tab),
               onAdd: addDiffCommentForFile,
               onDelete: deleteDiffCommentForFile,
               onCopyAll: copyDiffCommentsToClipboard,
@@ -63,6 +65,7 @@ export function MobileSessionFileTab({
             }
           : undefined
       }
+      keyboardLift={keyboardLift}
     />
   )
 }

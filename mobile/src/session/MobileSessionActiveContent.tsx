@@ -9,6 +9,7 @@ import { CircleAlert } from 'lucide-react-native'
 import { MobileBrowserTabBody } from '../browser/MobileBrowserTabBody'
 import { MobileSessionTerminalPanes } from './MobileSessionTerminalPanes'
 import { MobileNativeChatOverlay } from './native-chat/MobileNativeChatOverlayVisibility'
+import { useMobileAgentInstall } from './native-chat/install/use-mobile-agent-install'
 import { useMobileSessionNativeChatHostOutage } from './native-chat/status/mobile-native-chat-host-outage'
 import { MobileAgentMessageProvider } from './native-chat/transcript/agent-messages/MobileAgentMessageProvider'
 import { MobileNativeChatForkProvider } from './MobileNativeChatForkProvider'
@@ -35,6 +36,7 @@ import { useHostDisplay } from '../host-descriptors/use-host-display'
 import { MobileSessionFileTab } from './MobileSessionFileTab'
 import { useAnnounceShownToast } from '../components/feedback/use-toast-announcer'
 import { MobileSessionContentState } from './MobileSessionContentState'
+import { MobileTerminalAccountRefusal } from './MobileTerminalAccountRefusal'
 import { MobileStateView } from '../components/feedback/MobileStateView'
 import { MobileSessionMarkdownPane } from '../files/session-documents/MobileSessionMarkdownReader'
 import type { MobileSessionActiveContentController } from './mobile-session-active-content-controller'
@@ -83,7 +85,9 @@ export function MobileSessionActiveContent(props: {
     activeFileTab,
     activeBrowserTab,
     activePendingTerminalTab,
-    isPendingTerminalRecoveryParked
+    isPendingTerminalRecoveryParked,
+    pendingTerminalAccountRefusal,
+    retryRefusedTerminal
   } = controller.bulkClose
   const { retryPendingTerminalRecovery } = controller.tabReconciliation
   const { showLoadingState, showEmptyState } = controller.presentation
@@ -124,15 +128,14 @@ export function MobileSessionActiveContent(props: {
     controller
   )
   const { presentedConnState, showOfflineState } = controller.presentation
-  useAnnounceShownToast(
-    toastContent,
-    !(showLoadingState || showEmptyState || showOfflineState || activePendingTerminalTab)
-  )
+  const agentInstall = useMobileAgentInstall(controller)
+  useAnnounceShownToast(toastContent, !(showLoadingState || showEmptyState || showOfflineState))
   const chatDock = useChatDockHeight()
   const toast = (
     <ChatToast
       message={toastContent}
-      bottomInset={0}
+      // No bar sits under an opening terminal, so the toast itself clears the system bar.
+      bottomInset={activePendingTerminalTab ? controller.screenLayout.insets.bottom : 0}
       dock={chatDock}
       floor={controller.screenLayout.insets.bottom}
       lift={keyboardLift}
@@ -168,6 +171,7 @@ export function MobileSessionActiveContent(props: {
           controller={controller}
           tab={activeFileTab}
           executionHost={executionHost}
+          keyboardLift={keyboardLift}
         />
         {toast}
       </View>
@@ -192,7 +196,12 @@ export function MobileSessionActiveContent(props: {
         {toast}
       </View>
     ) : activePendingTerminalTab ? (
-      isPendingTerminalRecoveryParked ? (
+      pendingTerminalAccountRefusal ? (
+        <MobileTerminalAccountRefusal
+          refusal={pendingTerminalAccountRefusal}
+          onRetry={retryRefusedTerminal}
+        />
+      ) : isPendingTerminalRecoveryParked ? (
         <MobileStateView
           icon={CircleAlert}
           title={t(
@@ -309,6 +318,7 @@ export function MobileSessionActiveContent(props: {
                         onOpenUrlInOrca={openUrlInOrca}
                         linkOpenMode={controller.terminalPreferences.linkOpenMode}
                         hostOutage={nativeChatHostOutage}
+                        agentInstall={agentInstall}
                         onRunInTerminal={nativeChatTerminalRunner(controller)}
                         onOpenAccounts={chatAccounts.openAccounts}
                         accountSignIn={chatAccounts.accountSignIn}
@@ -321,13 +331,14 @@ export function MobileSessionActiveContent(props: {
             </MobileNativeChatDictationPreviewContext.Provider>
             {terminalLinks.terminalLinkSheet}
             {chatAccounts.sheet}
-            {toast}
           </ChatDockHeightContext>
         )}
       </View>
       {cover ? (
         <View style={[styles.contentFrame, sideStripMargin(stripInset)]}>{cover}</View>
       ) : null}
+      {/* One toast for both, so its live region is there before a refused close switches back. */}
+      {!covered || activePendingTerminalTab ? toast : null}
     </View>
   )
 }
