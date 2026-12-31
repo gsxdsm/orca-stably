@@ -13,7 +13,9 @@ import { fitTextInputHeight } from '../../platform/text-input/text-input-fit-hei
 import { ComposerSendButton } from './ComposerSendButton'
 import {
   composerInputStylesSheet as stylesSheet,
+  COMPOSER_LINE_HEIGHT,
   FORM_MESSAGE_MIN_HEIGHT,
+  LARGE_LINE_HEIGHT,
   linesHeight,
   MESSAGE_MAX_HEIGHT,
   MESSAGE_MIN_HEIGHT
@@ -40,13 +42,13 @@ type MessageBoxProps = Omit<
   middle?: ReactNode
   /** A bar floating at the bottom of the screen; casts the composer's shadow. */
   docked?: boolean
-  /** Drawn over the text, which hides while it is set, e.g. dictation's live preview. */
-  inputOverlay?: ReactNode
   monospace?: boolean
   /** One pill-shaped row with its controls beside the text, for short replies. */
   inline?: boolean
   /** How many lines a bare box opens at and grows to; 3 and 7 by default. */
   lines?: { min: number; max: number }
+  /** Bigger words, for a raised card that is the screen's whole job. */
+  large?: boolean
   /** Hides native input text while an overlay paints styled text (e.g. live dictation preview). */
   hideText?: boolean
   /** Drawn over the input frame without remounting the TextInput. */
@@ -67,10 +69,10 @@ export function MessageBox({
   trailing,
   middle,
   docked = false,
-  inputOverlay,
   monospace = false,
   inline = false,
   lines,
+  large = false,
   hideText = false,
   overlay,
   style,
@@ -85,13 +87,16 @@ export function MessageBox({
   const ref = inputRef ?? ownRef
   const [fieldHeight, setFieldHeight] = useState(0)
   const contentHeight = useTextInputContentHeight(ref, value)
-  const hasActions = leading !== undefined || trailing !== undefined || onSend !== undefined
+  const hasMiddle = middle !== undefined && middle !== null
+  const hasActions =
+    leading !== undefined || trailing !== undefined || onSend !== undefined || hasMiddle
+  const lineHeight = large ? LARGE_LINE_HEIGHT : COMPOSER_LINE_HEIGHT
   const minHeight = lines
-    ? linesHeight(lines.min)
+    ? linesHeight(lines.min, lineHeight)
     : hasActions
       ? MESSAGE_MIN_HEIGHT
       : FORM_MESSAGE_MIN_HEIGHT
-  const maxHeight = lines ? linesHeight(lines.max) : MESSAGE_MAX_HEIGHT
+  const maxHeight = lines ? linesHeight(lines.max, lineHeight) : MESSAGE_MAX_HEIGHT
   return (
     <View
       style={[
@@ -105,7 +110,8 @@ export function MessageBox({
     >
       <View
         style={[inline ? styles.inlineText : undefined, overlay ? { overflow: 'hidden' } : null]}
-        onLayout={overlay ? (event) => setFieldHeight(event.nativeEvent.layout.height) : undefined}
+        // React Native Web never observes a handler added after mount.
+        onLayout={(event) => setFieldHeight(event.nativeEvent.layout.height)}
       >
         <TextInput
           ref={ref}
@@ -115,21 +121,21 @@ export function MessageBox({
           multiline={multiline}
           placeholder={hideText ? undefined : placeholder}
           textAlignVertical="top"
-          placeholderTextColor={colors.textMuted}
+          placeholderTextColor={large ? colors.answerCardPlaceholder : colors.textMuted}
           selectionColor={colors.accentBlue}
           style={[
             styles.messageText,
+            large && styles.largeText,
             !hasActions && styles.formText,
             lines && { minHeight, maxHeight },
             monospace && styles.mono,
             contentHeight !== undefined &&
               fitTextInputHeight(Math.max(minHeight, contentHeight), maxHeight),
-            (hideText || inputOverlay !== undefined) && { color: 'transparent' },
+            hideText && { color: 'transparent' },
             !editable && styles.disabled
           ]}
           {...inputProps}
         />
-        {inputOverlay}
         {overlay?.(fieldHeight)}
       </View>
       {hasActions ? (
@@ -141,7 +147,9 @@ export function MessageBox({
           ) : null}
           {middle}
           {trailing || onSend ? (
-            <View style={[styles.trailingActions, !inline && styles.trailingActionsEnd]}>
+            <View
+              style={[styles.trailingActions, !inline && !hasMiddle && styles.trailingActionsEnd]}
+            >
               {trailing}
               {onSend ? (
                 <ComposerSendButton

@@ -18,7 +18,11 @@ import { resolveMobileNativeChatSessionId } from './native-chat/conversation/mob
 import { useThemedStyles } from '../theme/themed-styles'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
 import { stylesSheet } from './mobile-session-styles'
-import { TransientToast } from '../components/feedback/TransientToast'
+import { ChatToast } from './native-chat/lower-region/ChatToast'
+import {
+  ChatDockHeightContext,
+  useChatDockHeight
+} from './native-chat/lower-region/chat-dock-height'
 import { useMobileSessionContentKeyboardLift } from '../terminal/session/input-controls/use-mobile-session-keyboard-lift'
 import { useOpenUrlInOrca } from '../browser/tab-navigation/use-open-url-in-orca'
 import { useMobileTerminalLinkOpen } from '../terminal/session/links/use-mobile-terminal-link-open'
@@ -29,6 +33,7 @@ import { useChatAccountSignIn } from '../accounts/sign-in/use-chat-account-sign-
 import { useHostProfile } from '../host-catalog/use-host-profile'
 import { useHostDisplay } from '../host-descriptors/use-host-display'
 import { FileReader } from '../files/session-documents/MobileSessionFileReader'
+import { useAnnounceShownToast } from '../components/feedback/use-toast-announcer'
 import { MobileSessionContentState } from './MobileSessionContentState'
 import { MobileStateView } from '../components/feedback/MobileStateView'
 import { MobileSessionMarkdownPane } from '../files/session-documents/MobileSessionMarkdownReader'
@@ -47,6 +52,7 @@ export function MobileSessionActiveContent(props: {
   const { main: stripInset } = useSessionSideStripInset(
     controller.screenLayout.canDockPanel && controller.screenLayout.activePanel !== null
   )
+  const [terminalFrame, setTerminalFrame] = useState({ width: 0, height: 0 })
   const paneDirection = terminalPaneDirection(
     paneFrame,
     controller.terminalPreferences.terminalSplitLayout,
@@ -89,9 +95,9 @@ export function MobileSessionActiveContent(props: {
   } = controller.bulkClose
   const { retryPendingTerminalRecovery } = controller.tabReconciliation
   const { showLoadingState, showEmptyState } = controller.presentation
-  const { keyboardLift, activeTerminalKeyboardLift } =
-    useMobileSessionContentKeyboardLift(controller)
-  const openUrlInOrca = useOpenUrlInOrca(controller)
+  const { keyboard, keyboardLift, activeTerminalKeyboardLift } =
+    useMobileSessionContentKeyboardLift(controller, terminalFrame.height)
+  const openUrlInOrca = useOpenUrlInOrca(controller, true)
   const terminalLinks = useMobileTerminalLinkOpen(controller, openUrlInOrca)
   const hostProfile = useHostProfile(hostId)
   const hostTitle = useHostDisplay(hostProfile).title
@@ -126,21 +132,25 @@ export function MobileSessionActiveContent(props: {
     controller
   )
   const { presentedConnState, showOfflineState } = controller.presentation
-  const { forceReconnectHost } = controller.connection
-  const terminalBranch = !(
-    showLoadingState ||
-    showEmptyState ||
-    showOfflineState ||
-    activeMarkdownTab ||
-    activeFileTab ||
-    activeBrowserTab ||
-    activePendingTerminalTab
-  )
   // Review notes are for working-tree diffs only.
   const fileTabTakesNotes =
     activeFileTab?.diffSource === 'staged' || activeFileTab?.diffSource === 'unstaged'
-  const toast = <TransientToast message={toastContent} bottomInset={0} lift={keyboardLift} />
-  const content =
+  useAnnounceShownToast(
+    toastContent,
+    !(showLoadingState || showEmptyState || showOfflineState || activePendingTerminalTab)
+  )
+  const chatDock = useChatDockHeight()
+  const toast = (
+    <ChatToast
+      message={toastContent}
+      bottomInset={0}
+      dock={chatDock}
+      floor={controller.screenLayout.insets.bottom}
+      lift={keyboardLift}
+      keyboard={keyboard}
+    />
+  )
+  const cover =
     showLoadingState || showEmptyState || showOfflineState ? (
       <MobileSessionContentState
         connState={presentedConnState}
@@ -149,7 +159,6 @@ export function MobileSessionActiveContent(props: {
         loading={showLoadingState}
         creating={controller.panelRoutes.createTabBusy}
         createError={createError}
-        onReconnect={forceReconnectHost ? () => void forceReconnectHost(hostId) : null}
         onRetryTabs={() => void retryPendingTerminalRecovery()}
         onNewTab={controller.panelRoutes.handleOpenNewTab}
       />
@@ -206,6 +215,9 @@ export function MobileSessionActiveContent(props: {
           key={activeBrowserTab.browserPageId ?? activeBrowserTab.id}
           // Starting the stream early can exhaust the guest registration timeout before create returns.
           client={openingPage && activeBrowserTab.browserPageId === openingPage ? null : client}
+          connState={controller.connection.connState}
+          presentedConnState={presentedConnState}
+          hostName={executionHost === undefined ? hostTitle : null}
           worktreeId={worktreeId}
           tab={activeBrowserTab}
           screencastSupported={browserScreencastSupported}
@@ -232,84 +244,15 @@ export function MobileSessionActiveContent(props: {
       ) : (
         <MobileStateView
           loading
+          onRetry={() => void retryPendingTerminalRecovery()}
           title={
             activePendingTerminalTab.title ||
             t('session.activeContent.loadingTerminal', 'Loading terminal')
           }
         />
       )
-    ) : (
-      <View style={styles.terminalFrame}>
-        <MobileSessionTerminalPanes
-          {...{
-            controller,
-            paneFrame,
-            paneDirection,
-            stripInset,
-            keyboardLift,
-            activeTerminalKeyboardLift
-          }}
-          onOpenUrl={terminalLinks.handleTerminalOpenUrl}
-        />
-        <MobileNativeChatDictationPreviewContext.Provider value={chatDictationPreview}>
-          <MobileAgentMessageProvider
-            key={JSON.stringify([hostId, executionHost, worktreeId])}
-            {...{ hostId, executionHost, worktreeId, open: openSender }}
-            tabs={controller.tabState.sessionTabs}
-            terminals={controller.terminalState.terminals}
-            scopeKey={nativeChatImageSource}
-          >
-            <MobileNativeChatForkProvider controller={controller}>
-              <MobileBotCardHostProvider {...{ client, hostId, executionHost, hostTitle }}>
-                <MobileSessionBotIdentity controller={controller}>
-                  <MobileNativeChatOverlay
-                    controller={nativeChatController}
-                    imageSource={nativeChatImageSource}
-                    hostId={hostId}
-                    executionHost={executionHost}
-                    worktreePath={controller.workspace.worktreePath}
-                    worktreeHostId={controller.workspace.worktreeHostId}
-                    connState={controller.connection.connState}
-                    activeSessionTabId={controller.selection.activeSessionTab?.id}
-                    onOpenFile={handleNativeChatFileTap}
-                    images={nativeChatImages}
-                    structuredComposer={nativeChatStructuredComposer}
-                    onMicPress={dictationEnabled ? handleDictationToggle : undefined}
-                    micActive={dictation.isStarting || dictation.isRecording}
-                    micStarting={dictation.isStarting}
-                    micProcessing={dictation.isProcessing}
-                    dictationMode={dictationMode}
-                    onMicPressIn={handleDictationPressIn}
-                    onMicPressOut={handleDictationPressOut}
-                    inputLockReason={nativeChatOverlayInputLockReason}
-                    sendErrorMessage={nativeChatSendError.message}
-                    onClearSendError={nativeChatSendError.clear}
-                    sendSurfaceId={controller.nativeChat.nativeChatScopeKey ?? ''}
-                    sessionId={resolveMobileNativeChatSessionId(
-                      controller.selection.activeSessionTab
-                    )}
-                    getSendCompletionGeneration={controller.nativeChat.getSendCompletionGeneration}
-                    keyboardInset={keyboardLift}
-                    // A workspace routed to another server stops with that server, whose name the phone lacks.
-                    hostName={executionHost === undefined && hostProfile ? hostTitle : null}
-                    onOpenUrlInOrca={openUrlInOrca}
-                    linkOpenMode={controller.terminalPreferences.linkOpenMode}
-                    hostOutage={nativeChatHostOutage}
-                    onRunInTerminal={nativeChatTerminalRunner(controller)}
-                    onOpenAccounts={chatAccounts.openAccounts}
-                    accountSignIn={chatAccounts.accountSignIn}
-                    onToast={controller.feedback.showToast}
-                  />
-                </MobileSessionBotIdentity>
-              </MobileBotCardHostProvider>
-            </MobileNativeChatForkProvider>
-          </MobileAgentMessageProvider>
-        </MobileNativeChatDictationPreviewContext.Provider>
-        {terminalLinks.terminalLinkSheet}
-        {chatAccounts.sheet}
-        {toast}
-      </View>
-    )
+    ) : null
+  const covered = cover !== null
   return (
     <View
       // Why: one frame under every branch; react-native-web observes onLayout only on a View that mounts with it.
@@ -329,11 +272,97 @@ export function MobileSessionActiveContent(props: {
           {noteAnnouncement ? <Text key={noteAnnouncement.id}>{noteAnnouncement.text}</Text> : null}
         </View>
       ) : null}
-      {terminalBranch ? (
-        content
-      ) : (
-        <View style={[styles.contentFrame, sideStripMargin(stripInset)]}>{content}</View>
-      )}
+      <View
+        // Kept under every other tab at the size it had, so its terminals come back as they were left.
+        aria-hidden={covered}
+        pointerEvents={covered ? 'none' : 'auto'}
+        style={[styles.terminalFrame, covered && [styles.terminalFrameCovered, terminalFrame]]}
+        onLayout={(e) => {
+          const { width, height } = e.nativeEvent.layout
+          if (!covered) {
+            setTerminalFrame((previous) =>
+              previous.width === width && previous.height === height ? previous : { width, height }
+            )
+          }
+        }}
+      >
+        {/* Terminals keep clear of a released strip; the chat overlay below fills it. */}
+        <MobileSessionTerminalPanes
+          {...{
+            controller,
+            paneFrame,
+            paneDirection,
+            stripInset,
+            keyboardLift,
+            activeTerminalKeyboardLift
+          }}
+          onOpenUrl={terminalLinks.handleTerminalOpenUrl}
+        />
+        {covered ? null : (
+          <ChatDockHeightContext value={chatDock}>
+            <MobileNativeChatDictationPreviewContext.Provider value={chatDictationPreview}>
+              <MobileAgentMessageProvider
+                key={JSON.stringify([hostId, executionHost, worktreeId])}
+                {...{ hostId, executionHost, worktreeId, open: openSender }}
+                tabs={controller.tabState.sessionTabs}
+                terminals={controller.terminalState.terminals}
+                scopeKey={nativeChatImageSource}
+              >
+                <MobileNativeChatForkProvider controller={controller}>
+                  <MobileBotCardHostProvider {...{ client, hostId, executionHost, hostTitle }}>
+                    <MobileSessionBotIdentity controller={controller}>
+                      <MobileNativeChatOverlay
+                        controller={nativeChatController}
+                        imageSource={nativeChatImageSource}
+                        hostId={hostId}
+                        executionHost={executionHost}
+                        worktreePath={controller.workspace.worktreePath}
+                        worktreeHostId={controller.workspace.worktreeHostId}
+                        connState={controller.connection.connState}
+                        activeSessionTabId={controller.selection.activeSessionTab?.id}
+                        onOpenFile={handleNativeChatFileTap}
+                        images={nativeChatImages}
+                        structuredComposer={nativeChatStructuredComposer}
+                        onMicPress={dictationEnabled ? handleDictationToggle : undefined}
+                        micActive={dictation.isStarting || dictation.isRecording}
+                        micStarting={dictation.isStarting}
+                        micProcessing={dictation.isProcessing}
+                        dictationMode={dictationMode}
+                        onMicPressIn={handleDictationPressIn}
+                        onMicPressOut={handleDictationPressOut}
+                        inputLockReason={nativeChatOverlayInputLockReason}
+                        sendErrorMessage={nativeChatSendError.message}
+                        onClearSendError={nativeChatSendError.clear}
+                        sendSurfaceId={controller.nativeChat.nativeChatScopeKey ?? ''}
+                        sessionId={resolveMobileNativeChatSessionId(
+                          controller.selection.activeSessionTab
+                        )}
+                        getSendCompletionGeneration={
+                          controller.nativeChat.getSendCompletionGeneration
+                        }
+                        keyboardInset={keyboardLift}
+                        // A workspace routed to another server stops with that server, whose name the phone lacks.
+                        hostName={executionHost === undefined && hostProfile ? hostTitle : null}
+                        onOpenUrlInOrca={openUrlInOrca}
+                        linkOpenMode={controller.terminalPreferences.linkOpenMode}
+                        hostOutage={nativeChatHostOutage}
+                        onRunInTerminal={nativeChatTerminalRunner(controller)}
+                        onOpenAccounts={chatAccounts.openAccounts}
+                        accountSignIn={chatAccounts.accountSignIn}
+                        onToast={controller.feedback.showToast}
+                      />
+                    </MobileSessionBotIdentity>
+                  </MobileBotCardHostProvider>
+                </MobileNativeChatForkProvider>
+              </MobileAgentMessageProvider>
+            </MobileNativeChatDictationPreviewContext.Provider>
+            {terminalLinks.terminalLinkSheet}
+            {chatAccounts.sheet}
+            {toast}
+          </ChatDockHeightContext>
+        )}
+      </View>
+      {cover ? <View style={[styles.contentFrame, sideStripMargin(stripInset)]}>{cover}</View> : null}
     </View>
   )
 }
