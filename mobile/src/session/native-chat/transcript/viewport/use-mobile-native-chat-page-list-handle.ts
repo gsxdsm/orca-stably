@@ -10,6 +10,7 @@ import type {
   MobileNativeChatPinScroller,
   MobileNativeChatSendPin
 } from './mobile-native-chat-send-pin'
+import type { MobileNativeChatRowSlide } from './mobile-native-chat-row-slide'
 import { resetDrawnToTail } from './mobile-native-chat-windowing'
 import type { MobileNativeChatDrawn } from './use-mobile-native-chat-place-keeper'
 import type { MobileNativeChatCommittedWindow } from './use-mobile-native-chat-send-pin'
@@ -33,6 +34,8 @@ export function useMobileNativeChatPageListHandle<
     hasPreviousMessage?: (keys: readonly string[]) => boolean
     revealPreviousMessage?: (keys: readonly string[], animated: boolean) => void
     redraw: () => void
+    notePlace: (s: S) => void
+    slide: MobileNativeChatRowSlide
     /** Going to the end ends a status-bar tap's trip to the top. */
     cancelTopTrip: () => void
   }
@@ -50,6 +53,8 @@ export function useMobileNativeChatPageListHandle<
     hasPreviousMessage,
     revealPreviousMessage,
     redraw,
+    notePlace,
+    slide,
     cancelTopTrip
   } = args
   useImperativeHandle(ref, () => {
@@ -87,6 +92,20 @@ export function useMobileNativeChatPageListHandle<
           redraw()
         }
       },
+      fromEnd: () => {
+        const s = scroller()
+        return s && Math.max(0, -s.scrollTop)
+      },
+      notePlace: () => {
+        const s = scroller()
+        if (s) {
+          slide.still(() => notePlace(s))
+        }
+      },
+      markRows: () => {
+        slide.mark()
+        return scroller()
+      },
       scrollToOffset: ({ offset }) => {
         cancelAlign?.()
         const s = scroller()
@@ -103,11 +122,13 @@ export function useMobileNativeChatPageListHandle<
     hasPreviousMessage,
     isFollowing,
     latest,
+    notePlace,
     redraw,
     revealPreviousMessage,
     scroller,
     sendPin,
     setDrawn,
+    slide,
     touching,
     unhold,
     write

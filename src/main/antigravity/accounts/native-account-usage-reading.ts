@@ -1,4 +1,5 @@
 /* eslint-disable max-lines -- Why: the fork's additions sit beside upstream's in this owner after the upstream merge. */
+import { errorMessage } from '#shared/errors/error-message'
 import type { AntigravityAccountSummary } from '../../../shared/agent-accounts/antigravity/antigravity-account-types'
 import type {
   AntigravityAccountUsage,
@@ -93,6 +94,7 @@ export type AntigravityUsageRecordResult = {
 }
 
 export type AntigravityUsageReadDeps = {
+  savedAccounts: { loaded: boolean }
   store: AntigravityAccountStore
   withVaultWrite?: <T>(operation: () => Promise<T>) => Promise<T>
   backend: {
@@ -192,6 +194,15 @@ export async function resolvePromptFreeLogin(
   return credentialLogin(credential)
 }
 
+export class AntigravityAccountsUnreadableError extends Error {
+  constructor(
+    cause: unknown,
+    readonly savedAccounts: { readonly loaded: boolean }
+  ) {
+    super(errorMessage(cause), { cause })
+  }
+}
+
 /** Removals keep the vault file, so an empty vault gives no more reason to read agy's login than a missing one. */
 export const hasSavedAntigravityAccounts = (vault: AntigravityAccountVault): boolean =>
   vault.accounts.length > 0
@@ -209,11 +220,16 @@ export async function readAntigravityUsageSnapshot(
   }
   // Sample rewrites before reading the vault so a concurrent switch's forget() invalidates this read.
   const rewrites = deps.logins.rewrites
-  const vault = await deps.store.read()
+  const vault = await deps.store.read().catch((error: unknown) => {
+    throw signal?.aborted
+      ? error
+      : new AntigravityAccountsUnreadableError(error, deps.savedAccounts)
+  })
   if (signal?.aborted) {
     return { accounts: [], login: null }
   }
-  if (savedOnly && !hasSavedAntigravityAccounts(vault)) {
+  deps.savedAccounts.loaded = hasSavedAntigravityAccounts(vault)
+  if (savedOnly && !deps.savedAccounts.loaded) {
     return null
   }
   const { login, activeAccountId } = await resolvePromptFreeLogin(

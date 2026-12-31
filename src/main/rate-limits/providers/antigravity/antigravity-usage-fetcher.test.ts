@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { ProviderRateLimits } from '../../../../shared/agent-usage/rate-limits/rate-limit-types'
+import type { ProviderRateLimits } from '#shared/agent-usage/rate-limits/rate-limit-types'
 import { ANTIGRAVITY_NO_USAGE_YET_NOTICE } from '../../../../shared/agent-usage/rate-limits/antigravity-statusline-usage'
 import { fetchAntigravityRateLimits, selectAgyStatusPorts } from './antigravity-usage-fetcher'
 import { parseAntigravityUsageEnvelope } from './antigravity-usage-response'

@@ -103,7 +103,7 @@ async function terminalQueue(
               error instanceof Error &&
               /terminal_(?:gone|exited|handle_stale|not_writable)/.test(error.message)
             ) {
-              runtime.cleanupSubscription(`nativeChatTerminalQueue:${terminal}`)
+              runtime.parts.events.subscriptions.cleanup(`nativeChatTerminalQueue:${terminal}`)
             }
           })
         }, 500)
@@ -112,7 +112,7 @@ async function terminalQueue(
     }
     const unobserve = journal.observeCommits(() => void wake())
     void wake()
-    runtime.registerSubscriptionCleanup(`nativeChatTerminalQueue:${terminal}`, () => {
+    runtime.parts.events.subscriptions.register(`nativeChatTerminalQueue:${terminal}`, () => {
       clearInterval(timer)
       unobserve()
       owned.delete(terminal)

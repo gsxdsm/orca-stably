@@ -10,6 +10,7 @@ import {
   NATIVE_CHAT_FAB_SIZE,
   stylesSheet
 } from '../mobile-native-chat-view-styles'
+import { GLASS_ON } from '../../../components/glass/glass-surface'
 import { MobileEdgeFade } from '../../../components/list/MobileEdgeFade'
 import { useMobileTranslation } from '../../../i18n/use-mobile-translation'
 import { useThemedStyles } from '../../../theme/themed-styles'
@@ -176,9 +177,13 @@ export function MobileNativeChatFloatingControls({
         })
   return (
     <>
-      {/* Rows fade into the canvas under the tabs and above the composer, not at a hard edge. */}
-      {canvasFades ? <MobileEdgeFade edge="top" color={colors.chatCanvas} /> : null}
-      {canvasFades ? <MobileEdgeFade edge="bottom" color={colors.chatCanvas} /> : null}
+      {/* Rows fade into the canvas under the tabs and above the composer, not at a hard edge; glass lets them run on under both. */}
+      {canvasFades && !GLASS_ON ? (
+        <>
+          <MobileEdgeFade edge="top" color={colors.chatCanvas} />
+          <MobileEdgeFade edge="bottom" color={colors.chatCanvas} />
+        </>
+      ) : null}
       <View
         pointerEvents="box-none"
         style={rail ? StyleSheet.absoluteFill : styles.floatingControls}

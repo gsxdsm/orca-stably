@@ -12,7 +12,7 @@ import { MobileNativeChatPinchZoom } from './viewport/mobile-native-chat-pinch-z
 import type { MobileNativeChatPinchAnchor } from './viewport/mobile-native-chat-pinch-anchor'
 import type { MobileNativeChatRowKeys } from './projection/mobile-native-chat-row-keys'
 import { MobileNativeChatPageList } from './viewport/MobileNativeChatPageList'
-import type { NativeChatMessage } from '../../../../../src/shared/native-chat/native-chat-types'
+import type { NativeChatMessage } from '#shared/native-chat/native-chat-types'
 import {
   NativeJumpContext,
   PreviousMessageCell,
@@ -26,8 +26,10 @@ import {
   previousMessageTarget,
   tailOffsetBeforeFirstScroll
 } from './mobile-native-chat-previous-message'
+import { MobileNativeChatLeaveTailContext } from './viewport/mobile-native-chat-leave-tail-context'
 import {
   createMobileNativeChatRowVisibilityStore,
+  MobileNativeChatRowOnScreenContext,
   MobileNativeChatRowVisibilityContext
 } from './viewport/mobile-native-chat-row-visibility'
 import {
@@ -60,6 +62,8 @@ type Props = Pick<
   | 'runs'
   | 'resolveRow'
   | 'layoutKey'
+  | 'turnEnds'
+  | 'onStepsLeft'
   | 'contentContainerStyle'
   | 'header'
   | 'footer'
@@ -81,7 +85,9 @@ type Props = Pick<
 export function MobileNativeChatRowList(props: Props): ReactElement {
   return (
     <MobileNativeChatPromptCardStateContext value={props.promptCardState}>
-      <MobileNativeChatRows {...props} />
+      <MobileNativeChatLeaveTailContext value={props.tail.onRowToggle}>
+        <MobileNativeChatRows {...props} />
+      </MobileNativeChatLeaveTailContext>
     </MobileNativeChatPromptCardStateContext>
   )
 }
@@ -91,6 +97,7 @@ function MobileNativeChatRows(props: Props): ReactElement {
   const { header, emptyStateView } = props
   if (Platform.OS === 'web') {
     const { roots, runs, resolveRow, layoutKey, onNearTop, onUnderfilled, itemJump } = props
+    const { turnEnds, onStepsLeft } = props
     return (
       <MobileNativeChatPinchZoom gesture={props.pinchGesture}>
         <MobileNativeChatPageList
@@ -103,7 +110,9 @@ function MobileNativeChatRows(props: Props): ReactElement {
             runs,
             resolveRow,
             contentContainerStyle,
-            layoutKey
+            layoutKey,
+            turnEnds,
+            onStepsLeft
           }}
           {...{ header, footer, emptyStateView, onScroll, onNearTop, onUnderfilled, itemJump }}
           pinchAnchor={props.pinchAnchor}
@@ -128,6 +137,7 @@ function MobileNativeChatNativeRowList({
   pinchGesture
 }: Props): ReactElement {
   const [visibility] = useState(createMobileNativeChatRowVisibilityStore)
+  const [onScreen] = useState(createMobileNativeChatRowVisibilityStore)
   const listRef = useRef({ rows, keyOf: rowKeys.keyOf })
   useLayoutEffect(() => {
     listRef.current = { rows, keyOf: rowKeys.keyOf }
@@ -152,6 +162,7 @@ function MobileNativeChatNativeRowList({
           }
         }
       }
+      onScreen.setVisible(next)
       if (anchor && maxIndex >= minIndex) {
         const { rows: currentRows, keyOf } = listRef.current
         const matched = currentRows[anchor.index]
@@ -169,7 +180,7 @@ function MobileNativeChatNativeRowList({
       }
       visibility.setVisible(next)
     },
-    [visibility]
+    [visibility, onScreen]
   )
   const flatRef = useRef<FlatList<NativeChatMessage>>(null)
   const bag = useRef<NativeJumpBag | null>(null)
@@ -309,13 +320,14 @@ function MobileNativeChatNativeRowList({
 
   return (
     <MobileNativeChatRowVisibilityContext value={visibility}>
-      <MobileNativeChatPinchZoom gesture={pinchGesture}>
-        <NativeJumpContext.Provider value={jump}>
-          <FlatList
-            {...tail.listProps}
-            ref={flatRef}
-            // SAFETY: CellRendererProps is not exported to app code, and its focus event is not the DOM FocusEvent. The cell forwards style, layout, and focus.
-            CellRendererComponent={PreviousMessageCell as never}
+      <MobileNativeChatRowOnScreenContext value={onScreen}>
+        <MobileNativeChatPinchZoom gesture={pinchGesture}>
+          <NativeJumpContext.Provider value={jump}>
+            <FlatList
+              {...tail.listProps}
+              ref={flatRef}
+              // SAFETY: CellRendererProps is not exported to app code, and its focus event is not the DOM FocusEvent. The cell forwards style, layout, and focus.
+              CellRendererComponent={PreviousMessageCell as never}
             data={rows}
             keyExtractor={rowKeys.keyOf}
             renderItem={renderItem}
@@ -407,8 +419,9 @@ function MobileNativeChatNativeRowList({
             ListFooterComponent={footer ?? undefined}
             ListEmptyComponent={emptyStateView ?? undefined}
           />
-        </NativeJumpContext.Provider>
-      </MobileNativeChatPinchZoom>
+          </NativeJumpContext.Provider>
+        </MobileNativeChatPinchZoom>
+      </MobileNativeChatRowOnScreenContext>
     </MobileNativeChatRowVisibilityContext>
   )
 }

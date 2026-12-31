@@ -172,6 +172,7 @@ const messages: NativeChatMessage[] = ['m0', 'm1', 'm2'].map((id) => ({
 const rowKeys = {
   scope: 'chat',
   sourceHead: undefined,
+  messages,
   keyOf: (message: NativeChatMessage) => message.id,
   current: (key: string) => key,
   placement: (key: string) => key
@@ -189,17 +190,29 @@ function tailOf(
     pageListProps: {
       ref: listRef,
       isFollowing: () => false,
+      detachedByOpenRow: () => false,
       onEndDistance,
-      onPlaceRestored: () => {}
+      onPlaceRestored: () => {},
+      pinnedTurn: () => false,
+      onSendPinned: () => {},
+      onSentRowGone: () => {},
+      onLeaveTail: () => {},
+      onReturnToTail: () => {},
+      onLaidOut: () => {}
     },
     showJumpToTail: false,
     showPreviousMessage: true,
     previousStopsRef: { current: ['m0', 'm1', 'm2'] },
     jumpToPreviousMessage: () => {},
     refreshPreviousMessage: () => {},
+    readerAway: false,
     pinToTail: () => {},
     pinToTailAfterContentResize: () => {},
     jumpToTail: () => {},
+    sendWithPin: async () => false,
+    onStructuredSendSettled: () => {},
+    markRows: () => undefined,
+    onRowToggle: () => {},
     releaseFollow: () => {},
     beginUserScroll,
     endUserDrag: () => {},

@@ -3,7 +3,9 @@ import { useWindowDimensions, View } from 'react-native'
 import { Slot, usePathname } from 'expo-router'
 import { SafeAreaFrameContext, SafeAreaInsetsContext } from 'react-native-safe-area-context'
 import { ZERO_SAFE_AREA_INSETS } from '../src/mobile-web-shell/bridge/page-geometry/bridge-safe-area-insets'
+import { SideRailProvider } from '../src/layout/side-rail'
 import { SideSafeArea } from '../src/layout/side-safe-area'
+import { isAppPagePathname } from '../src/mobile-web-shell/page-storage/page-storage-keys'
 import { usePageBridgeClient } from '../src/transport/connection/client-context.web'
 import { themedStyleSheet, useThemedStyles } from '../src/theme/themed-styles'
 import { isOverlayPageRoute } from '../src/new-workspace/overlay-page-route'
@@ -42,10 +44,18 @@ export default function PageRootLayout() {
   return (
     <SafeAreaFrameContext.Provider value={frame}>
       <SafeAreaInsetsContext.Provider value={insets}>
-        <View style={[styles.root, transparent && styles.transparent]}>
-          <SideSafeArea releaseSide={releaseSide}>
-            <Slot />
-          </SideSafeArea>
+        <View
+          style={[
+            styles.root,
+            isAppPagePathname(pathname) && styles.appPage,
+            transparent && styles.transparent
+          ]}
+        >
+          <SideRailProvider>
+            <SideSafeArea releaseSide={releaseSide}>
+              <Slot />
+            </SideSafeArea>
+          </SideRailProvider>
         </View>
       </SafeAreaInsetsContext.Provider>
     </SafeAreaFrameContext.Provider>
@@ -57,6 +67,8 @@ const stylesSheet = themedStyleSheet((colors) => ({
     flex: 1,
     backgroundColor: colors.bgBase
   },
+  // Shows in the side strips, which the app's own screens leave to it.
+  appPage: { backgroundColor: colors.groupedPage },
   transparent: {
     backgroundColor: 'transparent'
   }

@@ -12,6 +12,7 @@ import {
 import {
   isHostWorkspaceStorageKey,
   isNativePagePreferenceKey,
+  isPageStorageKey,
   isPageStorageKeyForRoute,
   pageStorageEntriesForInit,
   pageStorageKeysForRoute,
@@ -22,7 +23,7 @@ export type PageHostSnapshot = {
   host: BridgeInitHost
 }
 
-export type PageHostSnapshotView = {
+type PageHostSnapshotView = {
   snapshot: PageHostSnapshot | null
   // Report rejected native-store reads; no host can answer ready and nothing retries this read automatically.
   unreadable: boolean
@@ -128,7 +129,7 @@ export function usePageHostSnapshot(
       if (isNativePagePreferenceKey(key)) {
         return readMirroredKeyOrStore(key)
       }
-      if (!hostArea || !isHostWorkspaceStorageKey(key, hostId)) {
+      if (!hostArea || !isPageStorageKey(key) || !isHostWorkspaceStorageKey(key, hostId)) {
         throw new Error('this page may not read that key')
       }
       // Update the map before async persistence so init sees shell-side writes immediately.

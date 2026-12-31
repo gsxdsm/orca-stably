@@ -1,5 +1,5 @@
 import { isCursorUsageBucket } from '../../../../src/shared/agent-usage/rate-limits/cursor-usage-buckets'
-import { formatResetCountdown } from '../../../../src/shared/agent-usage/rate-limits/rate-limit-reset-format'
+import { formatResetDuration } from '../../../../src/shared/agent-usage/rate-limits/rate-limit-reset-format'
 import type { AccountsSnapshot, ProviderRateLimits, RateLimitWindow } from '../accounts-snapshot'
 
 // Weekly credits are the Grok CLI default. Monthly is only the unified-billing window.
@@ -108,7 +108,7 @@ export function providerUsagePlaceholder(
 
 export function getMeterResetLabel(meter: UsageMeter, now: number): string | null {
   if (meter.resetsAt != null) {
-    return formatResetCountdown(meter.resetsAt - now)
+    return `Resets in ${formatResetDuration(meter.resetsAt - now)}`
   }
   const description = meter.resetDescription?.trim()
   return description ? description : null

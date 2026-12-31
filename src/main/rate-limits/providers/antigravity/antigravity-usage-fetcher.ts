@@ -3,7 +3,7 @@ import type { AntigravityUsageProxySettings } from './antigravity-usage-proxy-en
 import {
   localAccountRuntimeTargetKey,
   type LocalAccountRuntimeTarget
-} from '../../../../shared/agent-accounts/local-account-runtime'
+} from '#shared/agent-accounts/local-account-runtime'
 import type {
   ProviderRateLimits,
   UsageRateLimitFailureKind
@@ -64,6 +64,7 @@ export type FetchAntigravityRateLimitsOptions = AntigravityUsageDependencies & {
   runWslCommand?: unknown
   resolveCommand?: unknown
   isWslDistroRunning?: unknown
+  stoppedReason?: unknown
   checkCredentialPresence?: unknown
   platform?: NodeJS.Platform
 }
