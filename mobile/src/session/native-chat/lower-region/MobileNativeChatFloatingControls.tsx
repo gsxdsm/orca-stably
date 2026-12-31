@@ -10,6 +10,7 @@ import {
   NATIVE_CHAT_FAB_SIZE,
   stylesSheet
 } from '../mobile-native-chat-view-styles'
+import { GLASS_ON } from '../../../components/glass/glass-surface'
 import { MobileEdgeFade } from '../../../components/list/MobileEdgeFade'
 import { useMobileTranslation } from '../../../i18n/use-mobile-translation'
 import { useThemedStyles } from '../../../theme/themed-styles'
@@ -60,16 +61,20 @@ function ChatJumpButton({
   return (
     <Animated.View
       pointerEvents={shown ? 'box-none' : 'none'}
+      aria-hidden={!shown}
       accessibilityElementsHidden={!shown}
       importantForAccessibility={shown ? 'auto' : 'no-hide-descendants'}
       style={{ position: 'absolute', right: 0, bottom }}
     >
       <Animated.View style={{ opacity: shownValue, transform: [{ scale }] }}>
         <Pressable
+          accessibilityRole="button"
           accessibilityLabel={shown ? label : undefined}
           disabled={!shown}
           focusable={shown}
           style={({ pressed }) => [styles.fab, pressed && { opacity: feedback.pressedOpacity }]}
+          // A 44 pt target around the 38 pt button.
+          hitSlop={3}
           onPress={onPress}
         >
           {/* The glyph is not the control. A page click on the path never reaches onPress. */}
@@ -126,9 +131,13 @@ export function MobileNativeChatFloatingControls({
   })
   return (
     <>
-      {/* Rows fade into the canvas under the tabs and above the composer, not at a hard edge. */}
-      {canvasFades ? <MobileEdgeFade edge="top" color={colors.chatCanvas} /> : null}
-      {canvasFades ? <MobileEdgeFade edge="bottom" color={colors.chatCanvas} /> : null}
+      {/* Rows fade into the canvas under the tabs and above the composer, not at a hard edge; glass lets them run on under both. */}
+      {canvasFades && !GLASS_ON ? (
+        <>
+          <MobileEdgeFade edge="top" color={colors.chatCanvas} />
+          <MobileEdgeFade edge="bottom" color={colors.chatCanvas} />
+        </>
+      ) : null}
       <View pointerEvents="box-none" style={styles.floatingControls}>
         <ChatJumpButton
           shown={showPreviousMessage}

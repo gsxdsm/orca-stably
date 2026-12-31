@@ -208,12 +208,14 @@ function tailOf(
     previousStopsRef: { current: ['m0', 'm1', 'm2'] },
     jumpToPreviousMessage: () => {},
     refreshPreviousMessage: () => {},
+    readerAway: false,
     pinToTail: () => {},
     pinToTailAfterContentResize: () => {},
     jumpToTail: () => {},
     sendWithPin: (send) => send(),
     onStructuredSendSettled: () => {},
     releaseFollow: () => {},
+    markRows: () => undefined,
     onRowToggle: () => {},
     beginUserScroll,
     endUserDrag: () => {},
@@ -300,6 +302,7 @@ describe('previous-message jump while the list is moving', () => {
     vi.stubGlobal('cancelAnimationFrame', (id: number) => {
       queued.frames.delete(id)
     })
+    vi.stubGlobal('HTMLElement', class {})
     vi.stubGlobal(
       'ResizeObserver',
       class {
