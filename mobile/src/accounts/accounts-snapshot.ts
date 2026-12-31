@@ -1,4 +1,3 @@
-/* eslint-disable max-lines -- Why: the fork's additions sit beside upstream's in this owner after the upstream merge. */
 import * as z from 'zod'
 import { translate } from '../i18n/mobile-i18n'
 import {
@@ -146,9 +145,7 @@ const ManagedDataAccountsStateSchema = z
   })
   .passthrough()
 
-const RATE_LIMIT_IDENTITIES = [
-  ['claude', 'claude', 'Claude'],
-  ['codex', 'codex', 'Codex'],
+const OPTIONAL_RATE_LIMIT_IDENTITIES = [
   ['gemini', 'gemini', 'Gemini'],
   ['opencodeGo', 'opencode-go', 'OpenCode Go'],
   ['antigravity', 'antigravity', 'Antigravity'],
@@ -158,16 +155,12 @@ const RATE_LIMIT_IDENTITIES = [
   ['zcode', 'zcode', 'Zcode']
 ] as const
 
-const INACTIVE_ACCOUNT_IDENTITIES = [
-  ['inactiveClaudeAccounts', 'claude', 'Inactive Claude'],
-  ['inactiveCodexAccounts', 'codex', 'Inactive Codex']
-] as const
-
 export const AccountsSnapshotSchema = z
   .object({
-    // Older hosts omit managed OpenCode and Devin profiles.
+    // Older hosts omit managed OpenCode, Devin, and Muse profiles.
     opencode: ManagedDataAccountsStateSchema.optional(),
     devin: ManagedDataAccountsStateSchema.optional(),
+    muse: ManagedDataAccountsStateSchema.optional(),
     claude: z
       .object({
         accounts: z.array(ClaudeAccountSummarySchema),
@@ -192,6 +185,7 @@ export const AccountsSnapshotSchema = z
         antigravityTarget: RateLimitRuntimeTargetSchema.default(HostRateLimitRuntimeTarget),
         inactiveClaudeAccounts: z.array(InactiveAccountUsageSchema),
         inactiveCodexAccounts: z.array(InactiveAccountUsageSchema),
+        antigravityAccounts: z.array(AntigravityAccountUsageSchema).optional().catch(undefined),
         // Older hosts omit these providers. Each field matches the desktop rate-limit snapshot.
         gemini: ProviderRateLimitsSchema.nullable().optional(),
         opencodeGo: ProviderRateLimitsSchema.nullable().optional(),
@@ -205,14 +199,27 @@ export const AccountsSnapshotSchema = z
         opencodeGoApiKeyConfigured: z.boolean().optional(),
         grokAuthConfigured: z.boolean().optional(),
         cursorAuthConfigured: z.boolean().optional(),
-        zcodePlanApiKeyConfigured: z.boolean().optional(),
-        antigravityAccounts: z.array(AntigravityAccountUsageSchema).optional().catch(undefined)
+        zcodePlanApiKeyConfigured: z.boolean().optional()
       })
       .passthrough()
   })
   .passthrough()
   .superRefine((snapshot, context) => {
-    for (const [field, provider, label] of RATE_LIMIT_IDENTITIES) {
+    if (snapshot.rateLimits.claude && snapshot.rateLimits.claude.provider !== 'claude') {
+      context.addIssue({
+        code: 'custom',
+        message: 'Claude limits use the wrong provider identity',
+        path: ['rateLimits', 'claude', 'provider']
+      })
+    }
+    if (snapshot.rateLimits.codex && snapshot.rateLimits.codex.provider !== 'codex') {
+      context.addIssue({
+        code: 'custom',
+        message: 'Codex limits use the wrong provider identity',
+        path: ['rateLimits', 'codex', 'provider']
+      })
+    }
+    for (const [field, provider, label] of OPTIONAL_RATE_LIMIT_IDENTITIES) {
       const limits = snapshot.rateLimits[field]
       if (limits && limits.provider !== provider) {
         context.addIssue({
@@ -222,15 +229,22 @@ export const AccountsSnapshotSchema = z
         })
       }
     }
-    for (const [field, provider, label] of INACTIVE_ACCOUNT_IDENTITIES) {
-      for (const [index, entry] of snapshot.rateLimits[field].entries()) {
-        if (entry.rateLimits && entry.rateLimits.provider !== provider) {
-          context.addIssue({
-            code: 'custom',
-            message: `${label} limits use the wrong provider identity`,
-            path: ['rateLimits', field, index, 'rateLimits', 'provider']
-          })
-        }
+    for (const [index, entry] of snapshot.rateLimits.inactiveClaudeAccounts.entries()) {
+      if (entry.rateLimits && entry.rateLimits.provider !== 'claude') {
+        context.addIssue({
+          code: 'custom',
+          message: 'Inactive Claude limits use the wrong provider identity',
+          path: ['rateLimits', 'inactiveClaudeAccounts', index, 'rateLimits', 'provider']
+        })
+      }
+    }
+    for (const [index, entry] of snapshot.rateLimits.inactiveCodexAccounts.entries()) {
+      if (entry.rateLimits && entry.rateLimits.provider !== 'codex') {
+        context.addIssue({
+          code: 'custom',
+          message: 'Inactive Codex limits use the wrong provider identity',
+          path: ['rateLimits', 'inactiveCodexAccounts', index, 'rateLimits', 'provider']
+        })
       }
     }
   })
@@ -240,6 +254,9 @@ export type ProviderRateLimits = z.infer<typeof ProviderRateLimitsSchema>
 export type InactiveAccountUsage = z.infer<typeof InactiveAccountUsageSchema>
 export type AntigravityAccountUsage = z.infer<typeof AntigravityAccountUsageSchema>
 export type RateLimitRuntimeTarget = z.infer<typeof RateLimitRuntimeTargetSchema>
+export type ClaudeAccountSummary = z.infer<typeof ClaudeAccountSummarySchema>
+export type CodexAccountSummary = z.infer<typeof CodexAccountSummarySchema>
+export type ManagedDataAccountSummary = z.infer<typeof ManagedDataAccountSummarySchema>
 export type ManagedDataAccountsState = z.infer<typeof ManagedDataAccountsStateSchema>
 export type AccountsSnapshot = z.infer<typeof AccountsSnapshotSchema>
 

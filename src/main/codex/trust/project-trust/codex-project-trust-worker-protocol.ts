@@ -1,4 +1,4 @@
-import type { CodexManagedAccount } from '../../../../shared/agent-accounts/managed-account-types'
+import type { CodexManagedAccount } from '#shared/agent-accounts/managed-account-types'
 import type {
   CodexHookPassWorkerRequest,
   CodexHookPassWorkerResult
@@ -8,6 +8,8 @@ export type NamedCodexHomeGuard = {
   account: CodexManagedAccount
   managedAccountsRoot: string
   systemHome: string
+  /** Config-only probes verify directory ownership without requiring an active login. */
+  ownershipOnly?: true
 }
 
 export type CodexProjectTrustWorkerRequest =
@@ -39,6 +41,7 @@ export type CodexProjectTrustWorkerRequest =
       ledgerPath: string
       settingsPath: string
     }
+  | { id: number; kind: 'idle' }
   | ({ id: number; kind: 'hookPass' } & CodexHookPassWorkerRequest)
 
 export type CodexProjectTrustWorkerFailure = { name: string; message: string; code?: string }

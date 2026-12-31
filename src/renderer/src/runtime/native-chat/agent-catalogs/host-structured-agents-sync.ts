@@ -2,9 +2,9 @@ import { useEffect } from 'react'
 import {
   LOCAL_EXECUTION_HOST_ID,
   toRuntimeExecutionHostId
-} from '../../../../../shared/execution-host/execution-host'
-import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
-import { lastVerifiedRuntimeStatus } from '../../../../../shared/remote-runtime/host-status/runtime-host-status'
+} from '#shared/execution-host/execution-host'
+import type { RuntimeClientTarget } from '#shared/remote-runtime/host-catalog/runtime-client-target'
+import { lastVerifiedRuntimeStatus } from '#shared/remote-runtime/host-status/runtime-host-status'
 import { useAppStore } from '@/store/index'
 import { useAppStateViewActive } from '@/store/retained-views/app-state-view'
 import { readRuntimeStatuses } from '@/store/slices/runtime-status/views/runtime-status-owner'
@@ -30,16 +30,16 @@ import {
   newAgentLaunchesMayOpenChats
 } from '../local-sessions/local-structured-chats'
 
-// Older hosts install structured storage just to answer; ask only with chats in use so unused profiles avoid that cost.
+// Paired hosts on older builds install structured storage just to answer; ask them only once chat is in use.
 function launchesMayOpenChats(state: Pick<AppState, 'settings'>): boolean {
   return newAgentLaunchesMayOpenChats(state.settings)
 }
 
 async function syncLocalHost(settings: AppState['settings']): Promise<void> {
-  if (!(await localStructuredChatsInUse(settings))) {
-    return
+  // This build lists agents without installing storage, so Chat | CLI can be offered before any chat exists.
+  if (await localStructuredChatsInUse(settings)) {
+    void useAppStore.getState().ensureNativeDetectedAgents()
   }
-  void useAppStore.getState().ensureNativeDetectedAgents()
   await loadHostStructuredAgents(
     LOCAL_EXECUTION_HOST_ID,
     await ensureLocalRuntimeCapabilities(),

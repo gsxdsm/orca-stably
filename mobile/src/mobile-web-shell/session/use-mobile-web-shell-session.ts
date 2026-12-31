@@ -4,8 +4,7 @@ import { useHostClient } from '../../transport/connection/host-client-hooks'
 import { notePageVersion } from '../../transport/connection/mobile-page-client-capabilities'
 import {
   createDownloadProgressFeed,
-  downloadFraction,
-  type DownloadProgressFeed
+  downloadFraction
 } from '../presentation/download-progress-feed'
 import type { GenerationStore } from '../generations/generation-store'
 import type { GenerationHold } from '../generations/generation-deferred-commits'
@@ -26,9 +25,12 @@ import {
   shellStallLine,
   traceShellStep
 } from '../diagnostics/shell-lifecycle-log'
-import { shellPageFrame, type ShellPageFrame } from '../page-document/shell-page-frame'
+import { shellPageFrame } from '../page-document/shell-page-frame'
+import { createSharedPageEffects } from './shared-page-effects'
+import type { MobileWebShellSessionView } from './mobile-web-shell-session-view'
 import { createShellPageDeadline } from './shell-page-deadline'
-import { useShellUpdateCheck, type ShellNoticeSlot } from './use-shell-update-check'
+import { useShellDocumentFacts } from './use-shell-document-facts'
+import { useShellUpdateCheck } from './use-shell-update-check'
 import {
   createMobileWebShellSession,
   reduceMobileWebShellSession
@@ -36,43 +38,8 @@ import {
 import type {
   MobileWebShellReportedFailure,
   MobileWebShellSessionEffect,
-  MobileWebShellSessionEvent,
-  MobileWebShellSessionState
+  MobileWebShellSessionEvent
 } from './mobile-web-shell-session-contract'
-
-export type MobileWebShellSessionView = {
-  readonly state: MobileWebShellSessionState
-  // Publish before React commit so progress can advance while the JS thread is busy.
-  readonly downloadProgress: DownloadProgressFeed
-  readonly pageRoutes: readonly string[]
-  readonly pageRouteGrants: readonly { pathname: string; grants: readonly string[] }[]
-  readonly routeGrants: readonly string[]
-  readonly ownsHostArea: boolean
-  // Null until this connection's status opened the shown document's window; the bridge holds desktop-bound frames until then.
-  readonly hostStatus: ReturnType<typeof useMobileWebShellGates>
-  // Explain fallback beside the running page without replacing it; null unless this host and input's document is ready.
-  readonly noticeSlot: ShellNoticeSlot | null
-  readonly retry: () => void
-  readonly reportShellFailure: (
-    reason: MobileWebShellReportedFailure,
-    reclaimed?: boolean,
-    detail?: string
-  ) => void
-  readonly reportRouteUnsupported: () => void
-  readonly reportDocumentStarted: () => void
-  readonly reportDocumentLoaded: () => void
-  readonly reportPageReady: () => void
-  readonly reportPagePainted: () => void
-  readonly reportPageBackClaim: (claimed: boolean) => void
-  // The page's answer to a return from the background: whether it may reload onto a newer build now.
-  readonly reportSwapSafe: (safe: boolean, round: number) => void
-  // Project document facts into React state: page-ready alone changes no session-state identity to trigger a render.
-  readonly pageReady: boolean
-  // Project paint for the same reason: the ready state itself does not change.
-  readonly pageFrame: ShellPageFrame
-  // Project Back claims so claim-only events still rerender.
-  readonly backClaimed: boolean
-}
 
 // Run reducer effects behind an epoch fence so unmount/host change/retry cannot apply abandoned results to the replacement session.
 export function useMobileWebShellSession(args: {
@@ -95,7 +62,7 @@ export function useMobileWebShellSession(args: {
 
   const sessionRef = useRef(createMobileWebShellSession(routePathname, wide, appNamesRoute))
   const [state, setState] = useState(sessionRef.current.state)
-  const [pageReady, setPageReady] = useState(sessionRef.current.pageReady)
+  const { pageReady, documentLoaded, projectFacts } = useShellDocumentFacts(sessionRef.current)
   const [pageFrame, setPageFrame] = useState(() => shellPageFrame(sessionRef.current))
   const [backClaimed, setBackClaimed] = useState(() => shellPageBackClaimed(sessionRef.current))
   const [downloadProgress] = useState(createDownloadProgressFeed)
@@ -108,6 +75,11 @@ export function useMobileWebShellSession(args: {
   const downloadsRef = useRef<Set<AbortController>>(new Set())
   const [deadline] = useState(() => createShellPageDeadline(runtime.setForegroundTimer))
   const hostIdRef = useRef(hostId)
+  const sharedPage = useMemo(
+    () => createSharedPageEffects({ hostId, session: () => sessionRef.current }),
+    [hostId]
+  )
+  const retryRef = useRef(() => {})
   // The flow's manifest reply, so its download reads windows without asking for the manifest again.
   const manifestRef = useRef<FlowManifest | null>(null)
   // Held while this shell shows a generation, so no update commits under it.
@@ -165,7 +137,7 @@ export function useMobileWebShellSession(args: {
         downloadProgress.publish(downloadFraction(next.receivedBytes, next.totalBytes))
       }
       setState(next)
-      setPageReady(stepped.session.pageReady)
+      projectFacts(stepped.session)
       setPageFrame(shellPageFrame(stepped.session))
       setBackClaimed(shellPageBackClaimed(stepped.session))
       updateCheck.follow(stepped.session.updateNotice, previous.updateNotice)
@@ -173,8 +145,11 @@ export function useMobileWebShellSession(args: {
         // Echo the resulting flow so reducer restarts can reject superseded completions.
         runEffectRef.current?.(epoch, stepped.session.flow, effect)
       }
+      if (sharedPage.gaveUp(next)) {
+        queueMicrotask(() => epoch === epochRef.current && retryRef.current())
+      }
     },
-    [cancelPending, downloadProgress, releaseHold, updateCheck]
+    [cancelPending, downloadProgress, releaseHold, sharedPage, updateCheck]
   )
 
   const invalidate = useCallback((): void => {
@@ -188,7 +163,8 @@ export function useMobileWebShellSession(args: {
   const runEffect = useCallback(
     async (epoch: number, flow: number, effect: MobileWebShellSessionEffect): Promise<void> => {
       const store = storeRef.current
-      if (store !== null) {
+      const send = (event: MobileWebShellSessionEvent): void => dispatch(epoch, event)
+      if (store !== null && !(await sharedPage.run(effect, { flow, send }))) {
         await updateCheck.run(effect, {
           store,
           client,
@@ -200,11 +176,11 @@ export function useMobileWebShellSession(args: {
           downloads: downloadsRef.current,
           deadline,
           manifest: manifestRef,
-          send: (event) => dispatch(epoch, event)
+          send
         })
       }
     },
-    [client, deadline, dispatch, hostId, hostKey, runtime, updateCheck]
+    [client, deadline, dispatch, hostId, hostKey, runtime, sharedPage, updateCheck]
   )
   // Install the runner after commit, before dispatching effects, so discarded renders cannot execute work.
   useEffect(() => {
@@ -220,7 +196,7 @@ export function useMobileWebShellSession(args: {
     sessionRef.current = createMobileWebShellSession(routePathname, wide, appNamesRoute)
     startedAtRef.current = runtime.now()
     setState(sessionRef.current.state)
-    setPageReady(sessionRef.current.pageReady)
+    projectFacts(sessionRef.current)
     setPageFrame(shellPageFrame(sessionRef.current))
     updateCheck.reset(scope)
     return invalidate
@@ -273,6 +249,9 @@ export function useMobileWebShellSession(args: {
     startedAtRef.current = runtime.now()
     dispatch(epochRef.current, { type: 'retry-pressed' })
   }, [dispatch, invalidate, runtime])
+  useEffect(() => {
+    retryRef.current = retry
+  }, [retry])
 
   // A remount mints the replacement's session before React commits it; drop reports queued by the view it retired.
   const viewSessionId = state.kind === 'ready' ? state.sessionId : null
@@ -323,6 +302,7 @@ export function useMobileWebShellSession(args: {
     state,
     downloadProgress,
     pageReady,
+    documentLoaded,
     pageFrame,
     pageRoutes: sessionRef.current.pageRoutes,
     pageRouteGrants: sessionRef.current.pageRouteGrants,

@@ -1,7 +1,15 @@
+import { codexAcquireCatalogListing } from '../catalog/codex-structured-catalog-entry'
+import { listCodexModelPages } from '../catalog/codex-structured-model-catalog'
+import { checkDispatchAuthority } from './codex-structured-dispatch-authority'
+import { codexRunningOrOpeningTurn } from './codex-structured-turn-open-wait'
 import { pickedSkillsInText } from '../../../../shared/agent-session/requests/structured-agent-session-send-mutation'
-import type { AgentJournalMessageItem } from '../../../../shared/agent-session/journal/agent-session-journal-types'
+import type {
+  AgentJournalMessageItem,
+  OutgoingAgentMessage
+} from '../../../../shared/agent-session/journal/agent-session-journal-types'
 import type { NativeChatBlock } from '../../../../shared/native-chat/native-chat-types'
-import type { CodexTurnHost } from './codex-structured-turn-contract'
+import { codexTurnContext } from './codex-turn-context-input'
+import type { CodexTurnHost, CodexTurnInput } from './codex-structured-turn-contract'
 import { waitForPromiseWithSignal } from '../../../../shared/concurrency/abort-signal-reason'
 import { withTimeout } from '../../../../shared/concurrency/promise-timeout-fallback'
 import {
@@ -61,7 +69,8 @@ export function readCodexMessageSteeringInputs(
       active: { ...session.appliedTurnOptions },
       activeInput: { ...session.appliedTurnInputOptions }
     },
-    ...(session.writingAnswer ? { writingAnswer: true as const } : {})
+    ...(session.writingAnswer ? { writingAnswer: true as const } : {}),
+    sleepingUntil: session.sleepingUntil
   }
 }
 
@@ -157,7 +166,20 @@ export async function prepareCodexMessageDispatch(
   }
 }
 
-export function turnInputFor(
+export function codexTurnParams(
+  host: CodexTurnHost,
+  body: OutgoingAgentMessage,
+  mcpAppContext?: string
+) {
+  const additionalContext = codexTurnContext(host, body)
+  const blocks = (additionalContext && body.beside?.blocks) ?? body.blocks
+  return {
+    input: turnInputFor(host, { ...body, blocks }, mcpAppContext),
+    ...(additionalContext ? { additionalContext } : {})
+  }
+}
+
+function turnInputFor(
   host: CodexTurnHost,
   body: AgentJournalMessageItem,
   /** Leads the person's words, as the first text Codex reads. */
@@ -184,4 +206,40 @@ export function turnInputFor(
     }
   }
   return input
+}
+
+export async function prepareCodexKickoffTurn(host: CodexTurnHost, input: CodexTurnInput) {
+  try {
+    const runningTurnId = await codexRunningOrOpeningTurn(host, input.signal)
+    const options = input.executionOptions ?? input.turnOptions
+    if (
+      runningTurnId !== null ||
+      input.body.origin !== 'bot-created' ||
+      !(options ? options.effort : host.options.get('effort')) ||
+      codexAcquireCatalogListing(host.catalogAccess)?.models.length
+    ) {
+      return { runningTurnId }
+    }
+    checkDispatchAuthority(host, input.clientMessageId, input.signal, input.isCurrent)
+    const deadline = Date.now() + 3_000
+    const listing = listCodexModelPages(async (params) => {
+      const timeoutMs = deadline - Date.now()
+      if (timeoutMs <= 0 || input.signal?.aborted) {
+        return undefined
+      }
+      // An unavailable later page must not erase the rows already returned.
+      return withTimeout(
+        host.connection.request('model/list', params, { timeoutMs }),
+        timeoutMs,
+        undefined
+      )
+    })
+    const { models: kickoffModels } = await waitForPromiseWithSignal(listing, input.signal)
+    checkDispatchAuthority(host, input.clientMessageId, input.signal, input.isCurrent)
+    return { runningTurnId: await codexRunningOrOpeningTurn(host, input.signal), kickoffModels }
+  } catch (error) {
+    host.dispatchEchoes.disarm(input.clientMessageId)
+    checkDispatchAuthority(host, input.clientMessageId, input.signal, input.isCurrent)
+    throw error
+  }
 }

@@ -1,5 +1,4 @@
 import { Text, View } from 'react-native'
-import { TUI_AGENT_DISPLAY_NAMES } from '../../../src/shared/agent-launch/catalog/tui-agent-display-names'
 import {
   collectProviderUsageMeters,
   getGrokUsageWindowKey,
@@ -7,16 +6,16 @@ import {
   hasRenderableProviderUsage,
   providerUsagePlaceholder,
   readUsageAuthProvenance,
+  type AccountsSnapshot,
   type MobileUsageProviderId,
   type UsageMeter
-} from './usage/provider-usage-meters'
-import type { AccountsSnapshot } from './accounts-snapshot'
+} from './usage/usage-selectors'
 import { UsageBar } from './usage/UsageBar'
 import { MiniMaxIcon, OpenCodeGoIcon } from '../components/icons/AgentIcons'
 import { MobileAgentIcon } from '../components/icons/MobileAgentIcon'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
-import { themedStyleSheet, useThemedStyles } from '../theme/themed-styles'
-import { spacing, typography, radii } from '../theme/mobile-theme'
+import { useThemedStyles } from '../theme/themed-styles'
+import { stylesSheet } from './mobile-accounts-screen-styles'
 
 const PROVIDER_COPY = {
   gemini: { headingKey: 'accounts.screen.gemini', heading: 'Gemini' },
@@ -32,7 +31,7 @@ export function ProviderUsageSection({
   snapshot,
   now
 }: {
-  provider: MobileUsageProviderId
+  provider: Exclude<MobileUsageProviderId, 'antigravity'>
   snapshot: AccountsSnapshot
   now: number
 }) {
@@ -44,10 +43,7 @@ export function ProviderUsageSection({
   const limits = snapshot.rateLimits[provider] ?? null
   const collected = collectProviderUsageMeters(provider, limits)
   const meters = collected.length > 0 ? collected : [providerUsagePlaceholder(provider, limits)]
-  const heading =
-    provider === 'antigravity'
-      ? TUI_AGENT_DISPLAY_NAMES.antigravity
-      : t(PROVIDER_COPY[provider].headingKey, PROVIDER_COPY[provider].heading)
+  const copy = PROVIDER_COPY[provider]
   const provenance = readUsageAuthProvenance(limits)
   const grokWindow = provider === 'grok' ? getGrokUsageWindowKey(limits) : null
   const grokHasWindow = grokWindow != null && limits?.[grokWindow] != null
@@ -74,7 +70,7 @@ export function ProviderUsageSection({
     <View style={styles.section}>
       <View style={styles.sectionHeader}>
         <ProviderIcon provider={provider} />
-        <Text style={styles.sectionHeading}>{heading}</Text>
+        <Text style={styles.sectionHeading}>{t(copy.headingKey, copy.heading)}</Text>
       </View>
       <View style={styles.card}>
         <View style={styles.row}>
@@ -94,7 +90,7 @@ export function ProviderUsageSection({
   )
 }
 
-function UsageMeterList({ meters, now }: { meters: UsageMeter[]; now: number }) {
+export function UsageMeterList({ meters, now }: { meters: UsageMeter[]; now: number }) {
   const styles = useThemedStyles(stylesSheet)
   const t = useMobileTranslation()
   return (
@@ -139,7 +135,7 @@ function meterTitle(
   return title
 }
 
-function ProviderIcon({ provider }: { provider: MobileUsageProviderId }) {
+function ProviderIcon({ provider }: { provider: Exclude<MobileUsageProviderId, 'antigravity'> }) {
   if (provider === 'opencodeGo') {
     return <OpenCodeGoIcon size={14} />
   }
@@ -148,54 +144,3 @@ function ProviderIcon({ provider }: { provider: MobileUsageProviderId }) {
   }
   return <MobileAgentIcon agentId={provider} size={14} />
 }
-
-const stylesSheet = themedStyleSheet((colors) => ({
-  section: {
-    marginBottom: spacing.xl
-  },
-  sectionHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    marginBottom: spacing.sm
-  },
-  sectionHeading: {
-    fontSize: typography.metaSize,
-    fontWeight: '600',
-    color: colors.textSecondary,
-    textTransform: 'uppercase',
-    letterSpacing: 0.5
-  },
-  card: {
-    backgroundColor: colors.bgPanel,
-    borderRadius: radii.surface,
-    overflow: 'hidden'
-  },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: spacing.md,
-    paddingHorizontal: spacing.md + 2
-  },
-  rowMain: {
-    flex: 1,
-    gap: 4
-  },
-  rowTitle: {
-    fontSize: typography.bodySize,
-    fontWeight: '500',
-    color: colors.textPrimary
-  },
-  rowSubtitle: {
-    fontSize: typography.metaSize,
-    color: colors.textSecondary
-  },
-  errorText: {
-    fontSize: typography.metaSize,
-    color: colors.statusRed
-  },
-  usageStack: {
-    gap: spacing.sm,
-    marginTop: 4
-  }
-}))

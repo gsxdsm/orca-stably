@@ -5,6 +5,8 @@ import {
 } from '../../project/groups/project-group-order-capability'
 import { EMULATOR_RUNTIME_CAPABILITIES } from './emulator-runtime-capabilities'
 import { ACCOUNT_RUNTIME_CAPABILITIES } from './account-runtime-capabilities'
+import { HERMES_TRANSCRIPT_RUNTIME_CAPABILITY } from '../../native-chat/native-chat-hermes-capability'
+import { NATIVE_CHAT_TERMINAL_QUEUE_CAPABILITY } from '../../native-chat/native-chat-terminal-queue-capability'
 import * as agentLaunchCapabilities from '../../agent-launch/contracts/agent-launch-runtime-capability'
 import {
   AGENT_SESSION_BOUNDARY_RUNTIME_CAPABILITY,
@@ -52,6 +54,7 @@ import {
 // Runtime protocol ranges permit app-version drift across desktop/server/CLI/mobile. Bump for removed methods/required params,
 // changed field meaning (units/nullability), framing or auth; optional fields, new methods and ignorable events are additive.
 // Raise minimum client/server versions to refuse unsupported peers; never require equal app versions.
+// Protocol 2 is accepted from v1.4.200 (OLDEST_ACCEPTED_SERVER in protocol-compat.ts). Protocol 3 shipped in v1.4.5. `pnpm compat:removable` reads this line.
 
 export const RUNTIME_PROTOCOL_VERSION = 3
 export const MIN_COMPATIBLE_RUNTIME_CLIENT_VERSION = 2
@@ -78,6 +81,8 @@ export const SAVED_RESUME_ORIGIN_RUNTIME_CAPABILITY =
 export const RUNTIME_CAPABILITIES = /* @__PURE__ */ (() =>
   [
     ...EMULATOR_RUNTIME_CAPABILITIES,
+    HERMES_TRANSCRIPT_RUNTIME_CAPABILITY,
+    NATIVE_CHAT_TERMINAL_QUEUE_CAPABILITY,
     SAVED_RESUME_ORIGIN_RUNTIME_CAPABILITY,
     ...HOST_RUNTIME_CAPABILITIES,
     ...DEVICE_KEY_RUNTIME_CAPABILITIES,

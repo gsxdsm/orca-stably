@@ -6,7 +6,8 @@ import { useShellStorage } from '../../../platform/shell-storage/shell-storage'
 import { persistMirrored, subscribeMirroredKey } from '../../../storage/mirrored-storage-keys'
 import { typography } from '../../../theme/mobile-theme'
 import { serifFontFamily } from '../../../theme/mobile-serif-font'
-import { createListenerSet } from '../../../../../src/shared/collections/listener-set'
+import { boundNativeChatTextSize } from './native-chat-text-size-range'
+import { createListenerSet } from '#shared/collections/listener-set'
 
 export const NATIVE_CHAT_TEXT_KEY = 'orca:nativeChatText'
 // Builds from the serif-default change honor a saved `font: 'system'` only with this mark, so saves keep it.
@@ -25,8 +26,8 @@ export type NativeChatTextSettings = {
   lineSpacing: NativeChatLineSpacing
 }
 
-export const NATIVE_CHAT_TEXT_SIZE_MIN = 11
-export const NATIVE_CHAT_TEXT_SIZE_MAX = 28
+// Half the chat's base size, so a pinch can shrink it as far as the terminal's smallest scale.
+export { NATIVE_CHAT_TEXT_SIZE_MAX, NATIVE_CHAT_TEXT_SIZE_MIN } from './native-chat-text-size-range'
 const BASE_TEXT_SIZE = 14
 const DEFAULT_FONT: NativeChatFont = 'system'
 const TABLET_TEXT_SIZE = 16
@@ -50,7 +51,7 @@ export function defaultNativeChatTextSettings(): NativeChatTextSettings {
 
 export function clampNativeChatTextSize(size: number): number {
   return Number.isFinite(size)
-    ? Math.min(NATIVE_CHAT_TEXT_SIZE_MAX, Math.max(NATIVE_CHAT_TEXT_SIZE_MIN, Math.round(size)))
+    ? boundNativeChatTextSize(Math.round(size))
     : defaultNativeChatTextSettings().size
 }
 
@@ -205,8 +206,15 @@ export function updateNativeChatTextSettings(
   return hydrated ? save() : hydration.then(save)
 }
 
-export function resetNativeChatTextSettings(): Promise<void> {
-  return persist(null, null)
+/** Puts the defaults back; returns what puts the person's choices back, or null when there are none. */
+export function resetNativeChatTextSettings(): (() => void) | null {
+  const { settings, stored } = snapshot
+  if (!stored) {
+    return null
+  }
+  const font = pickedFont
+  void persist(null, null)
+  return () => void persist(settings, font)
 }
 
 /** The settings, and whether any are saved (Reset has nothing to do otherwise). */
@@ -231,6 +239,11 @@ export function useNativeChatTextSettingsFollowingShell(): NativeChatTextSetting
 
 export function nativeChatFontScale(size: number): number {
   return size / BASE_TEXT_SIZE
+}
+
+/** The saved text size as a scale, for what sits outside the transcript's pinch. */
+export function useNativeChatFontScale(): number {
+  return nativeChatFontScale(useNativeChatTextSettings().size)
 }
 
 export function nativeChatFontFamily(font: NativeChatFont): string | undefined {

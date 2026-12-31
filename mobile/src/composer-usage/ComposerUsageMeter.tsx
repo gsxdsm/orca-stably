@@ -1,14 +1,14 @@
-import { useMobileColors } from '../theme/use-mobile-color-scheme'
 import { useContext, useEffect, useState } from 'react'
 import { Pressable, Text, View } from 'react-native'
 import {
   composerInputStylesSheet,
-  MESSAGE_TEXT_INSET
+  MESSAGE_PADDING_HORIZONTAL
 } from '../components/composer-input/composer-input-styles'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
+import type { AccountsSnapshot } from '../accounts/accounts-snapshot'
 import { radii, spacing, typography } from '../theme/mobile-theme'
 import { themedStyleSheet, useThemedStyles } from '../theme/themed-styles'
-import type { AccountsSnapshot } from '../accounts/accounts-snapshot'
+import { useMobileColors } from '../theme/use-mobile-color-scheme'
 import { useAccountsSnapshot } from './accounts-snapshot-store'
 import {
   formatUsageWindowLength,
@@ -30,13 +30,6 @@ import {
 import { useComposerUsagePosition } from './composer-usage-position-preference'
 import { useComposerUsageWindow } from './composer-usage-window-preference'
 import { ComposerUsageSheet } from './ComposerUsageSheet'
-import { composerUsageWideMeterLayout } from './composer-usage-wide-meter'
-import { ComposerUsageTrack, TRACK_MIN_WIDTH } from './ComposerUsageTrack'
-import {
-  COMPOSER_USAGE_WIDE_GAP,
-  ComposerUsageWideMeasure,
-  ComposerUsageWideMeter
-} from './ComposerUsageWideMeter'
 import { usagePaceColor } from './usage-pace-color'
 import { usageResetLabel } from './usage-reset-label'
 import { useResetCountdownNow } from './use-reset-countdown-now'
@@ -44,8 +37,6 @@ import { computeUsagePace } from './usage-window-pace'
 
 type Props = {
   agent: string | null | undefined
-  /** The chat composer spans the Duo's status column, so its sheet does too; the terminal's keeps clear of the rail. */
-  spanSideStrip?: boolean
 }
 
 type Reading = {
@@ -113,26 +104,26 @@ function useComposerUsageReading(agent: string | null | undefined): Reading | nu
 }
 
 /** The composer action row's flexible gap, with the compact usage meter centered in it unless it sits above. */
-export function ComposerUsageSlot({ agent, spanSideStrip }: Props): React.JSX.Element {
+export function ComposerUsageSlot({ agent }: Props): React.JSX.Element {
+  const composerInputStyles = useThemedStyles(composerInputStylesSheet)
   const styles = useThemedStyles(stylesSheet)
   const position = useComposerUsagePosition()
   const [room, setRoom] = useState<number | null>(null)
   // The full meter's width, whatever part of it shows, so the row never re-splits as parts drop.
   const [basis, setBasis] = useState<number | null>(null)
   if (position === 'above') {
-    return <View style={[styles.actionSpacer, styles.emptySlot]} />
+    return <View style={[composerInputStyles.actionSpacer, styles.emptySlot]} />
   }
   return (
     <View
-      style={[styles.actionSpacer, styles.slot, basis !== null && { flexBasis: basis }]}
+      style={[
+        composerInputStyles.actionSpacer,
+        styles.slot,
+        basis !== null && { flexBasis: basis }
+      ]}
       onLayout={(event) => setRoom(event.nativeEvent.layout.width)}
     >
-      <ComposerUsageMeter
-        agent={agent}
-        spanSideStrip={spanSideStrip}
-        room={room}
-        onFullWidth={setBasis}
-      />
+      <ComposerUsageMeter agent={agent} room={room} onFullWidth={setBasis} />
     </View>
   )
 }
@@ -140,7 +131,6 @@ export function ComposerUsageSlot({ agent, spanSideStrip }: Props): React.JSX.El
 /** Time-to-reset label and percent over a full-width bar: narrow enough to leave the model pill its name. */
 export function ComposerUsageMeter({
   agent,
-  spanSideStrip = false,
   room = null,
   onFullWidth
 }: Props & {
@@ -148,46 +138,26 @@ export function ComposerUsageMeter({
   room?: number | null
   onFullWidth?: (width: number | null) => void
 }): React.JSX.Element | null {
-  const styles = useThemedStyles(stylesSheet)
   const composerInputStyles = useThemedStyles(composerInputStylesSheet)
+  const styles = useThemedStyles(stylesSheet)
   const reading = useComposerUsageReading(agent)
   const [open, setOpen] = useState(false)
   // The labels' own widths, measured off the row, so a dropped label still reports its need.
   const [resetWidth, setResetWidth] = useState<number | null>(null)
   const [compactWidth, setCompactWidth] = useState<number | null>(null)
   const [percentWidth, setPercentWidth] = useState<number | null>(null)
-  // The same two at the wide meter's size, so it keeps the full reset label and shortens the bar.
-  const [wideResetWidth, setWideResetWidth] = useState<number | null>(null)
-  const [widePercentWidth, setWidePercentWidth] = useState<number | null>(null)
   const fullWidth =
     reading && resetWidth !== null && percentWidth !== null
       ? composerUsageMeterWidth(resetWidth + LABEL_GAP + TRACK_MIN_WIDTH, percentWidth)
       : null
   useEffect(() => onFullWidth?.(fullWidth), [fullWidth, onFullWidth])
-  const wide = composerUsageWideMeterLayout({
-    room,
-    fullLabelWidth: wideResetWidth,
-    percentWidth: widePercentWidth,
-    gap: COMPOSER_USAGE_WIDE_GAP
-  })
   if (!reading) {
     return null
   }
   const fit = composerUsageMeterFit(room, resetWidth, compactWidth, percentWidth)
   return (
     <>
-      {wide !== null ? (
-        <ComposerUsageWideMeter
-          layout={wide}
-          accessibilityLabel={reading.accessibilityLabel}
-          resetsIn={reading.resetsIn}
-          resetsInCompact={reading.resetsInCompact}
-          percentLabel={reading.percentLabel}
-          readout={reading.readout}
-          color={reading.color}
-          onPress={() => setOpen(true)}
-        />
-      ) : fit.meter ? (
+      {fit.meter ? (
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={reading.accessibilityLabel}
@@ -200,9 +170,9 @@ export function ComposerUsageMeter({
             {reading.percentLabel}
           </Text>
           <View style={styles.barLine}>
-            {fit.resetLabelSize ? (
+            {fit.label ? (
               <Text style={[styles.text, styles.window]} numberOfLines={1}>
-                {fit.resetLabelSize === 'full' ? reading.resetsIn : reading.resetsInCompact}
+                {fit.label === 'full' ? reading.resetsIn : reading.resetsInCompact}
               </Text>
             ) : null}
             <ComposerUsageTrack readout={reading.readout} color={reading.color} />
@@ -234,31 +204,21 @@ export function ComposerUsageMeter({
         >
           {reading.percentLabel}
         </Text>
-        <ComposerUsageWideMeasure
-          resetsIn={reading.resetsIn}
-          percentLabel={reading.percentLabel}
-          onResetWidth={setWideResetWidth}
-          onPercentWidth={setWidePercentWidth}
-        />
       </View>
       <ComposerUsageSheet
         visible={open}
         onClose={() => setOpen(false)}
         usage={reading.usage}
         snapshot={reading.snapshot}
-        spanSideStrip={spanSideStrip}
       />
     </>
   )
 }
 
 /** The meter as one full-width line over the composer text, when the owner moves it out of the controls row. */
-export function ComposerUsageStrip({
-  agent,
-  spanSideStrip = false
-}: Props): React.JSX.Element | null {
-  const styles = useThemedStyles(stylesSheet)
+export function ComposerUsageStrip({ agent }: Props): React.JSX.Element | null {
   const composerInputStyles = useThemedStyles(composerInputStylesSheet)
+  const styles = useThemedStyles(stylesSheet)
   const position = useComposerUsagePosition()
   const reading = useComposerUsageReading(agent)
   const [open, setOpen] = useState(false)
@@ -288,13 +248,28 @@ export function ComposerUsageStrip({
         onClose={() => setOpen(false)}
         usage={reading.usage}
         snapshot={reading.snapshot}
-        spanSideStrip={spanSideStrip}
       />
     </>
   )
 }
 
+function ComposerUsageTrack({
+  readout,
+  color
+}: {
+  readout: ComposerUsageMeterReadout
+  color: string
+}): React.JSX.Element {
+  const styles = useThemedStyles(stylesSheet)
+  return (
+    <View style={styles.track}>
+      <View style={[styles.fill, { width: `${readout.shown}%`, backgroundColor: color }]} />
+    </View>
+  )
+}
+
 const LABEL_GAP = spacing.xs
+const TRACK_MIN_WIDTH = 24
 
 function composerUsageMeterWidth(barLineWidth: number, percentWidth: number): number {
   return Math.max(barLineWidth, percentWidth)
@@ -306,23 +281,19 @@ function composerUsageMeterFit(
   resetWidth: number | null,
   compactWidth: number | null,
   percentWidth: number | null
-): { meter: boolean; resetLabelSize: 'full' | 'compact' | null } {
+): { meter: boolean; label: 'full' | 'compact' | null } {
   if (room === null || resetWidth === null || compactWidth === null || percentWidth === null) {
-    return { meter: true, resetLabelSize: 'full' }
+    return { meter: true, label: 'full' }
   }
   const needs = (labelWidth: number): number =>
     composerUsageMeterWidth(labelWidth + LABEL_GAP + TRACK_MIN_WIDTH, percentWidth)
   return {
     meter: room >= composerUsageMeterWidth(TRACK_MIN_WIDTH, percentWidth),
-    resetLabelSize:
-      room >= needs(resetWidth) ? 'full' : room >= needs(compactWidth) ? 'compact' : null
+    label: room >= needs(resetWidth) ? 'full' : room >= needs(compactWidth) ? 'compact' : null
   }
 }
 
 const stylesSheet = themedStyleSheet((colors) => ({
-  actionSpacer: {
-    flex: 1
-  },
   // Basis is the meter's width, not 0, so the model pill gives way first and the meter keeps its labels.
   slot: {
     flexGrow: 1,
@@ -356,7 +327,7 @@ const stylesSheet = themedStyleSheet((colors) => ({
     alignItems: 'center',
     gap: spacing.sm,
     minHeight: 20,
-    paddingHorizontal: MESSAGE_TEXT_INSET,
+    paddingHorizontal: MESSAGE_PADDING_HORIZONTAL,
     marginBottom: spacing.xs,
     borderRadius: radii.pill
   },
@@ -377,5 +348,18 @@ const stylesSheet = themedStyleSheet((colors) => ({
   },
   window: {
     color: colors.textMuted
+  },
+  track: {
+    flexGrow: 1,
+    flexShrink: 1,
+    minWidth: TRACK_MIN_WIDTH,
+    height: 4,
+    borderRadius: radii.pill,
+    backgroundColor: colors.translucentFill,
+    overflow: 'hidden'
+  },
+  fill: {
+    height: '100%',
+    borderRadius: radii.pill
   }
 }))

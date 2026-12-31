@@ -22,9 +22,9 @@ import { BottomDrawerModalHost } from '../components/bottom-drawer/bottom-drawer
 import {
   MobileLoadErrorState,
   MobileNoMatchState,
-  MobileOfflineState,
   MobileStateView
 } from '../components/feedback/MobileStateView'
+import { MobileOfflineState } from '../components/host-connection/MobileOfflineState'
 import { TransientToast, useTransientToast } from '../components/feedback/TransientToast'
 import { NavBarButton } from '../components/nav-bar/NavBarButton'
 import { SheetHeader } from '../components/nav-bar/SheetHeader'
@@ -272,6 +272,7 @@ function RailBotItemsDrawer({
               total={
                 id === 'closed' ? Math.max(closedTotal, groups.closed.length) : groups[id].length
               }
+              online={shownTargets.some((target) => target.online)}
               onMoreClosed={
                 id === 'closed' && !needsYouOnly && moreClosed.length > 0
                   ? async () => {
@@ -365,6 +366,10 @@ function RailBotItemsDrawer({
         }
         onClose={onClose}
         onCommentBoxHeight={setBoxHeight}
+        rowOf={(uid) =>
+          BOT_ITEM_GROUP_IDS.flatMap((id) => groups[id]).find((item) => item.uid === uid) ?? null
+        }
+        isNew={isUnseen}
         current={() => showingRef.current.visible && showingRef.current.item === itemUid}
         onOpenWorker={(worker) => {
           const from = itemUid

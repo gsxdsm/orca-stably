@@ -21,6 +21,8 @@ import {
   warnHermesProfileOnce
 } from './hermes-arguments-profile'
 import { deliverHermesInstructions } from '../acp/launch/acp-instructions'
+import { observeHermesChildSessions } from './hermes-child-session-observer'
+import type * as HermesAtRestHistory from './hermes-at-rest-history'
 
 // UUID, CLI/gateway/compression `YYYYMMDD_HHMMSS_<hex>`, canonical `local-<64 hex>`, cron `cron_<job>_YYYYMMDD_HHMMSS`.
 const HERMES_SESSION_ID =
@@ -134,7 +136,6 @@ const HERMES_SESSION_HISTORY: StructuredAgentSessionHistory = {
   parseResumeArgs: parseHermesResumeArgs,
   parseResumeAfterTerminator: true
 }
-
 const hermesHome = (homePath: string, env: NodeJS.ProcessEnv) =>
   resolveDefaultHermesHome({ homeDir: homePath, env })
 
@@ -179,6 +180,9 @@ function hermesAccountBinding(): AcpAccountBinding {
   }
 }
 
+// Loaded with the first Hermes chat so the boot-time launch registry only holds the spec.
+let hermesAtRestHistory: typeof HermesAtRestHistory | undefined
+
 export const HERMES_LAUNCH_SPEC: AcpLaunchSpec = {
   agent: 'hermes',
   command: 'hermes',
@@ -189,6 +193,8 @@ export const HERMES_LAUNCH_SPEC: AcpLaunchSpec = {
   versionArgs: ['acp'],
   dialect: HERMES_ACP_DIALECT,
   loginCommand: agentSessionSetupFor('hermes')?.loginCommand ?? [],
+  // `hermes-setup` is interactive and authenticates only after credentials exist.
+  authMethod: ({ advertised }) => advertised.find((id) => id !== 'hermes-setup'),
   account: hermesAccountBinding(),
   // The installers' command folders: ~/.local/bin, and the home's own bin on Windows.
   installDirectories: ({ env, homePath }) => [
@@ -223,8 +229,16 @@ export const HERMES_LAUNCH_SPEC: AcpLaunchSpec = {
   },
   instructions: deliverHermesInstructions,
   instructionsInWorkspace: true,
+  observeChildSessions: observeHermesChildSessions,
   compaction: true,
   compactionInstructions: true,
+  reconcileAtRestHistory: async (input) => {
+    hermesAtRestHistory ??= await import('./hermes-at-rest-history')
+    return hermesAtRestHistory.reconcileHermesAtRestHistory(input)
+  },
+  forgetAtRestHistory: (sessionId) => {
+    hermesAtRestHistory?.forgetHermesAtRestHistory(sessionId)
+  },
   transcriptImport: HERMES_TRANSCRIPT_IMPORT,
   sessionHistory: HERMES_SESSION_HISTORY,
   keepsEverySession: true,

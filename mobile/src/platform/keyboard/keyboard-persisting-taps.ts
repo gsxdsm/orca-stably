@@ -1,9 +1,13 @@
 import { useCallback, useRef } from 'react'
 
-export type KeyboardPersistingTaps = 'always' | 'handled'
+type KeyboardPersistingTaps = 'always' | 'handled'
 
-// Why: native and test renderers have no DOM, so reaching HTMLElement there throws.
-const hasDom = (): boolean => typeof HTMLElement !== 'undefined'
+// React Native exposes HTMLElement on native views without browser event listeners.
+const hasDom = (): boolean => typeof document !== 'undefined' && typeof HTMLElement !== 'undefined'
+
+function isDomElement(node: unknown): node is HTMLElement {
+  return hasDom() && node instanceof HTMLElement && typeof node.addEventListener === 'function'
+}
 
 export function isTextField(element: Element | null): boolean {
   if (!hasDom() || !(element instanceof HTMLElement)) {
@@ -24,7 +28,7 @@ function isPressableInside(container: HTMLElement, target: Element): boolean {
 
 // RN Web ignores keyboardShouldPersistTaps; prevent mousedown focus theft by Pressables to keep the IME open.
 // A touch long press focuses the Pressable without a mousedown; its blur would end a held press.
-export function keepTextFocusThroughTaps(
+function keepTextFocusThroughTaps(
   container: HTMLElement,
   mode: KeyboardPersistingTaps
 ): () => void {
@@ -57,8 +61,7 @@ export function useKeyboardPersistingTaps(mode: KeyboardPersistingTaps) {
   return useCallback(
     (node: unknown) => {
       releaseRef.current?.()
-      releaseRef.current =
-        hasDom() && node instanceof HTMLElement ? keepTextFocusThroughTaps(node, mode) : null
+      releaseRef.current = isDomElement(node) ? keepTextFocusThroughTaps(node, mode) : null
     },
     [mode]
   )

@@ -1,22 +1,19 @@
-import type {
-  BaseRefDefaultResult,
-  BaseRefSearchResult,
-  Repo
-} from '../../../shared/repository/repo-types'
-import type { RuntimeRepoSearchRefs } from '../../../shared/worktree/catalog/runtime-worktree-contracts'
-import { isFolderRepo } from '../../../shared/repository/repo-kind'
+import type { BaseRefDefaultResult, BaseRefSearchResult, Repo } from '#shared/repository/repo-types'
+import type { RuntimeRepoSearchRefs } from '#shared/worktree/catalog/runtime-worktree-contracts'
+import { isFolderRepo } from '#shared/repository/repo-kind'
 import {
   clampRepoSearchRefsLimit,
   getRepoSearchRefsProbeLimit,
   isRepoSearchRefsRequestLimit
-} from '../../../shared/git/refs/repo-search-limits'
+} from '#shared/git/refs/repo-search-limits'
 import type { RepoSearchRefSelectorForm } from '../../git/refs/resolution/legacy-ref-selectors'
-import { getRepoRoutingConnectionId } from '../../../shared/execution-host/execution-host'
+import { getRepoRoutingConnectionId } from '#shared/execution-host/execution-host'
 import {
   blockedWslGitForPath,
   guardWslUncPathAccess,
   wslGitRuntimeDistro
 } from '../../wsl/filesystem/wsl-unc-access-gate'
+import { wslBridgeOfflineSubjectOfPath } from '../../wsl/host-lifecycle/wsl-bridge-offline'
 import {
   isLocalGitRuntimeRouterInstalled,
   WslGitSkippedError
@@ -102,12 +99,13 @@ export class RuntimeRepositoryRefQueries {
       return { defaultBaseRef: null, remoteCount: 0 }
     }
     // A client's Settings pane must not start this host's stopped distro over `\\wsl.localhost`.
-    const blocked = await blockedWslGitForPath(repo.path)
-    if (blocked?.state === 'offline') {
+    // Retry goes ahead whatever WSL answers, so it asks only what needs no wsl.exe list.
+    const blocked = wake ? null : await blockedWslGitForPath(repo.path)
+    if (blocked?.state === 'offline' || (wake && wslBridgeOfflineSubjectOfPath(repo.path))) {
       // An offline bridge project: unknown for good this run, so nothing re-asks.
       return { defaultBaseRef: null, remoteCount: 0 }
     }
-    if (blocked && !wake) {
+    if (blocked) {
       // Optional, so older clients read plain unknown; newer ones re-ask while it is set.
       return {
         defaultBaseRef: null,

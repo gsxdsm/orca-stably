@@ -11,17 +11,18 @@ export function markMobileNativeChatInputStale(terminal: string): void {
   staleInputTerminals.add(terminal)
 }
 
+export function markMobileNativeChatInputStaleIfStarted(started: boolean, terminal: string): void {
+  if (started) {
+    markMobileNativeChatInputStale(terminal)
+  }
+}
+
 export function isMobileNativeChatInputStale(terminal: string): boolean {
   return staleInputTerminals.has(terminal)
 }
 
 export function clearMobileNativeChatInputStale(terminal: string): void {
   staleInputTerminals.delete(terminal)
-}
-
-/** Test-only: module scope outlives a single test's hooks. */
-export function resetMobileNativeChatStaleInputForTests(): void {
-  staleInputTerminals.clear()
 }
 
 /** Clears a marked terminal's unsubmitted input line before a write that could

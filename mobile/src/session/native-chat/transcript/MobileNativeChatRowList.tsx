@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- Why: the fork's additions sit beside upstream's in this owner after the upstream merge. */
 import {
   useCallback,
   useLayoutEffect,
@@ -9,8 +10,10 @@ import {
 import { FlatList, Platform } from 'react-native'
 import type { LegacyComposedGesture } from 'react-native-gesture-handler'
 import { MobileNativeChatPinchZoom } from './viewport/mobile-native-chat-pinch-zoom'
+import type { MobileNativeChatPinchAnchor } from './viewport/mobile-native-chat-pinch-anchor'
 import type { MobileNativeChatRowKeys } from './projection/mobile-native-chat-row-keys'
 import { MobileNativeChatPageList } from './viewport/MobileNativeChatPageList'
+import { MobileNativeChatLeaveTailContext } from './viewport/mobile-native-chat-leave-tail-context'
 import {
   NativeJumpContext,
   PreviousMessageCell,
@@ -26,6 +29,7 @@ import {
 } from './mobile-native-chat-previous-message'
 import {
   createMobileNativeChatRowVisibilityStore,
+  MobileNativeChatRowOnScreenContext,
   MobileNativeChatRowVisibilityContext
 } from './viewport/mobile-native-chat-row-visibility'
 import {
@@ -58,18 +62,22 @@ type Props = Pick<
   | 'runs'
   | 'resolveRow'
   | 'layoutKey'
+  | 'turnEnds'
+  | 'onStepsLeft'
   | 'contentContainerStyle'
   | 'header'
   | 'footer'
   | 'emptyStateView'
   | 'onScroll'
   | 'onNearTop'
+  | 'onUnderfilled'
 > & {
   tail: MobileNativeChatTailFollow
   rowKeys: MobileNativeChatRowKeys
   /** With a header, the row below it anchors the native list's visible content. */
   hasHeader: boolean
   pinchGesture: LegacyComposedGesture
+  pinchAnchor?: MobileNativeChatPinchAnchor
   /** The answer card's state, for the rows that would repeat its question. */
   promptCardState: MobileNativeChatPromptCardState | null
 }
@@ -77,7 +85,9 @@ type Props = Pick<
 export function MobileNativeChatRowList(props: Props): ReactElement {
   return (
     <MobileNativeChatPromptCardStateContext value={props.promptCardState}>
-      <MobileNativeChatRows {...props} />
+      <MobileNativeChatLeaveTailContext value={props.tail.onRowToggle}>
+        <MobileNativeChatRows {...props} />
+      </MobileNativeChatLeaveTailContext>
     </MobileNativeChatPromptCardStateContext>
   )
 }
@@ -99,7 +109,10 @@ function MobileNativeChatRows(props: Props): ReactElement {
       resolveRow,
       layoutKey,
       onNearTop,
-      itemJump
+      onUnderfilled,
+      itemJump,
+      turnEnds,
+      onStepsLeft
     } = props
     return (
       <MobileNativeChatPinchZoom gesture={props.pinchGesture}>
@@ -113,9 +126,12 @@ function MobileNativeChatRows(props: Props): ReactElement {
             runs,
             resolveRow,
             contentContainerStyle,
-            layoutKey
+            layoutKey,
+            turnEnds,
+            onStepsLeft
           }}
-          {...{ header, footer, emptyStateView, onScroll, onNearTop, itemJump }}
+          {...{ header, footer, emptyStateView, onScroll, onNearTop, onUnderfilled, itemJump }}
+          pinchAnchor={props.pinchAnchor}
         />
       </MobileNativeChatPinchZoom>
     )
@@ -138,6 +154,7 @@ function MobileNativeChatNativeRowList({
 }: Props): ReactElement {
   const flatRef = useRef<FlatList<ChatRow>>(null)
   const [visibility] = useState(createMobileNativeChatRowVisibilityStore)
+  const [onScreen] = useState(createMobileNativeChatRowVisibilityStore)
   const listRef = useRef({ rows, keyOf: rowKeys.keyOf })
   useLayoutEffect(() => {
     listRef.current = { rows, keyOf: rowKeys.keyOf }
@@ -162,6 +179,7 @@ function MobileNativeChatNativeRowList({
           }
         }
       }
+      onScreen.setVisible(next)
       if (anchor && maxIndex >= minIndex) {
         const { rows: currentRows, keyOf } = listRef.current
         const matched = currentRows[anchor.index]
@@ -179,7 +197,7 @@ function MobileNativeChatNativeRowList({
       }
       visibility.setVisible(next)
     },
-    [visibility]
+    [visibility, onScreen]
   )
   const bag = useRef<NativeJumpBag | null>(null)
   if (bag.current === null) {
@@ -318,12 +336,13 @@ function MobileNativeChatNativeRowList({
 
   return (
     <MobileNativeChatRowVisibilityContext value={visibility}>
-      <MobileNativeChatPinchZoom gesture={pinchGesture}>
-        <NativeJumpContext.Provider value={jump}>
-          <FlatList
-            ref={flatRef}
-            // SAFETY: CellRendererProps is not exported to app code, and its focus event is not the DOM FocusEvent. The cell forwards style, layout, and focus.
-            CellRendererComponent={PreviousMessageCell as never}
+      <MobileNativeChatRowOnScreenContext value={onScreen}>
+        <MobileNativeChatPinchZoom gesture={pinchGesture}>
+          <NativeJumpContext.Provider value={jump}>
+            <FlatList
+              ref={flatRef}
+              // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: The cell forwards the native VirtualizedList style, layout, and focus props.
+              CellRendererComponent={PreviousMessageCell as never}
             data={rows}
             keyExtractor={rowKeys.keyOf}
             renderItem={renderItem}
@@ -415,8 +434,9 @@ function MobileNativeChatNativeRowList({
             ListFooterComponent={footer ?? undefined}
             ListEmptyComponent={emptyStateView ?? undefined}
           />
-        </NativeJumpContext.Provider>
-      </MobileNativeChatPinchZoom>
+          </NativeJumpContext.Provider>
+        </MobileNativeChatPinchZoom>
+      </MobileNativeChatRowOnScreenContext>
     </MobileNativeChatRowVisibilityContext>
   )
 }

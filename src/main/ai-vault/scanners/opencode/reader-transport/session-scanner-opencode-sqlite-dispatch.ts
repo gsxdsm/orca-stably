@@ -14,8 +14,8 @@ import {
   readOpenCodeTranscriptPage,
   readOpenCodeTranscriptSignal
 } from '../../../../native-chat/transcript-history/opencode/transcript-opencode-sqlite-query'
-import type { AiVaultScanIssue } from '../../../../../shared/ai-vault/contracts/ai-vault-types'
-import { errorMessage } from '../../../../../shared/errors/error-message'
+import type { AiVaultScanIssue } from '#shared/ai-vault/contracts/ai-vault-types'
+import { errorMessage } from '#shared/errors/error-message'
 import { captureOpenCodeSqliteSession } from '../sqlite/session-scanner-opencode-sqlite-capture'
 import {
   listOpenCodeSqliteSessions,
@@ -29,7 +29,8 @@ import {
 } from '../../opencode2/session-scanner-opencode2-sqlite'
 import {
   hasHermesSession,
-  readHermesChatTranscript
+  readHermesChatTranscript,
+  readHermesChatTranscriptWithAliases
 } from '../../../../native-chat/transcript-history/hermes/transcript-hermes-sqlite'
 import {
   captureHermesSqliteSession,
@@ -42,6 +43,10 @@ import type {
 } from './session-scanner-opencode-sqlite-worker-protocol'
 
 import { withFullFirstUserPromptCapture } from '../../../prompts/session-scanner-first-user-prompt-capture'
+import {
+  readHermesTranscriptPage,
+  readHermesTranscriptSignal
+} from '../../../../native-chat/transcript-hermes-sqlite'
 
 const historyReaders = {
   opencode: {
@@ -94,16 +99,33 @@ export async function handleOpenCodeSqliteRequest(
       return { id: request.id, ok: true, value }
     }
     if (request.kind === 'hermes-history') {
-      return { id: request.id, ok: true, value: readHermesChatTranscript(request) }
+      return {
+        id: request.id,
+        ok: true,
+        value: request.includeAliases
+          ? readHermesChatTranscriptWithAliases(request)
+          : readHermesChatTranscript(request)
+      }
     }
     if (request.kind === 'hermes-exists') {
       return { id: request.id, ok: true, value: { exists: hasHermesSession(request) } }
     }
     if (request.kind === 'native-page' || request.kind === 'native-signal') {
+      if (request.agent === 'hermes') {
+        const value =
+          request.kind === 'native-signal'
+            ? readHermesTranscriptSignal(request.dbPath, request.sessionId)
+            : readHermesTranscriptPage({ ...request, limit: request.limit ?? 50 })
+        return { id: request.id, ok: true, value }
+      }
       const value =
         request.kind === 'native-signal'
           ? readOpenCodeTranscriptSignal(request.dbPath, request.sessionId, request.agent)
-          : readOpenCodeTranscriptPage({ ...request, limit: request.limit ?? 50 })
+          : readOpenCodeTranscriptPage({
+              ...request,
+              agent: request.agent === 'zcode' ? 'zcode' : undefined,
+              limit: request.limit ?? 50
+            })
       return { id: request.id, ok: true, value }
     }
     const agent = request.agent === 'zcode' ? 'zcode' : 'opencode'

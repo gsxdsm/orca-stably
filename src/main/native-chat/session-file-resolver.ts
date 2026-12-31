@@ -1,12 +1,12 @@
 import { claudeProfileHistoryDirs } from '../claude-accounts/profiles/routing/claude-profile-installed-router'
 import { join } from 'node:path'
-import type { AgentType } from '../../shared/agent-status/contracts/agent-status-types'
+import type { AgentType } from '#shared/agent-status/contracts/agent-status-types'
 import {
   resolveNativeChatTranscriptAgent,
   type NativeChatTranscriptAgent
-} from '../../shared/native-chat/native-chat-agent-support'
-import { resolveMuseSessionsDir } from '../../shared/agent-hook-listener/providers/muse/muse-session-log'
-import { isWslUncPath } from '../../shared/file-access/wsl-paths'
+} from '#shared/native-chat/native-chat-agent-support'
+import { resolveMuseSessionsDir } from '#shared/agent-hook-listener/providers/muse/muse-session-log'
+import { isWslUncPath } from '#shared/file-access/wsl-paths'
 import {
   claudeProjectsHostDirs,
   codexHomeSessionsDir,
@@ -14,6 +14,7 @@ import {
   ompSessionsRootDirs,
   uniqueDirs
 } from '../ai-vault/discovery/session-scanner-roots'
+import { archivedCodexRolloutPath } from '../codex/history/resume/codex-rollout-layout'
 import { resolveOrcaManagedCodexHomePath } from '../codex/configuration/homes/codex-home-paths'
 import { resolveGrokSessionTiers } from './transcript-discovery/session-file-resolver-grok-tiers'
 import {
@@ -97,7 +98,7 @@ export async function resolveSessionFilePath(
 ): Promise<string | null> {
   signal?.throwIfAborted()
   const transcriptAgent = resolveNativeChatTranscriptAgent(agent)
-  if (!transcriptAgent || transcriptAgent === 'opencode') {
+  if (!transcriptAgent || transcriptAgent === 'opencode' || transcriptAgent === 'hermes') {
     return null
   }
   let unavailable: WslTranscriptFsError | undefined
@@ -154,6 +155,22 @@ export async function resolveSessionFilePath(
     wslTier,
     signal
   )
+  // A live copy anywhere outranks the one Codex moved to its archive.
+  const archivedPath =
+    !resolved && transcriptAgent === 'codex' && jsonlHookPath
+      ? archivedCodexRolloutPath(jsonlHookPath)
+      : null
+  const archived =
+    archivedPath &&
+    (await resolveHookTranscriptPath(
+      archivedPath,
+      allowCompressedCodex,
+      (candidate) => toHostReadableTranscriptPath(candidate, { signal }),
+      signal
+    ))
+  if (archived) {
+    return archived
+  }
   if (!resolved && unavailable) {
     throw unavailable
   }
@@ -167,7 +184,7 @@ async function resolveSessionFileById(
   wslTier: boolean,
   signal?: AbortSignal
 ): Promise<string | null> {
-  if (transcriptAgent === 'opencode') {
+  if (transcriptAgent === 'opencode' || transcriptAgent === 'hermes') {
     return null
   }
   const trimmedId = sessionId.trim()

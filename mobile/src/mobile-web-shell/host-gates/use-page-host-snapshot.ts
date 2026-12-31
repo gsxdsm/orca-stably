@@ -11,6 +11,8 @@ import {
 } from '../../storage/mirrored-storage-keys'
 import {
   isHostWorkspaceStorageKey,
+  isNativePagePreferenceKey,
+  isPageStorageKey,
   isPageStorageKeyForRoute,
   pageStorageEntriesForInit,
   pageStorageKeysForRoute,
@@ -21,7 +23,7 @@ export type PageHostSnapshot = {
   host: BridgeInitHost
 }
 
-export type PageHostSnapshotView = {
+type PageHostSnapshotView = {
   snapshot: PageHostSnapshot | null
   // Report rejected native-store reads; no host can answer ready and nothing retries this read automatically.
   unreadable: boolean
@@ -123,7 +125,11 @@ export function usePageHostSnapshot(
 
   const readWorkspaceKey = useCallback(
     async (key: string): Promise<string | null> => {
-      if (!hostArea || !isHostWorkspaceStorageKey(key, hostId)) {
+      // Chat UI is an exact preference. Session pages do not own the host area, so it is not a workspace key.
+      if (isNativePagePreferenceKey(key)) {
+        return readMirroredKeyOrStore(key)
+      }
+      if (!hostArea || !isPageStorageKey(key) || !isHostWorkspaceStorageKey(key, hostId)) {
         throw new Error('this page may not read that key')
       }
       // Update the map before async persistence so init sees shell-side writes immediately.
@@ -143,7 +149,7 @@ export function usePageHostSnapshot(
       if (dropped.length > 0) {
         console.warn('[web-shell] a stored value is too large for the page', { keys: dropped })
       }
-      // Tell the page which oversized values are missing so it cannot replace unseen contents (ruling 33.6).
+      // Tell the page which oversized values are missing so it cannot replace unseen contents.
       return { storage: entries, storageOversize: oversize }
     }, [hostId, routePathname]),
     refreshStorage,

@@ -1,11 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { chatPaneKey } from '../../../src/shared/agent-session/view/structured-agent-session-projection'
 import type { BotChatTreeWorker } from '../../../src/shared/bots/chat-tree/bot-chat-tree'
-import {
-  LOCAL_EXECUTION_HOST_ID,
-  parseExecutionHostId,
-  type ExecutionHostId
-} from '../../../src/shared/execution-host/execution-host'
+import { LOCAL_EXECUTION_HOST_ID } from '../../../src/shared/execution-host/execution-host'
 import { botGroupRouteHref } from '../bots/bot-group-room-host'
 import { botHomeWorktreeId } from '../bots/core/host-bots-read'
 import { openBotItemWorker } from '../bots/items/bot-item-worker-open'
@@ -14,7 +10,7 @@ import { useRouteHandoff } from '../navigation/route-handoff'
 import { openMobileStructuredSession } from '../session/native-chat/agent-session/open-mobile-structured-session'
 import { botCardChatOpener } from '../session/native-chat/transcript/bot-cards/mobile-bot-card-chat-open'
 import { useOpenMobileSession } from '../session/use-open-mobile-session'
-import { useRpcClientContext } from '../transport/connection/client-context'
+import { useOptionalRpcClientContext } from '../transport/connection/rpc-client-context-contract'
 import type { RailBotTarget } from './rail-bot-targets'
 
 /** Opens a bot's chat or linked worker from the rail Items sheet, closing the sheet first. */
@@ -28,7 +24,7 @@ export function useRailBotItemOpeners({
   const openMobileSession = useOpenMobileSession()
   const openBotHome = useOpenBotHome()
   const router = useRouteHandoff()
-  const rpcClients = useRpcClientContext()
+  const rpcClients = useOptionalRpcClientContext()
   const cancelRef = useRef<(() => void) | null>(null)
   useEffect(() => () => cancelRef.current?.(), [])
 
@@ -89,55 +85,26 @@ export function useRailBotItemOpeners({
     }
     cancelRef.current?.()
     openBotItemWorker(worker, {
+      hostId: target.pairedHostId,
+      executionHost: target.executionHost,
       client: target.client,
       loaded: [],
-      hostContext: {
-        hostId: target.pairedHostId,
-        ...(target.executionHost !== LOCAL_EXECUTION_HOST_ID
-          ? { executionHost: target.executionHost }
-          : {}),
-        getAllClients: rpcClients.getAllClients
-      },
-      open: (found, resolvedHost) => {
-        if (!found.worktreeId) {
-          return
-        }
+      getAllClients: rpcClients?.getAllClients,
+      open: (found) => {
         onClose()
-        if (resolvedHost) {
-          openMobileSession({
-            hostId: resolvedHost.hostId,
-            worktreeId: found.worktreeId,
-            ...(found.paneKey ? { paneKey: found.paneKey } : {}),
-            ...(resolvedHost.executionHost && resolvedHost.executionHost !== LOCAL_EXECUTION_HOST_ID
-              ? { executionHost: resolvedHost.executionHost }
-              : {})
-          })
-          return
-        }
-        const workerHost = parseExecutionHostId(found.hostId)
-        const executionHost =
-          workerHost?.kind === 'runtime' && target.executionHost === LOCAL_EXECUTION_HOST_ID
-            ? workerHost.id
-            : target.executionHost
-        openMobileSession({
-          hostId: target.pairedHostId,
-          worktreeId: found.worktreeId,
-          ...(found.paneKey ? { paneKey: found.paneKey } : {}),
-          ...(executionHost !== LOCAL_EXECUTION_HOST_ID ? { executionHost } : {})
-        })
+        openMobileSession(found)
       },
-      room: (
-        { groupId, threadId }: { groupId: string; threadId?: string },
-        resolvedHost?: { hostId: string; executionHost?: ExecutionHostId }
-      ) => {
+      room: (room, directHostId) => {
         onClose()
         router.push(
-          botGroupRouteHref(
-            resolvedHost?.hostId ?? target.pairedHostId,
-            groupId,
-            resolvedHost ? resolvedHost.executionHost : target.executionHost,
-            threadId
-          )
+          directHostId
+            ? botGroupRouteHref(directHostId, room.groupId, undefined, room.threadId)
+            : botGroupRouteHref(
+                target.pairedHostId,
+                room.groupId,
+                target.executionHost,
+                room.threadId
+              )
         )
       },
       current,
