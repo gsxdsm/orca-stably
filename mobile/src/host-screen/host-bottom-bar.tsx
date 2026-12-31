@@ -32,27 +32,32 @@ export function HostBottomBar({
   onCoveredHeightChange: (height: number) => void
 }) {
   const t = useMobileTranslation()
-  const { actions, activeFilterCount, connState, insets, state } = controller
+  const { actions, activeFilterCount, connState, hidden, insets, state } = controller
   return (
     <BottomSearchBar
       value={state.search}
       onChangeText={state.setSearch}
       placeholder={t('hostScreen.hostBottomBar.search', 'Search')}
       bottomInset={insets.bottom}
+      hidden={hidden}
       leading={{
         icon: SlidersHorizontal,
         accessibilityLabel: workspaceOptionsAccessibilityLabel(t, activeFilterCount),
         onPress: () => state.setShowWorkspaceOptions(true),
         badge: activeFilterCount
       }}
-      primary={{
-        icon: Plus,
-        accessibilityLabel: actions.addProjectSupported
-          ? t('hostScreen.hostBottomBar.create', 'Create')
-          : t('hostScreen.hostBottomBar.newWorkspace', 'New workspace'),
-        onPress: actions.openCreateMenu,
-        disabled: connState !== 'connected'
-      }}
+      // Hidden until it can work, rather than shown greyed. Create opens Add a project when the host can.
+      primary={
+        connState === 'connected'
+          ? {
+              icon: Plus,
+              accessibilityLabel: actions.addProjectSupported
+                ? t('hostScreen.hostBottomBar.create', 'Create')
+                : t('hostScreen.hostBottomBar.newWorkspace', 'New workspace'),
+              onPress: actions.openCreateMenu
+            }
+          : undefined
+      }
       onCoveredHeightChange={onCoveredHeightChange}
     />
   )
