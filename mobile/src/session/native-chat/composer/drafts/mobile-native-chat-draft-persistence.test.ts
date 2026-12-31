@@ -33,6 +33,7 @@ it('does not acknowledge a durable handoff when fitting discards the receiving d
     saved: () => drafts,
     restore: () => {},
     move: () => {},
+    pause: () => {},
     held: () => []
   })
   await loadMobileNativeChatDrafts('paired', 'workspace')

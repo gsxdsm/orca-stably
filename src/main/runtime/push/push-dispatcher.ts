@@ -3,9 +3,10 @@
 import {
   allowsMobilePushDelivery,
   mobilePushAlertContent
-} from '../../../shared/notifications/mobile-push-alert'
+} from '#shared/notifications/mobile-push-alert'
 import type { MobileNotificationEvent } from '#shared/notifications/mobile-notification-events'
-import { isAgentSessionQuestionAttentionKey } from '../../../shared/agent-session/view/agent-session-attention'
+import type { DeliveredNotificationIdentity } from '#shared/notifications/mobile-notification-identity'
+import { isAgentSessionQuestionAttentionKey } from '#shared/agent-session/view/agent-session-attention'
 import {
   PushBurstSlots,
   pushBurstHolder,
@@ -24,7 +25,7 @@ import { PushOutcomeCounters } from './push-outcome-counters'
 import type {
   PushCoverageRequest,
   PushCoverageResult
-} from '../../../shared/rpc-contract/notifications/notifications-params'
+} from '#shared/rpc-contract/notifications/notifications-params'
 import {
   notificationReplyFields,
   type NotificationReplyTarget
@@ -62,6 +63,7 @@ export class PushDispatcher {
   private readonly slots = new PushBurstSlots()
   private readonly outcomes = new PushOutcomeCounters()
   private stopped = false
+  private readonly pendingMirrors = new Set<MobileNotificationEvent>()
   private readonly client: Pick<PushGatewayClient, 'send'>
   private readonly registry: PushDispatcherRegistry
   private readonly deliveryMode: MobilePushDeliveryMode
@@ -96,6 +98,7 @@ export class PushDispatcher {
 
   stop(): void {
     this.stopped = true
+    this.pendingMirrors.clear()
     this.outcomes.flush()
   }
 
@@ -106,6 +109,9 @@ export class PushDispatcher {
     const replyTarget = captureNotificationReplyTarget(event, this.replyFor)
     // Before the coverage wait, so a newer prompt in this pane cannot replace the one that raised the alert.
     capturePushPrompt(event, { gate: this.promptCategory, promptFor: this.promptFor })
+    if (event.type === 'dismiss') {
+      this.cancelPendingMirrors(event.dismissedDelivery ?? event)
+    }
     const answer =
       event.type === 'notification' && this.coverage
         ? mirrorCoverage(this.registry, event, this.coverage)
@@ -114,11 +120,30 @@ export class PushDispatcher {
       this.send(event, undefined, replyTarget)
       return
     }
+    this.pendingMirrors.add(event)
     void answer.then((covered) => {
-      if (!this.stopped) {
+      if (this.pendingMirrors.delete(event) && !this.stopped) {
         this.send(event, covered, replyTarget)
       }
     })
+  }
+
+  // Why: a dismiss must not be followed by the alert it retires while that alert awaits coverage.
+  private cancelPendingMirrors(target: Partial<DeliveredNotificationIdentity>): void {
+    const { notificationId, notificationEpoch, notificationSeq } = target
+    if (!notificationId || !notificationEpoch || notificationSeq === undefined) {
+      return
+    }
+    for (const pending of this.pendingMirrors) {
+      if (
+        pending.notificationId === notificationId &&
+        pending.notificationEpoch === notificationEpoch &&
+        pending.notificationSeq !== undefined &&
+        pending.notificationSeq <= notificationSeq
+      ) {
+        this.pendingMirrors.delete(pending)
+      }
+    }
   }
 
   async coveredTokenDigests(request: PushCoverageRequest): Promise<PushCoverageResult> {

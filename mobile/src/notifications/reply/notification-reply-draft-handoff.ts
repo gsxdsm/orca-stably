@@ -16,6 +16,10 @@ export function notificationReplyPaneDraftScope(
   return `${hostId}\0${workspace}\0notification-pane:${paneKey}`
 }
 
+export function notificationReplyBotItemDraftScope(hostId: string, itemUid: string): string {
+  return `${hostId}\0${itemUid}`
+}
+
 const queues = new Map<string, Promise<void>>()
 const pendingKey = (scope: string) => durableDraftRowKey('notification-reply', '', scope)
 const appliedKey = (id: string) => durableDraftRowKey('notification-reply-applied', '', id)
