@@ -59,10 +59,10 @@ export function MobileSessionActiveContent(props: {
   const t = useMobileTranslation()
   const executionHost = useWorkspaceExecutionHost()
   const [paneFrame, setPaneFrame] = useState({ width: 0, height: 0 })
+  const [terminalFrame, setTerminalFrame] = useState({ width: 0, height: 0 })
   const { main: stripInset } = useSessionSideStripInset(
     controller.screenLayout.canDockPanel && controller.screenLayout.activePanel !== null
   )
-  const [terminalFrame, setTerminalFrame] = useState({ width: 0, height: 0 })
   const paneDirection = terminalPaneDirection(
     paneFrame,
     controller.terminalPreferences.terminalSplitLayout,
@@ -452,11 +452,14 @@ export function MobileSessionActiveContent(props: {
             </MobileNativeChatDictationPreviewContext.Provider>
             {terminalLinks.terminalLinkSheet}
             {chatAccounts.sheet}
-            {toast}
           </ChatDockHeightContext>
         )}
       </View>
-      {cover ? <View style={[styles.contentFrame, sideStripMargin(stripInset)]}>{cover}</View> : null}
+      {covered ? (
+        <View style={[styles.contentFrame, sideStripMargin(stripInset)]}>{cover}</View>
+      ) : null}
+      {/* One toast for both, so its live region is there before a refused close switches back. */}
+      {!covered || activePendingTerminalTab ? toast : null}
     </View>
   )
 }
