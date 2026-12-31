@@ -8,6 +8,7 @@ import {
 } from '../terminal/session/pane-layout/mobile-terminal-pane-layout'
 import { MountedTerminalPanes } from '../terminal/session/pane-layout/mounted-terminal-lru'
 import { TerminalPaneView } from '../terminal/session/pane-layout/TerminalPaneView'
+import { terminalAgentAsk } from '../terminal/session/accessory-keys/send-agent-smart-key'
 import { sideStripOffset } from './session-side-strip-inset'
 import type { MobileSessionGroups } from './mobile-session-groups'
 
@@ -20,6 +21,7 @@ export type MobileSessionTerminalPanesController = Pick<
   | 'tabState'
   | 'terminalWebview'
   | 'visiblePanes'
+  | 'selection'
   | 'liveInput'
   | 'subscriptions'
   | 'keyboardState'
@@ -87,6 +89,11 @@ export function MobileSessionTerminalPanes({
           <TerminalPaneView
             key={terminal.handle}
             handle={terminal.handle}
+            asks={
+              terminal.handle === activeHandle
+                ? terminalAgentAsk(controller.selection.activeSessionTab)
+                : null
+            }
             active={terminal.handle === activeHandle}
             visible={visibleTerminalHandles.includes(terminal.handle)}
             splitIndex={

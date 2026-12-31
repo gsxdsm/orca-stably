@@ -3,6 +3,7 @@ import { useWindowDimensions, View } from 'react-native'
 import { Slot, usePathname } from 'expo-router'
 import { SafeAreaFrameContext, SafeAreaInsetsContext } from 'react-native-safe-area-context'
 import { ZERO_SAFE_AREA_INSETS } from '../src/mobile-web-shell/bridge/page-geometry/bridge-safe-area-insets'
+import { useHomePanes } from '../src/layout/use-home-panes.web'
 import { SideRailProvider } from '../src/layout/side-rail'
 import { SideSafeArea } from '../src/layout/side-safe-area'
 import { isAppPagePathname } from '../src/mobile-web-shell/page-storage/page-storage-keys'
@@ -24,6 +25,7 @@ export default function PageRootLayout() {
   )
   const { width, height } = useWindowDimensions()
   const pathname = usePathname()
+  const homePanes = useHomePanes()
   const transparent = isOverlayPageRoute(pathname)
   const { sideRail } = usePageGeometry()
   const releaseSide =
@@ -45,7 +47,7 @@ export default function PageRootLayout() {
         >
           <SideRailProvider>
             <SideSafeArea releaseSide={releaseSide}>
-              <Slot />
+              {homePanes ? homePanes(<Slot />) : <Slot />}
             </SideSafeArea>
           </SideRailProvider>
         </View>
