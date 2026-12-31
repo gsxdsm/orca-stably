@@ -279,6 +279,7 @@ export function useStructuredAgentSession(args: StructuredAgentSessionViewArgs) 
     hostClockOffsetMs,
     subagentRoster: transportState.subagentRoster,
     taskList: transportState.taskList,
+    askers: transportEnabled ? state.askers : undefined,
     messages,
     status: transportEnabled ? state.status : 'ready',
     /** Last send-return reason; failed reads use readRefusal, never raw read error text. */

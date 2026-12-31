@@ -10,6 +10,7 @@ import {
 
 // Use init-primed native storage, not page localStorage (disabled on Android and session-scoped on iOS).
 // Keep reads synchronous behind AsyncStorage’s async API for first-render timing; writes update cache/post without waiting, and later init repairs dropped writes.
+/* eslint-disable no-unused-vars -- Why: keep rememberPreference for criss-cross merge with mod/chat-pinch-zoom while getItem inlines it. */
 type PageStorageWriter = (key: string, value: string | null) => boolean
 
 type PageStorageRefusal = 'not-allowed' | 'too-large' | 'not-delivered'
@@ -138,7 +139,16 @@ function getItem(key: string): Promise<string | null> {
   // A shell that throws, or never granted the read, leaves the setting at its default.
   if (readNativePreference !== null && isNativePagePreferenceKey(key)) {
     return readNativePreference(key).then(
-      (value) => rememberPreference(key, value),
+      (value) => {
+        const current = values.get(key)
+        if (current !== undefined) {
+          return current
+        }
+        if (typeof value === 'string') {
+          values.set(key, value)
+        }
+        return value
+      },
       () => null
     )
   }

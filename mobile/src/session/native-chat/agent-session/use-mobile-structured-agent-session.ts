@@ -262,6 +262,7 @@ export function useMobileStructuredAgentSession(
       itemNavigation: savedAt === null ? linked.navigation : null,
       messages,
       taskList: state.taskList,
+      askers: state.askers,
       status,
       // A stored copy can't answer "is this ask still open?" until a live frame confirms it.
       transcriptLoading: status === 'loading' || savedAt !== null,
