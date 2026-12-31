@@ -1,133 +1,82 @@
-// Where an item's linked worker is, by its Dispatch: the host finds it (reopening a terminal Orca closed),
-// so a worker opens even when the Chats tree hasn't loaded its page.
-import { structuredSessionOpenFailure } from '../../../../src/shared/agent-session/view/open-structured-agent-session'
-import type { BotChatTreeWorker } from '../../../../src/shared/bots/bot-chat-tree'
+import type { BotChatTreeWorker } from '#shared/bots/chat-tree/bot-chat-tree'
 import {
   LOCAL_EXECUTION_HOST_ID,
-  parseExecutionHostId,
-  type ExecutionHostId
-} from '../../../../src/shared/execution-host/execution-host'
+  parseExecutionHostId
+} from '#shared/execution-host/execution-host'
+import type { MobileSessionRouteParams } from '../../session/mobile-session-route'
 import type { MobileGroupRoomTarget } from '../../session/native-chat/agent-session/mobile-group-member-room'
 import { mobileStructuredSessionOpenMessage } from '../../session/native-chat/agent-session/mobile-structured-session-open-message'
-import {
-  openMobileStructuredSessionWithRedirect,
-  type MobilePairedRedirectContext,
-  type MobileResolvedSessionHost,
-  type MobileSessionLocateOutcome
-} from '../../session/native-chat/agent-session/mobile-paired-server-redirect'
+import type { WorkerOrigin } from '../../session/native-chat/agent-session/mobile-worker-peer'
+import { openMobileWorkerSession } from '../../session/native-chat/agent-session/open-mobile-worker-session'
 import type { RpcClient } from '../../transport/rpc/rpc-client-contract'
 
-async function locateBotItemWorker(
-  client: RpcClient,
-  dispatchId: string,
-  current: () => boolean,
-  hostContext?: MobilePairedRedirectContext
-): Promise<MobileSessionLocateOutcome> {
-  const deadline = Date.now() + 15_000
-  try {
-    return await openMobileStructuredSessionWithRedirect({
-      client,
-      current,
-      deadline,
-      hostContext,
-      source: {
-        kind: 'sender',
-        party: { address: `dispatch:${dispatchId}`, terminalHandle: null, orcaSessionId: null },
-        messageIds: []
-      }
-    })
-  } catch (error) {
-    return { failure: structuredSessionOpenFailure(error) }
-  }
+function localWorker(worker: BotChatTreeWorker) {
+  return (
+    worker.host !== 'remote' &&
+    (!worker.hostId || parseExecutionHostId(worker.hostId)?.kind === 'local')
+  )
 }
 
-/** Session route params for a resolved worker, honoring a paired-server redirect when present. */
-export function botItemWorkerSessionRoute(
-  target: BotChatTreeWorker,
-  current: { hostId: string; executionHost?: ExecutionHostId },
-  resolved?: MobileResolvedSessionHost
-): {
-  hostId: string
-  worktreeId: string
-  paneKey?: string
-  executionHost?: ExecutionHostId
-} | null {
-  if (!target.worktreeId) {
-    return null
-  }
-  if (resolved) {
-    return {
-      hostId: resolved.hostId,
-      worktreeId: target.worktreeId,
-      ...(target.paneKey ? { paneKey: target.paneKey } : {}),
-      ...(resolved.executionHost && resolved.executionHost !== LOCAL_EXECUTION_HOST_ID
-        ? { executionHost: resolved.executionHost }
-        : {})
-    }
-  }
-  const workerHost = parseExecutionHostId(target.hostId)
-  const host =
-    workerHost?.kind === 'runtime' &&
-    (current.executionHost ?? LOCAL_EXECUTION_HOST_ID) === LOCAL_EXECUTION_HOST_ID
-      ? workerHost.id
-      : current.executionHost
-  return {
-    hostId: current.hostId,
-    worktreeId: target.worktreeId,
-    ...(target.paneKey ? { paneKey: target.paneKey } : {}),
-    ...(host && host !== LOCAL_EXECUTION_HOST_ID ? { executionHost: host } : {})
-  }
-}
-
-/** Opens a worker at its known pane; a chat worker, a remote worker, or one with no place loaded,
- *  where the host finds its Dispatch (its chat, a group member's room, a `/clear` successor's,
- *  a reopened terminal, or a paired-server redirect). */
+/** A remote pane's runtime alias alone cannot prove which server still owns it. */
 export function openBotItemWorker(
   worker: BotChatTreeWorker,
-  deps: {
+  deps: WorkerOrigin & {
     client: RpcClient | null
     loaded: readonly BotChatTreeWorker[]
-    open: (worker: BotChatTreeWorker, resolvedHost?: MobileResolvedSessionHost) => void
-    /** On the server `client` reads, or `resolvedHost` after a paired-server redirect. */
-    room: (room: MobileGroupRoomTarget, resolvedHost?: MobileResolvedSessionHost) => void
+    open: (target: MobileSessionRouteParams) => void
+    room: (room: MobileGroupRoomTarget, directHostId?: string) => void
     current: () => boolean
     showToast: (message: string) => void
-    hostContext?: MobilePairedRedirectContext
   }
 ): void {
+  if (!deps.current()) {
+    return
+  }
   const known =
     (worker.dispatchId && deps.loaded.find((entry) => entry.dispatchId === worker.dispatchId)) ||
     worker
-  const { dispatchId } = known
-  if (
-    known.host !== 'remote' &&
-    known.worktreeId &&
-    (known.paneKey || !dispatchId || !deps.client)
-  ) {
-    deps.open(known)
+  const { dispatchId, worktreeId, paneKey } = known
+  const { hostId, executionHost, client } = deps
+  const local = localWorker(worker) && localWorker(known)
+  if (local && worktreeId && (paneKey || !dispatchId || !client)) {
+    deps.open({ hostId, executionHost, worktreeId, paneKey })
     return
   }
-  if (!deps.client || !dispatchId) {
-    return
-  }
-  void locateBotItemWorker(deps.client, dispatchId, deps.current, deps.hostContext).then(
-    (found) => {
-      if ('worktreeId' in found) {
-        const { resolvedHost, worktreeId, paneKey } = found
-        deps.open({ ...known, worktreeId, paneKey }, resolvedHost)
-        return
-      }
-      if (!deps.current()) {
-        return
-      }
-      if ('room' in found) {
-        deps.room(found.room, found.resolvedHost)
-      } else {
-        const { reason, surface, workspaceKind } = found.failure
-        deps.showToast(
-          mobileStructuredSessionOpenMessage(reason, known.title, surface, workspaceKind)
-        )
-      }
+  if (!dispatchId || !client) {
+    const location = parseExecutionHostId(known.hostId)
+    if (
+      !dispatchId &&
+      known.note === 'handed-over' &&
+      worktreeId &&
+      location?.kind === 'runtime' &&
+      (!executionHost || executionHost === LOCAL_EXECUTION_HOST_ID)
+    ) {
+      deps.open({ hostId, executionHost: location.id, worktreeId, paneKey })
+    } else if (!local) {
+      deps.showToast(mobileStructuredSessionOpenMessage('unreachable', known.title))
     }
-  )
+    return
+  }
+  void openMobileWorkerSession(
+    { ...deps, client },
+    {
+      kind: 'sender',
+      party: { address: `dispatch:${dispatchId}`, terminalHandle: null, orcaSessionId: null },
+      messageIds: []
+    }
+  ).then((found) => {
+    if (!deps.current()) {
+      return
+    }
+    if ('session' in found) {
+      deps.open(found.session)
+    } else if ('room' in found) {
+      deps.room(found.room, found.directHostId)
+    } else {
+      const { reason, surface, workspaceKind } = found.failure
+      deps.showToast(
+        mobileStructuredSessionOpenMessage(reason, known.title, surface, workspaceKind)
+      )
+    }
+  })
 }

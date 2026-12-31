@@ -1,65 +1,45 @@
+import type { MobileSessionGroups } from './mobile-session-groups'
 import { useCallback, useMemo, useRef } from 'react'
 import type { ToastContent } from '../components/feedback/toast-content'
 import { useHostUpdateToast } from '../host-update-notice/HostUpdateNotice'
 import { botGroupRouteHref } from '../bots/bot-group-room-host'
-import { useWorkspaceRouteHandoff } from '../navigation/workspace-route-handoff'
+import { useRouteHandoff } from '../navigation/route-handoff'
+import { useWorkspaceExecutionHost } from '../navigation/workspace-execution-host'
+import { useOptionalRpcClientContext } from '../transport/connection/rpc-client-context-contract'
+import { useOpenMobileSession } from './use-open-mobile-session'
 import { recomputeOn } from '../hooks/recompute-on'
 import { useFocusEffect } from 'expo-router'
-import type { AgentMessageSource } from '../../../src/shared/agent-session/journal/agent-session-message-source'
+import type { AgentMessageSource } from '#shared/agent-session/journal/agent-session-message-source'
 import {
   structuredSessionOpenFailure,
   type StructuredSessionOpenFailure
-} from '../../../src/shared/agent-session/view/open-structured-agent-session'
+} from '#shared/agent-session/view/open-structured-agent-session'
 import type { RpcClient } from '../transport/rpc/rpc-client-contract'
-import { useRpcClientContext } from '../transport/connection/client-context'
-import type { ExecutionHostId } from '../../../src/shared/execution-host/execution-host'
 import { mobileStructuredSessionOpenMessage } from './native-chat/agent-session/mobile-structured-session-open-message'
-import {
-  openMobileStructuredSessionWithRedirect,
-  type MobileResolvedSessionHost
-} from './native-chat/agent-session/mobile-paired-server-redirect'
-import type { MobileSessionKeyboardStateModel } from '../terminal/session/input-controls/use-mobile-session-keyboard-state'
+import { openMobileWorkerSession } from './native-chat/agent-session/open-mobile-worker-session'
 
 export type MobileAgentMessageNavigationScope = Pick<
-  MobileSessionKeyboardStateModel,
-  | 'hostId'
-  | 'worktreeId'
-  | 'activeSessionTabIdRef'
-  | 'selectedSessionTabIdRef'
-  | 'sessionTabsRef'
-  | 'pendingSelectionRef'
+  MobileSessionGroups,
+  'route' | 'tabState' | 'selection'
 >
 
 export function useMobileAgentMessageNavigation(
   client: RpcClient | null,
-  navigate: (worktreeId: string, paneKey: string, resolvedHost?: MobileResolvedSessionHost) => void,
+  navigate: (worktreeId: string, paneKey: string) => void,
   sourceKey: string,
   showToast: (toast: string | ToastContent, duration?: number) => void,
   {
-    hostId,
-    worktreeId,
-    activeSessionTabIdRef,
-    selectedSessionTabIdRef,
-    sessionTabsRef,
-    pendingSelectionRef
-  }: MobileAgentMessageNavigationScope,
-  hostRoute?: { hostId: string; executionHost?: ExecutionHostId }
+    route: { hostId, worktreeId },
+    tabState: { activeSessionTabIdRef, selectedSessionTabIdRef, sessionTabsRef },
+    selection: { pendingSelectionRef }
+  }: MobileAgentMessageNavigationScope
 ) {
-  const rpcClients = useRpcClientContext()
-  const hostContext = useMemo(
-    () =>
-      hostRoute
-        ? {
-            hostId: hostRoute.hostId,
-            executionHost: hostRoute.executionHost,
-            getAllClients: rpcClients.getAllClients
-          }
-        : undefined,
-    [hostRoute?.hostId, hostRoute?.executionHost, rpcClients.getAllClients]
-  )
   // A chat only a newer Orca on this computer reopens says so as the shared update line.
   const hostUpdate = useHostUpdateToast()
-  const router = useWorkspaceRouteHandoff()
+  const router = useRouteHandoff()
+  const executionHost = useWorkspaceExecutionHost()
+  const clients = useOptionalRpcClientContext()
+  const openSession = useOpenMobileSession()
   const scope = useRef<{ active: boolean; attempt?: { key: string } }>({ active: false })
   useFocusEffect(
     useMemo(
@@ -110,7 +90,7 @@ export function useMobileAgentMessageNavigation(
         client?.getGeneration?.() === generation &&
         selectedSessionTabIdRef.current === selected &&
         pendingSelectionRef.current === pending
-      const failure = (outcome: StructuredSessionOpenFailure) => {
+      const failure = (outcome: StructuredSessionOpenFailure, redirected = false) => {
         if (current()) {
           showToast(
             {
@@ -119,16 +99,15 @@ export function useMobileAgentMessageNavigation(
                 sender.name ?? '',
                 outcome.surface,
                 outcome.workspaceKind,
-                hostUpdate.message
+                redirected ? undefined : hostUpdate.message
               ),
               // Only an update reopens it: the shared notice's Update.
-              action: outcome.reason === 'unsupported' ? hostUpdate.action : null
+              action: !redirected && outcome.reason === 'unsupported' ? hostUpdate.action : null
             },
             3000
           )
         }
       }
-      const deadline = Date.now() + 15_000
       void (async () => {
         if (!client || client.getState() !== 'connected') {
           failure({ reason: 'unreachable', beforeEffects: false })
@@ -137,12 +116,9 @@ export function useMobileAgentMessageNavigation(
         const known = sessionTabsRef.current.find(
           (tab) => tab.type === 'agent-session' && tab.sessionId === sender.party.orcaSessionId
         )
-        const destination = await openMobileStructuredSessionWithRedirect({
-          client,
-          current: () => current() && Date.now() < deadline,
-          deadline,
-          hostContext,
-          source: {
+        const result = await openMobileWorkerSession(
+          { client, current, hostId, executionHost, getAllClients: clients?.getAllClients },
+          {
             kind: 'sender',
             party: sender.party,
             displayName: sender.name ?? undefined,
@@ -153,31 +129,28 @@ export function useMobileAgentMessageNavigation(
                 }
               : {})
           }
-        })
+        )
         if (!current()) {
           return
         }
-        if (Date.now() >= deadline) {
-          failure({ reason: 'unreachable', beforeEffects: false })
-          return
-        }
-        if ('failure' in destination) {
-          failure(destination.failure)
-        } else if ('room' in destination) {
-          const targetHostId = destination.resolvedHost?.hostId ?? hostRoute?.hostId ?? hostId
-          const targetExecutionHost = destination.resolvedHost
-            ? destination.resolvedHost.executionHost
-            : hostRoute?.executionHost
+        if ('session' in result) {
+          if (result.redirected) {
+            openSession(result.session)
+          } else {
+            navigate(result.session.worktreeId, result.session.paneKey)
+          }
+        } else if ('room' in result) {
+          const { groupId, threadId } = result.room
           router.push(
             botGroupRouteHref(
-              targetHostId,
-              destination.room.groupId,
-              targetExecutionHost,
-              destination.room.threadId
+              result.directHostId ?? hostId,
+              groupId,
+              result.directHostId ? undefined : executionHost,
+              threadId
             )
           )
         } else {
-          navigate(destination.worktreeId, destination.paneKey, destination.resolvedHost)
+          failure(result.failure, result.redirected)
         }
       })()
         .catch((error) => failure(structuredSessionOpenFailure(error)))
@@ -189,6 +162,9 @@ export function useMobileAgentMessageNavigation(
     },
     [
       client,
+      clients,
+      executionHost,
+      openSession,
       hostId,
       hostUpdate,
       navigate,
@@ -198,8 +174,7 @@ export function useMobileAgentMessageNavigation(
       activeSessionTabIdRef,
       selectedSessionTabIdRef,
       sessionTabsRef,
-      pendingSelectionRef,
-      hostContext
+      pendingSelectionRef
     ]
   )
 }

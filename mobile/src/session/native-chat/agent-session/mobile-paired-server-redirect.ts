@@ -4,13 +4,13 @@ import type {
   StructuredSessionOpenFailure,
   StructuredSessionOpenResult,
   StructuredSessionOpenSource
-} from '../../../../../src/shared/agent-session/view/open-structured-agent-session'
-import { chatPaneKey } from '../../../../../src/shared/agent-session/view/structured-agent-session-projection'
+} from '#shared/agent-session/view/open-structured-agent-session'
+import { chatPaneKey } from '#shared/agent-session/view/chat-pane-address'
 import {
   LOCAL_EXECUTION_HOST_ID,
   toRuntimeExecutionHostId,
   type ExecutionHostId
-} from '../../../../../src/shared/execution-host/execution-host'
+} from '#shared/execution-host/execution-host'
 import {
   connectionHostStatus,
   decodeHostStatusReply,

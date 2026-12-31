@@ -4,17 +4,16 @@ vi.mock('react-native', () => ({
   AppState: { currentState: 'active', addEventListener: () => ({ remove: () => {} }) }
 }))
 
-import type { BotChatTreeWorker } from '../../../../../src/shared/bots/chat-tree/bot-chat-tree'
-import { chatPaneKey } from '../../../../../src/shared/agent-session/view/structured-agent-session-projection'
+import type { BotChatTreeWorker } from '#shared/bots/chat-tree/bot-chat-tree'
+import { chatPaneKey } from '#shared/agent-session/view/chat-pane-address'
 import { openBotItemWorker } from '../../../bots/items/bot-item-worker-open'
+import { createFakeRpcClient } from '../../../mobile-web-shell/test-support/bridge-host-test-fakes'
 import type { RpcClient } from '../../../transport/rpc/rpc-client-contract'
 import type { SendRequestOptions } from '../../../transport/rpc/unvalidated-rpc-request-port'
 import { serverRouteRpcClient } from '../../../worktree/execution-hosts/server-route-rpc-client'
+import type { MobileSessionRouteParams } from '../../mobile-session-route'
 import type { MobileGroupRoomTarget } from './mobile-group-member-room'
-import {
-  openMobileStructuredSessionWithRedirect,
-  type MobileResolvedSessionHost
-} from './mobile-paired-server-redirect'
+import { openMobileStructuredSessionWithRedirect } from './mobile-paired-server-redirect'
 
 type MockHandler = (
   method: string,
@@ -562,10 +561,8 @@ describe('openBotItemWorker cross-host navigation', () => {
     })
 
     const orcaHaClient = serverRouteRpcClient(mac.client, 'runtime:env_orca_ha')
-    const open =
-      vi.fn<(worker: BotChatTreeWorker, resolvedHost?: MobileResolvedSessionHost) => void>()
-    const room =
-      vi.fn<(target: MobileGroupRoomTarget, resolvedHost?: MobileResolvedSessionHost) => void>()
+    const open = vi.fn<(target: MobileSessionRouteParams) => void>()
+    const room = vi.fn<(room: MobileGroupRoomTarget, directHostId?: string) => void>()
     const showToast = vi.fn<(message: string) => void>()
 
     const worker: BotChatTreeWorker = {
@@ -583,16 +580,16 @@ describe('openBotItemWorker cross-host navigation', () => {
 
     openBotItemWorker(worker, {
       client: orcaHaClient,
+      hostId: 'host_mac',
+      executionHost: 'runtime:env_orca_ha',
+      getAllClients: () => [
+        { hostId: 'host_mac', client: mac.client, pairedPeerFingerprint: 'fp_mac_studio' }
+      ],
       loaded: [worker],
       open,
       room,
       current: () => true,
-      showToast,
-      hostContext: {
-        hostId: 'host_mac',
-        executionHost: 'runtime:env_orca_ha',
-        getAllClients: () => [{ hostId: 'host_mac', client: mac.client }]
-      }
+      showToast
     })
 
     await vi.waitFor(() => {
@@ -600,13 +597,66 @@ describe('openBotItemWorker cross-host navigation', () => {
     })
     expect(room).not.toHaveBeenCalled()
     expect(showToast).not.toHaveBeenCalled()
-    expect(open).toHaveBeenCalledWith(
-      expect.objectContaining({
-        dispatchId: 'ctx_296824566cf6',
-        worktreeId: 'wt-auk',
-        paneKey: chatPaneKey('sess-292')
-      }),
-      { hostId: 'host_mac' }
-    )
+    expect(open).toHaveBeenCalledWith({
+      hostId: 'host_mac',
+      worktreeId: 'wt-auk',
+      paneKey: chatPaneKey('sess-292')
+    })
+  })
+
+  it('opens a worker terminal only on its recorded peer and drops a reply after the pairing changes', async () => {
+    const home = createFakeRpcClient()
+    home.sendRequest = async () => ({
+      id: 'home',
+      ok: true,
+      result: {
+        location: {
+          kind: 'terminal',
+          handle: 'worker',
+          environmentId: 'alias',
+          peerFingerprint: 'owner'
+        }
+      }
+    })
+    function open(replace: boolean) {
+      let paired = createFakeRpcClient()
+      paired.sendRequest = async (method) => {
+        if (replace) {
+          paired = createFakeRpcClient()
+        }
+        return {
+          id: 'worker',
+          ok: true,
+          result:
+            method === 'terminal.focus'
+              ? { focus: { worktreeId: 'folder:/worker' } }
+              : { tabs: [{ type: 'terminal', id: 'tab', terminal: 'worker', leafId: 'leaf' }] }
+        }
+      }
+      return new Promise<MobileSessionRouteParams | null>((resolve) => {
+        openBotItemWorker(
+          { key: 'work', title: 'Work', state: 'running', startedAt: 0, dispatchId: 'work' },
+          {
+            client: home,
+            hostId: 'home',
+            getAllClients: () => [
+              { hostId: 'alias', client: home, pairedPeerFingerprint: 'other' },
+              { hostId: 'desktop', client: paired, pairedPeerFingerprint: 'owner' }
+            ],
+            current: () => true,
+            loaded: [],
+            open: resolve,
+            room: () => resolve(null),
+            showToast: () => resolve(null)
+          }
+        )
+      })
+    }
+    expect(await open(false)).toEqual({
+      hostId: 'desktop',
+      worktreeId: 'folder:/worker',
+      paneKey: 'tab:leaf'
+    })
+    expect(await open(true)).toBeNull()
   })
 })

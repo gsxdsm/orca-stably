@@ -1,18 +1,18 @@
-import type { GlobalSettings } from '../../../../shared/settings/global-settings-types'
-import type { ProjectGroup } from '../../../../shared/project/groups/project-group-types'
-import type { Repo } from '../../../../shared/repository/repo-types'
+import type { GlobalSettings } from '#shared/settings/global-settings-types'
+import type { ProjectGroup } from '#shared/project/groups/project-group-types'
+import type { Repo } from '#shared/repository/repo-types'
 import {
   getRepoExecutionHostId,
   LOCAL_EXECUTION_HOST_ID,
   parseExecutionHostId,
   type ExecutionHostId
-} from '../../../../shared/execution-host/execution-host'
+} from '#shared/execution-host/execution-host'
 import { findIndexedProjectGroupOwner } from '@/lib/workspace/ownership/worktree-runtime-owner-index'
 import {
   getRuntimeTargetHostId,
   ipcOrRuntimeTargetForHostId
 } from '@/runtime/rpc/targets/runtime-client-target'
-import type { RuntimeClientTarget } from '../../../../shared/remote-runtime/host-catalog/runtime-client-target'
+import type { RuntimeClientTarget } from '#shared/remote-runtime/host-catalog/runtime-client-target'
 
 type ProjectGroupOwnerRecord = Pick<ProjectGroup, 'id' | 'connectionId' | 'executionHostId'>
 type RoutingSettings = Pick<GlobalSettings, 'activeRuntimeEnvironmentId'> | null | undefined
@@ -71,6 +71,14 @@ export function runtimeTargetForProjectGroupOwner(
   return owner ? ipcOrRuntimeTargetForHostId(hostId ?? getRepoExecutionHostId(owner)) : null
 }
 
+function groupBelongsToCatalog(
+  group: ProjectGroupOwnerRecord,
+  catalogHostId: ExecutionHostId
+): boolean {
+  const groupCatalog = ipcOrRuntimeTargetForHostId(getRepoExecutionHostId(group))
+  return groupCatalog !== null && getRuntimeTargetHostId(groupCatalog) === catalogHostId
+}
+
 /** Refuse known groups absent from the target catalog; host would silently clear unknown membership. */
 export function isProjectGroupJoinableFromCatalog(
   projectGroups: readonly ProjectGroupOwnerRecord[],
@@ -79,13 +87,7 @@ export function isProjectGroupJoinableFromCatalog(
 ): boolean {
   const catalogHostId = getRuntimeTargetHostId(catalog)
   const copies = projectGroups.filter((group) => group.id === groupId)
-  return (
-    copies.length === 0 ||
-    copies.some((group) => {
-      const groupCatalog = ipcOrRuntimeTargetForHostId(getRepoExecutionHostId(group))
-      return groupCatalog !== null && getRuntimeTargetHostId(groupCatalog) === catalogHostId
-    })
-  )
+  return copies.length === 0 || copies.some((group) => groupBelongsToCatalog(group, catalogHostId))
 }
 
 /** Host each Move to group entry is saved on, keyed by group id; empty when the project can join them all. */
@@ -99,9 +101,17 @@ export function getProjectGroupMoveTargetHosts(
   if (!catalog) {
     return hosts
   }
+  const catalogHostId = getRuntimeTargetHostId(catalog)
+  const joinableById = new Map<string, boolean>()
+  for (const group of projectGroups) {
+    const id = group.id
+    if (!joinableById.get(id)) {
+      joinableById.set(id, groupBelongsToCatalog(group, catalogHostId))
+    }
+  }
   let hasOtherHost = false
   for (const group of moveTargets) {
-    const joinable = isProjectGroupJoinableFromCatalog(projectGroups, group.id, catalog)
+    const joinable = joinableById.get(group.id) ?? true
     hasOtherHost ||= !joinable
     // An SSH group is saved in this app's catalog, not on the SSH host it is stamped with.
     const groupHostId = getRepoExecutionHostId(group)
