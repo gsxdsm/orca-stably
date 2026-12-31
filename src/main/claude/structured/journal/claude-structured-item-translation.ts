@@ -2,13 +2,13 @@ import type { NativeChatToolMetadata } from '#shared/native-chat/tools/native-ch
 import type {
   AgentJournalMessageItem,
   AgentJournalToolCallItem
-} from '../../../../shared/agent-session/journal/agent-session-journal-types'
-import type { AgentJournalItemIdentity } from '../../../../shared/agent-session/journal/agent-session-journal-identity'
+} from '#shared/agent-session/journal/agent-session-journal-types'
+import type { AgentJournalItemIdentity } from '#shared/agent-session/journal/agent-session-journal-identity'
 import type {
   NativeChatBlock,
   NativeChatEditPatch,
   NativeChatImageRefBlock
-} from '../../../../shared/native-chat/native-chat-types'
+} from '#shared/native-chat/native-chat-types'
 import { journalPayload } from '../../../native-chat/agent-session-journal/item-lifecycle/journal-payload-bounds'
 import { collectToolResultImageSources } from '../../../native-chat/transcript-decoding/transcript-record-blocks'
 import type { ToolResultImageSource } from '../../../native-chat/transcript-decoding/transcript-record-blocks'
@@ -19,7 +19,7 @@ import {
   claudeToolReferenceName,
   claudeToolResultText,
   claudeToolResultFailed
-} from '../../../../shared/agent-hook-listener/providers/claude/transcripts/claude-tool-content'
+} from '#shared/agent-hook-listener/providers/claude/transcripts/claude-tool-content'
 
 export type ClaudeMessageEnvelope = {
   sessionId: string

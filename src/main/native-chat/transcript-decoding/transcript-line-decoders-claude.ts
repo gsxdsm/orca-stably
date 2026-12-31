@@ -4,9 +4,9 @@ import {
   type NativeChatBlock,
   type NativeChatEditPatch,
   type NativeChatMessage
-} from '../../../shared/native-chat/native-chat-types'
+} from '#shared/native-chat/native-chat-types'
 import { asRecord } from '../../ai-vault/parsing/session-record-fields'
-import { extractString } from '../../../shared/text/trimmed-string'
+import { extractString } from '#shared/text/trimmed-string'
 import { parseJsonObject } from '../../ai-vault/parsing/session-json-object'
 import { timestampMs } from '../../ai-vault/parsing/session-record-time'
 import { nativeChatSubagentStateFromStatus } from '../../../shared/native-chat/input/native-chat-tool-subagents'
@@ -16,22 +16,22 @@ import {
   isImageSourceRecord,
   movePendingToolResultImages
 } from './transcript-record-blocks'
-import { isClaudeToolResultContent } from '../../../shared/agent-hook-listener/providers/claude/transcripts/claude-tool-content'
-import { isKnownRasterImageMimeType } from '../../../shared/file-preview/raster-image-preview-limits'
-import { dropClaudeLeadingSystemReminders } from '../../../shared/agent-hook-listener/providers/claude/transcripts/claude-leading-system-reminder'
-import { unwrapClaudePastedContentBlock } from '../../../shared/agent-hook-listener/providers/claude/transcripts/claude-pasted-content'
-import { unwrapClaudeBashInputBlock } from '../../../shared/agent-hook-listener/providers/claude/transcripts/claude-bash-input'
+import { isClaudeToolResultContent } from '#shared/agent-hook-listener/providers/claude/transcripts/claude-tool-content'
+import { isKnownRasterImageMimeType } from '#shared/file-preview/raster-image-preview-limits'
+import { dropClaudeLeadingSystemReminders } from '#shared/agent-hook-listener/providers/claude/transcripts/claude-leading-system-reminder'
+import { unwrapClaudePastedContentBlock } from '#shared/agent-hook-listener/providers/claude/transcripts/claude-pasted-content'
+import { unwrapClaudeBashInputBlock } from '#shared/agent-hook-listener/providers/claude/transcripts/claude-bash-input'
 import { claudeTaskNotificationMessage } from '../transcript-claude-task-notification'
 import { claudeInterruptedMessageId } from './transcript-turn-markers'
 import { claudeStopHookFeedbackRow } from '../../claude/structured/journal/claude-stop-hook-feedback'
 import { claudeCompactionRow } from '../../claude/structured/journal/claude-journal-compactions'
-import { structuredAgentSessionStatusBlock } from '../../../shared/agent-session/view/structured-agent-session-status-block'
+import { structuredAgentSessionStatusBlock } from '#shared/agent-session/view/structured-agent-session-status-block'
 import {
   claudeMessageWithoutSyntheticText,
   isClaudeInjectedUserMessage,
   isClaudeTaskNotificationTurnStart
 } from '../../claude/structured/journal/claude-internal-message-content'
-import { NATIVE_CHAT_PROVIDER_TURN_START_PRESENTATION } from '../../../shared/native-chat/transcript/turns/native-chat-provider-turn-start'
+import { NATIVE_CHAT_PROVIDER_TURN_START_PRESENTATION } from '#shared/native-chat/transcript/turns/native-chat-provider-turn-start'
 import { NATIVE_CHAT_NARRATION_PRESENTATION } from '#shared/native-chat/transcript/row-content/native-chat-narration'
 import { isClaudeNarration } from '../../claude/transcripts/claude-narration'
 import { isClaudeDeliveredTurnStart } from '../../claude/transcripts/claude-delivered-message'

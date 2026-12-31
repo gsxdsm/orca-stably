@@ -12,7 +12,7 @@ import {
   type NativeChatMerger
 } from '../../../../shared/native-chat/transcript/streaming/native-chat-merge'
 import type { ReadState } from './session/terminal/read/native-chat-live-session-contract'
-import type { NativeChatReadRetryTimer } from './session/terminal/read/native-chat-read-retry-timer'
+import type { createNativeChatReadRetryTimer } from './session/terminal/read/native-chat-read-retry-timer'
 
 export type NativeChatSubagentSeed = readonly NativeChatSubagentActivity[] | null
 
@@ -28,7 +28,7 @@ export type NativeChatLiveFrameSink = {
   setHasMore: (hasMore: boolean) => void
   appendMerger: NativeChatMerger
   limitRef: { current: number }
-  retryTimer: NativeChatReadRetryTimer
+  retryTimer: ReturnType<typeof createNativeChatReadRetryTimer>
   lifecycle: {
     replace: (lifecycle: NativeChatTurnLifecycle | undefined) => void
     append: (lifecycle: NativeChatTurnLifecycle | undefined) => void
