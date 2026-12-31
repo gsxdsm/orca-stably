@@ -188,6 +188,11 @@ export function MobileSessionHeader({
   const showsBack = !besideHostList || canReturnToChat || chatReturn.canReturn
   const topChrome = useTopChromeSpace()
   const releasedStrip = useReleasedSideInset()
+  const releasedStripPadding = releasedStrip
+    ? releasedStrip.side === 'right'
+      ? { paddingRight: Math.max(releasedStrip.width, topChrome.space?.right ?? 0) }
+      : { paddingLeft: Math.max(releasedStrip.width, topChrome.space?.left ?? 0) }
+    : undefined
   // Why: the first tap must reach the bar with the keyboard open instead of only dismissing it (#5106).
   const keepsKeyboard = useKeyboardPersistingTaps('handled')
   // The clock only re-reads agent states; with no tabs there is nothing to age.
@@ -299,12 +304,6 @@ export function MobileSessionHeader({
       onRetry={press(redial)}
     />
   )
-  // Why: keep the larger of the strip and the top-chrome clearance so controls stay off the clock/camera.
-  const releasedStripPadding = releasedStrip
-    ? releasedStrip.side === 'right'
-      ? { paddingRight: Math.max(releasedStrip.width, topChrome.space?.right ?? 0) }
-      : { paddingLeft: Math.max(releasedStrip.width, topChrome.space?.left ?? 0) }
-    : null
   return (
     <View ref={topChrome.ref} style={barStyles.overChat} onLayout={topChrome.onLayout}>
       <GestureDetector gesture={swipe.gesture} touchAction="pan-y">
