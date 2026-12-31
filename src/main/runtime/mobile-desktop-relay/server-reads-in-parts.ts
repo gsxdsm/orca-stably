@@ -1,10 +1,10 @@
-import { assertJsonTextStructureWithinLimits } from '../../../shared/json-stream/json-text-structure-limit'
-import { REMOTE_RUNTIME_REPLY_JSON_STRUCTURE_LIMITS } from '../../../shared/remote-runtime/requests/remote-runtime-request-frames'
-import { readRuntimeRpcStagedReply } from '../../../shared/remote-runtime/requests/runtime-rpc-staged-reply-read'
+import { assertJsonTextStructureWithinLimits } from '#shared/json-stream/json-text-structure-limit'
+import { REMOTE_RUNTIME_REPLY_JSON_STRUCTURE_LIMITS } from '#shared/remote-runtime/requests/remote-runtime-request-frames'
+import { readRuntimeRpcStagedReply } from '#shared/remote-runtime/requests/runtime-rpc-staged-reply-read'
 import type {
   RuntimeRpcFailure,
   RuntimeRpcResponse
-} from '../../../shared/remote-runtime/rpc/runtime-rpc-envelope'
+} from '#shared/remote-runtime/rpc/runtime-rpc-envelope'
 import {
   RUNTIME_RPC_CALL_IN_PARTS_METHOD,
   RUNTIME_RPC_READ_STAGED_REPLY_METHOD,
@@ -13,8 +13,9 @@ import {
   RUNTIME_RPC_STAGED_REPLY_PART_CHARS,
   RuntimeRpcStagedReplyHandleSchema,
   type RuntimeRpcStagedReplyPart
-} from '../../../shared/remote-runtime/rpc/runtime-rpc-staged-reply'
+} from '#shared/remote-runtime/rpc/runtime-rpc-staged-reply'
 import type { MobileDesktopRelayCallOptions } from './mobile-desktop-relay-hosts'
+import { HOSTS_BEFORE, isMethodMissing } from '#shared/older-versions/hosts-before'
 
 // After a reply read in parts, the server's next read waits 2 s per part (about 56 s at 7,500 rows).
 const FLOOR_MS_PER_PART = 2_000
@@ -35,11 +36,12 @@ export type ServerCall = (
   options?: MobileDesktopRelayCallOptions
 ) => Promise<RuntimeRpcResponse<unknown>>
 
-/** One server's row reads; `floor` waits out the spacing after a large read. */
-export type ServerRowReader = ((
+/** One server's row reads, serialized and spaced after large replies. */
+export type ServerRowReader = (
   method: 'worktree.ps',
-  params: unknown
-) => Promise<RuntimeRpcResponse<unknown>>) & { floor: () => Promise<void> }
+  params: unknown,
+  beforeSend?: () => void
+) => Promise<RuntimeRpcResponse<unknown>>
 
 type ServerReads = {
   runtimeId: string | null
@@ -53,6 +55,7 @@ type ServerReads = {
   queue: Promise<unknown>
   // Aborted when the server is forgotten: a floor wait ends and no read is sent.
   retired: AbortController
+  contact?: AbortController
 }
 
 function jittered(ms: number): number {
@@ -93,28 +96,13 @@ export class ServerReadsInParts {
   /** `timeoutMs` is the caller's: it bounds the wrapper call and any plain resend together. */
   forServer(environmentId: string, call: ServerCall, timeoutMs?: number): ServerRowReader {
     const server = this.serverFor(environmentId)
-    const read = (method: 'worktree.ps', params: unknown) => {
-      const reply = server.queue.then(() => this.read(server, call, method, params, timeoutMs))
+    return (method: 'worktree.ps', params: unknown, beforeSend?: () => void) => {
+      const reply = server.queue.then(() =>
+        this.read(server, call, method, params, timeoutMs, beforeSend)
+      )
       server.queue = reply.catch(() => undefined)
       return reply
     }
-    // Not cut short by any caller: the read sent after it is the trailing read for changes heard meanwhile.
-    const floor = async () => {
-      const wait = server.floorAt - performance.now()
-      const { signal } = server.retired
-      if (wait > 0 && !signal.aborted) {
-        await new Promise<void>((resolve) => {
-          const done = (): void => {
-            clearTimeout(timer)
-            signal.removeEventListener('abort', done)
-            resolve()
-          }
-          const timer = setTimeout(done, wait)
-          signal.addEventListener('abort', done)
-        })
-      }
-    }
-    return Object.assign(read, { floor })
   }
 
   /** A read now would wait out its floor, so the rows held are the answer. */
@@ -122,7 +110,20 @@ export class ServerReadsInParts {
     return (this.servers.get(environmentId)?.floorAt ?? 0) > performance.now()
   }
 
+  contactSignal(environmentId: string): AbortSignal {
+    return (this.serverFor(environmentId).contact ??= new AbortController()).signal
+  }
+
+  loseContact(environmentId: string): void {
+    const server = this.servers.get(environmentId)
+    if (server?.contact) {
+      server.contact.abort()
+      server.contact = undefined
+    }
+  }
+
   forget(environmentId: string): void {
+    this.loseContact(environmentId)
     this.servers.get(environmentId)?.retired.abort()
     this.servers.delete(environmentId)
   }
@@ -154,17 +155,44 @@ export class ServerReadsInParts {
     return server
   }
 
+  // Not cut short by any caller: the read sent after it is the trailing read for changes heard meanwhile.
+  private async waitForFloor(server: ServerReads): Promise<void> {
+    const { signal } = server.retired
+    if (signal.aborted) {
+      return
+    }
+    const wait = server.floorAt - performance.now()
+    if (wait <= 0) {
+      return
+    }
+    await new Promise<void>((resolve) => {
+      const done = (): void => {
+        clearTimeout(timer)
+        signal.removeEventListener('abort', done)
+        resolve()
+      }
+      const timer = setTimeout(done, wait)
+      signal.addEventListener('abort', done, { once: true })
+    })
+  }
+
   private async read(
     server: ServerReads,
     call: ServerCall,
     method: string,
     params: unknown,
-    timeoutMs: number | undefined
+    timeoutMs: number | undefined,
+    beforeSend?: () => void
   ): Promise<RuntimeRpcResponse<unknown>> {
     assertActive(server)
     if (server.refusal && server.refusedUntil > performance.now()) {
       return server.refusal
     }
+    if (server.floorAt > performance.now()) {
+      await this.waitForFloor(server)
+      assertActive(server)
+    }
+    beforeSend?.()
     const callerDeadline = timeoutMs === undefined ? undefined : performance.now() + timeoutMs
     let plainFallback: RuntimeRpcResponse<unknown> | undefined
     if (server.plainOnly) {
@@ -196,7 +224,7 @@ export class ServerReadsInParts {
       return this.settle(server, first)
     }
     if (
-      (first.error.code === 'method_not_found' || first.error.code === 'forbidden') &&
+      (isMethodMissing(first.error, HOSTS_BEFORE.v1_4_291) || first.error.code === 'forbidden') &&
       first.error.message.includes(RUNTIME_RPC_CALL_IN_PARTS_METHOD)
     ) {
       server.plainOnly = true

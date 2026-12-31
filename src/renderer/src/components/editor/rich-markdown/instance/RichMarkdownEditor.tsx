@@ -2,16 +2,21 @@ import { useDiffCommentView } from '../../../diff-comments/use-diff-comment-owne
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useFileOwnerRuntimeTarget } from '@/runtime/rpc/targets/use-worktree-runtime-target'
 import { useEditorState, type Editor } from '@tiptap/react'
-import { useAppStore } from '@/store/index'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { useLocalImagePick } from '../images/useLocalImagePick'
 import { useRichMarkdownSearch } from '../search/useRichMarkdownSearch'
 import type { LinkBubbleState } from '../links/RichMarkdownLinkBubble'
 import { useLinkBubble } from '../links/useLinkBubble'
 import { useEditorScrollRestore } from '../viewport/useEditorScrollRestore'
+import { useRichMarkdownSelectionSnapshot } from '../viewport/rich-markdown-selection-restore'
 import { useRichMarkdownViewport } from '../viewport/useRichMarkdownViewport'
 import { useModifierHeldClass } from '../viewport/useModifierHeldClass'
 import { useRichMarkdownTableOfContents } from '../viewport/use-rich-markdown-table-of-contents'
 import { RichMarkdownEditorSurface } from './RichMarkdownEditorSurface'
+import {
+  RichMarkdownPageStarters,
+  useRichMarkdownPageStartersVisible
+} from './RichMarkdownPageStarters'
 import { useRichMarkdownEditorInstance } from './useRichMarkdownEditorInstance'
 import { useRichMarkdownMenuController } from '../commands/useRichMarkdownMenuController'
 import { useRichMarkdownProgrammaticSync } from './useRichMarkdownProgrammaticSync'
@@ -35,18 +40,22 @@ import {
 import type { RichMarkdownEditorProps } from './rich-markdown-editor-props'
 import { useTranslate } from '@/i18n/use-translate'
 import { appStoreActions } from '@/store/actions'
+import { diffCommentOwnerKey } from '@/store/slices/diff-comments/diff-comment-owner'
 
 export default function RichMarkdownEditor({
   fileId,
   viewStateId,
   content,
   filePath,
+  relativePath,
   worktreeId,
   externalSshTargetId,
   runtimeEnvironmentId,
   operationProvenance,
   scrollCacheKey,
+  isEmptyUntitledPageCandidate = false,
   onContentChange,
+  onApplyRawMarkdownDocument,
   onDirtyStateHint,
   onSave,
   onOpenDocLink,
@@ -63,11 +72,12 @@ export default function RichMarkdownEditor({
 }: RichMarkdownEditorProps): React.JSX.Element {
   const t = useTranslate()
   const rootRef = useRef<HTMLDivElement | null>(null)
-  const richMarkdownSpellcheckEnabled = useAppStore(
-    (s) => s.settings?.richMarkdownSpellcheckEnabled ?? true
+  const richMarkdownSpellcheckEnabled = useAppStoreKey(
+    'settings',
+    (settings) => settings?.richMarkdownSpellcheckEnabled ?? true
   )
   const runtimeTarget = useFileOwnerRuntimeTarget(worktreeId, runtimeEnvironmentId)
-  const editorFontZoomLevel = useAppStore((s) => s.editorFontZoomLevel)
+  const editorFontZoomLevel = useAppStoreKey('editorFontZoomLevel')
   const activateMarkdownLink = appStoreActions.activateMarkdownLink
   // One read: the stable notes array and the copy it belongs to; filter below so unrelated writes don't invalidate.
   const noteSource = { runtimeEnvironmentId, externalSshTargetId, operationProvenance }
@@ -87,6 +97,8 @@ export default function RichMarkdownEditor({
   const scrollContainerRef = useRef<HTMLDivElement | null>(null)
   const menu = useRichMarkdownMenuController({ markdownDocuments })
   const isMac = navigator.userAgent.includes('Mac')
+  // Admit empty-page mode once on mount so the view keeps its page canvas across its own rename.
+  const [pageTitleMode] = useState(() => isEmptyUntitledPageCandidate && content === '')
   const lastCommittedMarkdownRef = useRef(content)
   // Keep raw source and canonical baselines for three-way reconciliation that preserves untouched formatting.
   const originalSourceRef = useRef(content)
@@ -123,6 +135,10 @@ export default function RichMarkdownEditor({
     rootRef,
     scrollContainerRef,
     noteSource,
+    // A scroll key can be a bare path, which copies on two hosts share.
+    viewKey: commentOwner
+      ? `${diffCommentOwnerKey(commentOwner)}\0${scrollCacheKey}`
+      : scrollCacheKey,
     worktreeId,
     worktreeRoot
   })
@@ -133,13 +149,17 @@ export default function RichMarkdownEditor({
     scrollContainerRef
   )
 
-  const reconcileRoundTripRef = useRichMarkdownReconcileRoundTrip({
-    htmlSuperscriptLinkContext,
+  const fileOwner = {
     filePath,
     externalSshTargetId,
     runtimeEnvironmentId,
     worktreeId,
     worktreeRoot
+  }
+  const reconcileRoundTripRef = useRichMarkdownReconcileRoundTrip({
+    codec,
+    htmlSuperscriptLinkContext,
+    ...fileOwner
   })
 
   const {
@@ -162,12 +182,15 @@ export default function RichMarkdownEditor({
     htmlSuperscriptLinkContext,
     content,
     filePath,
+    scrollCacheKey,
+    viewStateId,
     worktreeId,
     worktreeRoot,
     externalSshTargetId,
     runtimeEnvironmentId,
     isMac,
     richMarkdownSpellcheckEnabled,
+    pageTitleMode,
     runtimeTarget,
     activateMarkdownLink,
     rootRef,
@@ -244,9 +267,11 @@ export default function RichMarkdownEditor({
     selector: (snapshot) =>
       getSelectedHtmlSuperscriptLinkStatus(snapshot.editor, htmlSuperscriptLinkContext)
   })
+  const pageStartersVisible = useRichMarkdownPageStartersVisible(editor, pageTitleMode)
   useRichMarkdownSpellcheckAttribute(editor, richMarkdownSpellcheckEnabled)
 
   useEditorScrollRestore(scrollContainerRef, scrollCacheKey, editor)
+  useRichMarkdownSelectionSnapshot(editor, scrollCacheKey, fileId, viewStateId)
 
   useModifierHeldClass(rootRef, isMac)
 
@@ -256,6 +281,7 @@ export default function RichMarkdownEditor({
     editor,
     markdownComments: review.markdownComments,
     markdownSourceLineOffset,
+    reopenKeptAnnotation: review.reopenKeptAnnotation,
     scrollContainerRef,
     syncAnnotationTarget: review.syncAnnotationTarget
   })
@@ -288,7 +314,6 @@ export default function RichMarkdownEditor({
     handleLinkSave,
     handleLinkRemove,
     handleLinkEditCancel,
-    handleLinkCopy,
     toggleLinkFromToolbar,
     cancelHoverBubble,
     onBubblePointerEnter,
@@ -330,6 +355,7 @@ export default function RichMarkdownEditor({
 
   return (
     <RichMarkdownEditorSurface
+      scrollCacheKey={scrollCacheKey}
       commentOwner={commentOwner}
       editor={editor}
       editorFontZoomLevel={editorFontZoomLevel}
@@ -339,6 +365,19 @@ export default function RichMarkdownEditor({
       scrollContainerRef={scrollContainerRef}
       scrollContainerCallbackRef={bindContainer}
       headerSlot={headerSlot}
+      hasPageStarters={pageStartersVisible}
+      pageStartersSlot={
+        pageTitleMode ? (
+          <RichMarkdownPageStarters
+            editor={editor}
+            codec={codec}
+            visible={pageStartersVisible}
+            owner={{ ...fileOwner, fileId, relativePath, operationProvenance }}
+            flushPendingSerialization={flushPendingSerialization}
+            onApplyRawMarkdownDocument={onApplyRawMarkdownDocument}
+          />
+        ) : null
+      }
       reviewRailExpanded={review.reviewRailExpanded}
       reviewRailVisible={review.reviewRailVisible}
       notePositions={review.notePositions}
@@ -383,7 +422,6 @@ export default function RichMarkdownEditor({
         handleLinkSave,
         handleLinkRemove,
         handleLinkEditCancel,
-        handleLinkCopy,
         onBubblePointerEnter,
         onBubblePointerLeave,
         setIsEditingLink
@@ -394,6 +432,7 @@ export default function RichMarkdownEditor({
       onCloseEmojiMenu={() => menu.setEmojiMenu(null)}
       onCloseSlashMenu={() => menu.setSlashMenu(null)}
       onCloseDocLinkMenu={() => menu.setDocLinkMenu(null)}
+      onAnnotationBodyChange={review.onAnnotationBodyChange}
       onOpenAnnotationPopover={review.openAnnotationPopover}
       onCancelAnnotationPopover={() => {
         review.setAnnotationPopover(null)

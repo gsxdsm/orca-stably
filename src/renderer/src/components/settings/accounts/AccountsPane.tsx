@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useRef, useState, type SetStateAction } from 'react'
-import { withManagedAccountDisplayNames } from '../../../../../shared/agent-accounts/managed-account-display-names'
+import { useLayoutEffect, useMemo, useRef, useState, type SetStateAction } from 'react'
+import { withManagedAccountDisplayNames } from '#shared/agent-accounts/managed-account-display-names'
 import { useObservedAccountUsage } from './use-observed-account-usage'
-import { useAppStore } from '../../../store/index'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
+import { useScopeServerName } from '../../provider-accounts/use-provider-host-scope'
 import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
 import { getProviderAccountsOwnerKey } from '@/runtime/provider-accounts/observations/runtime-provider-accounts-client'
@@ -15,7 +16,7 @@ import {
   getAccountsOpencodeSearchEntries
 } from './accounts-search'
 import { SettingsSearchScope } from '../section-layout/settings-section-search-context'
-import { AccountDirectory, remoteAccountScopeNotice } from './account-directory'
+import { AccountDirectory } from './account-directory'
 import { matchesSettingsSearch } from '../search/settings-search'
 import { providerAccountMatchesView } from '../../provider-accounts/provider-account-visibility'
 import { GrokAccountsSection } from './providers/GrokAccountsSection'
@@ -32,10 +33,11 @@ import type {
 } from './accounts-pane-types'
 import { EMPTY_WSL_DISTROS, getSelectedAccountRuntime } from './scope/accounts-pane-runtime'
 import { getRuntimeSentenceLabel } from '../../../lib/provider-accounts/account-runtime-label'
-import { createAccountsPaneRunners } from './accounts-pane-account-actions'
+import { createAccountsPaneRunners, createRetryTarget } from './accounts-pane-account-actions'
 import { renderAccountsLocationSection } from './scope/accounts-pane-location-section'
 import { isSystemDefaultActive } from './scope/system-default-lanes'
 import { renderClaudeAccountsSection } from './claude/accounts-pane-claude-section'
+import { useCodexPendingLoginUrl } from './codex/use-codex-pending-login-url'
 import { renderCodexAccountsSection } from './codex/accounts-pane-codex-section'
 import { renderGeminiAccountsSection } from './providers/accounts-pane-gemini-section'
 import { renderOpenCodeAccountsSection } from './providers/accounts-pane-opencode-section'
@@ -48,8 +50,11 @@ import { useAccountsPaneRoster } from './use-accounts-pane-roster'
 import { useAccountsPaneUsageActions } from './use-accounts-pane-usage-actions'
 import { useAccountsPaneCodexStatus } from './use-accounts-pane-codex-status'
 import { CodexResetConfirmation } from '../../status-bar/accounts/CodexResetCredits'
+import { useManagedDataAccounts } from './use-managed-data-accounts'
+import { useRotatingAccounts } from './use-rotating-accounts'
 import { useAutomaticAccountSwitching } from './providers/AutomaticAccountSwitchingSetting'
 import { appStoreActions } from '@/store/actions'
+import type { AutomaticAccountSwitchProvider } from '#shared/agent-accounts/automatic-switch-providers'
 
 export function AccountsPane({
   settings,
@@ -67,13 +72,12 @@ export function AccountsPane({
 }: AccountsPaneProps): React.JSX.Element {
   const t = useTranslate()
   const intlLocale = useIntlLocale()
-  const searchQuery = useAppStore((s) => s.settingsSearchQuery)
-  const codexRateLimits = useAppStore((s) => s.rateLimits.codex)
-  const codexRateLimitTarget = useAppStore((s) => s.rateLimits.codexTarget)
-  const miniMaxRateLimits = useAppStore((s) => s.rateLimits.minimax)
-  const deepSeekRateLimits = useAppStore((s) => s.rateLimits.deepseek)
+  const searchQuery = useAppStoreKey('settingsSearchQuery')
+  const codexRateLimits = useAppStoreKey('rateLimits', (rateLimits) => rateLimits.codex)
+  const codexRateLimitTarget = useAppStoreKey('rateLimits', (rateLimits) => rateLimits.codexTarget)
+  const miniMaxRateLimits = useAppStoreKey('rateLimits', (rateLimits) => rateLimits.minimax)
+  const deepSeekRateLimits = useAppStoreKey('rateLimits', (rateLimits) => rateLimits.deepseek)
   const recordFeatureInteraction = appStoreActions.recordFeatureInteraction
-  const runtimeEnvironments = useAppStore((s) => s.runtimeEnvironments)
   const recordedOpenCodeSettingEditsRef = useRef<Set<'cookie' | 'workspaceId' | 'apiKey'>>(
     new Set()
   )
@@ -93,14 +97,9 @@ export function AccountsPane({
   // Late select/remove results belong to their original owner, not the newly shown host.
   const accountOwnerKey = getProviderAccountsOwnerKey(accountOwner)
   const currentAccountOwnerKeyRef = useRef(accountOwnerKey)
-  useEffect(() => {
-    currentAccountOwnerKeyRef.current = accountOwnerKey
-  }, [accountOwnerKey])
   const isCurrentAccountOwner = (): boolean => currentAccountOwnerKeyRef.current === accountOwnerKey
   // Keep real names separate so scope labels cannot interpolate prose fallbacks.
-  const remoteServerName = isRemoteAccountScope
-    ? (runtimeEnvironments.find((entry) => entry.id === scopeEnvironmentId)?.name ?? null)
-    : null
+  const remoteServerName = useScopeServerName(accountOwner)
   const remoteServerLabel = isRemoteAccountScope
     ? (remoteServerName ??
       t('auto.components.settings.AccountsPane.remoteServerFallback', 'the remote server'))
@@ -196,9 +195,11 @@ export function AccountsPane({
   }
   // Usage credentials belong beside the selected host’s poller.
   const usageCredentialHost = { owner: accountOwner, label: remoteServerLabel }
+  const usageCredentialHostNamed = Boolean(remoteServerName?.trim())
   const usageHostSettings = useUsageHostSettings(
     accountOwner,
     remoteServerLabel,
+    usageCredentialHostNamed,
     settings,
     updateSettings
   )
@@ -208,7 +209,7 @@ export function AccountsPane({
     createAccountsPaneRunners({
       settings,
       accountOwner,
-      hostLabel: accountRuntimeSentenceLabel,
+      hostLabel: usageCredentialHostNamed ? remoteServerLabel : null,
       isCurrentAccountOwner,
       accountRuntime,
       isRemoteAccountScope,
@@ -226,6 +227,11 @@ export function AccountsPane({
       fetchSettings: appStoreActions.fetchSettings,
       recordFeatureInteraction
     })
+  const [register] = useState(() => createRetryTarget(accountOwnerKey))
+  useLayoutEffect(() => {
+    currentAccountOwnerKeyRef.current = accountOwnerKey
+    return register({ codex: runCodexAccountAction, claude: runClaudeAccountAction }, roster)
+  })
   const baseModel: AccountsPaneSectionModel = {
     settings,
     accountOrder: accountOrder && {
@@ -233,6 +239,7 @@ export function AccountsPane({
       save: automaticSwitching?.enabled ? accountOrder.save : undefined
     },
     pausedAccounts: automaticSwitching?.pausedAccounts,
+    switchingProviders: automaticSwitching?.providers,
     accountOwner,
     updateSettings,
     updateSettingsOrThrow,
@@ -247,7 +254,6 @@ export function AccountsPane({
     localAccountRuntimeSentenceLabel,
     isRemoteAccountScope,
     remoteServerName,
-    remoteAccountScopeNotice: remoteAccountScopeNotice(isRemoteAccountScope, remoteServerName, t),
     accountRuntime,
     accountRuntimeSentenceLabel,
     accountRuntimeUnavailable,
@@ -271,6 +277,7 @@ export function AccountsPane({
     runClaudeAccountAction,
     codexAccounts,
     codexAction,
+    codexLoginUrl: useCodexPendingLoginUrl(!isRemoteAccountScope),
     visibleCodexAccounts,
     systemCodexActive:
       roster.codexAccountsLoaded &&
@@ -289,6 +296,7 @@ export function AccountsPane({
     codexRateLimits,
     codexRateLimitTarget,
     claudeAccountUsage,
+    serverClaudeReading: remoteRateLimits?.claude,
     codexAccountUsage,
     setRemoveCodexTarget,
     runCodexAccountAction,
@@ -299,9 +307,30 @@ export function AccountsPane({
     roster
   })
   const model: AccountsPaneSectionModel = { ...baseModel, usageActions }
+  // A provider that is off has no priority or paused accounts to show, as with the main switch off.
+  const isOff = (provider: AutomaticAccountSwitchProvider): boolean =>
+    automaticSwitching?.providers?.isOff(provider) === true
+  const dataAccounts = useManagedDataAccounts(accountOwner)
+  const rotates = useRotatingAccounts({
+    owner: accountOwner,
+    claude: claudeAccounts,
+    codex: codexAccounts,
+    data: dataAccounts,
+    antigravityOff: isOff('antigravity')
+  })
+  const pausedFor = (provider: AutomaticAccountSwitchProvider) =>
+    isOff(provider) ? undefined : model.pausedAccounts
+  const modelFor = (provider: 'claude' | 'codex'): AccountsPaneSectionModel =>
+    isOff(provider)
+      ? {
+          ...model,
+          pausedAccounts: undefined,
+          accountOrder: model.accountOrder && { ...model.accountOrder, save: undefined }
+        }
+      : model
   // A desktop reads Grok/Cursor/Copilot from its own files; the web client gets its server's meter.
   const readsOwnerLocalAccounts = !isRemoteAccountScope || isWebClientLocation()
-  const managedDataShown = !searchQuery || /opencode|devin|account/i.test(searchQuery)
+  const managedDataShown = !searchQuery || /opencode|devin|muse|account/i.test(searchQuery)
   const matches = (entries: ReturnType<typeof getAccountsLocationSearchEntries>): boolean =>
     matchesSettingsSearch(searchQuery, entries)
   const localSection = (
@@ -316,8 +345,8 @@ export function AccountsPane({
       ? renderAccountsLocationSection(model, t)
       : null
   const providerSections = [
-    codexSectionShown ? renderCodexAccountsSection(model, t, intlLocale) : null,
-    claudeSectionShown ? renderClaudeAccountsSection(model, t, intlLocale) : null,
+    codexSectionShown ? renderCodexAccountsSection(modelFor('codex'), t, intlLocale) : null,
+    claudeSectionShown ? renderClaudeAccountsSection(modelFor('claude'), t, intlLocale) : null,
     matches(getAccountsAntigravitySearchEntries()) ? (
       <SettingsSearchScope
         key={`antigravity:${accountOwnerKey}:${accountRuntime.runtime}:${accountRuntime.wslDistro ?? ''}`}
@@ -326,10 +355,11 @@ export function AccountsPane({
         <AntigravityAccountsSection
           owner={accountOwner}
           accountSwitchingEnabled={accountOrder !== undefined}
-          reorderEnabled={automaticSwitching?.enabled === true}
-          pausedAccounts={automaticSwitching?.pausedAccounts}
+          reorderEnabled={automaticSwitching?.enabled === true && !isOff('antigravity')}
+          pausedAccounts={pausedFor('antigravity')}
           target={{ runtime: accountRuntime.runtime, wslDistro: accountRuntime.wslDistro }}
           label={accountRuntimeSentenceLabel}
+          renameHostLabel={usageCredentialHostNamed ? remoteServerLabel : null}
           {...usage.antigravity}
           ownerPlatform={accountOwnerPlatform}
         />
@@ -358,11 +388,32 @@ export function AccountsPane({
       ) : null
     ) : null,
     managedDataShown ? (
-      <ManagedDataAccountsSection key="opencode" provider="opencode" target={accountOwner} />
+      <ManagedDataAccountsSection
+        key="opencode"
+        provider="opencode"
+        target={accountOwner}
+        data={dataAccounts}
+        pausedAccounts={pausedFor('opencode')}
+      />
     ) : null,
     matches(getAccountsOpencodeSearchEntries()) ? renderOpenCodeAccountsSection(model, t) : null,
     managedDataShown ? (
-      <ManagedDataAccountsSection key="devin" provider="devin" target={accountOwner} />
+      <ManagedDataAccountsSection
+        key="devin"
+        provider="devin"
+        target={accountOwner}
+        data={dataAccounts}
+        pausedAccounts={pausedFor('devin')}
+      />
+    ) : null,
+    managedDataShown ? (
+      <ManagedDataAccountsSection
+        key="muse"
+        provider="muse"
+        target={accountOwner}
+        data={dataAccounts}
+        pausedAccounts={pausedFor('muse')}
+      />
     ) : null,
     ...renderAccountsUsageSections({
       searchQuery,
@@ -381,7 +432,7 @@ export function AccountsPane({
             }
           : null,
       usageCredentialHost,
-      usageCredentialHostNamed: Boolean(remoteServerName?.trim()),
+      usageCredentialHostNamed,
       usageHostSettings,
       miniMaxRateLimits,
       deepSeekRateLimits: isRemoteAccountScope
@@ -400,6 +451,7 @@ export function AccountsPane({
         model={model}
         location={location}
         automaticSwitching={automaticSwitching}
+        rotates={rotates}
       >
         {providerSections}
       </AccountDirectory>

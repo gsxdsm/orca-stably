@@ -3,7 +3,7 @@ import { isImeOwnedKeyboardEvent } from '@/lib/text-input/ime/ime-composition-ke
 
 import type { Editor } from '@tiptap/react'
 import { getShortcutPlatform } from '@/lib/keyboard/shortcut-platform'
-import { keyTokenFromInput } from '../../../../../../shared/keybindings/input-key-identities'
+import { keyTokenFromInput } from '#shared/keybindings/input-key-identities'
 import { useAppStore } from '@/store/index'
 import { isMarkdownPreviewFindShortcut } from '../../markdown-preview/search/markdown-preview-search'
 import { handleRichMarkdownAddReviewNoteShortcut } from '../review/rich-markdown-annotation-shortcut'
@@ -17,6 +17,7 @@ import {
   convertEmptyNestedOrderedItemToContinuation,
   exitTrailingEmptyOrderedListItem
 } from '../lists/rich-markdown-list-continuation'
+import { immediatelyBeforeTrailingParagraph } from '../schema/rich-markdown-trailing-paragraph'
 import { deleteAdjacentEmptyParagraph } from '../schema/rich-markdown-empty-paragraph-delete'
 import { handleRichMarkdownTableBackspace } from '../tables/rich-markdown-table-row-delete'
 import { handleRichMarkdownTableEnter } from '../tables/rich-markdown-table-enter'
@@ -34,10 +35,20 @@ import { getRichMarkdownSelectionLinkBubble } from '../links/rich-markdown-selec
 import { handleRichMarkdownLinkShortcut } from '../links/rich-markdown-link-shortcut'
 import { handleRichMarkdownSaveShortcut } from './rich-markdown-save-shortcut'
 import { flushPendingProseMirrorSelection } from '../review/rich-markdown-selection-flush'
+import { handleRichMarkdownPageTitleEnter } from '../schema/rich-markdown-placeholder'
 
 function isComposingMarkdownInput(event: KeyboardEvent, editor: Editor | null): boolean {
   return isImeOwnedKeyboardEvent(event) || editor?.view.composing === true
 }
+
+const handlePageTitleEnterKey = (event: KeyboardEvent, ed: Editor | null, blocked: boolean) =>
+  Boolean(
+    ed &&
+    !event.shiftKey &&
+    !blocked &&
+    !isComposingMarkdownInput(event, ed) &&
+    handleRichMarkdownPageTitleEnter(ed)
+  )
 
 export function createRichMarkdownKeyHandler(
   ctx: KeyHandlerContext
@@ -133,12 +144,19 @@ export function createRichMarkdownKeyHandler(
       }
     }
 
-    if (event.key === 'Delete') {
+    const macForwardDelete =
+      ctx.isMac &&
+      event.ctrlKey &&
+      !event.metaKey &&
+      !event.altKey &&
+      !event.shiftKey &&
+      keyTokenFromInput(event, 'darwin') === 'D'
+    if (event.key === 'Delete' || macForwardDelete) {
       const ed = ctx.editorRef.current
       if (
         ed &&
-        !isComposingMarkdownInput(event, ed) &&
-        deleteAdjacentEmptyParagraph(ed, 'forward')
+        (immediatelyBeforeTrailingParagraph(ed) ||
+          (event.key === 'Delete' && deleteAdjacentEmptyParagraph(ed, 'forward')))
       ) {
         event.preventDefault()
         return true
@@ -172,6 +190,12 @@ export function createRichMarkdownKeyHandler(
         !ctx.docLinkMenuRef.current &&
         !isComposingMarkdownInput(event, ed) &&
         handleRichMarkdownTableEnter(ed, event, mod)
+      ) {
+        event.preventDefault()
+        return true
+      }
+      if (
+        handlePageTitleEnterKey(event, ed, slashMenuOwnsKeys || Boolean(ctx.docLinkMenuRef.current))
       ) {
         event.preventDefault()
         return true

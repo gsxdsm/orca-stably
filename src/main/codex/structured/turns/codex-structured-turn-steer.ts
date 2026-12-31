@@ -1,3 +1,4 @@
+import { refuseLiveInput } from '../../../native-chat/agent-session-wire/providers/structured-agent-session-dispatch-input'
 import {
   StructuredAgentSessionInputNotAdmitted,
   type StructuredAgentSessionAdmitFreshInput
@@ -5,7 +6,7 @@ import {
 import type { CodexTurnHost } from './codex-structured-turn-contract'
 import type { AgentJournalMessageItem } from '../../../../shared/agent-session/journal/agent-session-journal-types'
 import { checkDispatchAuthority } from './codex-structured-dispatch-authority'
-import { turnInputFor } from './codex-structured-message-options'
+import { requestCodexTurn } from './codex-structured-message-options'
 import { waitForCodexTurnEnd } from './codex-structured-turn-open-wait'
 import { readCodexTurnId } from '../../app-server/codex-structured-thread-facts'
 import { readRecord } from '../../app-server/codex-item-field-readers'
@@ -18,6 +19,7 @@ export async function steerCodexTurn(
   expectedTurnId: string,
   input: {
     clientMessageId: string
+    liveTurnId?: string
     body: AgentJournalMessageItem
     timeoutMs?: number
     signal?: AbortSignal
@@ -35,16 +37,23 @@ export async function steerCodexTurn(
         return { kind: 'acquire' as const, reason: 'permission' as const }
       }
       checkDispatchAuthority(host, input.clientMessageId, input.signal, input.isCurrent)
+      if (
+        input.liveTurnId !== undefined &&
+        (!host.activeTurnIds?.has(expectedTurnId) || host.abortedTurnIds?.has(expectedTurnId))
+      ) {
+        refuseLiveInput()
+      }
       host.dispatchEchoes.expect(input.clientMessageId, host.threadId, 'steer', expectedTurnId)
       return {
         kind: 'sent' as const,
-        response: host.connection.request(
+        response: requestCodexTurn(
+          host,
           'turn/steer',
+          input,
           {
             threadId: host.threadId,
             expectedTurnId,
-            clientUserMessageId: input.clientMessageId,
-            input: turnInputFor(host, input.body, input.mcpAppContext)
+            clientUserMessageId: input.clientMessageId
           },
           { timeoutMs: input.timeoutMs, onReply: input.onReply }
         )
@@ -63,6 +72,12 @@ export async function steerCodexTurn(
     const answer = await admission.response
     return { turnId: readCodexTurnId(answer), via: 'steer' }
   } catch (error) {
+    if (input.liveTurnId !== undefined) {
+      if (error instanceof StructuredAgentSessionInputNotAdmitted) {
+        host.dispatchEchoes.disarm(input.clientMessageId)
+      }
+      throw error
+    }
     if (isCodexAppServerRequestError(error)) {
       const info = readRecord(readRecord(error.data).codexErrorInfo)
       if (readRecord(info.activeTurnNotSteerable).turnKind === 'compact') {

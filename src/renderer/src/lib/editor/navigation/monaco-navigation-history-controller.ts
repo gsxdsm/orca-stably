@@ -1,12 +1,14 @@
 import type * as Monaco from 'monaco-editor'
 import { useAppStore } from '@/store/index'
-import { detectLanguage } from '../../../../../shared/editor-language/editor-language-detect'
+import { detectLanguage } from '#shared/editor-language/editor-language-detect'
+import { lineRevealNeedsSourceView } from '@/lib/editor/view-state/markdown-view-modes'
 import { runtimeEnvironmentIdOrLocalUnlessTwin } from '@/lib/workspace/ownership/worktree-runtime-owner'
+import { editorModelRegistry } from '../monaco/editor-model-registry'
 import { areSameFilePaths } from './definition-candidate-ranking'
 import { getNavigationModelContext } from './monaco-navigation-context'
 import { editorNavigationHistory, type EditorNavigationLocation } from './navigation-history'
 
-export type HistoryEditorContext = {
+type HistoryEditorContext = {
   worktreeId: string
   filePath: string
   relativePath: string
@@ -33,7 +35,10 @@ const IGNORED_CURSOR_SOURCES = new Set([
 let pendingRestoreTimer: number | null = null
 let pendingRestoreScope: { worktreeId: string; filePath: string } | null = null
 
-export function clearPendingNavigationRestore(): void {
+export function clearPendingNavigationRestore(scope?: typeof pendingRestoreScope): void {
+  if (scope !== undefined && pendingRestoreScope !== scope) {
+    return
+  }
   pendingRestoreScope = null
   if (pendingRestoreTimer !== null) {
     window.clearTimeout(pendingRestoreTimer)
@@ -41,13 +46,12 @@ export function clearPendingNavigationRestore(): void {
   }
 }
 
-function beginCrossFileRestore(worktreeId: string, filePath: string): void {
+function beginCrossFileRestore(worktreeId: string, filePath: string) {
   clearPendingNavigationRestore()
-  pendingRestoreScope = { worktreeId, filePath }
+  const scope = (pendingRestoreScope = { worktreeId, filePath })
   // Safety expiry in case the target editor was already mounted and no reveal callback fired.
-  pendingRestoreTimer = window.setTimeout(() => {
-    clearPendingNavigationRestore()
-  }, 500)
+  pendingRestoreTimer = window.setTimeout(() => clearPendingNavigationRestore(scope), 500)
+  return scope
 }
 
 function isPendingRestoreFor(worktreeId: string, filePath: string): boolean {
@@ -65,7 +69,6 @@ function resolveRuntimeEnvironmentId(worktreeId: string): string | null {
 function isProgrammaticJumpSource(source: string): boolean {
   return (
     source === 'quickOpen' ||
-    source === 'code.jump' ||
     source === 'editor.action.gotoLine' ||
     source.startsWith('code.') ||
     source.includes('Definition')
@@ -269,62 +272,82 @@ export function navigateEditorHistory(
     return false
   }
 
-  const sameTarget =
+  const sameFile =
     areSameFilePaths(target.filePath, context.filePath) &&
-    (target.mode ?? 'edit') === (context.mode ?? 'edit') &&
-    (target.diffSide ?? 'modified') === (context.diffSide ?? 'modified')
-  if (sameTarget) {
+    (target.mode ?? 'edit') === (context.mode ?? 'edit')
+  const restore = (editor: Monaco.editor.ICodeEditor): boolean => {
     editorNavigationHistory.runRestoring(() => {
       const nextPos = { lineNumber: target.line, column: target.column }
-      editorInstance.setPosition(nextPos)
-      editorInstance.revealPositionInCenterIfOutsideViewport(nextPos)
-      editorInstance.focus()
+      editor.setPosition(nextPos)
+      editor.revealPositionInCenterIfOutsideViewport(nextPos)
+      editor.focus()
     })
     return true
+  }
+  if (sameFile && (target.diffSide ?? 'modified') === (context.diffSide ?? 'modified')) {
+    return restore(editorInstance)
   }
 
   const state = useAppStore.getState()
   if (target.mode === 'diff') {
-    const openDiff = state.openFiles.find(
+    const openDiffs = state.openFiles.filter(
       (file) =>
         file.worktreeId === target.worktreeId &&
         areSameFilePaths(file.filePath, target.filePath) &&
         file.mode === 'diff'
     )
+    const [openDiff] = openDiffs
     if (openDiff) {
       clearPendingNavigationRestore()
       state.setActiveFile(openDiff.id, target.worktreeId)
+      if (sameFile && openDiffs.length === 1) {
+        const diff = editorModelRegistry
+          .get()
+          ?.editor.getDiffEditors()
+          .find(
+            (widget) =>
+              widget.getOriginalEditor() === editorInstance ||
+              widget.getModifiedEditor() === editorInstance
+          )
+        if (diff && diff.getOriginalEditor().getLayoutInfo().contentWidth > 0) {
+          return restore(
+            target.diffSide === 'original' ? diff.getOriginalEditor() : diff.getModifiedEditor()
+          )
+        }
+      }
       return true
     }
   }
 
-  beginCrossFileRestore(target.worktreeId, target.filePath)
-  const language = detectLanguage(target.relativePath)
-  const fileId = state.openFile(
-    {
-      filePath: target.filePath,
-      relativePath: target.relativePath,
-      worktreeId: target.worktreeId,
-      runtimeEnvironmentId: target.runtimeEnvironmentId,
-      language,
-      mode: 'edit'
-    },
+  const { filePath, relativePath, worktreeId, runtimeEnvironmentId, line, column } = target
+  const restoreScope = beginCrossFileRestore(worktreeId, filePath)
+  const language = detectLanguage(relativePath)
+  const opened = state.openFile(
+    { filePath, relativePath, worktreeId, runtimeEnvironmentId, language, mode: 'edit' },
     {
       focusEditor: true,
-      suppressActiveRuntimeFallback: target.runtimeEnvironmentId === null
+      suppressActiveRuntimeFallback: runtimeEnvironmentId === null,
+      requireSelectionForResult: true
     }
   )
-  if (language === 'markdown') {
-    state.setMarkdownViewMode(fileId, 'source')
+  const clearRestore = () => clearPendingNavigationRestore(restoreScope)
+  const reveal = (fileId: string | undefined): void => {
+    if (!fileId) {
+      return clearRestore()
+    }
+    if (lineRevealNeedsSourceView(filePath, language)) {
+      state.setMarkdownViewMode(fileId, 'source')
+    }
+    state.setPendingEditorReveal({
+      fileId,
+      filePath,
+      line,
+      column,
+      matchLength: 0,
+      lfPosition: true,
+      onApplied: clearRestore
+    })
   }
-  state.setPendingEditorReveal({
-    fileId,
-    filePath: target.filePath,
-    line: target.line,
-    column: target.column,
-    matchLength: 0,
-    lfPosition: true,
-    onApplied: clearPendingNavigationRestore
-  })
+  void (typeof opened === 'string' ? reveal(opened) : opened.then(reveal))
   return true
 }
