@@ -4,8 +4,8 @@ import type {
   MobilePushTestResult,
   MobilePushRegisterInput,
   MobilePushRegisterResult
-} from '../../../shared/notifications/mobile-push-contract'
-import { runKeyedSerializedOperation } from '../../../shared/concurrency/keyed-serialized-operations'
+} from '#shared/notifications/mobile-push-contract'
+import { runKeyedSerializedOperation } from '#shared/concurrency/keyed-serialized-operations'
 import type { DeviceRegistry } from '../rpc/server/pairing/device-registry'
 import type { OrcaRuntimeService } from '../orca-runtime'
 import type { OrcaRuntimeRpcServer } from '../rpc/server/runtime-rpc'
@@ -114,8 +114,8 @@ export class DesktopPushService {
     this.stopped = false
     this.promptCategory.refresh()
     this.dispatcher.start()
-    this.runtime.setMobilePushRegistrar(this)
-    this.unsubscribe = this.runtime.onNotificationDispatched((event) => {
+    this.runtime.parts.events.mobileNotifications.setPushRegistrar(this)
+    this.unsubscribe = this.runtime.parts.events.mobileNotifications.onDispatched((event) => {
       this.dispatcher.enqueue(event)
     })
     // Unpairing queues a delete without going through this service; drain on that too.
@@ -132,7 +132,7 @@ export class DesktopPushService {
     this.unsubscribe?.()
     this.unsubscribe = null
     this.runtimeRpc.setOnPushUnregisterQueued(null)
-    this.runtime.setMobilePushRegistrar(null)
+    this.runtime.parts.events.mobileNotifications.setPushRegistrar(null)
   }
 
   test(deviceId: string): Promise<MobilePushTestResult> {
@@ -159,6 +159,20 @@ export class DesktopPushService {
     const result = await runKeyedSerializedOperation(this.deviceOperations, input.deviceId, () =>
       this.registerAfterCleanup(input)
     )
+    if (!result.registered && result.reason === 'gateway_unreachable') {
+      const now = Date.now()
+      const digest = mobilePushTokenDigest(input)
+      // Re-pairing can leave another live row for this phone. Older rows may lack a digest.
+      const hasActivePushRoute = this.registry
+        .listDevices()
+        .some(
+          ({ deviceId, pushRegistration: route }) =>
+            route &&
+            route.expiresAt > now &&
+            (deviceId === input.deviceId || !route.tokenDigest || route.tokenDigest === digest)
+        )
+      return { ...result, hasActivePushRoute }
+    }
     if (result.registered) {
       await this.cleanLinkedAnchor(
         input.deviceId,

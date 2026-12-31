@@ -81,46 +81,58 @@ function terminalRuntime(): {
   const keys: string[] = []
   const state: { sends: number; beforeWrite: (() => void) | null } = { sends: 0, beforeWrite: null }
   const runtime = {
-    agentTransitions: {
-      trackedPanes: () => [
-        { paneKey: SSH_PANE, worktreeId: 'ignored-ssh' },
-        { paneKey: FOLDER_PANE, worktreeId: 'ignored-folder' },
-        { paneKey: SHELL_PANE, worktreeId: 'folder-notes' }
-      ],
-      latestRow: (paneKey: string) => rows.get(paneKey) ?? null
-    },
-    getTerminalHandleForPaneKey: (paneKey: string) =>
-      paneKey === SSH_PANE ? 'term-ssh' : paneKey === FOLDER_PANE ? 'term-folder' : 'term-shell',
-    getTerminalPromptRequestBinding: (handle: string) => {
-      if (handle === 'term-ssh') {
-        return { ptyId: 'pty:ssh:1', processIncarnation: 'inc-9' }
-      }
-      if (handle === 'term-folder') {
-        return { ptyId: 'folder-pty', processIncarnation: 'inc-1' }
-      }
-      return { ptyId: 'shell-pty', processIncarnation: 'inc-shell' }
-    },
-    sendTerminal: vi.fn(
-      async (
-        handle: string,
-        action: { text?: string },
-        options: {
-          reserveWrite?: (ptyId: string) => void
+    parts: {
+      agents: {
+        agentTransitions: {
+          trackedPanes: () => [
+            { paneKey: SSH_PANE, worktreeId: 'ignored-ssh' },
+            { paneKey: FOLDER_PANE, worktreeId: 'ignored-folder' },
+            { paneKey: SHELL_PANE, worktreeId: 'folder-notes' }
+          ],
+          latestRow: (paneKey: string) => rows.get(paneKey) ?? null
         }
-      ) => {
-        state.sends += 1
-        state.beforeWrite?.()
-        const ptyId = handle === 'term-ssh' ? 'pty:ssh:1' : 'folder-pty'
-        options.reserveWrite?.(ptyId)
-        keys.push(action.text ?? '')
-        return {
-          handle,
-          accepted: true,
-          bytesWritten: 1,
-          writeSettlement: { outcome: 'accepted' as const }
-        }
+      },
+      records: {
+        getTerminalHandleForPaneKey: (paneKey: string) =>
+          paneKey === SSH_PANE
+            ? 'term-ssh'
+            : paneKey === FOLDER_PANE
+              ? 'term-folder'
+              : 'term-shell'
+      },
+      input: {
+        getTerminalPromptRequestBinding: (handle: string) => {
+          if (handle === 'term-ssh') {
+            return { ptyId: 'pty:ssh:1', processIncarnation: 'inc-9' }
+          }
+          if (handle === 'term-folder') {
+            return { ptyId: 'folder-pty', processIncarnation: 'inc-1' }
+          }
+          return { ptyId: 'shell-pty', processIncarnation: 'inc-shell' }
+        },
+        sendTerminal: vi.fn(
+          async (
+            handle: string,
+            action: { text?: string },
+            options: {
+              reserveWrite?: (ptyId: string) => void
+            }
+          ) => {
+            state.sends += 1
+            state.beforeWrite?.()
+            const ptyId = handle === 'term-ssh' ? 'pty:ssh:1' : 'folder-pty'
+            options.reserveWrite?.(ptyId)
+            keys.push(action.text ?? '')
+            return {
+              handle,
+              accepted: true,
+              bytesWritten: 1,
+              writeSettlement: { outcome: 'accepted' as const }
+            }
+          }
+        )
       }
-    )
+    }
   }
   return {
     // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the fake runtime implements the pane, handle, and send methods this test calls.
@@ -337,12 +349,18 @@ describe('agent prompt sources', () => {
     )
     // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the fake runtime implements the pane, handle, and send methods this test calls.
     const directory = createAgentPromptDirectory({
-      agentTransitions: { trackedPanes: () => [], latestRow: () => null },
-      getTerminalHandleForPaneKey: () => null,
-      getTerminalPromptRequestBinding: () => {
-        throw new Error('no pty')
-      },
-      sendTerminal: vi.fn()
+      parts: {
+        agents: {
+          agentTransitions: { trackedPanes: () => [], latestRow: () => null }
+        },
+        records: { getTerminalHandleForPaneKey: () => null },
+        input: {
+          getTerminalPromptRequestBinding: () => {
+            throw new Error('no pty')
+          },
+          sendTerminal: vi.fn()
+        }
+      }
     } as unknown as AgentPromptRuntime)
     const prompts = directory.list()
     expect(prompts.map((prompt) => prompt.promptId)).toEqual(['chat:session01:item:1:4'])
@@ -417,12 +435,18 @@ describe('agent prompt sources', () => {
     )
     // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the fake runtime implements the pane, handle, and send methods this test calls.
     const directory = createAgentPromptDirectory({
-      agentTransitions: { trackedPanes: () => [], latestRow: () => null },
-      getTerminalHandleForPaneKey: () => null,
-      getTerminalPromptRequestBinding: () => {
-        throw new Error('no pty')
-      },
-      sendTerminal: vi.fn()
+      parts: {
+        agents: {
+          agentTransitions: { trackedPanes: () => [], latestRow: () => null }
+        },
+        records: { getTerminalHandleForPaneKey: () => null },
+        input: {
+          getTerminalPromptRequestBinding: () => {
+            throw new Error('no pty')
+          },
+          sendTerminal: vi.fn()
+        }
+      }
     } as unknown as AgentPromptRuntime)
     const prompt = directory.list()[0]!
     expect(await directory.apply(prompt, 'allow', 'op-9', 'phone-1')).toEqual({

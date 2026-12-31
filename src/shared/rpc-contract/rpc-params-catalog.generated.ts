@@ -54,7 +54,11 @@ import {
   DesktopBrowserBridgeResultParams,
   DesktopBrowserBridgeSetUnroutedStatusParams
 } from '../browser/client-hosting/desktop-browser-bridge-protocol'
-import { MobileWebBundleChunkParamsSchema } from '../mobile-web-bundle/bundle-rpc-contract'
+import {
+  MobileWebBundleChunkParamsSchema,
+  MobileWebBundlePackStreamCancelParamsSchema,
+  MobileWebBundlePackStreamParamsSchema
+} from '../mobile-web-bundle/bundle-rpc-contract'
 import { MobileWebBundleLocaleCatalogParamsSchema } from '../mobile-web-bundle/locale-catalog-contract'
 import { NativeChatTerminalQueueRequest } from '../native-chat/native-chat-terminal-queue'
 import { OrcadMigrationBlobChunkRequestSchema } from '../orcad-migration/orcad-migration-blob-transfer'
@@ -138,6 +142,12 @@ import {
   UsageCredentialApiKeyParams,
   UsageCredentialSessionCookieParams
 } from './accounts/usage-credentials-params'
+import {
+  AcpRegistryInstallParams,
+  AcpRegistryListParams,
+  AcpRegistryProbeParams,
+  AcpRegistryRemoveRuntimeParams
+} from './acp-registry/acp-registry-params'
 import {
   AgentActivityMarkParams,
   AgentActivityMarksParams
@@ -231,6 +241,12 @@ import {
   BotLinearMembers,
   BotLinearWorkspace,
   BotLinkedAccount,
+  BotPluginAccountRef,
+  BotPluginConnect,
+  BotPluginPeople,
+  BotPluginSignIn,
+  BotPluginSignInRef,
+  BotResultPlacesAsk,
   BotSlackBot,
   BotSlackGrant,
   BotSlackMembers,
@@ -242,7 +258,9 @@ import {
   BotTeamsCompany,
   BotTeamsLinkMe,
   BotTeamsPeople,
+  BotTeamsRedeem,
   BotTeamsSetUp,
+  BotTeamsWait,
   BotTelegramConnectToken,
   BotTelegramDisconnect,
   BotTelegramId,
@@ -327,7 +345,11 @@ import {
   BotShareStatusParams,
   BotShareStop
 } from './bots-share-params'
-import { BotTeamSharesAdd, BotTeamSharesRemove } from './bots-team-shares-params'
+import {
+  BotTeamSharesAdd,
+  BotTeamSharesRemove,
+  BotTeamSharesResend
+} from './bots-team-shares-params'
 import {
   BotToolAdd,
   BotToolFinishSignIn,
@@ -438,6 +460,9 @@ import {
   ScreencastUnsubscribe
 } from './browser/browser-screencast-params'
 import { BrowserOpenUrlParams, BrowserTabCreateParams } from './browser/browser-tab-create-params'
+import { ChatMoveCheckParams } from './chat-move/chat-move-check'
+import { ChatMoveStartParams, ChatMoveStep } from './chat-move/chat-move-start'
+import { ChatMoveTransferParams } from './chat-move/chat-move-transfer'
 import {
   ClaimLegacyJournalRetirementParams,
   ClientEventsSubscribeParams,
@@ -452,6 +477,7 @@ import { UiMutateOrcaHookTrust } from './client-ui/client-ui-hook-trust-params'
 import { UiSetWorkspaceNotificationMuted } from './client-ui/client-ui-notification-mute-params'
 import { FeatureInteractionIdParam, UiUpdate } from './client-ui/client-ui-params'
 import { ClientWorkspaceViewParams } from './client-ui/client-workspace-view-params'
+import { MobileAnnouncementsSeenParams } from './client-ui/mobile-announcements-params'
 import { SidebarSessionBeginParams } from './client-ui/sidebar-session-params'
 import { ClientWriteAnswer } from './client-writes/client-write-params'
 import {
@@ -592,6 +618,7 @@ import {
   PullRequestComments,
   PullRequestFileContents,
   PullRequestFileViewed,
+  RerunPullRequestCheck,
   RerunPullRequestChecks,
   ReviewThread
 } from './github/github-pull-request-params'
@@ -813,6 +840,7 @@ import {
   NotificationPushCoverageParams,
   NotificationRegisterPushParams,
   NotificationReportDesktopPresenceParams,
+  NotificationSetThreadSnoozeParams,
   NotificationUnsubscribeParams,
   NotificationsSubscribeParams
 } from './notifications/notifications-params'
@@ -946,11 +974,11 @@ import {
 } from './projects/project-runtime-params'
 import {
   ProjectGroupCreate,
+  ProjectGroupDelete,
   ProjectGroupHooksCheck,
   ProjectGroupImportNested,
   ProjectGroupMoveProject,
   ProjectGroupScanNested,
-  ProjectGroupSelector,
   ProjectGroupUpdate,
   ProjectGroupUpdateMany,
   RepoBaseRefDefault,
@@ -1078,7 +1106,8 @@ import {
   HostedReviewCreate,
   HostedReviewCreationEligibility,
   HostedReviewDetectProvider,
-  HostedReviewForBranch
+  HostedReviewForBranch,
+  HostedReviewProperties
 } from './source-control/hosted-review-params'
 import {
   DictationChunk,
@@ -1233,6 +1262,7 @@ import {
   TerminalUnsubscribe,
   TerminalUpdateViewport
 } from './terminal/terminal-viewport-schemas-params'
+import { ThreadsChangeParams, ThreadsListParams, ThreadsSyncParams } from './threads/threads-params'
 import { UpdaterCheckParams, UpdaterInstallParams } from './updater/updater-params'
 import {
   WebhookCallShow,
@@ -1399,6 +1429,10 @@ export const RPC_PARAMS_BY_METHOD = {
   'accounts.zcodePlanClearApiKey': null,
   'accounts.zcodePlanCredentialsStatus': null,
   'accounts.zcodePlanSaveApiKey': UsageCredentialApiKeyParams,
+  'acpRegistry.install': AcpRegistryInstallParams,
+  'acpRegistry.list': AcpRegistryListParams,
+  'acpRegistry.probe': AcpRegistryProbeParams,
+  'acpRegistry.removeRuntime': AcpRegistryRemoveRuntimeParams,
   'agent.launch': AgentLaunch,
   'agent.launchReplay': AgentLaunchReplay,
   'agent.list': AgentListParams,
@@ -1670,7 +1704,16 @@ export const RPC_PARAMS_BY_METHOD = {
   'bots.offer.reservation': BotOfferKey,
   'bots.offer.reserve': BotRemoteOfferReserve,
   'bots.offer.settle': BotRemoteOfferReceipt,
+  'bots.plugin.claimState': BotPluginAccountRef,
+  'bots.plugin.connect': BotPluginConnect,
+  'bots.plugin.disconnect': BotPluginAccountRef,
+  'bots.plugin.people': BotPluginPeople,
+  'bots.plugin.retry': BotPluginAccountRef,
+  'bots.plugin.signIn': BotPluginSignIn,
+  'bots.plugin.state': null,
+  'bots.plugin.stopSignIn': BotPluginSignInRef,
   'bots.request.outcome': BotRequestOutcomeParams,
+  'bots.resultPlaces': BotResultPlacesAsk,
   'bots.roster': BotRoster,
   'bots.sendRunAgain': BotRunSendAgainParams,
   'bots.session.start': BotSessionStart,
@@ -1697,14 +1740,18 @@ export const RPC_PARAMS_BY_METHOD = {
   'bots.takeOver': BotTakeOverParams,
   'bots.teamShares.add': BotTeamSharesAdd,
   'bots.teamShares.remove': BotTeamSharesRemove,
-  'bots.teamShares.resend': BotTeamSharesRemove,
+  'bots.teamShares.resend': BotTeamSharesResend,
+  'bots.teams.cancel': BotTeamsBot,
   'bots.teams.disconnect': BotTeamsCompany,
   'bots.teams.file': BotTeamsCompany,
   'bots.teams.linkMe': BotTeamsLinkMe,
   'bots.teams.name': BotTeamsCompany,
+  'bots.teams.offered': null,
   'bots.teams.people': BotTeamsPeople,
+  'bots.teams.redeem': BotTeamsRedeem,
   'bots.teams.setUp': BotTeamsSetUp,
   'bots.teams.state': BotTeamsBot,
+  'bots.teams.wait': BotTeamsWait,
   'bots.telegram.cancelPairing': BotTelegramPairingId,
   'bots.telegram.checkPrivacy': BotTelegramId,
   'bots.telegram.claimState': BotTelegramId,
@@ -1877,6 +1924,10 @@ export const RPC_PARAMS_BY_METHOD = {
   'browser.viewport': Viewport,
   'browser.wait': Wait,
   'browser.zoom': PageZoom,
+  'chatMove.check': ChatMoveCheckParams,
+  'chatMove.start': ChatMoveStartParams,
+  'chatMove.step': ChatMoveStep,
+  'chatMove.transfer': ChatMoveTransferParams,
   'clientWrite.answer': ClientWriteAnswer,
   'clipboard.abortImageUpload': AbortImageUpload,
   'clipboard.appendImageUploadChunk': AppendImageUploadChunk,
@@ -1917,6 +1968,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'desktopBrowserBridge.result': DesktopBrowserBridgeResultParams,
   'desktopBrowserBridge.resultChunk': DesktopBrowserBridgeResultChunkParams,
   'desktopBrowserBridge.setUnroutedStatus': DesktopBrowserBridgeSetUnroutedStatusParams,
+  'diagnostics.hostLoad': null,
   'diagnostics.memory': DiagnosticsMemoryParams,
   'emulator.addFile': AddFileParams,
   'emulator.attach': AttachParamsOfEmulatorParams,
@@ -2099,6 +2151,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'github.repoSlug': RepoIdentityRead,
   'github.repoUpstream': RepoIdentityRead,
   'github.requestPRReviewers': RequestPrReviewers,
+  'github.rerunPRCheck': RerunPullRequestCheck,
   'github.rerunPRChecks': RerunPullRequestChecks,
   'github.resolveReviewThread': ReviewThread,
   'github.setPRAutoMerge': SetPrAutoMerge,
@@ -2195,6 +2248,8 @@ export const RPC_PARAMS_BY_METHOD = {
   'hostedReview.detectProvider': HostedReviewDetectProvider,
   'hostedReview.forBranch': HostedReviewForBranch,
   'hostedReview.getCreationEligibility': HostedReviewCreationEligibility,
+  'hostedReview.labelCandidates': HostedReviewProperties,
+  'hostedReview.properties': HostedReviewProperties,
   'jira.addIssueComment': IssueCommentOfJiraParams,
   'jira.attachmentImage': AttachmentImage,
   'jira.cancelGenerateIssueSummary': CancelGenerateIssueSummary,
@@ -2311,6 +2366,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'mcpServers.signIn.wait': McpServerSignInWait,
   'mcpServers.signOut': McpServerTarget,
   'mcpServers.update': McpServerUpdate,
+  'mobileAnnouncements.seen': MobileAnnouncementsSeenParams,
   'mobileRelay.hosts.list': null,
   'mobileRelay.hosts.unwatchRows': null,
   'mobileRelay.hosts.worktrees': MobileRelayHostWorktreesParamsSchema,
@@ -2319,6 +2375,8 @@ export const RPC_PARAMS_BY_METHOD = {
   'mobileWeb.bundle.chunk': MobileWebBundleChunkParamsSchema,
   'mobileWeb.bundle.localeCatalog': MobileWebBundleLocaleCatalogParamsSchema,
   'mobileWeb.bundle.manifest': null,
+  'mobileWeb.bundle.packStream': MobileWebBundlePackStreamParamsSchema,
+  'mobileWeb.bundle.packStream.cancel': MobileWebBundlePackStreamCancelParamsSchema,
   'mobileWeb.bundle.range': MobileWebBundleChunkParamsSchema,
   'nativeChat.readSession': NativeChatSession,
   'nativeChat.subscribe': NativeChatSession,
@@ -2330,6 +2388,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'notifications.pushCoverage': NotificationPushCoverageParams,
   'notifications.registerPush': NotificationRegisterPushParams,
   'notifications.reportDesktopPresence': NotificationReportDesktopPresenceParams,
+  'notifications.setThreadSnooze': NotificationSetThreadSnoozeParams,
   'notifications.subscribe': NotificationsSubscribeParams,
   'notifications.testPush': null,
   'notifications.unregisterPush': null,
@@ -2478,7 +2537,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'project.update': ProjectUpdate,
   'projectGroup.checkHooks': ProjectGroupHooksCheck,
   'projectGroup.create': ProjectGroupCreate,
-  'projectGroup.delete': ProjectGroupSelector,
+  'projectGroup.delete': ProjectGroupDelete,
   'projectGroup.importNested': ProjectGroupImportNested,
   'projectGroup.list': null,
   'projectGroup.moveProject': ProjectGroupMoveProject,
@@ -2663,6 +2722,9 @@ export const RPC_PARAMS_BY_METHOD = {
   'terminalDaemon.restartSevered': TerminalDaemonRestartSeveredParams,
   'terminalDaemon.setLimit': TerminalLimitUpdateParams,
   'terminalDaemon.severedStatus': null,
+  'threads.change': ThreadsChangeParams,
+  'threads.list': ThreadsListParams,
+  'threads.sync': ThreadsSyncParams,
   'ui.get': null,
   'ui.getJiraQuickFilters': null,
   'ui.getJiraSavedFilters': null,

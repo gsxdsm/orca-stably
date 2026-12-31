@@ -2,6 +2,7 @@ import {
   TERMINAL_SETTINGS_STORAGE_KEYS,
   isHostWorkspaceStorageKey,
   isNativePagePreferenceKey,
+  isPageStorageKey,
   isPageStorageKeyForRoute,
   pageRefreshKeepsStoredValue,
   PAGE_STORAGE_MAX_VALUE_CHARS
@@ -34,6 +35,26 @@ export class PageStorageRefusedError extends Error {
 }
 
 const values = new Map<string, string>()
+let snapshot: Readonly<Record<string, string>> | null = null
+const changeListeners = new Set<() => void>()
+
+function changed(): void {
+  snapshot = null
+  changeListeners.forEach((listener) => listener())
+}
+
+/** What the page holds now, its own writes included. The same object until something changes. */
+export function readPageStorage(): Readonly<Record<string, string>> {
+  snapshot ??= Object.fromEntries(values)
+  return snapshot
+}
+
+export function onPageStorage(listener: () => void): () => void {
+  changeListeners.add(listener)
+  return () => {
+    changeListeners.delete(listener)
+  }
+}
 let write: PageStorageWriter = () => false
 // Refuse withheld oversized keys as too-large: the page holds no starting value, so any write would overwrite rather than extend the native value.
 let oversizeKeys: ReadonlySet<string> = new Set()
@@ -63,6 +84,7 @@ export function publishPageStorage(
   routePathname = forRoutePathname
   readWorkspaceKey = forWorkspaceKeyReader
   readNativePreference = forNativePreferenceReader
+  changed()
 }
 
 /** Apply native terminal settings without replacing page-owned drafts or pending journals. */
@@ -87,6 +109,7 @@ export function refreshPageTerminalSettings(
     }
   }
   oversizeKeys = nextOversize
+  changed()
 }
 
 function rememberPreference(key: string, value: string | null): string | null {
@@ -101,7 +124,11 @@ function rememberPreference(key: string, value: string | null): string | null {
 }
 
 function getItem(key: string): Promise<string | null> {
-  if (readWorkspaceKey !== null && isHostWorkspaceStorageKey(key, hostId)) {
+  if (
+    readWorkspaceKey !== null &&
+    isPageStorageKey(key) &&
+    isHostWorkspaceStorageKey(key, hostId)
+  ) {
     return readWorkspaceKey(key)
   }
   const held = values.get(key)
@@ -139,6 +166,7 @@ function accept(key: string, value: string | null): PageStorageRefusal | null {
   } else {
     values.set(key, value)
   }
+  changed()
   return null
 }
 

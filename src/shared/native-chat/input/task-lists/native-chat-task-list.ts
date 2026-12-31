@@ -98,6 +98,9 @@ function parseTaskStatus(status: unknown, format: TaskListFormat): NativeChatTas
       return status
     }
   }
+  if (format.tool === 'todowrite' && status === 'cancelled') {
+    return 'skipped'
+  }
   return nativeChatTaskStatus(status, format.tool)
 }
 

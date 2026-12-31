@@ -3,26 +3,29 @@ import { sayMobileAgentSessionFailure } from './agent-session-failure-copy'
 import {
   readAgentSessionWslOffline,
   wslOfflineSentence
-} from '../../../../../src/shared/agent-session/failures/agent-session-wsl-offline'
-import type { AgentSessionRefusalReference } from '../../../../../src/shared/agent-session/failures/agent-session-wire-refusals'
-import type { StructuredAgentId } from '../../../../../src/shared/agent-session/lifecycle/provider-handles/agent-session-provider-handle'
-import { TUI_AGENT_DISPLAY_NAMES } from '../../../../../src/shared/agent-launch/catalog/tui-agent-display-names'
+} from '#shared/agent-session/failures/agent-session-wsl-offline'
+import type { AgentSessionRefusalReference } from '#shared/agent-session/failures/agent-session-wire-refusals'
+import { isTuiAgent } from '#shared/agent-launch/catalog/tui-agent-config'
+import { TUI_AGENT_DISPLAY_NAMES } from '#shared/agent-launch/catalog/tui-agent-display-names'
+import { formatAgentTypeLabel } from '#shared/agent-status/presentation/agent-type-label'
 
-function agentLabel(agent: StructuredAgentId): string {
-  const names: Record<string, string> = TUI_AGENT_DISPLAY_NAMES
-  return names[agent] ?? agent
+function displayNameFor(agent: string, agentLabel?: string): string {
+  return (
+    agentLabel?.trim() ||
+    (isTuiAgent(agent) ? TUI_AGENT_DISPLAY_NAMES[agent] : formatAgentTypeLabel(agent))
+  )
 }
 
-export const unconfirmedMessage = (agent: StructuredAgentId): string =>
+export const unconfirmedMessage = (agent: string, agentLabel?: string): string =>
   translate(
     'chat.agentSession.launchUnconfirmed',
     'The {{agent}} chat result could not be confirmed.',
-    { agent: agentLabel(agent) }
+    { agent: displayNameFor(agent, agentLabel) }
   )
 
-export const failedMessage = (agent: StructuredAgentId): string =>
+export const failedMessage = (agent: string, agentLabel?: string): string =>
   translate('chat.agentSession.launchFailed', 'Could not open {{agent}} chat.', {
-    agent: agentLabel(agent)
+    agent: displayNameFor(agent, agentLabel)
   })
 
 /** Why a chat in an offline WSL project was refused; null for any other refusal. */

@@ -8,10 +8,23 @@ function source(
   worktreeId: string,
   terminalHandle: string
 ): RuntimeWorktreeAgentSource {
+  const status = {
+    paneKey,
+    worktreeId,
+    connectionId: null,
+    state: 'done' as const,
+    agentType: 'hermes',
+    prompt: paneKey,
+    interrupted: false,
+    stateStartedAt: 1,
+    updatedAt: 2,
+    receivedAt: 2
+  }
   return {
     paneKey,
     worktreeId,
     terminalHandle,
+    status,
     connectionId: null,
     state: 'done',
     agentType: 'hermes',

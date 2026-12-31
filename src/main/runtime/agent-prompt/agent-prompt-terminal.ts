@@ -49,7 +49,7 @@ export function listTerminalPrompts(runtime: AgentPromptRuntime): LocatedAgentPr
     if (!row || !agent || resolveNativeChatTranscriptAgent(agent) === null) {
       continue
     }
-    const handle = runtime.getTerminalHandleForPaneKey(pane.paneKey)
+    const handle = runtime.parts.records.getTerminalHandleForPaneKey(pane.paneKey)
     if (!handle) {
       continue
     }
@@ -82,7 +82,7 @@ export function listTerminalPrompts(runtime: AgentPromptRuntime): LocatedAgentPr
 
 export function terminalPtyExists(runtime: AgentPromptRuntime, ptyId: string): boolean {
   for (const pane of runtime.parts.agents.agentTransitions.trackedPanes()) {
-    const handle = runtime.getTerminalHandleForPaneKey(pane.paneKey)
+    const handle = runtime.parts.records.getTerminalHandleForPaneKey(pane.paneKey)
     if (!handle) {
       continue
     }

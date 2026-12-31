@@ -3,27 +3,27 @@ import { Pressable, Text, View } from 'react-native'
 import {
   mcpToolIdentity,
   type NativeChatWebSearchResult
-} from '../../../../../../src/shared/native-chat/tools/native-chat-tool-identity'
+} from '#shared/native-chat/tools/native-chat-tool-identity'
 import {
   nativeChatToolCategory,
   nativeChatToolIconName
-} from '../../../../../../src/shared/native-chat/tools/native-chat-tool-icon'
+} from '#shared/native-chat/tools/native-chat-tool-icon'
 import { nativeChatToolRowVerbCopy } from './native-chat-tool-row-verb-copy'
-import { nativeChatToolLineView } from '../../../../../../src/shared/native-chat/tools/native-chat-tool-line-view'
+import { nativeChatToolLineView } from '#shared/native-chat/tools/native-chat-tool-line-view'
 import {
   nativeChatSpawnedSubagentId,
   nativeChatSubagentCallTitle
-} from '../../../../../../src/shared/native-chat/input/native-chat-subagent-brief'
+} from '#shared/native-chat/input/native-chat-subagent-brief'
 import { useMobileNativeChatOpenSubagent } from '../../input/mobile-native-chat-open-subagent'
-import { nativeChatCommandLanguage } from '../../../../../../src/shared/native-chat/tools/native-chat-command-language'
+import { nativeChatCommandLanguage } from '#shared/native-chat/tools/native-chat-command-language'
 import {
   nativeChatFullCommand,
   nativeChatPlainCommandInput
-} from '../../../../../../src/shared/native-chat/tools/native-chat-tool-input-text'
+} from '#shared/native-chat/tools/native-chat-tool-input-text'
 import type {
   NativeChatToolCallBlock,
   NativeChatToolResultBlock
-} from '../../../../../../src/shared/native-chat/native-chat-types'
+} from '#shared/native-chat/native-chat-types'
 import { pressedStyle } from '../../../../theme/mobile-theme'
 import { useMobileColors } from '../../../../theme/use-mobile-color-scheme'
 import { MobileNativeChatToolGlyph } from './MobileNativeChatToolIcon'
@@ -39,7 +39,7 @@ import {
   MobileNativeChatSubagentStepDetail
 } from './MobileNativeChatSubagentStepDetail'
 import { useMobileNativeChatFullToolOutput } from './use-mobile-native-chat-full-tool-output'
-import { agentJournalToolCallLifecycle } from '../../../../../../src/shared/agent-session/journal/agent-journal-tool-call-lifecycle'
+import { agentJournalToolCallLifecycle } from '#shared/agent-session/journal/agent-journal-tool-call-lifecycle'
 import { TOOL_GLYPH_SIZE, toolStylesSheet, toolType } from './mobile-native-chat-tool-styles'
 import { useMobileTranslation } from '../../../../i18n/use-mobile-translation'
 import { useMobileNativeChatOpenFile } from '../../links/mobile-native-chat-open-file-context'
@@ -51,8 +51,8 @@ import {
   mobileNativeChatStepExitCode,
   mobileNativeChatStepHasHiddenCommand
 } from './mobile-native-chat-step-words'
-import { truncateToolDetail } from '../../../../../../src/shared/native-chat/tools/native-chat-tool-summary'
-import { subagentHandBackReport } from '../../../../../../src/shared/native-chat/transcript/subagents/subagent-hand-back-report'
+import { truncateToolDetail } from '#shared/native-chat/tools/native-chat-tool-summary'
+import { subagentHandBackReport } from '#shared/native-chat/transcript/subagents/subagent-hand-back-report'
 
 function subagentPrompt(input: unknown): string | null {
   if (typeof input !== 'object' || input === null) {
