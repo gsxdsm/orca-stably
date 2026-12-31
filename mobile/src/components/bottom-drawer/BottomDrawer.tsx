@@ -235,16 +235,18 @@ export function OptionPager(props: {
     [slide, width, reducedMotion]
   )
   // The main list drifts left and dims under the page, like the screen under an iOS push.
+  // Extract boolean so the worklet closure does not capture props (props.main holds cyclic React/ref trees).
+  const fill = props.fill === true
   const under = reducedMotion ? 0 : 1
   const mainStyle = useAnimatedStyle(
     () => ({
-      opacity: GLASS_ON && !props.fill ? slide.value : 1,
+      opacity: GLASS_ON && !fill ? slide.value : 1,
       transform: [
         { translateX: -(1 - slide.value) * PUSH_UNDER_SHIFT * width * under },
         { translateY: place.value === null ? 0 : offset.value - place.value }
       ]
     }),
-    [slide, width, under, place, offset, props.fill]
+    [slide, width, under, place, offset, fill]
   )
   const dimStyle = useAnimatedStyle(
     () => ({ opacity: (1 - slide.value) * PUSH_UNDER_DIM * under }),
