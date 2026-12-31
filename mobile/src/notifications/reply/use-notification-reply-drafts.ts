@@ -5,12 +5,13 @@ import { readPageDeviceStore } from '../../mobile-web-shell/bridge/page-storage/
 import { restoreNotificationReplyDrafts } from './notification-reply-draft-handoff'
 
 export function useNotificationReplyDrafts(
+  hostId: string,
   scope: string | null,
   apply: (text: string) => Promise<boolean>
 ): void {
   const client = usePageBridgeClientIfPresent()
   useEffect(() => {
-    if (!scope || !client) {
+    if (!hostId || !scope || !client) {
       return
     }
     let recovery: AbortController | null = null
@@ -19,7 +20,7 @@ export function useNotificationReplyDrafts(
       const current = new AbortController()
       recovery = current
       void recoverNotificationReplyDrafts(async () => {
-        const store = readPageDeviceStore()
+        const store = readPageDeviceStore(hostId)
         if (!store?.available()) {
           return false
         }
@@ -34,5 +35,5 @@ export function useNotificationReplyDrafts(
       recovery?.abort()
       stop()
     }
-  }, [apply, client, scope])
+  }, [apply, client, hostId, scope])
 }

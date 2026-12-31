@@ -30,5 +30,5 @@ export function useNotificationReplyChatDraft(
       : paneKey
         ? notificationReplyPaneDraftScope(hostId, worktreeId, paneKey)
         : null
-  useNotificationReplyDrafts(handoffScope, restore)
+  useNotificationReplyDrafts(hostId, handoffScope, restore)
 }

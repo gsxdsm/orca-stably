@@ -1,5 +1,5 @@
 import type { PageDeviceStore } from '../../mobile-web-shell/bridge/page-storage/page-device-store'
-import { durableDraftRowKey } from '../../drafts/durable-draft-rows'
+import { draftStoreKey } from '../../drafts/durable-draft-rows'
 import {
   decodeDeviceStoreValue,
   encodeDeviceStoreValue
@@ -21,8 +21,8 @@ export function notificationReplyBotItemDraftScope(hostId: string, itemUid: stri
 }
 
 const queues = new Map<string, Promise<void>>()
-const pendingKey = (scope: string) => durableDraftRowKey('notification-reply', '', scope)
-const appliedKey = (id: string) => durableDraftRowKey('notification-reply-applied', '', id)
+const pendingKey = (scope: string) => draftStoreKey('notification-reply', '', scope)
+const appliedKey = (id: string) => draftStoreKey('notification-reply-applied', '', id)
 
 function readDrafts(raw: string | null): ReplyDraft[] {
   const value = raw === null ? null : decodeDeviceStoreValue(raw)
