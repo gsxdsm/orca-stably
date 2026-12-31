@@ -4,17 +4,15 @@ import type { ChatWidthToggle } from './use-chat-bottom-fit'
 
 /** The action row's flexible middle (usage meter) and the Duo width toggle that closes it. */
 export function MobileNativeChatActionGap({
-  collapsed,
   agent,
   toggle
 }: {
-  collapsed: boolean
   agent: string | null
   toggle: ChatWidthToggle | null
 }): React.JSX.Element {
   return (
     <>
-      {collapsed ? null : <ComposerUsageSlot agent={agent} spanSideStrip />}
+      <ComposerUsageSlot agent={agent} spanSideStrip />
       {toggle ? <MobileNativeChatWidthToggle {...toggle} /> : null}
     </>
   )

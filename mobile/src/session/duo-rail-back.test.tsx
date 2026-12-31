@@ -32,6 +32,14 @@ const scene = vi.hoisted<{
 }))
 
 vi.mock('react-native', () => ({
+  AccessibilityInfo: {
+    isReduceMotionEnabled: () => Promise.resolve(false),
+    addEventListener: () => ({ remove: () => undefined })
+  },
+  Platform: {
+    OS: 'ios',
+    select: <T,>(spec: { ios?: T; default?: T }) => spec.ios ?? spec.default
+  },
   View: 'View',
   Pressable: ({ children, ...props }: PressableProps) =>
     createElement(
@@ -39,8 +47,12 @@ vi.mock('react-native', () => ({
       props,
       typeof children === 'function' ? children({ pressed: false }) : children
     ),
-  StyleSheet: { create: (styles: unknown) => styles },
+  StyleSheet: { create: (styles: unknown) => styles, hairlineWidth: 1 },
   useWindowDimensions: () => ({ width: scene.width, height: scene.height })
+}))
+vi.mock('react-native-reanimated', () => ({
+  default: { View: 'View' },
+  cubicBezier: (...args: number[]) => args
 }))
 vi.mock('lucide-react-native', () => ({ ChevronLeft: 'ChevronLeft' }))
 vi.mock('../layout/side-safe-area', () => ({
