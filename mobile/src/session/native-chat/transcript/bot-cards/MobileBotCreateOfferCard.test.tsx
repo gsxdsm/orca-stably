@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { createElement, useEffect, useState } from 'react'
+import { createElement, useEffect, useState, type ReactNode } from 'react'
 import { act, create, type ReactTestRenderer } from 'react-test-renderer'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { BOTS_REMOTE_OFFER_ACCEPT_RUNTIME_CAPABILITY } from '../../../../../../src/shared/bot-runtime-capabilities'
@@ -117,6 +117,10 @@ vi.mock('../../../../bots/avatars/MobileBotAvatar', () => ({
 }))
 vi.mock('../../../../components/icons/MobileAgentIcon', () => ({
   MobileAgentIcon: 'MobileAgentIcon'
+}))
+vi.mock('../../../../components/bottom-drawer/BottomDrawer', () => ({
+  BottomDrawer: ({ visible, children }: { visible: boolean; children?: ReactNode }) =>
+    createElement('BottomDrawer', { visible }, visible ? children : null)
 }))
 
 const DEST_INSTALLATION_ID = '7c2beebf-b9a1-464b-b813-60b1ef0dc46e'
