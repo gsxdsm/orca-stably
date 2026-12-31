@@ -10,8 +10,8 @@ it.each(['before-paste', 'before-enter', 'none'])(
     const facts = new TerminalRunFactsRegister()
     const reserve = await reserveEmptyTerminalDraft(
       {
-        terminalRunFacts: facts,
         parts: {
+          records: { terminalRunFacts: facts },
           input: {
             getTerminalPromptRequestBinding: () => ({
               ptyId: 'pty',
@@ -64,8 +64,8 @@ it.each(['screen-unavailable', 'screen'])('refuses an unknown composer (%s)', as
   await expect(
     reserveEmptyTerminalDraft(
       {
-        terminalRunFacts: new TerminalRunFactsRegister(),
         parts: {
+          records: { terminalRunFacts: new TerminalRunFactsRegister() },
           input: {
             getTerminalPromptRequestBinding: () => ({
               ptyId: 'pty',
@@ -89,8 +89,8 @@ it('refuses input whose echo has not reached the screen', async () => {
   facts.setInputScreenReader(async () => inputScreen)
   facts.recordInput('pty', 'driving', 'unpainted text', 10)
   const runtime = {
-    terminalRunFacts: facts,
     parts: {
+      records: { terminalRunFacts: facts },
       input: {
         getTerminalPromptRequestBinding: () => ({
           ptyId: 'pty',

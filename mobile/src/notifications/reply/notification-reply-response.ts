@@ -11,6 +11,7 @@ import { parsePaneKey } from '../../../../src/shared/workspace-layout/stable-pan
 import { processDeviceStore } from '../../device-store/device-store'
 import {
   persistNotificationReplyDraft,
+  notificationReplyBotItemDraftScope,
   notificationReplyPaneDraftScope
 } from './notification-reply-draft-handoff'
 import { resolveHostIdForFingerprint } from '../payload-identity/push-host-fingerprint'
@@ -25,7 +26,6 @@ import {
   mobileBotGroupDraftKey,
   mobileBotGroupDraftWorkspaceId
 } from '../../bots/use-mobile-bot-group-draft'
-import { botItemCommentDraftKey } from '../../bots/items/bot-item-comment-drafts'
 
 const PREFIX = 'orca:notificationReply:'
 const recordQueues = new Map<string, Promise<void>>()
@@ -76,7 +76,7 @@ async function restoreDraft(data: unknown): Promise<boolean> {
   const workspace = groupId ? mobileBotGroupDraftWorkspaceId(groupId) : payload.worktreeId
   const draftKey =
     payload.replyTarget?.type === 'bot-item'
-      ? botItemCommentDraftKey(hostId, payload.replyTarget.itemUid)
+      ? notificationReplyBotItemDraftScope(hostId, payload.replyTarget.itemUid)
       : groupId
         ? mobileBotGroupDraftKey(hostId, groupId, groupId)
         : pane

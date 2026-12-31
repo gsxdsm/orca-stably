@@ -138,8 +138,8 @@ it.each([
     expect(facts.hasUnobservedInput('pty')).toBe(false)
     const reserve = await reserveEmptyTerminalDraft(
       {
-        terminalRunFacts: facts,
         parts: {
+          records: { terminalRunFacts: facts },
           input: {
             getTerminalPromptRequestBinding: () => ({
               ptyId: 'pty',

@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- Why: the fork's additions sit beside upstream's in this owner after the upstream merge. */
 import {
   PAGE_STORAGE_MAX_VALUE_CHARS,
   workspaceScopedKey
@@ -543,8 +544,13 @@ export function closeSavedMobileNativeChatDraft(scope: string): void {
   }
 }
 
-export function persistMobileNativeChatDrafts(hostId: string, worktreeId: string) {
-  return workspaceFor(hostId, worktreeId).row.persist()
+export async function persistMobileNativeChatDrafts(hostId: string, worktreeId: string) {
+  const workspace = workspaceFor(hostId, worktreeId)
+  return (
+    (await workspace.row.persist()) &&
+    workspace.omittedText.size === 0 &&
+    workspace.committedUnsaved.size === 0
+  )
 }
 
 /** The saved draft must not come back: typed over before it loaded, then sent or cleared, or its tab was

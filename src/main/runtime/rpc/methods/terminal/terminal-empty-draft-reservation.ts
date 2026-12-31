@@ -16,17 +16,20 @@ type ReplyRuntime = {
         options: { screen: true; limit: number }
       ) => Promise<{ draft?: string; source?: string }>
     }
+    records: {
+      terminalRunFacts: Pick<
+        OrcaRuntimeService['parts']['records']['terminalRunFacts'],
+        'readInputRevision' | 'hasUnobservedInput'
+      >
+    }
   }
-  terminalRunFacts: Pick<
-    OrcaRuntimeService['terminalRunFacts'],
-    'readInputRevision' | 'hasUnobservedInput'
-  >
 }
 
 export async function reserveEmptyTerminalDraft(runtime: ReplyRuntime, handle: string) {
+  const { terminalRunFacts } = runtime.parts.records
   const binding = runtime.parts.input.getTerminalPromptRequestBinding(handle)
-  let expectedRevision = runtime.terminalRunFacts.readInputRevision(binding.ptyId)
-  if (runtime.terminalRunFacts.hasUnobservedInput(binding.ptyId)) {
+  let expectedRevision = terminalRunFacts.readInputRevision(binding.ptyId)
+  if (terminalRunFacts.hasUnobservedInput(binding.ptyId)) {
     throw new Error('terminal_reply_draft_changed')
   }
   const screen = await runtime.parts.queries.readTerminal(handle, { screen: true, limit: 1 })
@@ -41,7 +44,7 @@ export async function reserveEmptyTerminalDraft(runtime: ReplyRuntime, handle: s
       current.ptyId !== binding.ptyId ||
       current.processIncarnation !== binding.processIncarnation ||
       current.generation !== binding.generation ||
-      runtime.terminalRunFacts.readInputRevision(ptyId) !== expectedRevision
+      terminalRunFacts.readInputRevision(ptyId) !== expectedRevision
     ) {
       throw new Error('terminal_reply_draft_changed')
     }
