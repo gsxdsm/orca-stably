@@ -356,7 +356,7 @@ export function MobileNativeChatPageList({
     onSettledRef.current = (s) => slide.still(() => settled(s))
   }, [drawAndFetch, foldStepsLeft, keepPlace, sendPin, slack, slide, topTrip])
 
-  useMobileNativeChatPageListHandle(ref, {
+  const { markRows } = useMobileNativeChatPageListHandle(ref, {
     scroller,
     write,
     sendPin,
@@ -369,7 +369,8 @@ export function MobileNativeChatPageList({
     redraw,
     notePlace,
     slide,
-    cancelTopTrip: topTrip.cancel
+    drawAndFetch,
+    topTrip
   })
 
   useMobileNativeChatPageItemJump({
@@ -531,7 +532,7 @@ export function MobileNativeChatPageList({
         <rowSlide.MobileNativeChatTurnEndMark
           scope={rowKeys.scope}
           turnEnds={held ? held.turnEnds : turnEnds}
-          mark={slide.mark}
+          mark={markRows}
         />
         {header}
         {rows.length === 0 ? (

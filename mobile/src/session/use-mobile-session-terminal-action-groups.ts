@@ -34,7 +34,6 @@ export function useMobileSessionTerminalActionGroups(
     selection,
     liveInput,
     terminalMessageMode,
-    deferredActions,
     hostFeatures,
     feedback,
     dictationControls,
@@ -83,7 +82,6 @@ export function useMobileSessionTerminalActionGroups(
     selection,
     liveInput,
     terminalMessageMode,
-    deferredActions,
     feedback,
     nativeChat,
     terminalWebview,
@@ -128,7 +126,6 @@ export function useMobileSessionTerminalActionGroups(
     streams,
     selection,
     liveInput,
-    deferredActions,
     feedback,
     subscriptions,
     terminalSend

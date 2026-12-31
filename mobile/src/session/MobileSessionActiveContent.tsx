@@ -325,7 +325,9 @@ export function MobileSessionActiveContent(props: {
           </ChatDockHeightContext>
         )}
       </View>
-      {cover ? <View style={[styles.contentFrame, sideStripMargin(stripInset)]}>{cover}</View> : null}
+      {cover ? (
+        <View style={[styles.contentFrame, sideStripMargin(stripInset)]}>{cover}</View>
+      ) : null}
     </View>
   )
 }

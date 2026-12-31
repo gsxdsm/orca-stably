@@ -6,7 +6,7 @@ import { workspaceDraftRowKey } from '../drafts/durable-draft-rows'
 
 export type MobileSessionFileTabController = Pick<
   MobileSessionGroups,
-  'route' | 'connection' | 'documents' | 'diffNotes' | 'diffNoteActions'
+  'route' | 'connection' | 'documents' | 'documentReaders' | 'diffNotes' | 'diffNoteActions'
 >
 
 export function MobileSessionFileTab({
@@ -55,6 +55,7 @@ export function MobileSessionFileTab({
               comments: diffComments,
               sendingCommentIds: sendingDiffCommentIds,
               busy: diffCommentBusy,
+              onStart: () => void controller.documentReaders.readFileTab(tab),
               onAdd: addDiffCommentForFile,
               onDelete: deleteDiffCommentForFile,
               onCopyAll: copyDiffCommentsToClipboard,

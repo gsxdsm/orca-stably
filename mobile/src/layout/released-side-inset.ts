@@ -10,6 +10,18 @@ export function useReleasedSideInset(): ReleasedSideInset | null {
   return useContext(ReleasedSideInsetContext)
 }
 
+export function useReleasedSideFramePadding(
+  insets: { left: number; right: number },
+  spanReleasedSide: boolean
+): { paddingLeft: number; paddingRight: number } {
+  const spanned = useReleasedSideInset()?.side
+  const side = spanReleasedSide ? spanned : undefined
+  return {
+    paddingLeft: side === 'left' ? 0 : insets.left,
+    paddingRight: side === 'right' ? 0 : insets.right
+  }
+}
+
 /** Lets a focused screen ask the enclosing `SideSafeArea` to leave the strip side unpadded. */
 export const SideReleaseClaimContext = createContext<((claimed: boolean) => () => void) | null>(
   null

@@ -183,45 +183,52 @@ export function MobileSessionSurface({
             step={controller.fileActions.chatReturn.stepRef}
           >
             <KeyboardYieldingHeader column={columnRef} keeps={controller.screenLayout.insets.top}>
-            <MobileSessionHeader
-              controller={controller}
-              summaries={summaries}
-              sidebar={sidebar}
-              motion={motion}
-              connectionIssue={connectionIssue}
-            />
-          </KeyboardYieldingHeader>
-          <View style={sideStripPadding(releasedStrip)}>
-            <MobileWorkerAutoCloseStrip controller={controller} />
-          </View>
-          {/* A chat's item chips and `item:<n>` links open the item's page in the bot panel. */}
-          <BotItemOpenContext.Provider value={openItem}>
-            <BotItemNumberOpenContext.Provider value={openItemNumber}>
-              <BotChatOpenContext.Provider value={openChat}>
-                <BotPanelOpenContext.Provider value={panelOpener}>
-                  <SidebarPageDragContext.Provider value={sidebar.pageDrag}>
-                    {/* Split pane headings read their agent marks from the bar's summaries. */}
-                    <MobileSessionTabSummariesContext.Provider value={summaries}>
-                      <MobileSessionContentRow
-                        controller={controller}
-                        columnRef={columnRef}
-                        motion={motion}
-                        connectionIssue={connectionIssue}
-                      />
-                    </MobileSessionTabSummariesContext.Provider>
-                  </SidebarPageDragContext.Provider>
-                </BotPanelOpenContext.Provider>
-              </BotChatOpenContext.Provider>
-            </BotItemNumberOpenContext.Provider>
-          </BotItemOpenContext.Provider>
-        </SessionStepStage>
-        <KeyboardDuoRailBackButton
-          chatVisible={controller.nativeChat.showNativeChat}
-          onBack={onRailBack}
-        />
+              <MobileSessionHeader
+                controller={controller}
+                summaries={summaries}
+                sidebar={sidebar}
+                motion={motion}
+                connectionIssue={connectionIssue}
+              />
+            </KeyboardYieldingHeader>
+            <View style={sideStripPadding(releasedStrip)}>
+              <MobileWorkerAutoCloseStrip controller={controller} />
+            </View>
+            {/* A chat's item chips and `item:<n>` links open the item's page in the bot panel. */}
+            <BotItemOpenContext.Provider value={openItem}>
+              <BotItemNumberOpenContext.Provider value={openItemNumber}>
+                <BotChatOpenContext.Provider value={openChat}>
+                  <BotPanelOpenContext.Provider value={panelOpener}>
+                    <SidebarPageDragContext.Provider value={sidebar.pageDrag}>
+                      {/* Split pane headings read their agent marks from the bar's summaries. */}
+                      <MobileSessionTabSummariesContext.Provider value={summaries}>
+                        <MobileSessionContentRow
+                          controller={controller}
+                          columnRef={columnRef}
+                          motion={motion}
+                          connectionIssue={connectionIssue}
+                        />
+                      </MobileSessionTabSummariesContext.Provider>
+                    </SidebarPageDragContext.Provider>
+                  </BotPanelOpenContext.Provider>
+                </BotChatOpenContext.Provider>
+              </BotItemNumberOpenContext.Provider>
+            </BotItemOpenContext.Provider>
+          </SessionStepStage>
+          <KeyboardDuoRailBackButton
+            chatVisible={controller.nativeChat.showNativeChat}
+            onBack={onRailBack}
+          />
         </MobileSessionSidebarStage>
         <DuoRailJumpOverlay />
-        <MobileSessionSheets controller={controller} />
+        <MobileSessionSheets
+          controller={controller}
+          onShowNote={() => {
+            if (!sidebarDocked) {
+              closeSidebar()
+            }
+          }}
+        />
       </View>
     </KeyboardDuoRailJumpHost>
   )
