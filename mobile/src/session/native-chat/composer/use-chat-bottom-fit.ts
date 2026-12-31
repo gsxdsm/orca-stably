@@ -1,6 +1,6 @@
 import type { ViewStyle } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { useShellSideRail } from '../../../layout/use-shell-side-rail'
+import { useSideRailStrip } from '../../../layout/side-rail'
 import { useReleasedSideInset } from '../../../layout/released-side-inset'
 import { toggleDuoChatExpanded, useDuoChatExpanded } from '../../duo-chat-width'
 import { sideStripMargin, useSideStripReservedByRow } from '../../session-side-strip-inset'
@@ -19,7 +19,7 @@ export function useChatBottomFit(keyboardInset: number): {
   transcriptInset: ViewStyle | null
 } {
   const insets = useSafeAreaInsets()
-  const sideRail = useShellSideRail()
+  const sideRail = useSideRailStrip() !== null
   const released = useReleasedSideInset()
   const expanded = useDuoChatExpanded()
   const reservedByRow = useSideStripReservedByRow()
