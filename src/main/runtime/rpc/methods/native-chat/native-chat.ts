@@ -49,7 +49,7 @@ export const NATIVE_CHAT_METHODS = [
       const limit = params.limit ?? MOBILE_NATIVE_CHAT_DEFAULT_WINDOW
       const agent = resolveNativeChatTranscriptAgent(params.agent)
       const transcriptPath = nativeChatTranscriptPathOnExecutionHost(
-        runtime.getAgentProviderSessionRows(),
+        runtime.parts.agents.getAgentProviderSessionRows(),
         params.sessionId,
         params.transcriptPath
       )
@@ -133,19 +133,19 @@ export const NATIVE_CHAT_METHODS = [
         emit({ type: 'end' })
       }
       function handleAbort(): void {
-        runtime.cleanupSubscription(subscriptionId)
+        runtime.parts.events.subscriptions.cleanup(subscriptionId)
       }
       signal?.addEventListener('abort', handleAbort, { once: true })
-      runtime.registerSubscriptionCleanup(subscriptionId, cleanup, connectionId)
+      runtime.parts.events.subscriptions.register(subscriptionId, cleanup, connectionId)
       if (signal?.aborted) {
-        runtime.cleanupSubscription(subscriptionId)
+        runtime.parts.events.subscriptions.cleanup(subscriptionId)
         return
       }
       if (closed) {
         return
       }
       const transcriptPath = nativeChatTranscriptPathOnExecutionHost(
-        runtime.getAgentProviderSessionRows(),
+        runtime.parts.agents.getAgentProviderSessionRows(),
         params.sessionId,
         params.transcriptPath
       )
@@ -292,10 +292,12 @@ export const NATIVE_CHAT_METHODS = [
     handler: async (params, { runtime, connectionId }) => {
       const connection = connectionId ?? 'local'
       if (params.subscriptionId) {
-        runtime.cleanupSubscription(`nativeChat:${connection}:${params.subscriptionId}`)
+        runtime.parts.events.subscriptions.cleanup(
+          `nativeChat:${connection}:${params.subscriptionId}`
+        )
         return { unsubscribed: true }
       }
-      runtime.cleanupSubscriptionsByPrefix(`nativeChat:${connection}:`)
+      runtime.parts.events.subscriptions.cleanupByPrefix(`nativeChat:${connection}:`)
       return { unsubscribed: true }
     }
   })

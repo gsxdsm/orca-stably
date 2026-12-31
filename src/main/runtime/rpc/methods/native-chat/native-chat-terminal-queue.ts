@@ -11,7 +11,7 @@ async function terminalQueue(
   runtime: OrcaRuntimeService,
   terminal: string
 ): Promise<TerminalChatQueue> {
-  runtime.getHermesChatActivity(terminal)
+  runtime.parts.input.getHermesChatActivity(terminal)
   let owned = queues.get(runtime)
   if (!owned) {
     owned = new Map()
@@ -22,11 +22,11 @@ async function terminalQueue(
     return existing
   }
   const opening = (async () => {
-    const leaf = await runtime.showTerminal(terminal)
+    const leaf = await runtime.parts.queries.showTerminal(terminal)
     if (!leaf) {
       throw new Error('terminal_gone')
     }
-    await runtime.ensureStructuredAgentSessionHost()
+    await runtime.parts.chatHost.ensureStructuredAgentSessionHost()
     const host = getStructuredAgentSessionHost()
     if (!host) {
       throw new Error('terminal_chat_queue_host_unavailable')
@@ -43,18 +43,18 @@ async function terminalQueue(
     })
     const queue = new TerminalChatQueue(
       journal,
-      () => runtime.getHermesChatActivity(terminal),
+      () => runtime.parts.input.getHermesChatActivity(terminal),
       async (text) => {
-        if (!runtime.getHermesChatActivity(terminal).inputReady) {
+        if (!runtime.parts.input.getHermesChatActivity(terminal).inputReady) {
           return false
         }
         let started = false
         try {
-          const result = await runtime.sendTerminalAgentPrompt(terminal, text, {
+          const result = await runtime.parts.input.sendTerminalAgentPrompt(terminal, text, {
             inputKind: 'driving',
             requireWriteSettlement: true,
             beforeWrite: async () => {
-              const activity = runtime.getHermesChatActivity(terminal)
+              const activity = runtime.parts.input.getHermesChatActivity(terminal)
               if (
                 (!started && !activity.inputReady) ||
                 activity.state === 'working' ||
@@ -62,7 +62,10 @@ async function terminalQueue(
               ) {
                 throw new Error('terminal_chat_not_idle')
               }
-              const screen = await runtime.readTerminal(terminal, { screen: true, limit: 1 })
+              const screen = await runtime.parts.queries.readTerminal(terminal, {
+                screen: true,
+                limit: 1
+              })
               if (screen.source !== 'screen' || (screen.draft ?? '') !== (started ? text : '')) {
                 throw new Error('terminal_chat_draft_changed')
               }
@@ -100,7 +103,7 @@ async function terminalQueue(
               error instanceof Error &&
               /terminal_(?:gone|exited|handle_stale|not_writable)/.test(error.message)
             ) {
-              runtime.cleanupSubscription(`nativeChatTerminalQueue:${terminal}`)
+              runtime.parts.events.subscriptions.cleanup(`nativeChatTerminalQueue:${terminal}`)
             }
           })
         }, 500)
@@ -109,7 +112,7 @@ async function terminalQueue(
     }
     const unobserve = journal.observeCommits(() => void wake())
     void wake()
-    runtime.registerSubscriptionCleanup(`nativeChatTerminalQueue:${terminal}`, () => {
+    runtime.parts.events.subscriptions.register(`nativeChatTerminalQueue:${terminal}`, () => {
       clearInterval(timer)
       unobserve()
       owned.delete(terminal)

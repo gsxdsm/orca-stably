@@ -4,14 +4,15 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import {
   NATIVE_CHAT_SOURCE_PRIORITY,
   type NativeChatMessage
-} from '../../../../../../../shared/native-chat/native-chat-types'
+} from '#shared/native-chat/native-chat-types'
 import {
   boundNativeChatWindow,
   createNativeChatMerger,
   replaceList
-} from '../../../../../../../shared/native-chat/transcript/streaming/native-chat-merge'
-import type { NativeChatTaskSeedList } from '../../../../../../../shared/native-chat/input/native-chat-claude-task-updates'
-import { mergeNativeChatLiveSession } from '../../../../../../../shared/native-chat/transcript/streaming/native-chat-live-status'
+} from '#shared/native-chat/transcript/streaming/native-chat-merge'
+import type { NativeChatTaskSeedList } from '#shared/native-chat/input/native-chat-claude-task-updates'
+import { mergeNativeChatLiveSession } from '#shared/native-chat/transcript/streaming/native-chat-live-status'
+import { errorMessage } from '#shared/errors/error-message'
 import {
   hasMoreNativeChatHistory,
   NATIVE_CHAT_INITIAL_LIMIT
