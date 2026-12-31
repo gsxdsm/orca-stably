@@ -195,7 +195,7 @@ it('stops showing rows held from before a server grew too large for one reply', 
   const rows = await new ServerRowSnapshots(true).read(client, servers)
   const shown = applyServerWorkspaces(
     { hosts: servers, worktrees: [heldRow] },
-    { hosts: servers, rows, hiddenHostIds: [] }
+    { hosts: servers, rows, hiddenHostIds: [], writesSeen: 0 }
   )
 
   expect(shown.worktrees).toEqual([])
