@@ -176,7 +176,7 @@ const messages: NativeChatMessage[] = ['m0', 'm1', 'm2'].map((id) => ({
 
 const rowKeys: MobileNativeChatRowKeys = {
   scope: 'chat',
-  sourceHead: undefined,
+  messages,
   keyOf: (message: NativeChatMessage) => message.id,
   current: (key: string) => key,
   placement: (key: string) => key
@@ -194,18 +194,30 @@ function tailOf(
     pageListProps: {
       ref: listRef,
       isFollowing: () => false,
+      detachedByOpenRow: () => false,
       onEndDistance,
-      onPlaceRestored: () => {}
+      onPlaceRestored: () => {},
+      pinnedTurn: () => false,
+      onSendPinned: () => {},
+      onSentRowGone: () => {},
+      onLeaveTail: () => {},
+      onReturnToTail: () => {},
+      onLaidOut: () => {}
     },
     showJumpToTail: false,
     showPreviousMessage: true,
     previousStopsRef: { current: ['m0', 'm1', 'm2'] },
     jumpToPreviousMessage: () => {},
     refreshPreviousMessage: () => {},
+    readerAway: false,
     pinToTail: () => {},
     pinToTailAfterContentResize: () => {},
     jumpToTail: () => {},
+    sendWithPin: async (send) => send(),
+    onStructuredSendSettled: () => {},
     releaseFollow: () => {},
+    markRows: () => undefined,
+    onRowToggle: () => {},
     beginUserScroll,
     endUserDrag: () => {},
     beginMomentum: () => {},
@@ -291,6 +303,7 @@ describe('previous-message jump while the list is moving', () => {
     vi.stubGlobal('cancelAnimationFrame', (id: number) => {
       queued.frames.delete(id)
     })
+    vi.stubGlobal('HTMLElement', class {})
     vi.stubGlobal(
       'ResizeObserver',
       class {
