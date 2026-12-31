@@ -1,12 +1,12 @@
 // Keep shapes aligned with shared types/rate-limit-types without pulling Electron-coupled desktop graph into mobile.
-import { isCursorUsageBucket } from '../../../../src/shared/agent-usage/rate-limits/cursor-usage-buckets'
-import { formatResetCountdown } from '../../../../src/shared/agent-usage/rate-limits/rate-limit-reset-format'
-import { hasWindowsOrPrepaidBalance } from '../../../../src/shared/agent-usage/display/usage-provider-windows'
-import { hostSystemDefaultUsageId } from '../../../../src/shared/agent-accounts/host-system-default-usage'
+import { isCursorUsageBucket } from '#shared/agent-usage/rate-limits/cursor-usage-buckets'
+import { formatResetDuration } from '#shared/agent-usage/rate-limits/rate-limit-reset-format'
+import { hasWindowsOrPrepaidBalance } from '#shared/agent-usage/display/usage-provider-windows'
+import { hostSystemDefaultUsageId } from '#shared/agent-accounts/host-system-default-usage'
 import {
   getObservedAccountUsage,
   indexAccountUsageObservations
-} from '../../../../src/shared/agent-usage/rate-limits/account-usage-observations'
+} from '#shared/agent-usage/rate-limits/account-usage-observations'
 import {
   ProviderRateLimitsSchema,
   type AccountsSnapshot,
@@ -14,6 +14,7 @@ import {
   type ProviderRateLimits,
   type RateLimitWindow
 } from '../accounts-snapshot'
+import type { Translate } from '../../i18n/mobile-i18n'
 
 export type ProviderKey = 'claude' | 'codex'
 
@@ -161,21 +162,43 @@ export function getUsageBarState(
   }
 }
 
-// Second argument is a window key for fork callers and an absolute timestamp for one window.
+function formatResetUnit(value: number, unit: 'minute' | 'hour' | 'day', t: Translate): string {
+  if (unit === 'minute') {
+    return t('home.stats.minutes', '{{minutes}}m', { minutes: value })
+  }
+  return unit === 'hour'
+    ? t('home.stats.hours', '{{hours}}h', { hours: value })
+    : t('home.stats.days', '{{days}}d', { days: value })
+}
+
+/** "Resets in 3h 54m" in the app's language; null without a pending reset, which keeps the bars-only UI. */
 export function getWindowResetLabel(
   limitsOrWindow: ProviderRateLimits | RateLimitWindow | null,
   windowKeyOrNow: UsageWindowKey | number,
-  now?: number
+  nowOrTranslate?: number | Translate
 ): string | null {
   const resetsAt =
     typeof windowKeyOrNow === 'number'
       ? (limitsOrWindow as RateLimitWindow | null)?.resetsAt
       : (limitsOrWindow as ProviderRateLimits | null)?.[windowKeyOrNow]?.resetsAt
-  const at = typeof windowKeyOrNow === 'number' ? windowKeyOrNow : now
+  const at =
+    typeof windowKeyOrNow === 'number'
+      ? windowKeyOrNow
+      : typeof nowOrTranslate === 'number'
+        ? nowOrTranslate
+        : undefined
   if (resetsAt == null || at == null || resetsAt <= at) {
     return null
   }
-  return formatResetCountdown(resetsAt - at)
+  if (typeof nowOrTranslate === 'function') {
+    const duration = formatResetDuration(resetsAt - at, (value, unit) =>
+      // Keeps a number and its unit on one line when the label wraps.
+      formatResetUnit(value, unit, nowOrTranslate).replaceAll(' ', '\u00a0')
+    )
+    return nowOrTranslate('accounts.usage.resetsIn', 'Resets in {{duration}}', { duration })
+  }
+  const duration = formatResetDuration(resetsAt - at)
+  return duration === 'now' ? 'Resets now' : `Resets in ${duration}`
 }
 
 function isUnsupportedUsageNotice(limits: ProviderRateLimits): boolean {
@@ -329,7 +352,8 @@ export function providerUsagePlaceholder(
 
 export function getMeterResetLabel(meter: UsageMeter, now: number): string | null {
   if (meter.resetsAt != null) {
-    return formatResetCountdown(meter.resetsAt - now)
+    const duration = formatResetDuration(meter.resetsAt - now)
+    return duration === 'now' ? 'Resets now' : `Resets in ${duration}`
   }
   const description = meter.resetDescription?.trim()
   return description ? description : null

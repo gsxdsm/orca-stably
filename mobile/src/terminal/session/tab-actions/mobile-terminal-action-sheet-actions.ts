@@ -31,29 +31,35 @@ export function getMobileTerminalActionSheetActions<
     return []
   }
   const phoneMode = args.isPhoneMode(target.handle)
+  const chatToggle = getMobileNativeChatToggleActions({
+    terminalHandle: target.handle,
+    tabs: args.tabs,
+    isTabChatView: args.isTabChatView,
+    nativeChatTranscriptIsLocalReadable: args.nativeChatTranscriptIsLocalReadable,
+    hermesOverlaySupported: args.hermesOverlaySupported,
+    structuredAgents: args.structuredAgents,
+    hostAgentIdentity: args.hostAgentIdentity,
+    onToggle: args.onToggleChat,
+    t
+  })
+  const readsChat =
+    chatToggle.length > 0 &&
+    args.tabs.some((tab) => tab.terminal === target.handle && args.isTabChatView(tab.id))
+  // The chat covers the terminal, so its width and Clear would act there on something unseen.
+  const onTerminal = (action: ActionSheetAction) => (readsChat ? [] : [action])
   return [
-    ...getMobileNativeChatToggleActions({
-      terminalHandle: target.handle,
-      tabs: args.tabs,
-      isTabChatView: args.isTabChatView,
-      nativeChatTranscriptIsLocalReadable: args.nativeChatTranscriptIsLocalReadable,
-      hermesOverlaySupported: args.hermesOverlaySupported,
-      structuredAgents: args.structuredAgents,
-      hostAgentIdentity: args.hostAgentIdentity,
-      onToggle: args.onToggleChat,
-      t
-    }),
+    ...chatToggle,
     ...args.chatContinuationActions,
-    {
+    ...onTerminal({
       id: 'toggleDisplayMode',
       label: phoneMode
-        ? t('session.terminalActionSheetActions.switchToDesktop', 'Switch to desktop')
-        : t('session.terminalActionSheetActions.switchToPhone', 'Switch to phone'),
+        ? t('session.terminalActionSheetActions.useDesktopWidth', 'Use desktop width')
+        : t('session.terminalActionSheetActions.fitToPhone', 'Fit to phone'),
       icon: phoneMode ? Monitor : Smartphone,
       onPress: () => {
         args.onToggleDisplayMode(target.handle)
       }
-    },
+    }),
     {
       id: 'rename',
       label: t('session.terminalActionSheetActions.rename', 'Rename'),
@@ -63,13 +69,13 @@ export function getMobileTerminalActionSheetActions<
         args.onRename(target)
       }
     },
-    {
+    ...onTerminal({
       id: 'clearTerminal',
       label: t('session.terminalActionSheetActions.clearTerminal', 'Clear terminal'),
       icon: Eraser,
       onPress: () => {
         args.onClear(target)
       }
-    }
+    })
   ]
 }

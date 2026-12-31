@@ -37,6 +37,7 @@ export const AUTOMATIC_ACCOUNT_SWITCH_SKIP_REASONS = [
   'not-signed-in',
   'could-not-check',
   'history-cannot-move',
+  'chain_limit',
   'external_login',
   'source_unknown',
   'not_eligible',
@@ -84,6 +85,7 @@ export type AutomaticAccountSwitchRuntime = z.infer<typeof automaticAccountSwitc
 
 export const AUTOMATIC_ACCOUNT_SWITCH_CONTINUED_RESULTS = [
   'turn_started',
+  'start_unconfirmed',
   'turn_completed',
   'signed_out_onward',
   'limit_again',
@@ -100,6 +102,7 @@ export type AutomaticAccountSwitchContinuedResult = z.infer<
 export const AUTOMATIC_ACCOUNT_SWITCH_CONTINUED_REASONS = [
   'person_or_newer_work',
   'continue_failed',
+  'start_unconfirmed',
   'upstream_error',
   'request_refused',
   'auth_unconfirmed'
@@ -235,6 +238,11 @@ export const automaticAccountSwitchContinuedSchema = lazyZodSchema(() =>
     })
     .strict()
     .refine(({ surface, result, reason }) => {
+      if (result === 'start_unconfirmed' || reason === 'start_unconfirmed') {
+        return (
+          surface === 'chat' && result === 'start_unconfirmed' && reason === 'start_unconfirmed'
+        )
+      }
       if (surface === 'chat') {
         return !reason || reason === 'person_or_newer_work' || reason === 'continue_failed'
       }

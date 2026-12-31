@@ -194,6 +194,26 @@ export function mobileNativeChatRowAtPageY(
   return { row, fraction: height > 0 ? Math.min(1, Math.max(0, (y - box.top) / height)) : 0 }
 }
 
+export function mobileNativeChatRowOnScreen(
+  scroller: MobileNativeChatScrollNode,
+  rowBox: RowBox | null,
+  matches: (key: string) => boolean
+): boolean {
+  const view = scroller.getBoundingClientRect()
+  const rows = drawnRows(scroller, rowBox)
+  for (let at = firstRowEndingBelow(rows, view.top).index; at < rows.length; at += 1) {
+    const box = rows[at]!.getBoundingClientRect()
+    if (box.top >= view.bottom) {
+      return false
+    }
+    const key = rowIdOf(rows[at]!)
+    if (box.bottom > box.top && key !== undefined && matches(key)) {
+      return true
+    }
+  }
+  return false
+}
+
 // The nearest row wholly more than `distance` above the view; it ends at or above that line.
 export function mobileNativeChatRowAbove(
   scroller: MobileNativeChatScrollNode,

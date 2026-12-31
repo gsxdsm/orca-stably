@@ -22,6 +22,8 @@ export function RailBotItemPage({
   onOpenWorker,
   onClose,
   onCommentBoxHeight,
+  rowOf,
+  isNew,
   current
 }: {
   shown: { uid: string; stepper: PhoneBotItemStepper | null }
@@ -34,6 +36,8 @@ export function RailBotItemPage({
   onOpenWorker: (worker: BotChatTreeWorker) => void
   onClose: () => void
   onCommentBoxHeight: (height: number) => void
+  rowOf: (uid: string) => BotItem | null
+  isNew: (item: BotItem) => boolean
   current: () => boolean
 }): React.JSX.Element {
   const t = useMobileTranslation()
@@ -46,6 +50,7 @@ export function RailBotItemPage({
         client={target.client}
         hostKey={target.hostKey}
         hostId={target.pairedHostId}
+        executionHost={target.executionHost}
         bot={target.bot}
         showToast={showToast}
         reads={reads}
@@ -70,6 +75,8 @@ export function RailBotItemPage({
           })
         }
         onCommentBoxHeight={onCommentBoxHeight}
+        rowOf={rowOf}
+        isNew={isNew}
       />
     </TargetHostGatesProvider>
   )

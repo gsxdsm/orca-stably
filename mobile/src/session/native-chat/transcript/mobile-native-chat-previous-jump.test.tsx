@@ -193,15 +193,20 @@ function tailOf(
     pageListProps: {
       ref: listRef,
       isFollowing: () => false,
+      detachedByOpenRow: () => false,
       onEndDistance,
       onPlaceRestored: () => {},
       pinnedTurn: () => false,
       onSendPinned: () => {},
       onSentRowGone: () => {},
       onLeaveTail: () => {},
-      onReturnToTail: () => {}
+      onReturnToTail: () => {},
+      onLaidOut: () => {}
     },
     showJumpToTail: false,
+    readerAway: false,
+    markRows: () => null,
+    onRowToggle: () => {},
     showPreviousMessage: true,
     previousStopsRef: { current: ['m0', 'm1', 'm2'] },
     jumpToPreviousMessage: () => {},

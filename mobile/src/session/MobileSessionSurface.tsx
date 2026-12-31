@@ -1,6 +1,6 @@
 import type { MobileSessionGroups } from './mobile-session-groups'
 import { useCallback, useEffect, useMemo, useRef, type ComponentProps } from 'react'
-import { View } from 'react-native'
+import { View, type HostInstance } from 'react-native'
 import { stylesSheet } from './mobile-session-styles'
 import { useThemedStyles } from '../theme/themed-styles'
 import {
@@ -20,6 +20,7 @@ import {
   BotPanelOpenContext
 } from '../bots/items/bot-item-open'
 import { openBotChatTab, type BotChatTabScope } from './bot-chat-tab-open'
+import { KeyboardYieldingHeader } from '../components/nav-bar/KeyboardYieldingHeader'
 import { useResponsiveLayout } from '../layout/responsive-layout'
 import { useReleasedSideInset } from '../layout/released-side-inset'
 import { useKeyboardOcclusion } from '../platform/keyboard/keyboard-occlusion'
@@ -37,6 +38,8 @@ import {
   MobileSessionTabSummariesContext,
   useMobileSessionTabSummaryChannel
 } from './tabs/use-mobile-session-tab-summaries'
+import { SessionStepStage } from './motion/SessionStepStage'
+import { useSessionPageMotion } from './motion/use-session-page-motion'
 import { SESSION_PANE_INTENT_PARAM } from './session-pane-intent'
 import { useSessionRailBack } from './use-duo-rail-back'
 import { useSessionRouteRequest } from './use-session-route-request'
@@ -84,7 +87,7 @@ export function MobileSessionSurface({
   const { setMobileSessionRootRef } = controller.accessorySelection
   const layout = useResponsiveLayout()
   const { itemsOnPhone, openBotPanel, routeBot, openItemNumber } = controller.bot
-  const { rememberItemChat } = controller.fileActions.itemReturn
+  const { rememberChat } = controller.fileActions.chatReturn
   const latestChatTabScope: BotChatTabScope = {
     client: controller.connection.client,
     routeBot,
@@ -103,14 +106,16 @@ export function MobileSessionSurface({
       openBotChatTab(
         { chatId: chat.chatId, home: chat.home === true },
         chatTabScopeRef.current,
-        (opened) => rememberItemChat(opened, null)
+        (opened) => rememberChat(opened)
       )
     },
-    [rememberItemChat]
+    [rememberChat]
   )
   // From the wide layout up the sidebar docks as a column; a phone, sideways too, slides the session aside.
   const sidebar = useMobileSessionSidebar(layout.isWideLayout)
   const summaries = useMobileSessionTabSummaryChannel()
+  const motion = useSessionPageMotion()
+  const columnRef = useRef<HostInstance>(null)
   // A notification naming a tab here lands on that tab, not behind the sidebar.
   const paneRequest = useSessionRouteRequest('paneKey', SESSION_PANE_INTENT_PARAM)
   const { open: sidebarOpen, docked: sidebarDocked, close: closeSidebar } = sidebar
@@ -175,13 +180,19 @@ export function MobileSessionSurface({
             />
           }
         >
-          <View style={styles.kavInner}>
+          <SessionStepStage
+            tabId={controller.tabState.activeSessionTabId}
+            step={controller.fileActions.chatReturn.stepRef}
+          >
+            <KeyboardYieldingHeader column={columnRef} keeps={controller.screenLayout.insets.top}>
             <MobileSessionHeader
               controller={controller}
               summaries={summaries}
               sidebar={sidebar}
+              motion={motion}
               connectionIssue={connectionIssue}
             />
+            </KeyboardYieldingHeader>
             <View style={sideStripPadding(releasedStrip)}>
               <MobileWorkerAutoCloseStrip controller={controller} />
             </View>
@@ -195,6 +206,8 @@ export function MobileSessionSurface({
                       <MobileSessionTabSummariesContext.Provider value={summaries}>
                         <MobileSessionContentRow
                           controller={controller}
+                          columnRef={columnRef}
+                          motion={motion}
                           connectionIssue={connectionIssue}
                         />
                       </MobileSessionTabSummariesContext.Provider>
@@ -203,7 +216,7 @@ export function MobileSessionSurface({
                 </BotChatOpenContext.Provider>
               </BotItemNumberOpenContext.Provider>
             </BotItemOpenContext.Provider>
-          </View>
+          </SessionStepStage>
         </MobileSessionSidebarStage>
         <KeyboardDuoRailBackButton
           chatVisible={controller.nativeChat.showNativeChat}

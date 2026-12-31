@@ -2,9 +2,9 @@ import { useEffect } from 'react'
 import {
   LOCAL_EXECUTION_HOST_ID,
   toRuntimeExecutionHostId
-} from '../../../../../shared/execution-host/execution-host'
-import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
-import { lastVerifiedRuntimeStatus } from '../../../../../shared/remote-runtime/host-status/runtime-host-status'
+} from '#shared/execution-host/execution-host'
+import type { RuntimeClientTarget } from '#shared/remote-runtime/host-catalog/runtime-client-target'
+import { lastVerifiedRuntimeStatus } from '#shared/remote-runtime/host-status/runtime-host-status'
 import { useAppStore } from '@/store/index'
 import { useAppStateViewActive } from '@/store/retained-views/app-state-view'
 import { readRuntimeStatuses } from '@/store/slices/runtime-status/views/runtime-status-owner'
@@ -67,7 +67,7 @@ function syncPairedHosts(statuses: RuntimeStatuses): void {
   retainHostStructuredAgents(hostIds)
 }
 
-/** Read this computer's registered agents so Chat | CLI can be offered before any chat exists. Paired hosts are read once chat is in use, and a capability change retries an early unknown local read. Returns unsubscribe. */
+/** Read registered agents when structured chat is in use and host capabilities arrive; paired runtime changes re-read. Local Chat | CLI choice and capability changes retry early unknown reads. Returns unsubscribe. */
 export function installHostStructuredAgentsSync(): () => void {
   const initial = useAppStore.getState()
   const hostStatuses = runtimeStatusSubscriptionsFor(useAppStore)

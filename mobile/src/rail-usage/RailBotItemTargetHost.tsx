@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import type { BotItem } from '../../../src/shared/bots/items/bot-items'
 import { MobileBotItemSheets, type BotItemSheet } from '../bots/items/MobileBotItemSheets'
 import { useBotItemMoves } from '../bots/items/use-bot-item-moves'
+import type { ToastContent } from '../components/feedback/toast-content'
 import { HostStatusGatesContext } from '../components/host-connection/host-protocol-gates-context'
 import { useHostStatusGates } from '../transport/connection/host-status-gates'
 import type { RailBotTarget } from './rail-bot-targets'
@@ -33,10 +34,11 @@ export function TargetItemSheetsHost({
   sheet: BotItemSheet | null
   setSheet: (next: BotItemSheet | null) => void
   onOpenChat: (item: BotItem) => void
-  showToast: (message: string) => void
+  showToast: (toast: string | ToastContent) => void
 }): React.JSX.Element {
   const moves = useBotItemMoves({
     client: target?.client ?? null,
+    hostKey: target?.hostKey ?? '',
     hostName: target?.hostName ?? '',
     showToast
   })

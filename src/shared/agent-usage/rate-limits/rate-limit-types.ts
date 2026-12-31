@@ -105,6 +105,7 @@ export type UsageRateLimitMetadata = {
   authProvenance?: string
   /** Grok: the login behind a reading or an expired sign-in, only compared and never shown. Older hosts omit it. */
   loginIdentity?: string
+  grokPlanRefused?: true
   lastSuccessfulSource?: UsageRateLimitSource
   /** Unix ms timestamp before which usage refetches should not be attempted (from HTTP Retry-After). */
   retryAtMs?: number
@@ -208,6 +209,12 @@ export type CodexRateLimitResetOutcome = 'reset' | 'nothingToReset' | 'noCredit'
 
 export type CodexRateLimitResetResult = {
   outcome: CodexRateLimitResetOutcome
+  state: RateLimitState
+}
+
+/** A null outcome means the shown account or offer was no longer current, so nothing was spent. */
+export type ShownCodexResetResult = {
+  outcome: CodexRateLimitResetOutcome | null
   state: RateLimitState
 }
 

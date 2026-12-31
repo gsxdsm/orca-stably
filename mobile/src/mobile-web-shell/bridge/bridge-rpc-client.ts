@@ -171,7 +171,10 @@ export function createBridgeRpcClient(options: BridgeRpcClientOptions): BridgeRp
     },
     acceptState: (connection) => acceptState(cache.apply(connection)),
     acceptConnectionPath: (connection) => acceptState(cache.applyPath(connection)),
-    acceptBack: back.press,
+    acceptBack: () => {
+      options.onBack?.()
+      back.press()
+    },
     // Only a page booted before its screen, with no init yet, is parked; the shell answers its ready on adoption.
     acceptParked: (pathname) => {
       handshake.stop()
@@ -180,7 +183,10 @@ export function createBridgeRpcClient(options: BridgeRpcClientOptions): BridgeRp
       }
     },
     acceptAppInactive: appPresence.acceptAppInactive,
-    acceptAppResumed: appPresence.acceptAppResumed,
+    acceptAppResumed: (round, reloading) => {
+      backSwipe.resumed()
+      appPresence.acceptAppResumed(round, reloading)
+    },
     acceptConnectorReturn: emitPageConnectorReturn,
     acceptTerminalKey: (key, inputOwner) => terminalKeys.accept(key, inputOwner),
     acceptBackSwipe: backSwipe.accept
@@ -325,6 +331,7 @@ export function createBridgeRpcClient(options: BridgeRpcClientOptions): BridgeRp
     notifyNavigate: notifications.notifyNavigate,
     notifyNavigateBack: notifications.notifyNavigateBack,
     notifyExternalLink: notifications.notifyExternalLink,
+    notifyThreadPutAside: notifications.notifyThreadPutAside,
     callNativeVerb: nativeVerbCaller(sendRequest),
     notifyStorageWrite: (key, value) =>
       shellSession.writeStorage(key, value, notifications.notifyStorageWrite),
