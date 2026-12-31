@@ -3,7 +3,7 @@ import { Pressable, Text, View } from 'react-native'
 import { usageBandColor } from '../accounts/usage/UsageBar'
 import {
   composerInputStylesSheet,
-  MESSAGE_TEXT_INSET
+  MESSAGE_PADDING_HORIZONTAL
 } from '../components/composer-input/composer-input-styles'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
 import { radii, spacing, typography } from '../theme/mobile-theme'
@@ -334,7 +334,7 @@ const stylesSheet = themedStyleSheet((colors) => ({
     alignItems: 'center',
     gap: spacing.sm,
     minHeight: 20,
-    paddingHorizontal: MESSAGE_TEXT_INSET,
+    paddingHorizontal: MESSAGE_PADDING_HORIZONTAL,
     marginBottom: spacing.xs,
     borderRadius: radii.pill
   },
