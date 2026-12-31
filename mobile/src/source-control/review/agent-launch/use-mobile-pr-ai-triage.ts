@@ -1,7 +1,7 @@
 import { useCallback, useRef, useState } from 'react'
 import type { ConnectionState } from '../../../transport/connection/connection-state'
 import type { RpcClient } from '../../../transport/rpc/rpc-client-contract'
-import { triggerError, triggerSuccess } from '../../../platform/haptics/haptics'
+import { triggerError, triggerSelection } from '../../../platform/haptics/haptics'
 import { useMobileTranslation } from '../../../i18n/use-mobile-translation'
 import { launchAgentWithPrompt, promptedLaunchNotice } from './pr-ai-triage-launch'
 import type { LaunchedAgentOpens } from '../../../session/agent-launch/launched-agent-opener'
@@ -9,6 +9,7 @@ import {
   resolveMobileAgentLaunchAvailability,
   type MobileAgentLaunchAvailability
 } from '../../../session/agent-launch/mobile-agent-launch-availability'
+import { offlineRefusal, useRefusalExpiry } from '../../../query/offline-refusal'
 
 export type PrAiTriageKey = 'fix-checks' | 'resolve-conflicts' | 'resolve-comments'
 
@@ -65,6 +66,20 @@ export function useMobilePrAiTriage(input: Input) {
   const [busyKey, setBusyKey] = useState<PrAiTriageKey | null>(null)
   // Scope feedback by button so launches cannot display another action’s prompt-copy state.
   const [notices, setNotices] = useState<Partial<Record<PrAiTriageKey, StoredLaunchNotice>>>({})
+  useRefusalExpiry(
+    Object.values(notices).some(
+      (notice) => 'kind' in notice && notice.kind === 'waitingForDesktop'
+    ),
+    connState === 'connected',
+    () =>
+      setNotices((current) =>
+        Object.fromEntries(
+          Object.entries(current).filter(
+            ([, notice]) => !('kind' in notice && notice.kind === 'waitingForDesktop')
+          )
+        )
+      )
+  )
   // Lock synchronously because async busy state cannot stop same-frame double-tap launches.
   const inFlightRef = useRef(false)
   const availability: MobileAgentLaunchAvailability = resolveMobileAgentLaunchAvailability({
@@ -90,6 +105,7 @@ export function useMobilePrAiTriage(input: Input) {
       inFlightRef.current = true
       setBusyKey(key)
       setNotice(key, NO_LAUNCH_NOTICE)
+      triggerSelection()
       try {
         const prompt = await buildPrompt()
         const result = await launchAgentWithPrompt({
@@ -100,9 +116,7 @@ export function useMobilePrAiTriage(input: Input) {
           ...TRIAGE_LAUNCH[key]
         })
         const notice = promptedLaunchNotice(result, workspaceLabel)
-        if (notice.succeeded) {
-          triggerSuccess()
-        } else {
+        if (!notice.succeeded) {
           triggerError()
         }
         setNotice(key, {
@@ -142,7 +156,7 @@ export function useMobilePrAiTriage(input: Input) {
         ...NO_LAUNCH_NOTICE,
         error:
           notice.kind === 'waitingForDesktop'
-            ? t('common.waitingForHost', 'Waiting for host…')
+            ? offlineRefusal()
             : t('session.usePrAiTriage.launchFailed', 'Failed to launch agent')
       }
     },

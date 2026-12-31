@@ -1,11 +1,15 @@
 import { createElement, useEffect, type PointerEvent } from 'react'
 import { act, create, type ReactTestRenderer } from 'react-test-renderer'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { PanZoomSize } from '../../../src/shared/document-preview/pan-zoom-view'
+import type { PanZoomSize } from '#shared/document-preview/pan-zoom-view'
 
 const back = vi.hoisted((): { press: (() => boolean) | null } => ({ press: null }))
 
 vi.mock('react-native', () => ({
+  AccessibilityInfo: {
+    isReduceMotionEnabled: () => Promise.resolve(false),
+    addEventListener: () => ({ remove() {} })
+  },
   BackHandler: {
     addEventListener: (_event: string, handler: () => boolean) => {
       back.press = handler
@@ -52,6 +56,16 @@ function dismissSpies() {
   }
 }
 
+function parseTransform(image: MobilePanZoom['image']): { x: number; y: number; zoom: number } {
+  const match = image?.transform.match(
+    /^translate\(([-0-9.]+)px,\s*([-0-9.]+)px\)\s*scale\(([-0-9.]+)\)$/
+  )
+  if (!match) {
+    throw new Error(`Unexpected transform: ${image?.transform ?? 'null'}`)
+  }
+  return { x: Number(match[1]), y: Number(match[2]), zoom: Number(match[3]) }
+}
+
 describe('useMobilePanZoom dismiss', () => {
   let renderer: ReactTestRenderer | null = null
   let latest: MobilePanZoom | null = null
@@ -63,7 +77,7 @@ describe('useMobilePanZoom dismiss', () => {
     dismiss?: MobilePanZoomDismiss | null
     content: PanZoomSize | null
   }): null {
-    const zoom = useMobilePanZoom(content, false, undefined, dismiss)
+    const zoom = useMobilePanZoom(content, false, undefined, null, true, dismiss)
     useEffect(() => {
       zoom.setCanvas(canvas)
     }, [zoom.setCanvas])
@@ -132,7 +146,7 @@ describe('useMobilePanZoom dismiss', () => {
   it('follows the finger in any direction at the fitted size', async () => {
     const dismiss = dismissSpies()
     await mount(dismiss)
-    expect(latest?.scale).toBeGreaterThan(0)
+    expect(latest?.image?.width).toBeGreaterThan(0)
     expect(back.press).toEqual(expect.any(Function))
 
     pointer('down', 1, 100, 200, 0)
@@ -163,7 +177,7 @@ describe('useMobilePanZoom dismiss', () => {
   it('closes from Back at the fitted size and returns a zoomed picture to fit instead', async () => {
     const dismiss = dismissSpies()
     await mount(dismiss)
-    const fitted = latest?.scale
+    const fitted = parseTransform(latest?.image ?? null).zoom
     act(() => {
       back.press?.()
     })
@@ -174,13 +188,13 @@ describe('useMobilePanZoom dismiss', () => {
     pointer('move', 2, 260, 200, 30)
     pointer('up', 2, 260, 200, 40)
     pointer('up', 1, 40, 200, 40)
-    expect(latest?.scale).toBeGreaterThan(fitted ?? 0)
+    expect(parseTransform(latest?.image ?? null).zoom).toBeGreaterThan(fitted)
     dismiss.onBack.mockClear()
     act(() => {
       back.press?.()
     })
     expect(dismiss.onBack).not.toHaveBeenCalled()
-    expect(latest?.scale).toBe(fitted)
+    expect(parseTransform(latest?.image ?? null).zoom).toBe(fitted)
   })
 
   it('cancels a dismiss when a second finger pinches, and pans once zoomed', async () => {
@@ -192,11 +206,11 @@ describe('useMobilePanZoom dismiss', () => {
     pointer('down', 2, 140, 200, 24)
     expect(dismiss.onCancel).toHaveBeenCalled()
 
-    const fitted = latest?.offset
+    const fitted = parseTransform(latest?.image ?? null)
     pointer('move', 2, 260, 200, 40)
     pointer('up', 2, 260, 200, 48)
     pointer('up', 1, 40, 250, 50)
-    expect(latest?.scale).toBeGreaterThan(0.72)
+    expect(parseTransform(latest?.image ?? null).zoom).toBeGreaterThan(1)
 
     dismiss.onMove.mockClear()
     dismiss.onRelease.mockClear()
@@ -205,7 +219,8 @@ describe('useMobilePanZoom dismiss', () => {
     pointer('up', 1, 80, 280, 110)
     expect(dismiss.onMove).not.toHaveBeenCalled()
     expect(dismiss.onRelease).not.toHaveBeenCalled()
-    expect(latest?.offset).not.toEqual(fitted)
+    const afterPan = parseTransform(latest?.image ?? null)
+    expect({ x: afterPan.x, y: afterPan.y }).not.toEqual({ x: fitted.x, y: fitted.y })
   })
 
   it('leaves previews without a dismiss handler on the pan path', async () => {

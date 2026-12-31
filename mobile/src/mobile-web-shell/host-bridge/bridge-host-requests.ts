@@ -7,6 +7,7 @@ import {
 } from '../../source-control/review/github-operations/github-target-invocation'
 import { openRpcRequestBudget } from '../../transport/rpc/rpc-request-budget'
 import type { RpcClient } from '../../transport/rpc/rpc-client-contract'
+import { sendHostStatusRead } from '../../query/host-status-query'
 import { markRpcDeliveryUnknown } from '../../transport/rpc/rpc-delivery-ambiguity'
 import type { RpcResponse } from '../../transport/rpc/rpc-wire-types'
 import { bridgePendingRequestCap } from '../bridge/protocol/bridge-caps'
@@ -20,7 +21,7 @@ type RequestMessage = Extract<BridgeClientMessage, { type: 'request' }>
 // Suppress cancelled requests’ late replies so an id the page abandoned cannot receive an old answer.
 type PendingRequest = { live: boolean; retire?: () => void }
 
-export type BridgeHostRequestDeps = {
+type BridgeHostRequestDeps = {
   client: RpcClient
   isIdTaken: (id: string) => boolean
   sendReply: (id: string, payload: RpcResponse) => void
@@ -41,10 +42,6 @@ export class BridgeHostRequests {
     return this.pending.has(id)
   }
 
-  hasPending(): boolean {
-    return this.pending.size > 0
-  }
-
   // sendRequest cannot cancel desktop execution; only suppress its now-unwanted reply.
   cancel(id: string): void {
     const record = this.pending.get(id)
@@ -63,7 +60,7 @@ export class BridgeHostRequests {
     return true
   }
 
-  // Replay the exact argument arity for the golden recorder. Fence native requests here; native subscriptions are fenced separately in handleSubscribe.
+  // Fence native requests here; native subscriptions are fenced separately in handleSubscribe.
   private forward(message: RequestMessage, record: PendingRequest): Promise<RpcResponse> {
     const { client } = this.deps
     if (isBridgeNativeMethod(message.method)) {
@@ -82,12 +79,10 @@ export class BridgeHostRequests {
     if (bound) {
       return this.forwardExact(message, params, record)
     }
-    if (options !== undefined) {
-      return client.sendRequest(message.method, params, options)
+    if (message.method === 'status.get' && params === undefined && message.envelope === undefined) {
+      return sendHostStatusRead(client, options)
     }
-    return 'params' in message
-      ? client.sendRequest(message.method, params)
-      : client.sendRequest(message.method)
+    return client.sendRequest(message.method, params, options)
   }
 
   private async forwardExact(

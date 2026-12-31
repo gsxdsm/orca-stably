@@ -1,3 +1,4 @@
+import type { ConnectorClaimCut } from '../native-chat/agent-session-wire/recovery/structured-agent-session-connector-claims'
 import type { AgentJournalSubmission } from '../../shared/agent-session/journal/agent-session-journal-types'
 import type { JournalSqlReads } from '../native-chat/agent-session-journal/journal-sql-reads'
 import type {
@@ -5,7 +6,7 @@ import type {
   AgentJournalConnectorDelivery
 } from '../../shared/agent-session/journal/agent-journal-bot-message-fields'
 import type {
-  JournalConnectorReplyCut,
+  JournalConnectorReplyReader,
   JournalConnectorReplyRow
 } from '../../shared/agent-session/journal/journal-connector-reply'
 import { readAgentJournalTurn } from '../../shared/agent-session/lifecycle/records/agent-session-turn-record'
@@ -19,19 +20,22 @@ import type {
 import type { ConversationReplyFill } from './external-conversation-reply-fill'
 import { fillRecoveredTurn } from './external-conversation-reply-turn-fill'
 import { heldHeads } from './external-conversation-reply-empty-retry'
+import { reportConversationFor } from './external-conversation-report-claim'
+import type { ExternalConversationLinkStore } from './external-conversation-links'
 import {
   claimCut,
   expectOf,
+  queuedSupersededConversations,
   readReplyEvidence,
   rowVerdict,
   turnVerdictOf
 } from './external-conversation-reply-evidence'
 
-// Design item 125 §3: rows a live turn end didn't fill. Boot fills them from the journal, and a
+// Rows a live turn end didn't fill. Boot fills them from the journal, and a
 // watch on each such chat settles the rest as its journal moves (withdrawn cards fill in their own
 // transaction; it only wakes the sender).
 
-// Chats opened at once by the boot scan (O15).
+// Chats opened at once by the boot scan.
 const OPEN_AT_ONCE = 2
 // A watched chat's journal moves with every streamed token; it is settled once it pauses.
 const SETTLE_AFTER_MS = 2_000
@@ -60,7 +64,7 @@ export class ConnectorReplyRecovery {
 
   constructor(
     private readonly deps: {
-      journal: () => ConnectorReplyCutJournal | null
+      journal: () => (Omit<ConnectorReplyCutJournal, 'read'> & JournalConnectorReplyReader) | null
       chat: () => ReplyRecoveryChat | null
       /** Whether the chat still exists. */
       hasSession: (sessionId: string) => boolean
@@ -73,6 +77,7 @@ export class ConnectorReplyRecovery {
       filled: () => void
       /** Whether a usage-limit cut's requests still wait for its automatic continue. */
       usageLimitDisposition?: (sessionId: string, turnItemId: string) => Promise<string | undefined>
+      restorePause?: (sessionId: string, turnItemId: string, rows: Unfilled[]) => void
       /** Settles once this start continued what the last run cut, or left it to a person. */
       continuationsSettled?: Promise<unknown>
       /** Rows held for an empty turn's retry still being sent: its send settles them. */
@@ -162,7 +167,9 @@ export class ConnectorReplyRecovery {
       return
     }
     const sending = this.deps.retrySending ?? (() => false)
-    const unfilled = (await journal.read(sessionId)).filter((row) => !row.fill && !sending(row))
+    const unfilled = (await journal.read(sessionId, { unfilledOnly: true })).filter(
+      (r) => !r.fill && !sending(r)
+    )
     if (unfilled.length === 0) {
       this.unwatch(sessionId)
       this.deps.filled()
@@ -178,12 +185,12 @@ export class ConnectorReplyRecovery {
       // Opening runs death settlement, so a turn the quit cut short reads interrupted.
       await chat.conversation(sessionId)
     }
-    const view = await readReplyEvidence(chat, sessionId, unfilled, (submission) =>
+    const view = await readReplyEvidence(journal, chat, sessionId, unfilled, (submission) =>
       this.rejectionOf(sessionId, submission)
     )
     const { snapshot } = view
     const turns = view.turns()
-    // Requests a turn with no verdict yet claims: owed and watched until it has one (O3). Requests
+    // Requests a turn with no verdict yet claims: owed and watched until it has one. Requests
     // a cut turn claims: owed to a continuation until this start's own continuations settled.
     const unresolved: AgentJournalConnectorDelivery[] = []
     const cut: AgentJournalConnectorDelivery[] = []
@@ -197,7 +204,9 @@ export class ConnectorReplyRecovery {
       ...turns.filter((turn) => turnVerdictOf(turn) !== null).map((turn) => turn.sequence)
     )
     const settled = this.continuationsSettled
-    const left = (await journal.read(sessionId)).filter((row) => !row.fill && !sending(row))
+    const left = (await journal.read(sessionId, { unfilledOnly: true })).filter(
+      (r) => !r.fill && !sending(r)
+    )
     const endedCuts = new Set<string>()
     const paused = left.flatMap((row) =>
       row.cut?.kind === 'usage_limit' && row.claimMessageId === undefined ? [row.cut.turnId] : []
@@ -207,22 +216,24 @@ export class ConnectorReplyRecovery {
       // Ambiguous with the row unclaimed: the continue was never admitted (a claim commits with it).
       if (disposition === 'ended' || disposition === 'ambiguous') {
         endedCuts.add(turnItemId)
+      } else if (open && disposition === 'pending' && idle) {
+        this.deps.restorePause?.(sessionId, turnItemId, left)
       }
     }
-    const evidence = (row: Unfilled) =>
-      rowVerdict(row, {
-        view,
-        cut,
-        unresolved,
-        settled,
-        endedCuts,
-        idle,
-        lastEnded,
-        startedAt: this.startedAt,
-        rejectionOf: (submission) => this.rejectionOf(sessionId, submission)
-      })
+    const facts = {
+      view,
+      cut,
+      unresolved,
+      settled,
+      endedCuts,
+      idle,
+      lastEnded,
+      startedAt: this.startedAt,
+      queuedConversations: queuedSupersededConversations(left, view),
+      rejectionOf: (submission: AgentJournalSubmission) => this.rejectionOf(sessionId, submission)
+    }
     const fills = left.flatMap((row) => {
-      const verdict = evidence(row)
+      const verdict = rowVerdict(row, facts)
       return verdict ? [{ row, verdict }] : []
     })
     const heads = heldHeads(
@@ -239,10 +250,11 @@ export class ConnectorReplyRecovery {
         answerDeliveryId: heads.get(row) ?? row.deliveryId,
         ...expectOf(row),
         ...(verdict.failure ? { failure: verdict.failure } : {}),
-        ...(verdict.prose ? { prose: verdict.prose } : {})
+        ...(verdict.prose ? { prose: verdict.prose } : {}),
+        ...(verdict.toolsRan ? { toolsRan: verdict.toolsRan } : {})
       }))
     )
-    const owed = (await journal.read(sessionId)).filter((row) => !row.fill)
+    const owed = (await journal.read(sessionId, { unfilledOnly: true })).filter((row) => !row.fill)
     if (owed.length > 0) {
       this.watch(chat, sessionId)
       if (owed.some((row) => row.cut?.kind === 'usage_limit' && !row.claimMessageId)) {
@@ -257,16 +269,22 @@ export class ConnectorReplyRecovery {
     this.deps.filled()
   }
 
-  /** A continuation about to be sent for a cut of this chat (Phase 1 §1.4): claimCut. */
+  /** A continuation about to be sent for a cut of this chat: claimCut. */
   async claimFor(
     sessionId: string,
-    cut: JournalConnectorReplyCut
+    cut: ConnectorClaimCut,
+    store?: ExternalConversationLinkStore
   ): Promise<AgentJournalConnectorClaim | undefined> {
     const journal = this.deps.journal()
     const chat = this.deps.chat()
     return journal && chat
-      ? await claimCut(journal, chat, sessionId, cut, (submission) =>
-          this.rejectionOf(sessionId, submission)
+      ? await claimCut(
+          journal,
+          chat,
+          sessionId,
+          cut,
+          (submission) => this.rejectionOf(sessionId, submission),
+          store ? (id) => reportConversationFor(store, id) : undefined
         )
       : undefined
   }
@@ -277,7 +295,7 @@ export class ConnectorReplyRecovery {
     submission: AgentJournalSubmission
   ): { failure?: ConnectorFailure } {
     const fact = readAgentSessionFailureFact(submission.rejection)
-    const failure = fact && connectorFailure(fact, this.deps.agentOf(sessionId))
+    const failure = fact && connectorFailure(fact, this.deps.agentOf(sessionId), sessionId)
     return failure ? { failure } : {}
   }
 

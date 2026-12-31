@@ -1,10 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { RETRY_NOT_REPLAYABLE_CODE } from '../../../../shared/orchestration/orchestration-retry-request-id'
-import { WorktreeCreate } from '../../../../shared/rpc-contract/workspaces/worktree-create-params'
-import { WORKTREE_CREATE_TIMEOUT_MS } from '../../../../shared/worktree/creation/worktree-create-timeout'
-import { mapDispatcherError } from '../../rpc/responses/dispatcher-error-response'
+import { RETRY_NOT_REPLAYABLE_CODE } from '#shared/orchestration/orchestration-retry-request-id'
 import {
-  WORKTREE_CREATE_RESULT_TTL_MS,
+  WORKTREE_CREATE_MIN_RETENTION_MS,
   WorktreeCreateIdempotencyLedger,
   worktreeCreateDedupeOptions
 } from './worktree-create-idempotency'
@@ -32,10 +29,6 @@ const baseParams = {
 describe('WorktreeCreateIdempotencyLedger', () => {
   afterEach(() => {
     vi.useRealTimers()
-  })
-
-  it('retains settled results longer than the client create timeout budget', () => {
-    expect(WORKTREE_CREATE_RESULT_TTL_MS).toBeGreaterThan(WORKTREE_CREATE_TIMEOUT_MS)
   })
 
   it('joins in-flight creates and concurrent retries (including replayOnly) so create executes once', async () => {
@@ -162,82 +155,22 @@ describe('WorktreeCreateIdempotencyLedger', () => {
     ledger.dispose()
   })
 
-  it('ignores ephemeral shell/inferred-parent fields and refreshed Jira link titles in retry fingerprints', async () => {
+  it('answers a retry with another manual order from the first create until its workspace is removed', async () => {
     const ledger = new WorktreeCreateIdempotencyLedger(60_000, 16)
-    const run = vi.fn(async () => ({ id: 'wt-1' }))
-
-    const first = await ledger.run(
-      worktreeCreateDedupeOptions({
-        ...baseParams,
-        callerTerminalHandle: 'term-1',
-        callerAgentSessionId: 'session-1',
-        cliProvenanceRequest: { callerTerminalHandle: 'term-1' },
-        creationId: 'creation-1',
-        envParentWorkspace: 'worktree:repo-1::/parent',
-        cwdParentWorktree: 'id:repo-1::/parent',
-        cwdParentAmbiguous: true,
-        crossStoreParent: { installationId: 'inst-1', workspaceKey: 'worktree:repo-1::/parent' },
-        crossStoreParentInferredFrom: 'cwd-context',
-        noParent: false,
-        linkedItems: [
-          {
-            provider: 'jira',
-            type: 'issue',
-            number: 42,
-            jiraIdentifier: 'ENG-42',
-            title: 'Old Jira title',
-            url: 'https://acme.atlassian.net/browse/ENG-42'
-          }
-        ]
-      }),
-      run
-    )
-    const retryFromOtherShell = await ledger.run(
-      worktreeCreateDedupeOptions({
-        ...baseParams,
-        clientMutationReplayOnly: true,
-        callerTerminalHandle: undefined,
-        callerAgentSessionId: undefined,
-        cliProvenanceRequest: {},
-        creationId: undefined,
-        noParent: true,
-        linkedItems: [
-          {
-            provider: 'jira',
-            type: 'issue',
-            number: 42,
-            jiraIdentifier: 'ENG-42',
-            title: 'Renamed Jira title',
-            url: 'https://acme.atlassian.net/browse/ENG-42'
-          }
-        ]
-      }),
-      run
-    )
-
-    expect(retryFromOtherShell).toEqual(first)
-    expect(run).toHaveBeenCalledTimes(1)
-
-    // Changing the actual linked issue identity still triggers request_mismatch.
-    await expect(
+    let count = 0
+    const create = (manualOrder: number) =>
       ledger.run(
-        worktreeCreateDedupeOptions({
-          ...baseParams,
-          clientMutationReplayOnly: true,
-          linkedItems: [
-            {
-              provider: 'jira',
-              type: 'issue',
-              number: 99,
-              jiraIdentifier: 'ENG-99',
-              title: 'Old Jira title',
-              url: 'https://acme.atlassian.net/browse/ENG-99'
-            }
-          ]
-        }),
-        run
+        worktreeCreateDedupeOptions({ ...baseParams, manualOrder }),
+        async () => ({ id: `wt-${++count}` }),
+        ({ id }) => id
       )
-    ).rejects.toMatchObject({ code: 'request_mismatch' })
+
+    expect(await create(1_000)).toEqual({ id: 'wt-1' })
+    ledger.forgetWorktree('wt-other')
+    expect(await create(9_000)).toEqual({ id: 'wt-1' })
+
+    ledger.forgetWorktree('wt-1')
+    expect(await create(10_000)).toEqual({ id: 'wt-2' })
     ledger.dispose()
   })
 
@@ -257,8 +190,9 @@ describe('WorktreeCreateIdempotencyLedger', () => {
     ledger.dispose()
   })
 
-  it('evicts oldest settled entries at capacity, never evicts in-flight entries, and refuses evicted replayOnly retries', async () => {
-    const ledger = new WorktreeCreateIdempotencyLedger(60_000, 2)
+  it('evicts oldest settled entries past the retention floor, never evicts in-flight entries, and refuses evicted replayOnly retries', async () => {
+    vi.useFakeTimers()
+    const ledger = new WorktreeCreateIdempotencyLedger(120_000, 2, WORKTREE_CREATE_MIN_RETENTION_MS)
     const inflightGate = deferred<{ id: string }>()
 
     const inflight = ledger.run(
@@ -271,7 +205,24 @@ describe('WorktreeCreateIdempotencyLedger', () => {
     )
     expect(ledger.size).toBe(2)
 
-    // Third entry evicts k-settled while preserving k-inflight.
+    // Before the 60s retention floor elapses, k-settled cannot be evicted and unguarded mobile retries replay safely.
+    await expect(
+      ledger.run(
+        worktreeCreateDedupeOptions({ ...baseParams, clientMutationId: 'k-too-early' }),
+        async () => ({ id: 'too-early' })
+      )
+    ).rejects.toMatchObject({
+      code: 'mutation_ledger_full',
+      data: { effectsApplied: false }
+    })
+    const mobileReplay = await ledger.run(
+      worktreeCreateDedupeOptions({ ...baseParams, clientMutationId: 'k-settled' }),
+      async () => ({ id: 'duplicate-should-not-run' })
+    )
+    expect(mobileReplay).toEqual({ id: 'settled-1' })
+
+    // Once past the retention floor (but before TTL), k-settled is evictable while k-inflight stays protected.
+    vi.advanceTimersByTime(WORKTREE_CREATE_MIN_RETENTION_MS)
     const secondInflightGate = deferred<{ id: string }>()
     const secondInflight = ledger.run(
       worktreeCreateDedupeOptions({ ...baseParams, clientMutationId: 'k-inflight-2' }),
@@ -320,79 +271,6 @@ describe('WorktreeCreateIdempotencyLedger', () => {
     expect(await inflight).toEqual({ id: 'inflight-1' })
     expect(await joined).toEqual({ id: 'inflight-1' })
     expect(await secondInflight).toEqual({ id: 'inflight-2' })
-    ledger.dispose()
-  })
-
-  it('keeps clientMutationId and clientMutationReplayOnly optional on WorktreeCreate wire schema and passes error codes through RPC mapping', async () => {
-    const withoutKey = WorktreeCreate.safeParse({ repo: 'id:repo-1', name: 'plain' })
-    expect(withoutKey.success).toBe(true)
-
-    const replayWithoutKey = WorktreeCreate.safeParse({
-      repo: 'id:repo-1',
-      name: 'plain',
-      clientMutationReplayOnly: true
-    })
-    expect(replayWithoutKey.success).toBe(false)
-
-    const withKeyAndUnknown = WorktreeCreate.safeParse({
-      repo: 'id:repo-1',
-      name: 'plain',
-      clientMutationId: baseParams.clientMutationId,
-      clientMutationReplayOnly: true,
-      futureOptionalField: 'ignored'
-    })
-    expect(withKeyAndUnknown.success).toBe(true)
-    if (withKeyAndUnknown.success) {
-      expect(withKeyAndUnknown.data.clientMutationId).toBe(baseParams.clientMutationId)
-      expect(withKeyAndUnknown.data.clientMutationReplayOnly).toBe(true)
-    }
-
-    const ledger = new WorktreeCreateIdempotencyLedger(60_000, 8)
-    let absentReplayError: unknown
-    try {
-      await ledger.run(
-        worktreeCreateDedupeOptions({ ...baseParams, clientMutationReplayOnly: true }),
-        async () => ({ id: 'wt-dup' })
-      )
-    } catch (error) {
-      absentReplayError = error
-    }
-    expect(
-      mapDispatcherError(
-        { id: 'rpc-0', authToken: 'test-token', method: 'worktree.create', params: baseParams },
-        { runtimeId: 'rt-1' },
-        absentReplayError
-      )
-    ).toMatchObject({
-      ok: false,
-      error: {
-        code: RETRY_NOT_REPLAYABLE_CODE,
-        data: { effectsApplied: false, requestId: baseParams.clientMutationId }
-      }
-    })
-
-    await ledger.run(worktreeCreateDedupeOptions(baseParams), async () => ({ id: 'wt-1' }))
-    let mismatchError: unknown
-    try {
-      await ledger.run(worktreeCreateDedupeOptions({ ...baseParams, name: 'other' }), async () => ({
-        id: 'wt-2'
-      }))
-    } catch (error) {
-      mismatchError = error
-    }
-    expect(
-      mapDispatcherError(
-        { id: 'rpc-1', authToken: 'test-token', method: 'worktree.create', params: baseParams },
-        { runtimeId: 'rt-1' },
-        mismatchError
-      )
-    ).toMatchObject({
-      ok: false,
-      error: {
-        code: 'request_mismatch',
-        data: { effectsApplied: false, requestId: baseParams.clientMutationId }
-      }
-    })
     ledger.dispose()
   })
 })

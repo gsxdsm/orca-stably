@@ -1,40 +1,45 @@
 // After a crash, settlement already wrote what the dead run left: the cut turn, its cancelled prompts
 // and its lost live work. Read those facts back into the offer a quit would have recorded.
 
-import type { AgentSessionRecord } from '../../../../shared/agent-session/lifecycle/agent-session-record'
-import type { AgentSessionResumeMarker } from '../../../../shared/agent-session/lifecycle/resume/agent-session-resume-marker'
-import type { AgentJournalRenderItem } from '../../../../shared/agent-session/journal/agent-session-journal-types'
-import type { JournalRestartCut } from '../../agent-session-journal/journal-sql-restart-cut'
+import type { AgentSessionRecord } from '#shared/agent-session/lifecycle/agent-session-record'
+import type { AgentSessionResumeMarker } from '#shared/agent-session/lifecycle/resume/agent-session-resume-marker'
+import type { AgentJournalRenderItem } from '#shared/agent-session/journal/agent-session-journal-types'
+import type { JournalRestartCut } from '../../agent-session-journal/history/journal-sql-restart-cut'
 import {
   AGENT_SESSION_RESTART_ACTIVITY_MAX_LABEL_LENGTH,
   AGENT_SESSION_RESTART_ACTIVITY_MAX_PROMPTS,
   AGENT_SESSION_RESTART_ACTIVITY_MAX_TASKS,
   type AgentSessionRestartPrompt,
   type AgentSessionRestartTask
-} from '../../../../shared/agent-session/lifecycle/stopping/agent-session-restart-activity'
-import { agentSessionProviderHandleChainHead } from '../../../../shared/agent-session/lifecycle/provider-handles/agent-session-provider-handle'
-import { agentSessionProviderHandleRoot } from '../../../../shared/agent-session/lifecycle/provider-handles/agent-session-provider-handle-encoding'
-import { readAgentJournalTurn } from '../../../../shared/agent-session/lifecycle/records/agent-session-turn-record'
-import { orcaStopCauseOfRow } from '../../../../shared/native-chat/transcript/continuation/native-chat-orca-stop-cut'
+} from '#shared/agent-session/lifecycle/stopping/agent-session-restart-activity'
+import { agentSessionProviderHandleChainHead } from '#shared/agent-session/lifecycle/provider-handles/agent-session-provider-handle'
+import {
+  agentSessionProviderHandleRoot,
+  CLAUDE_STRUCTURED_HANDLE_NAMESPACE,
+  isAgentSessionProviderHandleInNamespace
+} from '#shared/agent-session/lifecycle/provider-handles/agent-session-provider-handle-encoding'
+import { readAgentJournalTurn } from '#shared/agent-session/lifecycle/records/agent-session-turn-record'
+import { orcaStopCauseOfRow } from '#shared/native-chat/transcript/continuation/native-chat-orca-stop-cut'
 import {
   isUnplannedAgentSessionOrcaStop,
   type AgentSessionOrcaStopCause
-} from '../../../../shared/agent-session/lifecycle/stopping/agent-session-orca-stop'
+} from '#shared/agent-session/lifecycle/stopping/agent-session-orca-stop'
 import {
   isBackgroundTaskBlock,
   isSubagentBlock,
   isSubagentGroupBlock
-} from '../../../../shared/native-chat/native-chat-types'
+} from '#shared/native-chat/native-chat-types'
+import { sliceAtCodeUnitLimit } from '#shared/text/surrogate-safe-text-slice'
 
 /** One offer per crashed run: the same run re-derives the same witness on every start. */
-export function crashCutTeardownId(runtime: string): string {
+function crashCutTeardownId(runtime: string): string {
   return `crash:${runtime}`
 }
 
 function label(text: string | undefined): string {
   const trimmed = text?.trim() ?? ''
   return trimmed.length > AGENT_SESSION_RESTART_ACTIVITY_MAX_LABEL_LENGTH
-    ? `${trimmed.slice(0, AGENT_SESSION_RESTART_ACTIVITY_MAX_LABEL_LENGTH - 1)}…`
+    ? `${sliceAtCodeUnitLimit(trimmed, AGENT_SESSION_RESTART_ACTIVITY_MAX_LABEL_LENGTH - 1)}…`
     : trimmed
 }
 
@@ -125,6 +130,14 @@ export function crashCutResumeMarker(input: {
   if (!leadCut && tasks.length === 0) {
     return null
   }
+  const claudeQuestionInterrupted =
+    isAgentSessionProviderHandleInNamespace(head.handle, CLAUDE_STRUCTURED_HANDLE_NAMESPACE) &&
+    settled.some(
+      (item) =>
+        inTurn(item, turnItem.itemId) &&
+        item.body.kind === 'question' &&
+        item.body.resolution.state === 'cancelled'
+    )
   return {
     sessionId: input.sessionId,
     work: { kind: 'turn', id: turn.turnId },
@@ -147,7 +160,8 @@ export function crashCutResumeMarker(input: {
     activity: {
       state: prompts.length > 0 ? 'blocked' : leadCut ? 'working' : 'done',
       prompts,
-      tasks
+      tasks,
+      ...(claudeQuestionInterrupted ? { claudeQuestionInterrupted: true } : {})
     }
   }
 }
@@ -155,5 +169,5 @@ export function crashCutResumeMarker(input: {
 function markerTrigger(
   cause: AgentSessionOrcaStopCause | undefined
 ): AgentSessionResumeMarker['trigger'] {
-  return cause === undefined || cause === 'crash' || cause === 'reboot' ? 'crash' : cause
+  return cause === 'quit' || cause === 'update' ? cause : 'crash'
 }

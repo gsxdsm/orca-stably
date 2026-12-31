@@ -5,8 +5,8 @@ import {
   COMPRESSED_FRAME_MIN_BYTES,
   compressedFramesDisabled,
   encodeCompressedFrame
-} from '../../../../../shared/remote-runtime/e2ee/paired-e2ee-compressed-frame'
-import type { RuntimeCapability } from '../../../../../shared/remote-runtime/protocol/protocol-version'
+} from '#shared/remote-runtime/e2ee/paired-e2ee-compressed-frame'
+import type { RuntimeCapability } from '#shared/remote-runtime/protocol/protocol-version'
 import type { DesktopMobileE2EEV2OutboundItem } from './mobile-e2ee-v2-desktop-outbound'
 import type { RpcBinarySendOptions } from '../../transports/rpc-binary-sender'
 
@@ -28,8 +28,8 @@ export function compressMobileE2EEV2Item(
     return item
   }
   const payload = item.kind === 'text' ? Buffer.from(item.plaintext, 'utf8') : item.plaintext
-  // Why: terminal binary streams continuously on the main thread; level 1 keeps ~95% of the saving at 2-4x less CPU.
-  const gzipped = gzipSync(payload, item.kind === 'binary' ? { level: 1 } : undefined)
+  // Level 1 keeps ~92-95% of JSON/terminal compression savings at 3-5x less synchronous main-thread CPU.
+  const gzipped = gzipSync(payload, { level: 1 })
   // Why: already-dense payloads can grow under gzip + the 6-byte header, and near the frame cap that trips 1013.
   if (gzipped.byteLength + COMPRESSED_FRAME_HEADER_BYTES >= payload.byteLength) {
     return item
