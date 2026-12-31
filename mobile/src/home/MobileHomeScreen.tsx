@@ -63,7 +63,7 @@ import { MobileHomeFab } from './tabs/MobileHomeFab'
 import { MobileHomeFeedTab } from './tabs/MobileHomeFeedTab'
 import { MobileHomeNavigation } from './tabs/MobileHomeNavigation'
 import { useHomeBottomCover } from './use-home-bottom-cover'
-import { HOME_RAIL_MIN_HEIGHT, HomeTabPane } from './tabs/MobileHomeTabBar'
+import { HomeTabPane } from './tabs/MobileHomeTabBar'
 import { AboveTabBar } from '../components/nav-bar/above-tab-bar'
 import { MobileHomeUsageTab } from './tabs/MobileHomeUsageTab'
 import { AnnouncingHome } from '../whats-new/AnnouncingHome'
@@ -214,10 +214,7 @@ export function MobileHomeScreen() {
     [bots, allClients, hostStates, fallbackHostName]
   )
   // Hide fork usage rings on Home where upstream's MobileHomeNavigation places its vertical tab bar.
-  const showHomeUsageRail = homeUsageRailAllowed(
-    useSideRailStrip()?.height ?? null,
-    HOME_RAIL_MIN_HEIGHT
-  )
+  const showHomeUsageRail = homeUsageRailAllowed(useSideRailStrip())
   useFocusedUsageRail(
     showHomeUsageRail
       ? (data.sortedHosts.map((host) => data.accountsByHost[host.id]).find(Boolean) ?? null)

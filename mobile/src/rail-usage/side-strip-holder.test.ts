@@ -57,13 +57,19 @@ describe('pageSideStripRoom', () => {
 })
 
 describe('homeUsageRailAllowed', () => {
-  it('hides Home usage rings when the Duo strip is tall enough for upstream Home tabs', () => {
-    expect(homeUsageRailAllowed(530, 312)).toBe(false)
-    expect(homeUsageRailAllowed(312, 312)).toBe(false)
-    expect(homeUsageRailAllowed(null, 312)).toBe(false)
+  it('hides Home usage rings when the Duo strip is in use for upstream Home tabs', () => {
+    expect(
+      homeUsageRailAllowed({ side: 'right', width: 84, top: 150, bottom: 0, height: 530 })
+    ).toBe(false)
+    expect(
+      homeUsageRailAllowed({ side: 'right', width: 84, top: 150, bottom: 300, height: 200 })
+    ).toBe(false)
+    expect(homeUsageRailAllowed(null)).toBe(false)
   })
 
   it('allows Home usage rings only when the strip is too short for upstream Home tabs', () => {
-    expect(homeUsageRailAllowed(240, 312)).toBe(true)
+    expect(
+      homeUsageRailAllowed({ side: 'right', width: 84, top: 150, bottom: 0, height: 240 })
+    ).toBe(true)
   })
 })

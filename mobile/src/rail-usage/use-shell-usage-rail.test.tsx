@@ -135,10 +135,11 @@ it('keeps the open item when its free-text keyboard covers the chat rail', () =>
 })
 
 it('does not clobber upstream Home tabs on the side rail when Home usage rail is hidden', () => {
+  rail.keyboard = 0
   function HomeWithTabsAndHiddenUsage() {
     useFocusedUsageRail(null, null)
     return (
-      <SideRail>
+      <SideRail slot="tabs">
         <button>HomeTabs</button>
       </SideRail>
     )
