@@ -219,13 +219,14 @@ export function useMobileNativeChatDrafts(args: {
     []
   )
 
-
   const { holdUnconfirmedSend } = useMobileNativeChatUnconfirmedSends({
     draftKey,
     pendingKey,
     messages,
     connected,
     transcriptReady: chatActive && transcriptSettled,
+    showSend,
+    withdrawSend,
     onSendError
   })
 

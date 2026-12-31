@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from 'react'
 import { useFocusEffect } from 'expo-router'
 import type { AccountsSnapshot } from '../accounts/accounts-snapshot'
-import { useSideRailContent, useSideRailStrip } from '../layout/side-rail'
+import { useSideRailContent, useSideRailOverlay, useSideRailStrip } from '../layout/side-rail'
 import type { BridgeSideStripFree } from '../mobile-web-shell/bridge/page-geometry/bridge-side-strip-cover'
 import { RailBotItemsSheet } from './RailBotItemsSheet'
 import type { RailBotsSource } from './rail-bot-targets'
@@ -45,7 +45,8 @@ export function useShellUsageRail(
       bots ? <RailBotItemsSheet visible={itemsOpen} onClose={closeItems} bots={bots} /> : null,
     [bots, itemsOpen, closeItems]
   )
-  useSideRailContent(node, sheet)
+  useSideRailContent(node)
+  useSideRailOverlay(sheet)
 }
 
 /** Fills the rail with `snapshot`'s usage rings while this screen is focused; for list screens that leave the rail free. */

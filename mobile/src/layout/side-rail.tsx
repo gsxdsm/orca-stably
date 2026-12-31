@@ -1,4 +1,12 @@
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useState,
+  type ReactNode
+} from 'react'
 import { useWindowDimensions } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useReservedRegions } from './reserved-regions'
@@ -6,7 +14,8 @@ import {
   currentSoftKeyboardHeight,
   subscribeSoftKeyboard
 } from '../platform/keyboard/keyboard-occlusion'
-import { createSideRailStore, SideRailOutlet, type SideRailStore } from './side-rail-outlet'
+import { createSideRailStore, type SideRailSlot, type SideRailStore } from './side-rail-claims'
+import { SideRailOutlet } from './side-rail-outlet'
 import {
   getSideRailStrip,
   hasTerminalDirectionPadSpace,
@@ -51,8 +60,8 @@ export function SideRailProvider({ children }: { children: ReactNode }) {
     <SideRailStoreContext.Provider value={storeValue}>
       <SideRailStripContext.Provider value={strip}>
         {unoccludedStrip !== null ? <SideRailKeyboardObserver onChange={setKeyboard} /> : null}
-        {children}
         <SideRailOutlet store={store} strip={strip} />
+        {children}
       </SideRailStripContext.Provider>
     </SideRailStoreContext.Provider>
   )
@@ -83,23 +92,55 @@ export function useSideRailDirectionPadAvailable(): boolean {
   return useContext(SideRailStoreContext)?.directionPadAvailable ?? false
 }
 
-/** The overlay stays mounted when the strip is covered by the keyboard. */
-export function useSideRailContent(node: ReactNode | null, overlay: ReactNode = null): void {
-  // The store outlives strip changes, which replace the strip context; re-registering on them would flash the rail.
-  const store = useContext(SideRailStoreContext)?.store
+// The store outlives strip changes, which replace the strip context; re-registering on them would flash the rail.
+function useSideRailStore(): SideRailStore | null {
+  return useContext(SideRailStoreContext)?.store ?? null
+}
+
+/** Draws `node` in one slot of the side strip while this screen is mounted; null draws nothing. */
+export function useSideRailContent(node: ReactNode | null, slot: SideRailSlot = 'keys'): void {
+  const store = useSideRailStore()
   const [owner] = useState(() => Symbol('side-rail-owner'))
-  useEffect(() => () => store?.hide(owner), [store, owner])
-  useEffect(() => {
-    if (node === null && overlay === null) {
+  useLayoutEffect(() => {
+    if (node === null) {
       store?.hide(owner)
     } else {
-      store?.show(owner, node, overlay)
+      store?.show({ owner, slot, node })
     }
-  }, [store, owner, node, overlay])
+  }, [store, owner, slot, node])
+  useLayoutEffect(() => () => store?.hide(owner), [store, owner])
+}
+
+/** Renders `node` beside the rail outlet so it stays mounted when the keyboard covers the strip. */
+export function useSideRailOverlay(node: ReactNode | null): void {
+  const store = useSideRailStore()
+  const [owner] = useState(() => Symbol('side-rail-overlay'))
+  useLayoutEffect(() => {
+    if (node === null) {
+      store?.hideOverlay(owner)
+    } else {
+      store?.showOverlay(owner, node)
+    }
+  }, [store, owner, node])
+  useLayoutEffect(() => () => store?.hideOverlay(owner), [store, owner])
+}
+
+/** Paints the whole strip in the screen's own colour while it is in front. */
+export function useSideRailGround(color: string | null): void {
+  const store = useSideRailStore()
+  const [owner] = useState(() => Symbol('side-rail-ground'))
+  useLayoutEffect(() => {
+    if (color === null) {
+      store?.hideGround(owner)
+    } else {
+      store?.showGround(owner, color)
+    }
+  }, [store, owner, color])
+  useLayoutEffect(() => () => store?.hideGround(owner), [store, owner])
 }
 
 /** `useSideRailContent` for what a screen draws only sometimes. */
-export function SideRail({ children }: { children: ReactNode }): null {
-  useSideRailContent(children)
+export function SideRail({ slot, children }: { slot: SideRailSlot; children: ReactNode }): null {
+  useSideRailContent(children, slot)
   return null
 }
