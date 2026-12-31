@@ -13,7 +13,7 @@ import {
 } from './drafts/mobile-native-chat-draft-inputs'
 import { MobileNativeChatComposerAllocation } from './field/MobileNativeChatComposerAllocation'
 import { useRef } from 'react'
-import { View, type HostInstance, type TextInputInstance } from 'react-native'
+import { Keyboard, View, type HostInstance, type TextInputInstance } from 'react-native'
 import Animated from 'react-native-reanimated'
 import { useMobileTranslation } from '../../../i18n/use-mobile-translation'
 import { MobileNativeChatComposerSuggestions } from './menus/MobileNativeChatComposerMenu'
@@ -56,7 +56,6 @@ import { MobileNativeChatEdgeTabs } from './hidden-characters/MobileNativeChatEd
 import { MobileNativeChatActionGap } from './MobileNativeChatActionGap'
 import { ComposerUsageStrip } from '../../../composer-usage/ComposerUsageMeter'
 import { useKeyboardLeaving } from '../../../platform/keyboard/keyboard-leaving'
-import { dismissKeyboard } from '../../../platform/keyboard/keyboard-occlusion'
 import { tuiAgentDisplayName } from '../../../../../src/shared/agent-launch/catalog/tui-agent-display-names'
 import { useThemedStyles } from '../../../theme/themed-styles'
 
@@ -241,7 +240,7 @@ export function MobileNativeChatComposer({
         // Why: the turn is now the agent's — the keyboard would cover the reply.
         // A rejected send keeps it up so the handed-back draft stays editable.
         if (!editSession && !keepFocus) {
-          dismissKeyboard()
+          Keyboard.dismiss()
         }
       }
     )

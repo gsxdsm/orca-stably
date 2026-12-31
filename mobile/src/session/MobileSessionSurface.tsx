@@ -185,13 +185,13 @@ export function MobileSessionSurface({
             step={controller.fileActions.chatReturn.stepRef}
           >
             <KeyboardYieldingHeader column={columnRef} keeps={controller.screenLayout.insets.top}>
-            <MobileSessionHeader
-              controller={controller}
-              summaries={summaries}
-              sidebar={sidebar}
-              motion={motion}
-              connectionIssue={connectionIssue}
-            />
+              <MobileSessionHeader
+                controller={controller}
+                summaries={summaries}
+                sidebar={sidebar}
+                motion={motion}
+                connectionIssue={connectionIssue}
+              />
             </KeyboardYieldingHeader>
             <View style={sideStripPadding(releasedStrip)}>
               <MobileWorkerAutoCloseStrip controller={controller} />
@@ -223,7 +223,14 @@ export function MobileSessionSurface({
           onBack={onRailBack}
         />
         <DuoRailJumpOverlay />
-        <MobileSessionSheets controller={controller} />
+        <MobileSessionSheets
+          controller={controller}
+          onShowNote={() => {
+            if (!sidebarDocked) {
+              closeSidebar()
+            }
+          }}
+        />
       </View>
     </KeyboardDuoRailJumpHost>
   )

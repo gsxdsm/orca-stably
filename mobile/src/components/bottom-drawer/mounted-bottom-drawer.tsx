@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- Why: the fork's spanReleasedSide additions sit beside upstream's in this owner after the upstream merge. */
 import {
   type ReactNode,
   useCallback,
@@ -23,8 +24,9 @@ import { useMobileTranslation } from '../../i18n/use-mobile-translation'
 import { spacing } from '../../theme/mobile-theme'
 import { resolveBottomDrawerKeyboardInset } from './bottom-drawer-keyboard-inset'
 import { bottomDrawerKeyboardFollow } from './bottom-drawer-keyboard-follow'
-import { spaceUnderSheet } from './bottom-drawer-constants'
+import { SHEET_FLOAT_GAP, spaceUnderSheet } from './bottom-drawer-constants'
 import { AutoHeight } from '../motion/AutoHeight'
+import { SECOND_TAP_MS } from '../motion/sheet-motion-values'
 import {
   bottomDrawerOffset,
   bottomDrawerScrim,
@@ -32,6 +34,7 @@ import {
 } from './bottom-drawer-drag-motion'
 import { bottomDrawerStylesSheet } from './bottom-drawer-styles'
 import { useSheetContentPullDown } from './sheet-content-pull-down'
+import { useShrinkingSheet } from './second-tap-guard'
 import { HoldTapsContext, useTapHold } from './tap-hold'
 import {
   DrawerPageBackContext,
@@ -53,6 +56,7 @@ import {
   subscribeSoftKeyboard
 } from '../../platform/keyboard/keyboard-occlusion'
 import { hostOs } from '../../platform/host-os'
+import { stretchDoubleTap } from '../../platform/repeat-tap'
 import {
   hideDrawer,
   showDrawer,
@@ -166,8 +170,9 @@ export function MountedBottomDrawer({
   // A React layout inset, as translation alone can cross the status-bar gap.
   const [keyboardInset, setKeyboardInset] = useState(0)
   const [footerHeight, setFooterHeight] = useState(0)
-  const { height: screenHeight } = useWindowDimensions()
+  const { width: screenWidth, height: screenHeight } = useWindowDimensions()
   const sheetHeight = useSharedValue(screenHeight)
+  const shrinking = useShrinkingSheet()
   const insets = useWindowSafeAreaInsets()
   const spanned = useReleasedSideInset()?.side
   const spannedSide = spanReleasedSide ? spanned : undefined
@@ -211,6 +216,8 @@ export function MountedBottomDrawer({
     // Both directions run from wherever the sheet is, so a reopen mid-close never jumps.
     if (visible) {
       scrollOffsetY.value = 0
+      // The sheet is still passing under the finger that opened it.
+      stretchDoubleTap(SECOND_TAP_MS)
       showDrawer(motion)
     } else {
       if (!onLeave) {
@@ -453,7 +460,18 @@ export function MountedBottomDrawer({
           {interactive ? (
             <Pressable
               style={styles.backdropPressable}
-              onPress={dismiss}
+              onPress={({ nativeEvent }) => {
+                const foot = fillAvailable ? 0 : keyboardOffset.value + SHEET_FLOAT_GAP
+                const { pageX, pageY } = nativeEvent
+                if (
+                  !shrinking.covered({
+                    fromCenter: pageX - screenWidth / 2,
+                    overFoot: stageHeight - foot - pageY
+                  })
+                ) {
+                  dismiss()
+                }
+              }}
               accessibilityRole="button"
               accessibilityLabel={t(
                 'components.mountedBottomDrawer.dismissDrawer',
@@ -504,6 +522,7 @@ export function MountedBottomDrawer({
                 ]}
                 onLayout={(event) => {
                   sheetHeight.value = event.nativeEvent.layout.height
+                  shrinking.onSize(event.nativeEvent.layout)
                 }}
               >
                 <HoldTapsContext.Provider value={tapHold.hold}>{body}</HoldTapsContext.Provider>
