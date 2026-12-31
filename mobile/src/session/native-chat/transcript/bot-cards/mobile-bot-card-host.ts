@@ -1,9 +1,9 @@
 import { createContext, useContext } from 'react'
-import type { ExecutionHostId } from '../../../../../../src/shared/execution-host/execution-host'
+import type { ExecutionHostId } from '#shared/execution-host/execution-host'
 import type { RpcClient } from '../../../../transport/rpc/rpc-client-contract'
-import type { BotAgent } from '../../../../../../src/shared/bot-types'
-import type { BotProposal } from '../../../../../../src/shared/bots/create/bot-proposal'
-import type { BotOfferSourceState } from '../../../../../../src/shared/rpc-contract/bot-remote-offer-params'
+import type { BotAgent } from '#shared/bot-types'
+import type { BotProposal } from '#shared/bots/create/bot-proposal'
+import type { BotOfferSourceState } from '#shared/rpc-contract/bot-remote-offer-params'
 import type { BotCardChatBot } from './mobile-bot-card-chat-open'
 
 /** A destination computer reachable from this chat's paired desktop for a remote bot-create offer. */
