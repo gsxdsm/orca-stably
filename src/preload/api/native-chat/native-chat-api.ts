@@ -55,7 +55,7 @@ export type NativeChatAppendedPayload = {
   frame: NativeChatSubscriptionFrame
 }
 
-export type NativeChatSubscribeArgs = {
+type NativeChatSubscribeArgs = {
   /** Unique per caller to isolate live panes sharing a renderer. */
   subscriptionId: string
   agent: AgentType

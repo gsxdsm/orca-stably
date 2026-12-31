@@ -1,5 +1,5 @@
 /* eslint-disable max-lines -- Why: the chat controller keeps send, queue and crew wiring in one hook so ordering stays one behavior surface. */
-import { asyncQuestionSourceScope } from '../../../../src/shared/native-chat/input/native-chat-ask'
+import { asyncQuestionSourceScope } from '#shared/native-chat/input/native-chat-ask'
 import { useCallback, useLayoutEffect, useMemo, useRef, type MutableRefObject } from 'react'
 import type { RpcClient } from '../../transport/rpc/rpc-client-contract'
 import type { ConnectionState } from '../../transport/connection/connection-state'
@@ -17,7 +17,8 @@ import { useMobileBridgeChatPromptWrites } from './input/prompts/use-mobile-brid
 import { useMobileNativeChatActiveResolution } from './conversation/use-mobile-native-chat-active-resolution'
 import { useClaimTerminalAskDraft } from './input/prompts/mobile-native-chat-prompt-drafts'
 import { useMobileNativeChatPromptController } from './input/prompts/use-mobile-native-chat-prompt-controller'
-import { placeNativeChatPendingSends } from '../../../../src/shared/native-chat/transcript/pending-sends/native-chat-pending-sends'
+import { nativeChatPendingSendPlacement } from '#shared/native-chat/transcript/pending-sends/native-chat-pending-sends'
+import { agentStatusAuthorityObservedAt } from '#shared/agent-status/contracts/agent-status-freshness'
 import { mobileNativeChatScopeKey } from './conversation/mobile-native-chat-scope-key'
 import {
   BARE_GITHUB_REFERENCES_SWITCH,
@@ -47,6 +48,9 @@ type ControllerArgs = Parameters<typeof useMobileNativeChatActiveResolution>[0] 
   onQueuedEditNotice?: (message: string) => void
   onSendResolved: () => void
 }
+
+/** How far a computer's clock may run behind the phone's when it has told no time of its own. */
+const CLOCK_DRIFT_MS = 60_000
 
 export function useMobileNativeChatController(args: ControllerArgs): MobileNativeChatController {
   const { client, hostId, worktreeId, activeSessionTab, activeSessionTabId } = args
@@ -107,8 +111,9 @@ export function useMobileNativeChatController(args: ControllerArgs): MobileNativ
     readSeededLaunchDraftSeed,
     clearDraftForSend,
     restoreRejectedDraft,
-    acceptSend,
-    discardPendingSend,
+    showSend,
+    refuseSend,
+    withdrawSend,
     holdUnconfirmedSend
   } = useMobileNativeChatDrafts({
     hostId,
@@ -187,15 +192,35 @@ export function useMobileNativeChatController(args: ControllerArgs): MobileNativ
   const activeTurn = activeChatStructured ? structuredNativeChat : terminalTurn
   const workingEpoch = terminalTurn.workingEpoch
   const placedChatPending = useMemo(
-    () => placeNativeChatPendingSends(chatPending, workingEpoch),
+    () =>
+      chatPending.map((entry) => ({
+        ...entry,
+        pendingSend:
+          entry.delivery === 'rejected'
+            ? ('queued' as const)
+            : nativeChatPendingSendPlacement(entry, workingEpoch)
+      })),
     [chatPending, workingEpoch]
   )
+  const statusObservedAt = nativeChatStatus
+    ? agentStatusAuthorityObservedAt(nativeChatStatus)
+    : null
   const captureTerminalSendOrigin = useCallback(
     (text: string, sentAt?: number) => {
       const origin = captureSendOrigin(text, sentAt)
-      return origin ? { ...origin, queuedDuringWorkingEpoch: workingEpoch } : null
+      if (!origin) {
+        return null
+      }
+      // No session to name a row yet: only the computer's own clock tells its history from the sent row.
+      const boundary = origin.pendingKey
+        ? origin.boundary
+        : {
+            ...origin.boundary,
+            afterMessageTimestamp: statusObservedAt ?? origin.sentAt - CLOCK_DRIFT_MS
+          }
+      return { ...origin, boundary, queuedDuringWorkingEpoch: workingEpoch }
     },
-    [captureSendOrigin, workingEpoch]
+    [captureSendOrigin, statusObservedAt, workingEpoch]
   )
 
   const workspaceCatalog = useMobileNativeChatWorkspaceCatalog(args, activeChatAgent)
@@ -217,8 +242,9 @@ export function useMobileNativeChatController(args: ControllerArgs): MobileNativ
     readSeededLaunchDraftSeed,
     clearDraftForSend,
     restoreRejectedDraft,
-    acceptSend,
-    discardPendingSend,
+    showSend,
+    refuseSend,
+    withdrawSend,
     holdUnconfirmedSend,
     onSendError
   })
@@ -296,6 +322,7 @@ export function useMobileNativeChatController(args: ControllerArgs): MobileNativ
     setChatComposerText,
     getChatComposerEditGeneration,
     chatPending: placedChatPending,
+    withdrawChatSend: withdrawSend,
     chatImagePreviewsByMessageId: activeChatStructured
       ? structuredNativeChat.imagePreviewsByMessageId
       : chatImagePreviewsByMessageId,

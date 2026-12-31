@@ -1,7 +1,7 @@
 /* eslint-disable max-lines -- Why: the fork's additions sit beside upstream's in this owner after the upstream merge. */
 import { useCallback, useRef } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { ORCA_SIDEBAR_INPUTS_IS_MAIN } from '../../../../src/shared/sidebar-list/feed/sidebar-inputs-switch'
+import { ORCA_SIDEBAR_INPUTS_IS_MAIN } from '#shared/sidebar-list/feed/sidebar-inputs-switch'
 import type { useRouter } from 'expo-router'
 import { BRIDGE_OPEN_INTENT_ROUTE_PARAM } from '../../mobile-web-shell/bridge/page-lifecycle/bridge-route-update'
 import { floatingWorkspaceSessionPath } from '../../session/floating-workspace'
@@ -26,11 +26,12 @@ import { noteLastVisitedWorktree } from '../../worktree/navigation/last-visited-
 import { isWorktreePinned } from '../../worktree/workspace-list/workspace-list-sections'
 import type { Worktree } from '../../worktree/workspace-list/workspace-list-types'
 import { agentPaneHomeLoaded, homeWorktreeForAgentPane } from '../agent-pane-home-worktree'
-import { worktreeActivate, worktreePinWrite, worktreeSleep } from '../host-screen-operations'
+import { worktreeSleep } from '../host-screen-operations'
+import { activateTappedWorktree } from '../worktree-activation'
 import { useNativeLauncher } from '../../new-workspace/use-native-launcher'
 import type { HostScreenState } from '../use-host-screen-state'
 import { removeHostErrorMessage, useHostWorktreeDelete } from './use-host-worktree-delete'
-import { useHostWorktreeRowWrites } from './use-host-worktree-row-writes'
+import { useHostWorktreeRowWrites, type OnRowPatched } from './use-host-worktree-row-writes'
 import { useHostMutation, type HostMutationPhase } from '../../query/host-mutation'
 import { workspaceRename } from './workspace-rename-mutation'
 
@@ -49,6 +50,7 @@ export function useHostWorktreeActions(args: {
   hostCapabilities: readonly string[]
   hostId: string | undefined
   leaveHostList: () => void
+  onRowPatched?: OnRowPatched
   onRowTaken?: (row: Worktree, taken: boolean | 'deleted') => void
   pathname: string
   router: ReturnType<typeof useRouter>
@@ -63,6 +65,7 @@ export function useHostWorktreeActions(args: {
     hostCapabilities,
     hostId,
     leaveHostList,
+    onRowPatched,
     onRowTaken,
     pathname,
     router,
@@ -136,11 +139,12 @@ export function useHostWorktreeActions(args: {
   const { setWorktreePin, ...rowWrites } = useHostWorktreeRowWrites({
     clientForRow,
     hostId,
+    onRowPatched,
     state,
     updateLocalPins
   })
 
-  // A list drawn elsewhere is never told of a tap, so only the row it read says what the desktop has.
+  // A list drawn elsewhere holds its own rows, so only the pressed one says what the desktop has.
   const isRowPinned = useCallback(
     (row: Worktree) => (onRowTaken ? row.isPinned : isWorktreePinned(row, pinnedIds)),
     [onRowTaken, pinnedIds]
@@ -153,10 +157,8 @@ export function useHostWorktreeActions(args: {
         onRowTaken || item.hostId?.startsWith('runtime:')
           ? item
           : worktrees.find((w) => isSameWorktreeRow(w, item))
-      const locallyPinned = pinnedIds.has(item.worktreeId)
-      const isPinned = worktree ? isRowPinned(worktree) : locallyPinned
-      // That row can be older than the last tap, so a refusal restores this phone's own pin.
-      setWorktreePin(item, !isPinned, onRowTaken ? locallyPinned : isPinned)
+      const isPinned = worktree ? isRowPinned(worktree) : pinnedIds.has(item.worktreeId)
+      setWorktreePin(item, !isPinned, isPinned)
     },
     [isRowPinned, onRowTaken, worktrees, pinnedIds, setWorktreePin]
   )
@@ -316,13 +318,7 @@ export function useHostWorktreeActions(args: {
         }
         const rowClient = clientForRow(home)
         if (rowClient && connState === 'connected') {
-          void worktreeActivate
-            .request(rowClient, {
-              worktree: `id:${home.worktreeId}`,
-              notifyClients: false,
-              navigation: 'caller'
-            })
-            .catch(() => null)
+          activateTappedWorktree(rowClient, home.worktreeId)
         }
       })
     },

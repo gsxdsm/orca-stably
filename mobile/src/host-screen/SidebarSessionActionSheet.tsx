@@ -3,9 +3,55 @@ import { Pressable, Text, View } from 'react-native'
 import { ActionSheetContent } from '../components/sheets/ActionSheetModal'
 import { BottomDrawer } from '../components/bottom-drawer/BottomDrawer'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
-import { useThemedStyles } from '../theme/themed-styles'
-import { hostScreenStylesSheet } from './host-screen-styles'
+import { radii, spacing, typography } from '../theme/mobile-theme'
+import { themedStyleSheet, useThemedStyles } from '../theme/themed-styles'
 import type { SidebarSessionAction } from './sidebar-session-action'
+
+const confirmStylesSheet = themedStyleSheet((colors) => ({
+  confirmContent: {
+    paddingBottom: spacing.lg
+  },
+  confirmTitle: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: colors.textPrimary
+  },
+  confirmMessage: {
+    fontSize: typography.bodySize,
+    color: colors.textSecondary,
+    marginTop: spacing.xs,
+    lineHeight: 20
+  },
+  confirmButtons: {
+    flexDirection: 'row',
+    gap: spacing.sm
+  },
+  confirmBtn: {
+    flex: 1,
+    paddingVertical: spacing.sm + 2,
+    borderRadius: radii.control,
+    alignItems: 'center'
+  },
+  confirmBtnCancel: {
+    backgroundColor: colors.sheetGroup
+  },
+  confirmBtnDestructive: {
+    backgroundColor: colors.statusRed
+  },
+  confirmBtnPressed: {
+    opacity: 0.7
+  },
+  confirmBtnCancelText: {
+    fontSize: typography.bodySize,
+    fontWeight: '600',
+    color: colors.textSecondary
+  },
+  confirmBtnDestructiveText: {
+    fontSize: typography.bodySize,
+    fontWeight: '600',
+    color: colors.onAccent
+  }
+}))
 
 type Props = {
   session: SidebarSessionAction | null
@@ -118,7 +164,7 @@ function SessionCloseConfirm({
   onConfirm: () => void
 }) {
   const t = useMobileTranslation()
-  const styles = useThemedStyles(hostScreenStylesSheet)
+  const styles = useThemedStyles(confirmStylesSheet)
   return (
     <View>
       <View style={styles.confirmContent}>

@@ -5,14 +5,17 @@ import {
   type PendingPrompt
 } from '../../../../shared/agent-status/contracts/agent-pending-prompt'
 import type { AgentStatusIpcPayload } from '../../../../shared/agent-status/contracts/agent-status-ipc-payload'
-import type { OrcaRuntimeService } from '../../orca-runtime'
+import type { TerminalInputPart } from './terminal-input-part'
+import type { TerminalRecordsPart } from '../records/terminal-records-part'
 import { writeFencedAgentKeys } from './terminal-agent-fenced-keys'
 import type { AgentPromptExpectedBinding } from './agent-prompt-write-options'
 
-export type TerminalAgentPromptAnswerRuntime = Pick<
-  OrcaRuntimeService,
-  'getTerminalHandleForPaneKey' | 'getTerminalPromptRequestBinding' | 'sendTerminal'
->
+export type TerminalAgentPromptAnswerRuntime = {
+  parts: {
+    records: Pick<TerminalRecordsPart, 'getTerminalHandleForPaneKey'>
+    input: Pick<TerminalInputPart, 'getTerminalPromptRequestBinding' | 'sendTerminal'>
+  }
+}
 
 export type PanePromptTarget = {
   paneKey: string
@@ -128,14 +131,15 @@ export class TerminalAgentPromptAnswers {
     runtime: TerminalAgentPromptAnswerRuntime,
     target: PanePromptTarget
   ): PanePrompt | null {
-    const handle = runtime.getTerminalHandleForPaneKey(target.paneKey)
+    const handle = runtime.parts.records.getTerminalHandleForPaneKey(target.paneKey)
     const row = handle ? this.readHookRow(target.paneKey) : null
     if (!handle || !row) {
       return null
     }
     let binding: AgentPromptExpectedBinding
     try {
-      const { ptyId, processIncarnation } = runtime.getTerminalPromptRequestBinding(handle)
+      const { ptyId, processIncarnation } =
+        runtime.parts.input.getTerminalPromptRequestBinding(handle)
       binding = { ptyId, processIncarnation }
     } catch {
       return null
