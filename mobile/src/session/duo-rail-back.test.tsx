@@ -1,7 +1,8 @@
 import { createElement, type ReactElement } from 'react'
-import { Pressable } from 'react-native'
+import { Pressable, type PressableProps } from 'react-native'
 import { act, create, type ReactTestRenderer } from 'react-test-renderer'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { NAV_BAR_BUTTON_SIZE } from '../components/nav-bar/NavBarButton'
 import {
   DUO_RAIL_BACK_SIZE,
   DUO_STATUS_COLUMN_SLACK_FOLDED,
@@ -104,10 +105,27 @@ vi.mock('@react-native-async-storage/async-storage', () => ({
 }))
 
 vi.mock('react-native', () => ({
+  AccessibilityInfo: {
+    isReduceMotionEnabled: () => Promise.resolve(false),
+    addEventListener: () => ({ remove: () => undefined })
+  },
+  Platform: {
+    OS: 'ios',
+    select: <T,>(spec: { ios?: T; default?: T }) => spec.ios ?? spec.default
+  },
   View: 'View',
-  Pressable: 'Pressable',
-  StyleSheet: { create: (styles: unknown) => styles },
+  Pressable: ({ children, ...props }: PressableProps) =>
+    createElement(
+      'Pressable',
+      props,
+      typeof children === 'function' ? children({ pressed: false }) : children
+    ),
+  StyleSheet: { create: (styles: unknown) => styles, hairlineWidth: 1 },
   useWindowDimensions: () => ({ width: scene.width, height: scene.height })
+}))
+vi.mock('react-native-reanimated', () => ({
+  default: { View: 'View' },
+  cubicBezier: (...args: number[]) => args
 }))
 vi.mock('lucide-react-native', () => ({ ChevronLeft: 'ChevronLeft' }))
 vi.mock('../layout/side-safe-area', () => ({
@@ -325,10 +343,14 @@ describe('the Duo rail back button', () => {
       width: DUO_RAIL_BACK_SIZE,
       height: DUO_RAIL_BACK_SIZE
     })
-    const target = [button[0]!.props.style({ pressed: false })].flat()
+    const expectedTargetPad = (44 - NAV_BAR_BUTTON_SIZE) / 2
+    const rawTargetStyle = button[0]!.props.style
+    const target = [
+      typeof rawTargetStyle === 'function' ? rawTargetStyle({ pressed: false }) : rawTargetStyle
+    ].flat()
     expect(Object.assign({}, ...target)).toMatchObject({
-      padding: spacing.xs,
-      margin: -spacing.xs
+      padding: expectedTargetPad,
+      margin: -expectedTargetPad
     })
     const circle = button[0]!.find((node) => hostNamed(node.type, 'View'))
     expect(Object.assign({}, ...circle.props.style)).toMatchObject({
