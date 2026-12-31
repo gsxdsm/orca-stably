@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { pageSideStripRoom, type SideStripPageView } from './side-strip-holder'
+import {
+  homeUsageRailAllowed,
+  pageSideStripRoom,
+  type SideStripPageView
+} from './side-strip-holder'
 
 const HOST_AREA_GRANTS = ['navigate', 'storage', 'terminalKeyRail', 'sideStripCover']
 const BASE = { free: null, keyRailClaimed: false } satisfies Partial<SideStripPageView>
@@ -49,5 +53,17 @@ describe('pageSideStripRoom', () => {
     expect(pageSideStripRoom({ ...session, covered: true, free, keyRailClaimed: true }).kind).toBe(
       'none'
     )
+  })
+})
+
+describe('homeUsageRailAllowed', () => {
+  it('hides Home usage rings when the Duo strip is tall enough for upstream Home tabs', () => {
+    expect(homeUsageRailAllowed(530, 312)).toBe(false)
+    expect(homeUsageRailAllowed(312, 312)).toBe(false)
+    expect(homeUsageRailAllowed(null, 312)).toBe(false)
+  })
+
+  it('allows Home usage rings only when the strip is too short for upstream Home tabs', () => {
+    expect(homeUsageRailAllowed(240, 312)).toBe(true)
   })
 })

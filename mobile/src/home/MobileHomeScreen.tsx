@@ -10,6 +10,8 @@ import { AccountStartScreen } from '../account/screens/AccountStartScreen'
 import { useOpenMobileAccounts } from '../accounts/use-open-mobile-accounts'
 import { useFocusedUsageRail } from '../rail-usage/use-shell-usage-rail'
 import { homeRailBotsSource } from '../rail-usage/rail-bot-targets'
+import { homeUsageRailAllowed } from '../rail-usage/side-strip-holder'
+import { useSideRailStrip } from '../layout/side-rail'
 import { ActionSheetModal } from '../components/sheets/ActionSheetModal'
 import { ConfirmModal } from '../components/sheets/ConfirmModal'
 import { getHostListActionSheetActions } from '../host-list-action-sheet-actions'
@@ -59,7 +61,7 @@ import { MobileHomeFab } from './tabs/MobileHomeFab'
 import { MobileHomeFeedTab } from './tabs/MobileHomeFeedTab'
 import { MobileHomeNavigation } from './tabs/MobileHomeNavigation'
 import { useHomeBottomCover } from './use-home-bottom-cover'
-import { HomeTabPane } from './tabs/MobileHomeTabBar'
+import { HOME_RAIL_MIN_HEIGHT, HomeTabPane } from './tabs/MobileHomeTabBar'
 import { AboveTabBar } from '../components/nav-bar/above-tab-bar'
 import { MobileHomeUsageTab } from './tabs/MobileHomeUsageTab'
 import { AnnouncingHome } from '../whats-new/AnnouncingHome'
@@ -205,10 +207,16 @@ export function MobileHomeScreen() {
     () => homeRailBotsSource({ bots, allClients, hostStates, fallbackHostName }),
     [bots, allClients, hostStates, fallbackHostName]
   )
-  // Every tab leaves the Duo's status column free; its rings show the first connected desktop's plans.
+  // Hide fork usage rings on Home where upstream's MobileHomeNavigation places its vertical tab bar.
+  const showHomeUsageRail = homeUsageRailAllowed(
+    useSideRailStrip()?.height ?? null,
+    HOME_RAIL_MIN_HEIGHT
+  )
   useFocusedUsageRail(
-    data.sortedHosts.map((host) => data.accountsByHost[host.id]).find(Boolean) ?? null,
-    railBots
+    showHomeUsageRail
+      ? (data.sortedHosts.map((host) => data.accountsByHost[host.id]).find(Boolean) ?? null)
+      : null,
+    showHomeUsageRail ? railBots : null
   )
   // + shows only when a connected computer takes a new bot; the tab's lines say why not.
   const canCreateBot = useMemo(

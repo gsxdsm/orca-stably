@@ -8,6 +8,7 @@ import {
   duoStatusRowCenter
 } from './duo-status-row'
 import { getSideRailStrip } from './side-rail-strip'
+import { resolveReleasedSideInset } from './released-side-inset'
 
 const INNER = {
   windowWidth: 951,
@@ -138,5 +139,47 @@ describe('the Duo status row', () => {
     expect(frame.left).toBe(column.x + column.width - DUO_RAIL_CONTROL_SIZE)
     expect(frame.left).toBeGreaterThanOrEqual(column.x)
     expect(frame.left + frame.size).toBeLessThanOrEqual(column.x + column.width)
+  })
+})
+
+describe('resolveReleasedSideInset', () => {
+  it('preserves an outer released Duo strip when a nested StackSideArea sees zero remaining insets', () => {
+    const outer = resolveReleasedSideInset({
+      inset: true,
+      side: 'right',
+      insets: { left: 0, right: 84 },
+      parentReleased: null
+    })
+    expect(outer).toEqual({ side: 'right', width: 84 })
+
+    const nested = resolveReleasedSideInset({
+      inset: true,
+      side: null,
+      insets: { left: 0, right: 0 },
+      parentReleased: outer
+    })
+    expect(nested).toEqual({ side: 'right', width: 84 })
+  })
+
+  it('clears parentReleased if an inner SideSafeArea actually applies an inset on that side', () => {
+    expect(
+      resolveReleasedSideInset({
+        inset: true,
+        side: null,
+        insets: { left: 0, right: 84 },
+        parentReleased: { side: 'right', width: 84 }
+      })
+    ).toBeNull()
+  })
+
+  it('preserves parentReleased when inset is false', () => {
+    expect(
+      resolveReleasedSideInset({
+        inset: false,
+        side: null,
+        insets: { left: 0, right: 84 },
+        parentReleased: { side: 'left', width: 84 }
+      })
+    ).toEqual({ side: 'left', width: 84 })
   })
 })

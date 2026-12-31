@@ -2,9 +2,9 @@ import { useState } from 'react'
 import { act, create, type ReactTestRenderer } from 'react-test-renderer'
 import { expect, it, vi } from 'vitest'
 import { makeTestBotItem } from '../../../src/shared/bots/items/bot-item.test-fixture'
-import { SideRailProvider } from '../layout/side-rail'
+import { SideRail, SideRailProvider } from '../layout/side-rail'
 import type { BridgeSideStripFree } from '../mobile-web-shell/bridge/page-geometry/bridge-side-strip-cover'
-import { useShellUsageRail } from './use-shell-usage-rail'
+import { useFocusedUsageRail, useShellUsageRail } from './use-shell-usage-rail'
 
 const { rail } = vi.hoisted(() => {
   const rail: { keyboard: number; onKeyboardChange: ((height: number) => void) | null } = {
@@ -124,5 +124,29 @@ it('keeps the open item when its free-text keyboard covers the chat rail', () =>
   expect(tree.root.findByType('input').props['aria-label']).toBe(
     'Can you sign in to the test account?'
   )
+  act(() => tree.unmount())
+})
+
+it('does not clobber upstream Home tabs on the side rail when Home usage rail is hidden', () => {
+  function HomeWithTabsAndHiddenUsage() {
+    useFocusedUsageRail(null, null)
+    return (
+      <SideRail>
+        <button>HomeTabs</button>
+      </SideRail>
+    )
+  }
+
+  let tree!: ReactTestRenderer
+  act(() => {
+    tree = create(
+      <SideRailProvider>
+        <HomeWithTabsAndHiddenUsage />
+      </SideRailProvider>
+    )
+  })
+  const buttons = tree.root.findAllByType('button')
+  expect(buttons).toHaveLength(1)
+  expect(buttons[0]!.props.children).toBe('HomeTabs')
   act(() => tree.unmount())
 })

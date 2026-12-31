@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useMemo, useState, type ReactNo
 import {
   ReleasedSideInsetContext,
   SideReleaseClaimContext,
+  resolveReleasedSideInset,
   type ReleasedSideInset
 } from './released-side-inset'
 import { Platform, StyleSheet, View } from 'react-native'
@@ -30,6 +31,7 @@ export function SideSafeArea({
   const insets = useSafeAreaInsets()
   const frame = useSafeAreaFrame()
   const windowInsets = useContext(WindowSafeAreaInsetsContext)
+  const parentReleased = useContext(ReleasedSideInsetContext)
   const [claims, setClaims] = useState(0)
   const claim = useCallback(() => {
     setClaims((count) => count + 1)
@@ -38,8 +40,8 @@ export function SideSafeArea({
   // A claiming screen takes the wider side, which is the status column's.
   const side = releaseSide ?? (claims > 0 ? (insets.right >= insets.left ? 'right' : 'left') : null)
   const released = useMemo<ReleasedSideInset | null>(
-    () => (inset && side !== null && insets[side] > 0 ? { side, width: insets[side] } : null),
-    [inset, side, insets]
+    () => resolveReleasedSideInset({ inset, side, insets, parentReleased }),
+    [inset, side, insets, parentReleased]
   )
   const left = inset && released?.side !== 'left' ? insets.left : 0
   const right = inset && released?.side !== 'right' ? insets.right : 0

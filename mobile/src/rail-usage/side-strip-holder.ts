@@ -47,3 +47,14 @@ export function pageSideStripRoom(view: SideStripPageView): SideStripRoom {
     ? NONE
     : WHOLE
 }
+
+/**
+ * Upstream Home places its vertical tab bar in the Duo side strip whenever the strip is at least
+ * `homeRailMinHeight` tall. Hide the fork's Home usage rings in that spot so the two never collide.
+ */
+export function homeUsageRailAllowed(
+  stripHeight: number | null,
+  homeRailMinHeight: number
+): boolean {
+  return stripHeight !== null && stripHeight < homeRailMinHeight
+}

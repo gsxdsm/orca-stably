@@ -19,3 +19,24 @@ export function useClaimSideRelease(active: boolean): void {
   const claim = useContext(SideReleaseClaimContext)
   useEffect(() => (claim && active ? claim(true) : undefined), [claim, active])
 }
+
+/**
+ * Resolves the released side inset for a `SideSafeArea`, preserving an outer wrapper's released
+ * strip whenever this nested wrapper does not apply its own inset on that side (e.g. `StackSideArea`
+ * inside `_layout.web.tsx`'s `SideSafeArea` on unfolded Duo).
+ */
+export function resolveReleasedSideInset(args: {
+  inset: boolean
+  side: 'left' | 'right' | null
+  insets: { left: number; right: number }
+  parentReleased: ReleasedSideInset | null
+}): ReleasedSideInset | null {
+  const { inset, side, insets, parentReleased } = args
+  if (inset && side !== null && insets[side] > 0) {
+    return { side, width: insets[side] }
+  }
+  if (parentReleased !== null && (!inset || insets[parentReleased.side] === 0)) {
+    return parentReleased
+  }
+  return null
+}
