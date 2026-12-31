@@ -26,7 +26,7 @@ export function createBotItem(
     requestId?: string
   }
 ): Promise<BotItemOwnerAddResult> {
-  return callBotRpc<BotItemOwnerAddResult>(bot, 'bots.items.owner.add', {
+  return callBotRpc(bot, 'bots.items.owner.add', {
     botId: bot.id,
     ...params
   })
@@ -43,7 +43,7 @@ export function editBotItem(
     doneMeans?: string
   }
 ): Promise<BotItemOwnerEditResult> {
-  return callBotRpc<BotItemOwnerEditResult>(bot, 'bots.items.owner.edit', {
+  return callBotRpc(bot, 'bots.items.owner.edit', {
     botId: bot.id,
     item: uid,
     ...params

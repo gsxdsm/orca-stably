@@ -260,44 +260,50 @@ describe('bot items owner add & edit', () => {
             hasPublishedStructuredAgentSessionTab: () => true,
             projectStructuredAgentSessionTab: () => {}
           },
+          chatHost: {
+            ensureStructuredAgentSessionHost: async () => {}
+          },
           tabClose: {
             canSaveMainLayout: () => false
+          },
+          bots: {
+            records: {
+              assertEnabled: () => {},
+              list: () => [BOT_ACTIVE, BOT_PAUSED]
+            },
+            lookAround: { botOfLook: () => null, botOfTidyUp: () => null },
+            botItems: {
+              store: () => store,
+              chatRootOf: (id: string) => id,
+              chatTitleOf: () => 'Home Chat',
+              chatSource: () => ({ kind: 'home', title: 'Home Chat' }),
+              changed,
+              sendOwedMail,
+              views: async (records: ReturnType<BotItemsStore['get']>[]) =>
+                records.map((r) => ({
+                  uid: r!.uid,
+                  number: r!.number,
+                  title: r!.title,
+                  description: r!.description,
+                  doneMeans: r!.doneMeans,
+                  status: r!.status,
+                  version: r!.version,
+                  links: [],
+                  owner: { botId: r!.ownerBotId, name: 'Builder Bot' },
+                  chat: { id: r!.chatId, kind: 'home', title: 'Home Chat', gone: false },
+                  createdAt: r!.createdAt,
+                  updatedAt: r!.updatedAt,
+                  lastActivityAt: r!.lastActivityAt,
+                  lastEventId: `e${r!.lastEventId}`,
+                  othersLastEventId: `e${r!.lastEventId}`
+                }))
+            }
+          },
+          orchestration: {
+            getOrchestrationDb: () => null,
+            getExistingOrchestrationDb: () => null
           }
-        },
-        ensureStructuredAgentSessionHost: async () => {},
-        lookAround: { botOfLook: () => null, botOfTidyUp: () => null },
-        bots: {
-          assertEnabled: () => {},
-          list: () => [BOT_ACTIVE, BOT_PAUSED]
-        },
-        botItems: {
-          store: () => store,
-          chatRootOf: (id: string) => id,
-          chatTitleOf: () => 'Home Chat',
-          chatSource: () => ({ kind: 'home', title: 'Home Chat' }),
-          changed,
-          sendOwedMail,
-          views: async (records: ReturnType<BotItemsStore['get']>[]) =>
-            records.map((r) => ({
-              uid: r!.uid,
-              number: r!.number,
-              title: r!.title,
-              description: r!.description,
-              doneMeans: r!.doneMeans,
-              status: r!.status,
-              version: r!.version,
-              links: [],
-              owner: { botId: r!.ownerBotId, name: 'Builder Bot' },
-              chat: { id: r!.chatId, kind: 'home', title: 'Home Chat', gone: false },
-              createdAt: r!.createdAt,
-              updatedAt: r!.updatedAt,
-              lastActivityAt: r!.lastActivityAt,
-              lastEventId: `e${r!.lastEventId}`,
-              othersLastEventId: `e${r!.lastEventId}`
-            }))
-        },
-        getOrchestrationDb: () => null,
-        getExistingOrchestrationDb: () => null
+        }
       }
     } as unknown as RpcContext
 
@@ -335,11 +341,11 @@ describe('bot items owner add & edit', () => {
 
     expect(DECLARED_RPC_CALLERS['bots.items.owner.add']).toEqual({
       phone: 'execution-host',
-      teammate: { class: 'scoped', hostWindow: 'none' }
+      teammate: { class: 'scoped', hostWindow: 'none', member: true }
     })
     expect(DECLARED_RPC_CALLERS['bots.items.owner.edit']).toEqual({
       phone: 'execution-host',
-      teammate: { class: 'scoped', hostWindow: 'none' }
+      teammate: { class: 'scoped', hostWindow: 'none', member: true }
     })
     expect(DECLARED_RPC_CALLERS['bots.items.owner.reassign']).toEqual({
       phone: 'execution-host',

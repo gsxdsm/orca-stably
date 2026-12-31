@@ -11,6 +11,7 @@ import { isBotOwnChat } from '../../../../../bots/chats/bot-own-chat'
 import { actingTeammateOf } from '../../../../../bots/team-share/bot-share-chats'
 import { readAgentSessionRecordStore } from '../../../../orchestration/addressing/session-lineage/structured-session-lineage'
 import { defineMethod } from '../../../core'
+import { MEMBER_SCOPED } from '../../../callers/rpc-method-callers'
 import { assertItemsOfBot, itemsViewerOf, ownerActor } from './owner-person'
 import { botItemsForClient } from './waiting-compat'
 import { resolveItem } from './write-support'
@@ -20,17 +21,17 @@ export const BOT_ITEM_OWNER_ADD_METHOD = defineMethod({
   name: 'bots.items.owner.add',
   permission: 'workspace',
   share: SHARE_BY_BOT,
-  callers: { phone: 'execution-host', teammate: { class: 'scoped', hostWindow: 'none' } },
+  callers: { phone: 'execution-host', teammate: MEMBER_SCOPED },
   params: BotItemsOwnerAdd,
   handler: async (params, context) => {
     const actor = ownerActor(context)
     const { runtime } = context
-    runtime.bots.assertEnabled()
+    runtime.parts.bots.records.assertEnabled()
     const share = actingTeammateOf(context)
     if (share && params.botId !== share.botId) {
       throw new BotItemError('not_found', 'No such bot on this computer.')
     }
-    const bot = runtime.bots.list().find((entry) => entry.id === params.botId)
+    const bot = runtime.parts.bots.records.list().find((entry) => entry.id === params.botId)
     if (!bot) {
       throw new BotItemError('not_found', 'No such bot on this computer.')
     }
@@ -42,14 +43,18 @@ export const BOT_ITEM_OWNER_ADD_METHOD = defineMethod({
     if (params.chatId !== undefined) {
       const records = readAgentSessionRecordStore()
       const rec = records?.getRecord(sid)
-      if (!records || !rec || !isBotOwnChat(rec, runtime.getOrchestrationDb(), records)) {
+      if (
+        !records ||
+        !rec ||
+        !isBotOwnChat(rec, runtime.parts.orchestration.getOrchestrationDb(), records)
+      ) {
         throw new BotItemError(
           'invalid_argument',
           'Items can only be created in a bot chat, never an ephemeral worker.'
         )
       }
     }
-    const { botItems } = runtime
+    const { botItems } = runtime.parts.bots
     const root = (id: string) => botItems.chatRootOf(id)
     const chatId = root(sid)
     const source = botItems.chatSource(bot, chatId, root, botItems.chatTitleOf(chatId))
@@ -98,11 +103,11 @@ export const BOT_ITEM_OWNER_EDIT_METHOD = defineMethod({
   name: 'bots.items.owner.edit',
   permission: 'workspace',
   share: SHARE_BY_BOT,
-  callers: { phone: 'execution-host', teammate: { class: 'scoped', hostWindow: 'none' } },
+  callers: { phone: 'execution-host', teammate: MEMBER_SCOPED },
   params: BotItemsOwnerEdit,
   handler: async (params, context) => {
     const actor = ownerActor(context)
-    const { botItems } = context.runtime
+    const { botItems } = context.runtime.parts.bots
     const store = botItems.store()
     const record = await resolveItem(store, params.item)
     assertItemsOfBot(params.botId, [record])
