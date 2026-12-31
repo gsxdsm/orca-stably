@@ -2,10 +2,10 @@ import { runKeyedSerializedOperation } from '#shared/concurrency/keyed-serialize
 import type {
   OrcaProfileCloudSummary,
   OrcaProfileListState
-} from '../../../shared/orca-profiles/orca-profiles'
-import { hasAllowedOrgMembership } from '../../../shared/orca-profiles/orca-managed-auth-gate'
-import { hostCopyEnglish, type HostCopyCode } from '../../../shared/host-copy/host-copy'
-import { errorMessage } from '../../../shared/errors/error-message'
+} from '#shared/orca-profiles/orca-profiles'
+import { hasAllowedOrgMembership } from '#shared/orca-profiles/orca-managed-auth-gate'
+import { hostCopyEnglish, type HostCopyCode } from '#shared/host-copy/host-copy'
+import { errorMessage } from '#shared/errors/error-message'
 import { getManagedPolicyState } from '../managed-policy/managed-policy-state'
 import { leaveAccount } from '../../phone-account-access/leave-account'
 import type { OrcaCloudAuthConfig } from '../cloud-auth/profile-cloud-auth-config'
@@ -77,6 +77,15 @@ type CommitArgs = {
 
 const accountCommits = new Map<string, Promise<void>>()
 
+export function pendingAccountCommit(
+  profileId: string,
+  userDataPath: string
+): Promise<void> | undefined {
+  return accountCommits.size
+    ? accountCommits.get(orcaCloudSessionKey(profileId, userDataPath))
+    : undefined
+}
+
 export function commitExchangedCloudSession(args: CommitArgs): Promise<CloudSessionCommitOutcome> {
   const key = usesDesktopSessionPort()
     ? orcaCloudSessionKey(args.profileId, args.userDataPath)
@@ -147,7 +156,7 @@ async function installExchangedSession(
     }
     const previous = attributed(replaced, previousCloud)
     const undo = key ? captureSessionBeforeSignIn(profileId, userDataPath) : undefined
-    signInCloudSession(profileId, userDataPath, exchange, {
+    const persistence = signInCloudSession(profileId, userDataPath, exchange, {
       requireSealed: guards.requireSealedStorage
     })
     const save = key && pendingSessionSave(key)
@@ -155,7 +164,8 @@ async function installExchangedSession(
       restoreCloudSession(profileId, userDataPath, previous)
       return key && pendingSessionSave(key)
     }
-    if (key && save) {
+    // Link synchronously before the queued memory write can run. A failed link supersedes it.
+    if (key && save && persistence !== 'memory-only') {
       await save
       if (currentDesktopSession(key)?.refreshToken !== exchange.refreshToken) {
         return { status: 'cancelled' }
@@ -199,6 +209,9 @@ async function installExchangedSession(
     }
     committed = true
     markCloudConnectAttemptLinked(attempt)
+    if (save && persistence === 'memory-only') {
+      await save
+    }
     if (replaced.status === 'found' && replaced.session.refreshToken !== exchange.refreshToken) {
       revokeInBackground(
         config,

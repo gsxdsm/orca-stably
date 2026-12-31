@@ -5,6 +5,7 @@ import type { BotChatTreeWorker } from '../../../../src/shared/bots/chat-tree/bo
 import type { BotItem } from '../../../../src/shared/bots/items/bot-items'
 import { LOCAL_EXECUTION_HOST_ID } from '../../../../src/shared/execution-host/execution-host'
 import { HostStatusGatesContext } from '../../components/host-connection/host-protocol-gates-context'
+import type { ToastContent } from '../../components/feedback/toast-content'
 import { useMobileTranslation } from '../../i18n/use-mobile-translation'
 import type { MobileGroupRoomTarget } from '../../session/native-chat/agent-session/mobile-group-member-room'
 import { openMobileStructuredSession } from '../../session/native-chat/agent-session/open-mobile-structured-session'
@@ -46,7 +47,7 @@ export function MobileBotTasksDetailHost({
   onBack: () => void
   onItemMutated: () => void
   onItemMovedAcrossHosts: (createdItem: BotItem, target: MobileBotTarget) => void
-  showToast: (message: string) => void
+  showToast: (toast: string | ToastContent) => void
 }): React.JSX.Element {
   const { target, uid } = selected
   const [sheet, setSheet] = useState<BotItemSheet | null>(null)
@@ -239,10 +240,11 @@ function TargetDetailInner({
   onCommentBoxHeight: (height: number) => void
   onItemMutated: () => void
   onItemMovedAcrossHosts: (createdItem: BotItem, target: MobileBotTarget) => void
-  showToast: (message: string) => void
+  showToast: (toast: string | ToastContent) => void
 }): React.JSX.Element {
   const moves = useBotItemMoves({
     client: target.client,
+    hostKey: target.hostKey,
     hostName: target.hostName,
     showToast
   })
@@ -265,6 +267,8 @@ function TargetDetailInner({
         onOpenFile={onOpenFile}
         onCommentBoxHeight={onCommentBoxHeight}
         stepper={null}
+        rowOf={() => null}
+        isNew={() => false}
         showToast={showToast}
         showMachineBadge={showMachineBadge}
         allBotTargets={allBotTargets}
