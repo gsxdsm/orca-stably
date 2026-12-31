@@ -134,7 +134,7 @@ export const NATIVE_CHAT_TERMINAL_QUEUE_METHODS = [
     name: 'nativeChat.terminalQueue',
     permission: 'workspace',
     share: 'not-shared',
-    callers: { phone: 'execution-host', teammate: { class: 'scoped', hostWindow: 'none' } },
+    callers: { phone: 'execution-host', teammate: 'refused' },
     params: NativeChatTerminalQueueRequest,
     handler: async ({ terminal, action }, { runtime }) => {
       const queue = await terminalQueue(runtime, terminal)

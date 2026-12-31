@@ -1,4 +1,5 @@
 import type { TerminalAgent } from '#shared/agent-status/identity/terminal-agent'
+import type { NativeChatTerminalActivity } from '#shared/native-chat/native-chat-terminal-queue'
 import type {
   RuntimeTerminalInteractiveWait,
   RuntimeTerminalWait,
@@ -67,6 +68,7 @@ export type TerminalInput = {
   readUnsentText(ptyId: string): Promise<boolean | null>
   /** The PTY a handle names right now, read without resolving or refusing the handle. */
   handlePtyId(handle: string): string | undefined
+  getHermesChatActivity(handle: string): NativeChatTerminalActivity
   sendTerminal: PluginHookedTerminalInput['send']
   /** The bytes that submit the prompt of the agent in this terminal. */
   readTerminalSubmitInput(ptyId: string): Promise<string>
