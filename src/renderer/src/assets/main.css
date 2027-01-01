@@ -1966,6 +1966,11 @@ body[data-modal-overlay-open]
   background-color: var(--shell-frame);
 }
 
+/* Publish the standalone right rail width so top-right workspace headers only reserve space beyond it. */
+.app-shell-frame:has(> [data-usage-right-rail]) {
+  --standalone-right-rail-width: 40px;
+}
+
 /* The card paints its own fill so pane overlays stay above body-mounted client-hosted webviews. */
 [data-shell-card] [data-workspace-shell-content] {
   position: relative;

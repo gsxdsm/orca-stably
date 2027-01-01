@@ -1,20 +1,12 @@
-import {
-  ChevronRight,
-  LayoutGrid,
-  List,
-  MessageSquare,
-  PanelRightClose,
-  Plus,
-  Search
-} from 'lucide-react'
+import { ChevronRight, List, MessageSquare, Search } from 'lucide-react'
 import { defineFixture } from '@/component-fixtures/component-fixture'
-import { Button } from '@/components/ui/button'
+import { SidebarToggleIcon } from '@/components/icons/SidebarToggleIcon'
 import type { Bot } from '../../../../../shared/bot-types'
 import type { BotItem } from '../../../../../shared/bots/items/bot-items'
 import { LOCAL_EXECUTION_HOST_ID } from '../../../../../shared/execution-host/execution-host'
 import { BotAvatar } from '../avatars/BotAvatar'
 import { useBotTaskQuickActions } from '../items/BotTaskRowActions'
-import { BotWorkspaceTaskSection } from './BotWorkspaceTaskRows'
+import { BotWorkspaceTaskSection, BotWorkspaceTasksHeader } from './BotWorkspaceTaskRows'
 import { buildNeedsYouDecisionCards } from '../../task-page/bot-tasks/bot-hub-model'
 import { BotHubNeedsYouStrip } from '../../task-page/bot-tasks/BotHubNeedsYouStrip'
 import type { BotTaskEntry } from '../../task-page/bot-tasks/bot-tasks-filtering'
@@ -171,34 +163,17 @@ function PerBotTaskCentricShowcase(): React.JSX.Element {
         </div>
       </div>
 
-      <aside className="flex w-[400px] shrink-0 flex-col border-l border-border/60 bg-background">
-        <header className="flex shrink-0 items-center justify-between gap-2 border-b border-border/60 px-3 py-2">
-          <div className="flex min-w-0 items-center gap-2">
-            <div className="relative shrink-0">
-              <BotAvatar bot={BOT_STUDIO} className="size-5 rounded text-[10px]" />
-              <span className="absolute -right-0.5 -bottom-0.5 size-1.5 rounded-full bg-emerald-500 ring-2 ring-background" />
-            </div>
-            <span className="text-xs font-semibold text-foreground">Tasks</span>
-            <span className="rounded-full bg-muted px-1.5 py-px text-[10px] font-medium tabular-nums text-muted-foreground">
-              3
-            </span>
-            <span className="rounded bg-muted px-1.5 py-px text-[10px] font-medium text-muted-foreground">
-              Mac Studio
-            </span>
-          </div>
-          <div className="flex items-center gap-1">
-            <Button type="button" size="xs" className="h-6 gap-1 px-2 text-[11px]">
-              <Plus className="size-3" />
-              <span>New task</span>
-            </Button>
-            <Button type="button" variant="ghost" size="icon-xs" className="size-6">
-              <LayoutGrid className="size-3.5 text-muted-foreground" />
-            </Button>
-            <Button type="button" variant="ghost" size="icon-xs" className="size-6">
-              <PanelRightClose className="size-3.5 text-muted-foreground" />
-            </Button>
-          </div>
-        </header>
+      <aside className="flex w-[380px] shrink-0 flex-col border-l border-border/60 bg-background">
+        <BotWorkspaceTasksHeader
+          bot={BOT_STUDIO}
+          hostLabel="FusionStudio"
+          offline={false}
+          totalOpen={3}
+          onNewTask={() => {}}
+          onOpenHub={() => {}}
+          onCollapse={() => {}}
+          reserveClosedRightSidebarToggleSpace={false}
+        />
 
         <BotHubNeedsYouStrip
           cards={needsYouCards}
@@ -255,4 +230,94 @@ function PerBotTaskCentricShowcase(): React.JSX.Element {
 export const perBotTaskCentricView = defineFixture({
   width: 1280,
   render: () => <PerBotTaskCentricShowcase />
+})
+
+function HeaderWithFloatingTogglePreview({
+  columnWidth,
+  withStandaloneRightRail
+}: {
+  columnWidth: number
+  withStandaloneRightRail: boolean
+}): React.JSX.Element {
+  return (
+    <div
+      className="app-shell-frame relative flex h-[220px] overflow-hidden rounded-lg border border-border"
+      data-shell-card=""
+    >
+      <div className="flex min-w-0 flex-1 overflow-hidden">
+        <div
+          className="flex min-w-0 flex-1 overflow-hidden"
+          data-workspace-shell-content=""
+          data-shell-card-inset-left=""
+        >
+          <div className="flex min-w-0 flex-1 flex-col border-r border-border/60 bg-background">
+            <div className="flex h-(--app-header-height) shrink-0 items-center border-b border-border/60 px-3 text-xs text-muted-foreground">
+              Home Chat
+            </div>
+          </div>
+          <aside
+            style={{ width: columnWidth }}
+            className="relative flex min-h-0 shrink-0 flex-col bg-background"
+          >
+            <BotWorkspaceTasksHeader
+              bot={BOT_STUDIO}
+              hostLabel="FusionStudio"
+              offline={false}
+              totalOpen={1}
+              onNewTask={() => {}}
+              onOpenHub={() => {}}
+              onCollapse={() => {}}
+              reserveClosedRightSidebarToggleSpace
+            />
+            <div className="border-b border-border/50 px-3 py-1.5">
+              <div className="relative flex items-center">
+                <Search className="pointer-events-none absolute left-2 size-3 text-muted-foreground" />
+                <input
+                  type="search"
+                  readOnly
+                  placeholder="Filter Central Command tasks…"
+                  className="h-6 w-full rounded-md border border-border/60 bg-muted/30 pr-2 pl-6 text-xs text-foreground placeholder:text-muted-foreground"
+                />
+              </div>
+            </div>
+          </aside>
+        </div>
+      </div>
+
+      {withStandaloneRightRail ? (
+        <aside
+          data-usage-right-rail=""
+          className="flex w-10 min-w-[40px] shrink-0 flex-col items-center border-l border-border/60 bg-worktree-sidebar"
+        />
+      ) : null}
+
+      <div className="pointer-events-none absolute top-0 right-0 z-10 flex h-(--app-header-height) items-center pb-px">
+        <span className="sidebar-toggle relative mr-2">
+          <SidebarToggleIcon side="right" size={16} />
+        </span>
+      </div>
+    </div>
+  )
+}
+
+export const macHeaderDefaultWidth = defineFixture({
+  width: 620,
+  store: { rightSidebarOpen: false },
+  render: () => (
+    <HeaderWithFloatingTogglePreview columnWidth={380} withStandaloneRightRail={false} />
+  )
+})
+
+export const macHeaderNarrowWidth = defineFixture({
+  width: 540,
+  store: { rightSidebarOpen: false },
+  render: () => (
+    <HeaderWithFloatingTogglePreview columnWidth={300} withStandaloneRightRail={false} />
+  )
+})
+
+export const macHeaderWithRightRail = defineFixture({
+  width: 660,
+  store: { rightSidebarOpen: false },
+  render: () => <HeaderWithFloatingTogglePreview columnWidth={380} withStandaloneRightRail />
 })
