@@ -36,6 +36,7 @@ import {
   clientReadsOptionsWithoutModel,
   clientReadsStructuredSessionAgent
 } from '../structured-agent-session-policy'
+import { enrichGooseModelOptionsForHost } from '../../../../../goose/goose-model-labels'
 import type {
   AgentSessionCommandsResult,
   AgentSessionModelCatalogResult,
@@ -175,8 +176,16 @@ export const STRUCTURED_AGENT_SESSION_OPTIONS_READ_METHODS = [
       const host = await requireInstalledStructuredHost(ctx, params.sessionId)
       const options = await host.mutations.readOptions(params.sessionId, { readsWithoutModel })
       const conversation = host.deps.store.getConversation(params.sessionId)
+      const models =
+        conversation?.provider === 'goose' && options.models.length > 0
+          ? await enrichGooseModelOptionsForHost(
+              options.models,
+              ctx.runtime.parts.host?.requireStore?.().getSettings()
+            )
+          : options.models
       const result = {
         ...options,
+        models,
         sessionNeverStarted: conversation?.neverStarted
       } satisfies RpcResultByMethod['agentSession.options']
       if (conversation?.provider === 'codex' && !clientReadsCodexProviderModels(ctx)) {
@@ -289,10 +298,22 @@ export const STRUCTURED_AGENT_SESSION_OPTIONS_READ_METHODS = [
       }
       const result = await runAsWslMovedChat(record?.location, read)
       const readsProviderModels = params.agent !== 'codex' || clientReadsCodexProviderModels(ctx)
-      const listing =
+      const filteredListing =
         !readsProviderModels && result.origin !== 'unknown'
           ? { ...result, models: result.models.filter(({ id }) => !isCodexProviderModelId(id)) }
           : result
+      const listing =
+        params.agent === 'goose' &&
+        filteredListing.origin !== 'unknown' &&
+        filteredListing.models.length > 0
+          ? {
+              ...filteredListing,
+              models: await enrichGooseModelOptionsForHost(
+                filteredListing.models,
+                ctx.runtime.parts.host?.requireStore?.().getSettings()
+              )
+            }
+          : filteredListing
       const own = record?.provider === params.agent ? record : null
       // Preserve a reopened chat's own model even if unlisted; new-chat reads instead seed the next picker.
       return !coherent &&
