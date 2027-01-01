@@ -53,6 +53,7 @@ import { useWhileActive } from './use-while-active'
 import { useMobileColors } from '../../theme/use-mobile-color-scheme'
 import { dragDismissesKeyboard } from '../../platform/keyboard/drag-dismisses-keyboard'
 import { SearchScroll } from '../../components/list/SearchScroll'
+import { MobileBotTasksEntryBanner } from '../../bots/tasks/MobileBotTasksEntryBanner'
 
 /** Every bot on every paired computer and the servers they relay, needs-you first. */
 export function MobileHomeBotsTab(props: {
@@ -406,6 +407,7 @@ export function MobileHomeBotsTab(props: {
           keyboardShouldPersistTaps="handled"
           {...dragDismissesKeyboard()}
         >
+          {!narrowed ? <MobileBotTasksEntryBanner count={data.botAsks} /> : null}
           {requests.length > 0 && !narrowed ? (
             <>
               <MobileHomeSectionHeading prominent title={t('home.bots.invites', 'Invites')} first />

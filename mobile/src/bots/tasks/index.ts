@@ -20,6 +20,10 @@ export {
 } from './MobileNewBotTaskSheet'
 export { MobileBotTasksScreen } from './MobileBotTasksScreen'
 export {
+  MobileBotTasksEntryBanner,
+  type MobileBotTasksEntryBannerProps
+} from './MobileBotTasksEntryBanner'
+export {
   botTaskCompositeKey,
   filterAndGroupBotTasks,
   matchesBotTaskSearch,

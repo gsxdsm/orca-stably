@@ -5,12 +5,12 @@ import { createListenerSet } from '#shared/collections/listener-set'
 /** Everything the owner can place after Feed, in the default order. */
 export const HOME_DESTINATIONS = [
   'bots',
+  'tasks',
   'agents',
   'workspaces',
   'activity',
   'usage',
   'automations',
-  'tasks',
   'artifacts'
 ] as const
 export type HomeDestinationId = (typeof HOME_DESTINATIONS)[number]

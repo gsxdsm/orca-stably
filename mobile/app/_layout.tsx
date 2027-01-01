@@ -370,6 +370,8 @@ export default function RootLayout() {
                       <Stack.Screen name="sign-in-company" options={{ headerShown: false }} />
                       <Stack.Screen name="account" options={{ headerShown: false }} />
                       <Stack.Screen name="open-computer" options={{ headerShown: false }} />
+                      <Stack.Screen name="bot-tasks" options={{ headerShown: false }} />
+                      <Stack.Screen name="bot-metrics" options={{ headerShown: false }} />
                       <Stack.Screen
                         name="artifacts"
                         options={{
