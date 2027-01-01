@@ -256,12 +256,12 @@ describe('bot items owner add & edit', () => {
     const context = {
       runtime: {
         parts: {
-          chatHost: {
-            ensureStructuredAgentSessionHost: async () => {}
-          },
           chats: {
             hasPublishedStructuredAgentSessionTab: () => true,
             projectStructuredAgentSessionTab: () => {}
+          },
+          chatHost: {
+            ensureStructuredAgentSessionHost: async () => {}
           },
           tabClose: {
             canSaveMainLayout: () => false
@@ -341,11 +341,11 @@ describe('bot items owner add & edit', () => {
 
     expect(DECLARED_RPC_CALLERS['bots.items.owner.add']).toEqual({
       phone: 'execution-host',
-      teammate: { class: 'scoped', hostWindow: 'none' }
+      teammate: { class: 'scoped', hostWindow: 'none', member: true }
     })
     expect(DECLARED_RPC_CALLERS['bots.items.owner.edit']).toEqual({
       phone: 'execution-host',
-      teammate: { class: 'scoped', hostWindow: 'none' }
+      teammate: { class: 'scoped', hostWindow: 'none', member: true }
     })
     expect(DECLARED_RPC_CALLERS['bots.items.owner.reassign']).toEqual({
       phone: 'execution-host',
