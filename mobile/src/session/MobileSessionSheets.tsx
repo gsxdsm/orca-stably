@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- Why: the session sheets keep every sheet mount in one place. */
 import type { MobileSessionGroups } from './mobile-session-groups'
 import { memo } from 'react'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
