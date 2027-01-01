@@ -42,6 +42,7 @@ type MobileNativeChatSendArgs = {
   requireEmptyDraft?: true
   text: string
   enter?: boolean
+  agentPrompt?: true
   resolvedLaunchDraft?: { text: string; createdAt: number }
   mobileClient?: MobileTerminalClient
   inputClient?: { id: string; type: 'mobile' | 'desktop' }
@@ -183,6 +184,7 @@ export async function sendMobileNativeChatMessageWithOutcome(
         enter: args.enter ?? true,
         ...(clearInput ? { clearInput } : {}),
         ...(precedingWrites.length > 0 ? { precedingWrites } : {}),
+        ...(args.agentPrompt ? { agentPrompt: true as const } : {}),
         ...(args.requireWriteSettlement ? { requireWriteSettlement: true as const } : {}),
         ...(args.submitsPrompt ? { submitsPrompt: true as const } : {}),
         ...args.answers,
