@@ -1285,6 +1285,7 @@
       "handOff": "Hand off",
       "handOffToAgent": "To an agent",
       "handOffToBot": "To a bot",
+      "primaryWorktreeDeleteHint": "Primary worktree — can't be deleted. Remove the project instead.",
       "sessions": "Sessions",
       "openSession": "Open {{name}}",
       "closeSessionConfirm": "Close \"{{name}}\"?",
@@ -1374,6 +1375,10 @@
       "hideCliWorkspaces": "Hide CLI-created",
       "hideOtherDevicesWorkspaces": "Hide created by other devices",
       "hideNoBranch": "Hide detached HEAD",
+      "showAutomationWorkspaces": "Automations",
+      "showCliWorkspaces": "CLI",
+      "showOtherDevicesWorkspaces": "Other devices",
+      "showNoBranch": "No branch",
       "saving": "Saving…",
       "stillSaving": "Still saving…",
       "onThisPhone": "On this phone",
@@ -1474,6 +1479,10 @@
       "automations": "Automations",
       "mcpServers": "MCP servers",
       "editComputer": "Edit computer"
+    },
+    "sessionListBack": {
+      "action": "Back to sessions",
+      "hint": "Long press to go back to sessions"
     }
   },
   "resources": {

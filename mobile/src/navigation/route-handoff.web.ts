@@ -18,6 +18,7 @@ import { usePageBridgeClient } from '../transport/connection/client-context.web'
 import { forgetLastPush, repeatsLastPush } from './repeated-push'
 import { stringifyRouteHref, type RouterHref } from './route-href'
 import { RouteLeftContext } from './route-shown'
+import { BackSwipeContext } from './back-swipe-context'
 import { useBackClaim } from './use-back-claim.web'
 import { leaveHostRoute } from '../host-route-exit'
 import { BesideListContext, openBeside, opensBesideNow, standsBeside } from './open-beside.web'
@@ -181,6 +182,7 @@ export function useRouteHandoff(): RouteHandoff {
   const router = useRouter()
   const hasLeft = useContext(RouteLeftContext)
   const canGoBack = useCanGoBack()
+  const beginBackSwipe = useContext(BackSwipeContext)
   // Recheck at the press because claim and Back cross separately; false returns a stale claim’s press to native.
   useBackClaim(
     canGoBack || list !== null
@@ -195,6 +197,7 @@ export function useRouteHandoff(): RouteHandoff {
           return true
         }
       : null,
+    beginBackSwipe,
     // Every caller holds one of these, so a late-mounted one must not pop past its screen's leave guard or open sheet.
     'default-pop'
   )

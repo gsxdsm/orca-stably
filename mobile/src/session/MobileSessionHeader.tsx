@@ -159,6 +159,7 @@ export function MobileSessionHeader({
   const { forceReconnectHost, connState } = controller.connection
   const { worktreeName } = controller.workspace
   const { canReturnToChat, handleBack, chatReturn } = controller.fileActions
+  const { requestLeaveToSessionList } = controller.markdownActions
   const { presentation } = controller
   const { pendingTab } = presentation
   const { redialing, redial } = useRedial(() => void forceReconnectHost(hostId))
@@ -250,6 +251,7 @@ export function MobileSessionHeader({
       }
       icon={ChevronLeft}
       onPress={press(handleBack)}
+      onLongPress={requestLeaveToSessionList}
     />
   ) : null
   const viewSwitch =

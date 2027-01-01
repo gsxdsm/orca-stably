@@ -4,6 +4,7 @@ import { Keyboard } from 'react-native'
 import { useClipboardWriter } from '../../platform/clipboard/clipboard'
 import { translate } from '../../i18n/mobile-i18n'
 import { useMobileTranslation } from '../../i18n/use-mobile-translation'
+import { returnToHostSessionList } from '../../navigation/session-list-back'
 import { useWorkspaceExecutionHost } from '../../navigation/workspace-execution-host'
 import { keepReturnedFile } from '../../session/tabs/pending-session-selection'
 import { useSessionLeaveGuard } from '../../session/session-leave-guard'
@@ -13,7 +14,7 @@ import { markdownTabRead, markdownTabSave } from './mobile-markdown-tab-operatio
 import { dropMarkdownTabDraft } from '../../drafts/document-edit-draft-rows'
 import { lostWriteText } from '../../query/offline-refusal'
 import { isRpcDeliveryUnknown } from '../../transport/rpc/rpc-delivery-ambiguity'
-import { triggerError, triggerSelection } from '../../platform/haptics/haptics'
+import { triggerEdgeBump, triggerError, triggerSelection } from '../../platform/haptics/haptics'
 import type { DirtyMarkdownDraft } from './session-document-state'
 import type { MobileSessionTab } from '../../session/tabs/mobile-session-tabs'
 
@@ -132,6 +133,10 @@ export function useMobileSessionMarkdownActions(
   }, [markdownDocs, sessionTabs, t])
 
   const leaveSession = useLeaveSession(scope.route)
+  const leaveToSessionList = useCallback(() => {
+    const { hostId, router } = scopeRef.current.route
+    returnToHostSessionList(router, hostId)
+  }, [])
 
   // Given up in the sheet, so none is offered back next time. False when the phone still holds one.
   const dropMarkdownDrafts = useCallback(
@@ -174,6 +179,11 @@ export function useMobileSessionMarkdownActions(
     },
     [getDirtyMarkdownDrafts, holdLeaveForDictation, leaveSession]
   )
+
+  const requestLeaveToSessionList = useCallback(() => {
+    triggerEdgeBump()
+    requestLeaveSession(undefined, leaveToSessionList)
+  }, [leaveToSessionList, requestLeaveSession])
 
   useSessionLeaveGuard(dictationHoldsLeave ? holdLeaveForDictation : null)
 
@@ -354,6 +364,7 @@ export function useMobileSessionMarkdownActions(
     leaveSession,
     dropMarkdownDrafts,
     requestLeaveSession,
+    requestLeaveToSessionList,
     discardMarkdownLocalContent,
     confirmDiscardMarkdown,
     saveMarkdownTab

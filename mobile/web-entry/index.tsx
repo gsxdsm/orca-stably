@@ -83,6 +83,7 @@ import { publishHapticsNotifier } from '../src/platform/haptics/haptics.web'
 import { hostOs } from '../src/platform/host-os.web'
 import { startBlurringOnKeyboardClose } from '../src/platform/keyboard/keyboard-close-blur.web'
 import { publishShellKeyboardSource } from '../src/platform/keyboard/keyboard-occlusion.web'
+import { SessionListLongPressProvider } from '../src/navigation/session-list-long-press'
 import { startKeepingArrowKeysInTextFields } from '../src/platform/keyboard/text-field-arrow-keys.web'
 import { startIgnoringPressableIconHits } from '../src/platform/pressable-svg-hits.web'
 import { startOpeningWhatWasPressed } from '../src/platform/pressed-target.web'
@@ -142,9 +143,11 @@ function createRootProviders(
     }, [])
     const screens = (
       <OrcaQueryProvider client={queryClient}>
-        <RouteScreenPaintProvider report={reportRouteScreenPaint}>
-          {children}
-        </RouteScreenPaintProvider>
+        <SessionListLongPressProvider>
+          <RouteScreenPaintProvider report={reportRouteScreenPaint}>
+            {children}
+          </RouteScreenPaintProvider>
+        </SessionListLongPressProvider>
       </OrcaQueryProvider>
     )
     return computers === null ? (

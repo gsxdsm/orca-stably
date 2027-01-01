@@ -2,9 +2,9 @@ import { isGooglePlayInstall, useWallAppUpdate } from '../../app-update/use-wall
 import { openExternalLink } from '../../platform/external-links/external-link'
 import { leaveHostRoute } from '../../host-route-exit'
 import { useRouteHandoff } from '../../navigation/route-handoff'
-import { Platform, Text, View } from 'react-native'
-import { SheetPrimaryButton } from '../sheets/SheetPrimaryButton'
-import { SheetSecondaryButton } from '../sheets/SheetSecondaryButton'
+import { Platform, Pressable, Text, View } from 'react-native'
+import { SheetPrimaryButton, sheetPrimaryButtonStylesSheet } from '../sheets/SheetPrimaryButton'
+import { useSessionListLongPressProps } from '../../navigation/session-list-long-press-props'
 import { radii, spacing, typography, type } from '../../theme/mobile-theme'
 import { themedStyleSheet, useThemedStyles } from '../../theme/themed-styles'
 import type { Translate } from '../../i18n/mobile-i18n'
@@ -195,8 +195,10 @@ function PhoneSideWall({
   remedy: Exclude<BlockRemedy, 'update-desktop'>
 }) {
   const styles = useThemedStyles(stylesSheet)
+  const sheetPrimaryButtonStyles = useThemedStyles(sheetPrimaryButtonStylesSheet)
   const t = useMobileTranslation()
   const router = useRouteHandoff()
+  const sessionListLongPress = useSessionListLongPressProps()
   const mobileAction = useMobileUpdateLink()
   // No download to offer when the fix is a refetch: reconnecting is what this screen leaves you to do.
   const primaryAction = remedy === 'refresh-bundle' ? null : mobileAction
@@ -227,11 +229,21 @@ function PhoneSideWall({
               onPress={() => openExternalLink(primaryAction.url)}
             />
           ) : null}
-          <SheetSecondaryButton
-            label={t('components.protocolBlockScreen.backToHosts', 'Back to hosts')}
+          <Pressable
+            style={({ pressed }) => [
+              sheetPrimaryButtonStyles.button,
+              styles.secondaryButton,
+              pressed && styles.pressed
+            ]}
+            accessibilityRole="button"
             // Back to the Home under this screen, not a second one stacked on it (a page hands this to the shell).
             onPress={() => leaveHostRoute(router)}
-          />
+            {...sessionListLongPress}
+          >
+            <Text style={styles.secondaryButtonText}>
+              {t('components.protocolBlockScreen.backToHosts', 'Back to hosts')}
+            </Text>
+          </Pressable>
         </View>
         <Text style={styles.recoveryNote}>{recoveryNote}</Text>
       </View>
@@ -254,6 +266,8 @@ const stylesSheet = themedStyleSheet((colors) => ({
   title: { ...type.detailTitle, color: colors.textPrimary, marginBottom: spacing.sm },
   body: { ...type.body, color: colors.textSecondary, marginBottom: spacing.lg },
   actions: { gap: spacing.sm },
+  secondaryButton: { height: 44, backgroundColor: 'transparent', boxShadow: 'none' },
+  secondaryButtonText: { ...type.button, color: colors.textSecondary },
   recoveryNote: {
     fontSize: typography.metaSize,
     color: colors.textMuted,

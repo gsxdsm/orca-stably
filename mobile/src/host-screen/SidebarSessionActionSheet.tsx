@@ -3,6 +3,8 @@ import { ActionSheetContent } from '../components/sheets/ActionSheetModal'
 import { BottomDrawer } from '../components/bottom-drawer/BottomDrawer'
 import { ConfirmContent } from '../components/sheets/ConfirmModal'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
+import { useThemedStyles } from '../theme/themed-styles'
+import { hostScreenStylesSheet } from './host-screen-styles'
 import type { SidebarSessionAction } from './sidebar-session-action'
 import { FORK_SIDEBAR_SESSIONS_ENABLED } from '#shared/fork-sidebar-sessions-flag'
 
@@ -123,6 +125,7 @@ function SessionCloseConfirm({
   onCancel: () => void
   onConfirm: () => void
 }) {
+  const styles = useThemedStyles(hostScreenStylesSheet)
   const t = useMobileTranslation()
   return (
     <ConfirmContent

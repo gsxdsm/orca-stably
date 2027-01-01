@@ -30,6 +30,7 @@ import { glassSurface } from '../glass/glass-surface'
 import { MotionView } from '../motion/css-transition'
 import { useSideRailButton } from '../../layout/side-rail-button-size'
 import { registerCoverable } from './menu-button-cover'
+import { useSessionListLongPressProps } from '../../navigation/session-list-long-press-props'
 
 export const NAV_BAR_BUTTON_SIZE = 44
 /** The icon grid: a 22 pt box with a 2 pt line, as the tab count's square. */
@@ -71,7 +72,7 @@ type NavBarButtonProps = {
   iconColor?: string
   /** The screen's one commit, e.g. Save: filled in the accent, on its own. */
   prominent?: boolean
-  /** A hold offers more; its hint tells a screen reader what. */
+  /** A hold offers more (on Back, replaces the session-list long press); its hint tells a screen reader what. */
   onLongPress?: () => void
   accessibilityHint?: string
   /** A count on its corner, e.g. the filters applied. */
@@ -111,6 +112,8 @@ export function NavBarButton({
   const size = ownSize ?? (inRail ? railButton.size : NAV_BAR_BUTTON_SIZE)
   const coverCapsule = useContext(CoverCapsuleContext)
   const [covered, setCovered] = useState(false)
+  const sessionListLongPress = useSessionListLongPressProps(onLongPress)
+  const longPress = Icon === ChevronLeft && !accessibilityHint ? sessionListLongPress : undefined
   const attach = useCallback(
     (node: HostInstance | null) => {
       if (node) {
@@ -166,6 +169,7 @@ export function NavBarButton({
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
       accessibilityState={{ disabled, selected: active, busy }}
+      {...longPress}
       aria-pressed={toggle ? active : undefined}
       // react-native-web maps aria-busy but not accessibilityState.busy.
       aria-busy={busy || undefined}
