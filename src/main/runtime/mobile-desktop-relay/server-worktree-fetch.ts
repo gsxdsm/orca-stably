@@ -21,6 +21,27 @@ const WorktreePsReplySchema = lazyZodSchema(() =>
   z.object({ worktrees: z.array(z.looseObject({})), truncated: z.boolean().optional() })
 )
 
+function stampServerAgentRows(agents: unknown, hostId: `runtime:${string}`): unknown {
+  if (!Array.isArray(agents)) {
+    return agents
+  }
+  let changed = false
+  const next = agents.map((agent) => {
+    if (
+      typeof agent === 'object' &&
+      agent !== null &&
+      'homeHostId' in agent &&
+      typeof agent.homeHostId === 'string' &&
+      !agent.homeHostId.startsWith('runtime:')
+    ) {
+      changed = true
+      return { ...agent, homeHostId: hostId }
+    }
+    return agent
+  })
+  return changed ? next : agents
+}
+
 export const truncatedServerRows = new WeakSet<readonly MobileRelayServerWorktreeRow[]>()
 const sourceHosts = new WeakMap<object, string>()
 
@@ -31,14 +52,15 @@ export function serverRowKey(row: MobileRelayServerWorktreeRow) {
 }
 
 /** Collapse server-relative local/SSH hosts to the server id, matching the desktop sidebar. */
-function stampServerWorktreeRows<Row extends { hostId?: string }>(
+export function stampServerWorktreeRows<Row extends { hostId?: string; agents?: unknown }>(
   environmentId: string,
   rows: readonly Row[],
   truncated = false
 ): (Row & { hostId: `runtime:${string}` })[] {
   const hostId = toRuntimeExecutionHostId(environmentId)
   const page = rows.map((row) => {
-    const stamped = { ...row, hostId }
+    const agents = stampServerAgentRows(row.agents, hostId)
+    const stamped = agents === row.agents ? { ...row, hostId } : { ...row, hostId, agents }
     noteSnoozesRead(stamped)
     if (row.hostId !== 'local') {
       sourceHosts.set(stamped, row.hostId ?? '')

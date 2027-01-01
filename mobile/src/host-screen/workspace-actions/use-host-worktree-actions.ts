@@ -35,6 +35,7 @@ import type { HostScreenState } from '../use-host-screen-state'
 import { removeHostErrorMessage, useHostWorktreeDelete } from './use-host-worktree-delete'
 import { useHostWorktreeRowWrites, type OnRowPatched } from './use-host-worktree-row-writes'
 import { useHostMutation, type HostMutationPhase } from '../../query/host-mutation'
+import { useSidebarBotHomeOpen } from './sidebar-bot-home-open'
 import { workspaceRename } from './workspace-rename-mutation'
 
 type OpenTarget = Pick<Worktree, 'worktreeId' | 'hostId' | 'displayName' | 'repo'>
@@ -365,7 +366,7 @@ export function useHostWorktreeActions(args: {
     ...newWorkspace,
     openLauncherOn,
     openNewWorktreeModal,
-    openWorktreeSession,
+    ...useSidebarBotHomeOpen({ ...args, clientForRow, openWorktreeSession }),
     putWorktreeToSleep,
     renameWorktree,
     workspaceRenameWrite,
