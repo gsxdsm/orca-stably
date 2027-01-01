@@ -2,8 +2,8 @@ import { useState } from 'react'
 import { Platform, Text, View } from 'react-native'
 import Svg, { Circle, Line, Path, Text as SvgText } from 'react-native-svg'
 import { formatResetDuration } from '../../../src/shared/agent-usage/rate-limits/rate-limit-reset-format'
-import { getUiIntlLocale } from '../i18n/ui-intl-locale'
-import { useMobileTranslation } from '../i18n/use-mobile-translation'
+import { intlLocaleFor } from '../i18n/ui-intl-locale'
+import { useMobileTranslation, useMobileUiLocale } from '../i18n/use-mobile-translation'
 import { spacing, typography } from '../theme/mobile-theme'
 import { themedStyleSheet, useThemedStyles } from '../theme/themed-styles'
 import { useMobileColors } from '../theme/use-mobile-color-scheme'
@@ -28,8 +28,7 @@ function sameDay(a: number, b: number): boolean {
 }
 
 /** Times on one day read as clock times; a window past midnight names the day, a long one the date. */
-function axisTimeFormat(startsAt: number, endsAt: number): (at: number) => string {
-  const locale = getUiIntlLocale()
+function axisTimeFormat(startsAt: number, endsAt: number, locale: string): (at: number) => string {
   const options: Intl.DateTimeFormatOptions = sameDay(startsAt, endsAt - 1)
     ? { hour: 'numeric', minute: '2-digit' }
     : endsAt - startsAt <= 2 * DAY_MS
@@ -57,12 +56,13 @@ export function UsageHistoryChart({
   const colors = useMobileColors()
   const styles = useThemedStyles(stylesSheet)
   const t = useMobileTranslation()
+  const locale = intlLocaleFor(useMobileUiLocale())
   const [width, setWidth] = useState(0)
   const span = model.endsAt - model.startsAt
   const plotWidth = Math.max(0, width - AXIS_GUTTER - RIGHT)
   const x = (at: number): number => AXIS_GUTTER + ((at - model.startsAt) / span) * plotWidth
   const y = (value: number): number => TOP + (1 - value / 100) * PLOT_HEIGHT
-  const formatTime = axisTimeFormat(model.startsAt, model.endsAt)
+  const formatTime = axisTimeFormat(model.startsAt, model.endsAt, locale)
   const nowX = x(model.now)
   const nowAnchor =
     nowX - AXIS_GUTTER < 24 ? 'start' : x(model.endsAt) - nowX < 24 ? 'end' : 'middle'
@@ -71,7 +71,7 @@ export function UsageHistoryChart({
       ? (() => {
           const historyMs = (model.lastRecordedAt ?? model.firstAt) - model.firstAt
           return t('composerUsage.chart.historySince', 'History since {{when}} · {{duration}}', {
-            when: new Date(model.firstAt).toLocaleString(getUiIntlLocale(), {
+            when: new Date(model.firstAt).toLocaleString(locale, {
               weekday: 'short',
               hour: 'numeric',
               minute: '2-digit'

@@ -21,12 +21,25 @@ export function listRailUsage(snapshot: AccountsSnapshot | null): AgentUsage[] {
   })
 }
 
-/** The chosen 5-hour or weekly window when the provider reports it, matching the composer meter. */
+/** The chosen 5-hour or weekly window, matching the composer meter; without a choice, the weekly window. */
 export function pickRailUsageWindow(
   windows: readonly UsageWindowEntry[],
-  choice: ComposerUsageWindowChoice = 'session'
+  choice?: ComposerUsageWindowChoice
 ): UsageWindowEntry | null {
-  return pickComposerUsageWindow(windows, choice)
+  if (choice !== undefined) {
+    return pickComposerUsageWindow(windows, choice)
+  }
+  const weekly = windows.find((entry) => entry.kind === 'weekly')
+  if (weekly) {
+    return weekly
+  }
+  let tightest: UsageWindowEntry | null = null
+  for (const entry of windows) {
+    if (!tightest || entry.window.usedPercent > tightest.window.usedPercent) {
+      tightest = entry
+    }
+  }
+  return tightest
 }
 
 /** Glyph for a provider: the agent icon of the CLI that spends its quota. */
