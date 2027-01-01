@@ -35,6 +35,11 @@ export async function main(
     await runMcpStdioBridge(argv.slice(2), cwd)
     return
   }
+  if (argv[0] === 'mcp' && argv[1] === 'ask-question') {
+    const { runMcpAskQuestionServer } = await import('./mcp/mcp-ask-question.js')
+    await runMcpAskQuestionServer()
+    return
+  }
   const { runCliMain } = await import('./cli-main.js')
   await runCliMain(argv, cwd, configureExecutable)
 }
@@ -43,7 +48,7 @@ if (require.main === module) {
   const argv = process.argv.slice(2)
   if (!writeVersionIfRequested(argv)) {
     const cwd = resolveInvocationCwd()
-    if (argv[0] === 'mcp' && argv[1] === 'stdio-bridge') {
+    if (argv[0] === 'mcp' && (argv[1] === 'stdio-bridge' || argv[1] === 'ask-question')) {
       void main(argv, cwd)
     } else {
       void import('./cli-main.js').then(({ runCliExecutable }) => runCliExecutable(argv, cwd))
