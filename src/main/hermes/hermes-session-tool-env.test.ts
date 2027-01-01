@@ -120,9 +120,35 @@ describe('publishHermesSessionToolEnv', () => {
       join(home, 'config.yaml'),
       'plugins:\n  enabled: [orca-status]\n  disabled: [orca-status]\n'
     )
-    await expect(publish('bot', () => true, {})).rejects.toMatchObject({
-      reason: 'botToolsNeedStatusHooks'
-    })
+    const warnings: unknown[][] = []
+    const originalWarn = console.warn
+    console.warn = (...args: unknown[]) => {
+      warnings.push(args)
+    }
+    try {
+      await expect(publish('bot', () => true, {})).rejects.toMatchObject({
+        reason: 'botToolsNeedStatusHooks'
+      })
+      expect(warnings).toEqual([
+        [`[hermes] bot tools disabled for ${home}: orca-status is in plugins.disabled`]
+      ])
+      // An active_profile redirect names both the profile checked and the pinned root.
+      warnings.length = 0
+      const activeProfile = join(home, 'profiles', 'soros')
+      await mkdir(activeProfile, { recursive: true })
+      await writeFile(join(home, 'active_profile'), 'soros\n')
+      await expect(publish('bot', () => true, {})).rejects.toMatchObject({
+        reason: 'botToolsNeedStatusHooks'
+      })
+      expect(warnings).toEqual([
+        [
+          `[hermes] bot tools disabled for ${activeProfile} (active profile of ${home}): missing plugins/orca-status/__init__.py`
+        ]
+      ])
+      await rm(join(home, 'active_profile'), { force: true })
+    } finally {
+      console.warn = originalWarn
+    }
     // A chat that is not a bot's starts either way, with no identity for its tools.
     await expect(publish('chat', () => true)).resolves.toBeTypeOf('function')
   })

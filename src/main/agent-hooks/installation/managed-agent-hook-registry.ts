@@ -12,6 +12,7 @@ import type {
 import type { GlobalSettings } from '#shared/settings/global-settings-types'
 import type { HookInstallAgent } from '#shared/telemetry/schemas/telemetry-daemon-event-schemas'
 import type { AgentLaunchProfileSettings } from '#shared/agent-launch/choices/tui-agent-launch-defaults'
+import type { AgentModelRouteSettings } from '#shared/agent-launch/model-routes/agent-model-routes'
 import { ampHookService } from '../../amp/hook-service'
 import { antigravityHookService } from '../../antigravity/hooks/hook-service'
 import { claudeHookService } from '../../claude/hook-service'
@@ -40,8 +41,10 @@ export type ManagedAgentHookInstallOptions = {
   cliVersion?: string
   /** Re-checked by installers that await before writing, so a mid-install disable wins. */
   shouldContinue?: () => boolean
-  /** The agents' launch settings, for an agent whose Arguments pick where it runs. */
-  launchSettings?: AgentLaunchProfileSettings & Partial<Pick<GlobalSettings, 'agentCmdOverrides'>>
+  /** The agents' launch settings, for an agent whose Arguments or model routes pick where it runs. */
+  launchSettings?: AgentLaunchProfileSettings &
+    AgentModelRouteSettings &
+    Partial<Pick<GlobalSettings, 'agentCmdOverrides'>>
 }
 export type ManagedAgentHookInstaller = readonly [
   HookInstallAgent,

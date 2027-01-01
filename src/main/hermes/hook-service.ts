@@ -15,7 +15,11 @@ import {
   removeOrcaStatusContent
 } from './hermes-config-yaml'
 import { getHermesHome, resolveHermesActiveProfileHome } from './hermes-default-home'
-import { hermesSettingsHome, hermesSettingsProfileHome } from './hermes-arguments-profile'
+import {
+  hermesRoutedHomes,
+  hermesSettingsHome,
+  hermesSettingsProfileHome
+} from './hermes-arguments-profile'
 import { ensureHermesGatewayPluginCurrent } from './hermes-gateway-plugin-currency'
 import {
   getConfigPath,
@@ -29,6 +33,7 @@ import {
 import { installHermesHooksRemote } from './hermes-remote-hook-install'
 import type { ManagedAgentHookInstallOptions } from '../agent-hooks/installation/managed-agent-hook-registry'
 import type { AgentLaunchProfileSettings } from '#shared/agent-launch/choices/tui-agent-launch-defaults'
+import type { AgentModelRouteSettings } from '#shared/agent-launch/model-routes/agent-model-routes'
 import { hermesProfileRoot } from '#shared/agent-launch/startup/hermes-profile'
 import { listLiveHermesProfileHomes } from '#shared/hermes/hermes-active-profile-home'
 
@@ -65,19 +70,27 @@ function buildStatus(configPath: string, config: HermesConfig): AgentHookInstall
   }
 }
 
-type HermesHomes = { processHome: string; launchHome: string; roots: string[] }
+type HermesHomes = {
+  processHome: string
+  launchHome: string
+  routedHomes: string[]
+  roots: string[]
+}
 
-/** This process's Hermes home, and the roots whose homes Orca's copies serve: its own, and the one
- *  the settings' launch env pins (a HERMES_HOME inside `profiles/` belongs to its root). */
+/** This process's Hermes home, and the roots whose homes Orca's copies serve: its own, the one
+ *  the settings' launch env pins, and any routed model's `HERMES_HOME` (a path inside `profiles/`
+ *  belongs to its root). */
 function hermesHomesForSettings(
-  settings: AgentLaunchProfileSettings,
+  settings: AgentLaunchProfileSettings & AgentModelRouteSettings,
   processHome: string
 ): HermesHomes {
   const launchHome = hermesSettingsHome(settings, processHome)
+  const routedHomes = hermesRoutedHomes(settings)
   return {
     processHome,
     launchHome,
-    roots: [...new Set([processHome, launchHome].map(hermesProfileRoot))]
+    routedHomes,
+    roots: [...new Set([processHome, launchHome, ...routedHomes].map(hermesProfileRoot))]
   }
 }
 
@@ -146,10 +159,12 @@ export class HermesHookService {
   async install(options?: ManagedAgentHookInstallOptions): Promise<AgentHookInstallStatus> {
     const settings = options?.launchSettings ?? {}
     const homes = hermesHomesForSettings(settings, getHermesHome())
-    // A launch runs its sticky or Arguments profile; other live profiles also need the plugin.
+    // A launch runs its sticky, routed, or Arguments profile; other live profiles also need the plugin.
     const [activeHomes, settingsProfileHome, liveProfileHomes] = await Promise.all([
       Promise.all(
-        [...new Set([homes.processHome, homes.launchHome])].map(resolveHermesActiveProfileHome)
+        [...new Set([homes.processHome, homes.launchHome, ...homes.routedHomes])].map(
+          resolveHermesActiveProfileHome
+        )
       ),
       hermesSettingsProfileHome(hermesProfileRoot(homes.launchHome), settings),
       listLiveHermesProfileHomes(homes.roots)

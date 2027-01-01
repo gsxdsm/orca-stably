@@ -11,6 +11,7 @@ import { isManagedAgentHookTarget } from '#shared/agent-hook-listener/configurat
 import { normalizeDisabledTuiAgents } from '../../../shared/agent-launch/catalog/tui-agent-selection'
 import type { GlobalSettings } from '../../../shared/settings/global-settings-types'
 import type { AgentLaunchProfileSettings } from '../../../shared/agent-launch/choices/tui-agent-launch-defaults'
+import type { AgentModelRouteSettings } from '../../../shared/agent-launch/model-routes/agent-model-routes'
 import {
   type AgentStatusHooksSettings,
   isAgentStatusHooksEnabledForAgent
@@ -42,6 +43,7 @@ import {
 export type ManagedHookSettings =
   | (AgentStatusHooksSettings &
       AgentLaunchProfileSettings &
+      AgentModelRouteSettings &
       Partial<Pick<GlobalSettings, 'agentCmdOverrides'>>)
   | null
 

@@ -37,13 +37,21 @@ export const publishHermesSessionToolEnv: PublishSharedToolProcessSessionEnv = a
   if (!new RegExp(`^${HERMES_SESSION_ID_PATTERN}$`).test(providerSessionId)) {
     throw new Error('Hermes named its session with characters Orca does not write to a file name')
   }
-  const home = await chatProfileHome(env)
+  const pinned = env.HERMES_HOME?.trim() || null
+  const home = pinned ? await resolveHermesActiveProfileHome(pinned) : null
   // Without Orca's plugin loaded in this profile nothing reads the file; its tools keep no identity.
-  const installed = home !== null && (await pluginEnabled(home))
+  const status =
+    home !== null ? await pluginStatus(home) : { enabled: false, reason: 'HERMES_HOME is unset' }
   if (mustReach) {
-    assertBotToolsCanBeReached(installed, agentVersion)
+    if (!status.enabled) {
+      const origin = pinned && home && pinned !== home ? ` (active profile of ${pinned})` : ''
+      console.warn(
+        `[hermes] bot tools disabled for ${home ?? '<unset>'}${origin}: ${status.reason ?? 'plugin unavailable'}`
+      )
+    }
+    assertBotToolsCanBeReached(status.enabled, agentVersion)
   }
-  if (!installed || !home) {
+  if (!status.enabled || !home) {
     return async () => undefined
   }
   // Every chat heals a gateway that predates this build's plugin; only a bot's refuses to run without
@@ -87,7 +95,7 @@ export const hermesSessionEnvGap: SharedToolProcessSessionEnvGap = async ({
     return `Hermes ${agentVersion} can't give each chat's tools their own environment (${HERMES_SESSION_ENV_MINIMUM} or newer can)`
   }
   const home = await chatProfileHome(env)
-  if (home === null || !(await pluginEnabled(home))) {
+  if (home === null || !(await pluginStatus(home)).enabled) {
     return "Orca's agent status hooks for Hermes are off in the Hermes profile its chats run in"
   }
   return (await ensureHermesGatewayPluginCurrent(home)) === 'stale' ? GATEWAY_OUTDATED : null
@@ -131,18 +139,36 @@ function assertBotToolsCanBeReached(installed: boolean, version: string | undefi
 }
 
 /** The plugin's files are there and the profile's config.yaml loads it (a disable unloads it). */
-async function pluginEnabled(home: string): Promise<boolean> {
+async function pluginStatus(home: string): Promise<{ enabled: boolean; reason?: string }> {
   const pluginDir = join(home, 'plugins', HERMES_PLUGIN_NAME)
-  const [files, config] = await Promise.all([
+  const [hasInit, config] = await Promise.all([
     access(join(pluginDir, '__init__.py')).then(
       () => true,
       () => false
     ),
     readFile(join(home, 'config.yaml'), 'utf-8').catch(() => null)
   ])
+  if (!hasInit) {
+    return { enabled: false, reason: `missing plugins/${HERMES_PLUGIN_NAME}/__init__.py` }
+  }
+  if (config === null) {
+    return { enabled: false, reason: 'config.yaml could not be read' }
+  }
   const parsed = parseHermesConfig(config)
-  const enablement = parsed.ok ? getConfigEnablement(parsed.config) : null
-  return files && enablement !== null && enablement.enabled && !enablement.disabled
+  if (!parsed.ok) {
+    return { enabled: false, reason: `config.yaml parse error: ${parsed.detail}` }
+  }
+  const enablement = getConfigEnablement(parsed.config)
+  if (enablement.detail) {
+    return { enabled: false, reason: enablement.detail }
+  }
+  if (enablement.disabled) {
+    return { enabled: false, reason: `${HERMES_PLUGIN_NAME} is in plugins.disabled` }
+  }
+  if (!enablement.enabled) {
+    return { enabled: false, reason: `${HERMES_PLUGIN_NAME} is not in plugins.enabled` }
+  }
+  return { enabled: true }
 }
 
 /** Each file's latest publication; files are written and removed only in this process. */
