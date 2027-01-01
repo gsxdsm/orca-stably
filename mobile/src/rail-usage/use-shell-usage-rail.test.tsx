@@ -5,6 +5,7 @@ import { makeTestBotItem } from '../../../src/shared/bots/items/bot-item.test-fi
 import { SideRail, SideRailProvider } from '../layout/side-rail'
 import type { BridgeSideStripFree } from '../mobile-web-shell/bridge/page-geometry/bridge-side-strip-cover'
 import { useFocusedUsageRail, useShellUsageRail } from './use-shell-usage-rail'
+import { TabletUsageRail, useTabletUsageRail } from './TabletUsageRail'
 
 const { rail } = vi.hoisted(() => {
   const rail: { keyboard: number; onKeyboardChange: ((height: number) => void) | null } = {
@@ -60,7 +61,9 @@ vi.mock('../components/bottom-drawer/bottom-drawer-modal-host', () => ({
   BottomDrawerModalHost: ({ children }: React.PropsWithChildren) => children
 }))
 vi.mock('../components/list/MobileEdgeFade', () => ({ MobileEdgeFade: () => null }))
-vi.mock('./RailUsageRing', () => ({ RailUsageRing: () => null }))
+vi.mock('./RailUsageRing', () => ({
+  RailUsageRing: () => <span data-testid="rail-usage-ring" />
+}))
 vi.mock('./rail-usage-model', () => ({
   listRailUsage: () => [{ provider: 'codex', windows: [] }],
   railRingCenter: () => 42
@@ -156,5 +159,40 @@ it('does not clobber upstream Home tabs on the side rail when Home usage rail is
   const buttons = tree.root.findAllByType('button')
   expect(buttons).toHaveLength(1)
   expect(buttons[0]!.props.children).toBe('HomeTabs')
+  act(() => tree.unmount())
+})
+
+it('does not render quota usage rings on the Duo side rail while keeping the Items button intact', () => {
+  rail.keyboard = 0
+  let tree!: ReactTestRenderer
+  act(() => {
+    tree = create(view({ top: 200, bottom: 340 }))
+  })
+  expect(tree.root.findAllByProps({ 'data-testid': 'rail-usage-ring' })).toHaveLength(0)
+  expect(tree.root.findAllByProps({ testID: 'rail-usage-stack' })).toHaveLength(0)
+  expect(tree.root.findAllByType('button').map((node) => node.props.children)).toEqual(['Items'])
+  act(() => tree.unmount())
+})
+
+it('keeps the tablet/compact usage side rail disabled and forwards layout callbacks', () => {
+  const onShellLayout = vi.fn()
+  let capturedState: ReturnType<typeof useTabletUsageRail> | null = null
+  function TabletProbe() {
+    const state = useTabletUsageRail('host', onShellLayout, true)
+    capturedState = state
+    return <TabletUsageRail rail={state} />
+  }
+  let tree!: ReactTestRenderer
+  act(() => {
+    tree = create(<TabletProbe />)
+  })
+  expect(tree.toJSON()).toBeNull()
+  expect(capturedState).not.toBeNull()
+  expect(capturedState!.width).toBe(0)
+  expect(capturedState!.floatingToggle).toBe(false)
+  expect(capturedState!.pageStyle).toBeNull()
+  const fakeEvent = { nativeEvent: { layout: { x: 0, y: 12, width: 800, height: 600 } } } as never
+  capturedState!.onPageLayout(fakeEvent)
+  expect(onShellLayout).toHaveBeenCalledWith(fakeEvent)
   act(() => tree.unmount())
 })
