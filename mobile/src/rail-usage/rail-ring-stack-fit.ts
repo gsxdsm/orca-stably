@@ -10,9 +10,9 @@ export type RailRingStackFit = {
   gap: number
   /** Layout padding after the last ring box, its label's overhang included. */
   paddingBottom: number
-  /** The scroller's height when it shows only some rings, its faded peek included; null fills the band. */
-  height: number | null
-  /** Distance between ring tops, for snapping a scroller that shows only some. */
+  /** True when the rings overflow the band and scroll across its full height. */
+  scrollable: boolean
+  /** Distance between ring tops. */
   pitch: number
 }
 
@@ -20,7 +20,8 @@ export type RailRingStackFit = {
  * A ring's full height runs to the bottom of the percent label under it, and every gap is measured
  * from there to the next ring's arc, so no label ever touches the next ring. Keeps the natural
  * spacing when every ring fits. Otherwise it tightens the gaps, then scales rings down to `minRing`.
- * If they still do not fit, it cuts below a whole ring's label with the next ring's edge under a fade.
+ * If they still do not fit, the scroller fills the entire band at `minGap` so no dead space sits
+ * above the jump controls or composer.
  * When `leadingHeight` is set (a fixed control above the rings' scroller), its height and its clear gap
  * above the first ring share the same budget and spacing as the gaps between rings.
  */
@@ -37,7 +38,7 @@ export function railRingStackFit(args: {
   paddingTop: number
   /** Clear space below the last label. */
   paddingBottom: number
-  /** A faded strip below the cut where the next ring's top edge shows there is more. */
+  /** Bottom edge fade height; reserved below the last label when scrolled to the end. */
   peek: number
   /** Height of a fixed control above the rings' scroller (0 overhang); 0 when absent. */
   leadingHeight?: number
@@ -66,24 +67,24 @@ export function railRingStackFit(args: {
     top: number,
     clear: number,
     endClear: number,
-    height: number | null
+    scrollable: boolean
   ): RailRingStackFit => ({
     paddingTop: top,
     clearGap: clear,
     gap: clear + overhang,
     paddingBottom: endClear + overhang,
-    height,
+    scrollable,
     pitch: item + clear
   })
   // A lone ring has no gap to share unless a leading control adds one. It can still shrink to minRing.
   const gapCount = hasLeading ? count : count - 1
   if (room === null || count <= 0) {
-    return layout(paddingTop, gap, paddingBottom, null)
+    return layout(paddingTop, gap, paddingBottom, false)
   }
   const items = leadingHeight + count * item
   const gaps = Math.max(gapCount, 0) * gap
   if (paddingTop + items + gaps + paddingBottom <= room) {
-    return layout(paddingTop, gap, paddingBottom, null)
+    return layout(paddingTop, gap, paddingBottom, false)
   }
   const tightBottom = Math.min(paddingBottom, 2)
   const effectiveTop = tightenTop ? Math.min(paddingTop, minGap) : paddingTop
@@ -93,10 +94,15 @@ export function railRingStackFit(args: {
       : Math.floor((room - paddingTop - items - tightBottom) / gapCount)
     if (tightGap >= minGap) {
       const clear = Math.min(gap, tightGap)
-      return layout(tightenTop ? Math.min(paddingTop, clear) : paddingTop, clear, tightBottom, null)
+      return layout(
+        tightenTop ? Math.min(paddingTop, clear) : paddingTop,
+        clear,
+        tightBottom,
+        false
+      )
     }
   } else if (effectiveTop + items + tightBottom <= room) {
-    return layout(effectiveTop, gap, tightBottom, null)
+    return layout(effectiveTop, gap, tightBottom, false)
   }
   const diameter = Math.floor(
     (room - effectiveTop - leadingHeight - Math.max(gapCount, 0) * minGap - tightBottom) /
@@ -113,19 +119,6 @@ export function railRingStackFit(args: {
       diameter
     }
   }
-  const pitch = item + minGap
-  // With a fixed leading control above the scroller, the scroller starts below it with paddingTop 0.
-  const scrollPaddingTop = hasLeading ? 0 : effectiveTop
-  const scrollRoom = hasLeading ? room - (effectiveTop + leadingHeight + minGap) : room
-  const shown = Math.max(
-    1,
-    Math.floor((scrollRoom - peek - scrollPaddingTop - item - 1) / pitch) + 1
-  )
-  // The fade covers `peek` at the bottom; the last label has to finish above it once the stack is scrolled to the end.
-  return layout(
-    effectiveTop,
-    minGap,
-    peek,
-    scrollPaddingTop + (shown - 1) * pitch + item + 1 + peek
-  )
+  // Fill the full band and scroll smoothly; reserve `peek` at the end so the last label clears the bottom fade.
+  return layout(effectiveTop, minGap, peek, true)
 }
