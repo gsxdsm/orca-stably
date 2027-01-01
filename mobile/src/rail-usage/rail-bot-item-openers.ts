@@ -11,6 +11,7 @@ import { useRouteHandoff } from '../navigation/route-handoff'
 import { openMobileStructuredSession } from '../session/native-chat/agent-session/open-mobile-structured-session'
 import { botCardChatOpener } from '../session/native-chat/transcript/bot-cards/mobile-bot-card-chat-open'
 import { useOpenMobileSession } from '../session/use-open-mobile-session'
+import { useOptionalRpcClientContext } from '../transport/connection/rpc-client-context-contract'
 import type { RailBotTarget } from './rail-bot-targets'
 
 /** Opens a bot's chat or linked worker from the rail Items sheet, closing the sheet first. */
@@ -24,6 +25,7 @@ export function useRailBotItemOpeners({
   const openMobileSession = useOpenMobileSession()
   const openBotHome = useOpenBotHome()
   const router = useRouteHandoff()
+  const rpcClients = useOptionalRpcClientContext()
   const cancelRef = useRef<(() => void) | null>(null)
   useEffect(() => () => cancelRef.current?.(), [])
 
@@ -64,7 +66,7 @@ export function useRailBotItemOpeners({
             ? {}
             : { executionHost: target.executionHost })
         }),
-      room: ({ groupId, threadId }) => {
+      room: ({ groupId, threadId }: { groupId: string; threadId?: string }) => {
         onClose()
         router.push(botGroupRouteHref(target.pairedHostId, groupId, target.executionHost, threadId))
       },
@@ -88,6 +90,7 @@ export function useRailBotItemOpeners({
       executionHost: target.executionHost,
       client: target.client,
       loaded: [],
+      getAllClients: rpcClients?.getAllClients,
       open: (found) => {
         onClose()
         openMobileSession(found)
