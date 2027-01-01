@@ -7,7 +7,10 @@ import {
 import { acpConcreteModelId, acpModelMenuModels } from '../options/acp-model-menu'
 import { acpConfiguredSelection } from '../options/acp-new-session-model'
 import type { SessionConfigOption } from '../generated/acp-protocol.generated'
-import { composeAntigravityLaunchModel } from '#shared/agent-session/options/catalog-providers/agent-session-option-catalog-antigravity'
+import {
+  ANTIGRAVITY_SESSION_OPTION_CATALOG,
+  composeAntigravityLaunchModel
+} from '#shared/agent-session/options/catalog-providers/agent-session-option-catalog-antigravity'
 import { structuredLaunchModelSeedOptions } from '#shared/native-chat/input/session-options/native-chat-session-option-defaults'
 
 // `agy models` 1.5.14: gemini-3.5-flash is a model itself, so its levels stay their own rows.
@@ -269,4 +272,52 @@ it('resolves configured labels from config-option catalogs without overriding id
       listed
     )
   ).toBeUndefined()
+})
+
+it('includes xhigh in the fallback effort catalog and maps Neon/Hydrogen xhigh variants', () => {
+  const effortOption = ANTIGRAVITY_SESSION_OPTION_CATALOG.unknownModelOptions?.find(
+    (option) => option.id === 'effort'
+  )
+  expect(effortOption?.kind.type).toBe('select')
+  if (effortOption?.kind.type === 'select') {
+    expect(effortOption.kind.choices.map((choice) => choice.value)).toEqual([
+      'low',
+      'medium',
+      'high',
+      'xhigh'
+    ])
+  }
+
+  const availableModels = [
+    { modelId: 'gemini-4-neon-xhigh', name: 'Gemini 4 Neon (XHigh)' },
+    { modelId: 'gemini-4-neon-high', name: 'Gemini 4 Neon (High)' },
+    { modelId: 'gemini-4-neon-medium', name: 'Gemini 4 Neon (Medium)' },
+    { modelId: 'gemini-4-neon-low', name: 'Gemini 4 Neon (Low)' },
+    { modelId: 'gemini-4-hydrogen-xhigh', name: 'Gemini 4 Hydrogen (XHigh)' },
+    { modelId: 'gemini-4-hydrogen-high', name: 'Gemini 4 Hydrogen (High)' }
+  ]
+  const listed = acpModelMenuModels({
+    dialect: ANTIGRAVITY_ACP_DIALECT,
+    modelOption: {
+      type: 'select',
+      id: 'model',
+      name: 'Model',
+      currentValue: '',
+      options: antigravityModelChoices(availableModels).map(({ id, label }) => ({
+        value: id,
+        name: label
+      }))
+    },
+    effortOption: null,
+    state: { availableModels, currentModelId: '' },
+    currentModel: undefined
+  })
+  expect(antigravityListedFamilySelection({ model: 'gemini-4-neon-xhigh' }, listed)).toEqual({
+    model: 'gemini-4-neon',
+    effort: 'xhigh'
+  })
+  expect(antigravityListedFamilySelection({ model: 'gemini-4-hydrogen-xhigh' }, listed)).toEqual({
+    model: 'gemini-4-hydrogen',
+    effort: 'xhigh'
+  })
 })

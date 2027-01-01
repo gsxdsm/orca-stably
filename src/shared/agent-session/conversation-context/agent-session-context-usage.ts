@@ -6,6 +6,8 @@ export type AgentSessionTokenUsage = {
   cacheCreationInputTokens: number
   cacheReadInputTokens: number
   outputTokens: number
+  thoughtTokens?: number
+  totalTokens?: number
 }
 
 /** Everything the model read on that request, which is what fills the window. */
