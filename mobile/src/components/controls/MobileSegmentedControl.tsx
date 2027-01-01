@@ -28,6 +28,8 @@ export type MobileSegment<Value extends string> = {
   leading?: ReactNode
   /** Drawn after the label, e.g. a count with its dot. */
   trailing?: ReactNode
+  /** Drawn before the label, e.g. a provider logo; an empty label leaves just the icon. */
+  icon?: ReactNode
 }
 
 type Props<Value extends string> = {
@@ -138,12 +140,13 @@ export function MobileSegmentedControl<Value extends string>(props: Props<Value>
           props.scrollWhenCrowded && styles.segmentCrowdable,
           segmentWidth,
           props.largeTargets && styles.largeTarget,
+          segment.icon !== undefined && segment.label === '' && styles.segmentIconOnly,
           // The sliding thumb draws the selection once it knows where the segment is.
           active && !thumbSpan && crowded && activeFill,
           pressed && !active && styles.segmentPressed
         ]}
       >
-        <SegmentFace segment={segment} />
+        <SegmentFace segment={segment} active={active} />
       </Pressable>
     )
   })
@@ -182,10 +185,15 @@ export function MobileSegmentedControl<Value extends string>(props: Props<Value>
                     props.fill && !props.scrollWhenCrowded && styles.segmentFill,
                     props.scrollWhenCrowded && styles.segmentCrowdable,
                     segmentWidth,
-                    props.largeTargets && styles.largeTarget
+                    props.largeTargets && styles.largeTarget,
+                    segment.icon !== undefined && segment.label === '' && styles.segmentIconOnly
                   ]}
                 >
-                  <SegmentFace segment={segment} zoom={zoom} />
+                  <SegmentFace
+                    segment={segment}
+                    active={segment.value === props.selected}
+                    zoom={zoom}
+                  />
                 </View>
               ))
             : segments
@@ -231,10 +239,18 @@ export function MobileSegmentedControl<Value extends string>(props: Props<Value>
 
 const SEGMENT_TYPE = { fontSize: 15, lineHeight: 20, fontWeight: '500' } as const
 
-function SegmentFace({ segment, zoom = 1 }: { segment: MobileSegment<string>; zoom?: number }) {
+function SegmentFace({
+  segment,
+  active = true,
+  zoom = 1
+}: {
+  segment: MobileSegment<string>
+  active?: boolean
+  zoom?: number
+}) {
   const styles = useThemedStyles(stylesSheet)
   const size = useCappedType(SEGMENT_TYPE, LABEL_MAX_TEXT_SCALE)
-  const label = (
+  const label = segment.label ? (
     <Text
       style={[
         size,
@@ -245,10 +261,14 @@ function SegmentFace({ segment, zoom = 1 }: { segment: MobileSegment<string>; zo
     >
       {segment.label}
     </Text>
-  )
-  return segment.leading || segment.trailing ? (
+  ) : null
+  const icon = segment.icon ? (
+    <View style={!active && styles.segmentIconInactive}>{segment.icon}</View>
+  ) : null
+  return segment.leading || segment.trailing || icon ? (
     <View style={styles.segmentRow}>
       {segment.leading}
+      {icon}
       {label}
       {segment.trailing}
     </View>
@@ -328,5 +348,9 @@ const stylesSheet = themedStyleSheet((colors, scheme) => ({
   segmentActive: lensBarStylesSheet.resolve(scheme).pill,
   // Every label in full ink, as Apple's are; the pill alone says which is picked.
   segmentText: { color: colors.textPrimary },
-  segmentPressed: { opacity: feedback.pressedOpacity }
+  segmentPressed: { opacity: feedback.pressedOpacity },
+  // An icon carries no text color, so unselected ones dim to keep the selected tab obvious.
+  segmentIconInactive: { opacity: 0.5 },
+  // With the 5 pt hitSlop above and below, an icon-only tab stays a 44 pt touch box.
+  segmentIconOnly: { minWidth: 44, alignItems: 'center' }
 }))

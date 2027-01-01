@@ -101,6 +101,27 @@ function AgentLetterIcon({ letter, size = 16 }: { letter: string; size?: number 
   )
 }
 
+const DRAWN_AGENT_ICONS = new Set([
+  'claude',
+  'claude-agent-teams',
+  'codex',
+  'pi',
+  'omp',
+  'aider',
+  'opencode-go',
+  'minimax'
+])
+
+/** False where MobileAgentIcon would only draw the agent's initial. */
+export function hasMobileAgentIcon(agentId: string): boolean {
+  const iconAgentId = agentId === 'dsb' || agentId === 'deepseek' ? 'dsh' : agentId
+  return (
+    DRAWN_AGENT_ICONS.has(agentId) ||
+    iconAssets[iconAgentId] !== undefined ||
+    MOBILE_AGENT_CATALOG.some((entry) => entry.id === agentId && entry.faviconDomain)
+  )
+}
+
 function CustomAgentUrlIcon({
   iconUrl,
   iconMonochrome,
