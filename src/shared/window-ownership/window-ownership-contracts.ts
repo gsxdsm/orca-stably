@@ -200,6 +200,8 @@ export type OwnershipReleaseRequest = {
   /** Set for a group transfer: only these groups (or tabs not yet in their own group) of `workspaces` leave. */
   readonly groupIds?: readonly string[]
   readonly tabIds?: readonly string[]
+  /** `workspaces` were removed and the window closes with them: the window that offers its unsaved text instead. */
+  readonly unsavedTextTo?: string
 }
 
 export type HeldPtyInputSegment = {
@@ -238,7 +240,7 @@ export type OwnershipMoveFailedNotice = {
   readonly reason: string
 }
 
-export const OWNERSHIP_CREATED_ELSEWHERE_CHANNEL = 'ownership:createdElsewhere'
+export { OWNERSHIP_CREATED_ELSEWHERE_CHANNEL } from './window-ownership-channels'
 
 export type OwnershipCreatedElsewhereNotice = {
   readonly workspace: WorkspaceIdentity

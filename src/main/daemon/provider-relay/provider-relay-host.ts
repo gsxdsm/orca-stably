@@ -1,10 +1,15 @@
+import { errorMessage } from '#shared/errors/error-message'
 import { listedProviderRelayInfo, ProviderRelayChatIndex } from './provider-relay-chat-index'
 import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
 import type * as protocol from '../protocol/daemon-provider-relay-protocol'
 import { ProviderRelayError } from '../protocol/provider-relay-error'
 import { ProviderRelay } from './provider-relay'
-import { closeAndLogProviderRelay, countProviderRelayStates } from './provider-relay-close-state'
+import {
+  closeAndLogProviderRelay,
+  closeExpiredProviderRelay,
+  countProviderRelayStates
+} from './provider-relay-close-state'
 import { ProviderRelayDetachedCap } from './provider-relay-detached-cap'
 import { ProviderRelayEndedRetention } from './provider-relay-ended-retention'
 import type { ProviderRelayStream } from './provider-relay-attachment'
@@ -42,8 +47,9 @@ export class ProviderRelayHost {
   private readonly spawnFence = new spawnSpec.ProviderRelaySpawnFence()
   private readonly relays = new Map<string, ProviderRelay>()
   private readonly byChat = new ProviderRelayChatIndex<ProviderRelay>()
-  private readonly retention = new ProviderRelayEndedRetention<ProviderRelay>(
-    (relay) => void (!relay.live && relay.closeState.settled && this.remove(relay))
+  private readonly expiring = new Set<ProviderRelay>()
+  private readonly retention = new ProviderRelayEndedRetention<ProviderRelay>((relay) =>
+    this.expireEndedRelay(relay)
   )
   private readonly cap = new ProviderRelayDetachedCap((event, details) =>
     this.options.log(event, details)
@@ -158,6 +164,7 @@ export class ProviderRelayHost {
         exited: () => managed.rootVerdict === 'exited',
         supervised: managed.supervised,
         windowsRootExit: managed.exitPromise,
+        captureBeforeEof: agent === 'codex-app-server',
         ...this.windowsJobs.adopt(relayId, job, managed, this.options.log),
         log: (event, details) => this.options.log(event, { relayId, ...details })
       }),
@@ -240,6 +247,12 @@ export class ProviderRelayHost {
     }
   }
 
+  async captureBeforeDelete(clientId: string, relayId: unknown): Promise<void> {
+    if (this.platform === 'win32') {
+      await this.requireAttached(clientId, relayId).captureBeforeDelete()
+    }
+  }
+
   write(clientId: string, relayId: unknown, data: unknown): void {
     if (typeof data !== 'string') {
       throw new Error('Invalid relay write')
@@ -265,8 +278,9 @@ export class ProviderRelayHost {
   }
 
   /** Remove only when root+tree exit is proven (or already exited cleanly) and exit delivery drained. */
-  async close(relayId: unknown, grace: unknown, finishedOnly = false): Promise<boolean> {
+  async close(relayId: unknown, grace: unknown, finishedOnly = false, waitForLogin = true) {
     const relay = this.requireRelay(relayId)
+    relay.waitForLogin = waitForLogin
     relay.clientClosed = true
     if (!(await closeAndLogProviderRelay(relay, grace, finishedOnly, this.options.log))) {
       return false
@@ -305,6 +319,7 @@ export class ProviderRelayHost {
     this.toolRelayFront?.dispose()
     this.cap.stop()
     this.retention.dispose()
+    this.expiring.clear()
     const relays = [...this.relays.values()]
     this.relays.clear()
     this.byChat.clear()
@@ -336,6 +351,7 @@ export class ProviderRelayHost {
 
   private remove(relay: ProviderRelay): void {
     this.retention.clear(relay)
+    this.expiring.delete(relay)
     this.toolRelayFront?.forgetKept(relay.relayId)
     this.windowsJobs.retire(relay.relayId)
     if (this.registered(relay)) {
@@ -349,7 +365,51 @@ export class ProviderRelayHost {
   private expireWhenAbandoned(relay: ProviderRelay): void {
     // A late stdout end on an already removed relay must not pin it with a timer.
     // Attached or not: a client that stops acking can't keep an ended agent's output forever.
-    void (this.registered(relay) && this.retention.schedule(relay))
+    void (this.registered(relay) && !this.expiring.has(relay) && this.retention.schedule(relay))
+  }
+
+  private expireEndedRelay(relay: ProviderRelay): void {
+    if (this.disposed || !this.registered(relay) || relay.live) {
+      return
+    }
+    if (relay.closeState.settled) {
+      this.remove(relay)
+      return
+    }
+    if (this.expiring.has(relay)) {
+      return
+    }
+    this.expiring.add(relay)
+    void this.expireUnsettledRelay(relay)
+  }
+
+  private async expireUnsettledRelay(relay: ProviderRelay): Promise<void> {
+    try {
+      let closed = false
+      if (relay.closeState.closing) {
+        await relay.closeState.waitForClose()
+      } else {
+        closed = await closeExpiredProviderRelay(relay, this.options.log)
+      }
+      if (
+        !this.disposed &&
+        this.registered(relay) &&
+        !relay.live &&
+        (closed || relay.closeState.settled)
+      ) {
+        this.remove(relay)
+      }
+    } catch (error) {
+      this.options.log('relay-expire-close-failed', {
+        relayId: relay.relayId,
+        error: errorMessage(error)
+      })
+    } finally {
+      this.expiring.delete(relay)
+      if (!this.disposed && this.registered(relay) && !relay.live && !relay.closeState.settled) {
+        this.retention.scheduleRetry(relay)
+      }
+    }
   }
 
   private prepare(): Promise<directory.ProviderRelayDirectory> {

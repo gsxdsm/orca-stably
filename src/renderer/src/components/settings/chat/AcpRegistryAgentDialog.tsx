@@ -13,6 +13,7 @@ import { AppsAddedButton } from '@/components/bots/apps/BotAppsAdded'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import { useTranslate } from '@/i18n/use-translate'
+import { preventOutsideDismissWhenDirty } from '@/lib/overlay-interaction/outside-dismiss-guard'
 import {
   isAcpRegistryMethodUnsupported,
   readAcpRegistryCatalog
@@ -21,6 +22,7 @@ import { AcpRegistryAgentMark } from './AcpRegistryAgentMark'
 import { AcpRegistryCatalogList, type AcpRegistryCatalogView } from './AcpRegistryCatalogList'
 import { AcpRegistryCustomStep } from './AcpRegistryCustomStep'
 import { AcpRegistryInstallStep } from './AcpRegistryInstallStep'
+import { CustomAgentDirtyContext } from './CustomAgentFormParts'
 
 type Step =
   | { kind: 'install'; entry: AcpRegistryCatalogEntry }
@@ -209,6 +211,7 @@ function AcpRegistryDialogBody({
   const [step, setStep] = useState<Step | null>(initialStep)
   const [view, setView] = useState<AcpRegistryCatalogView>('all')
   const [query, setQuery] = useState('')
+  const [stepDirty, setStepDirty] = useState(false)
   const loadState = useAcpRegistryCatalogState(target, hostLabel, initialCatalog)
   const searchRef = useRef<HTMLInputElement>(null)
   const listRef = useRef<HTMLDivElement>(null)
@@ -262,21 +265,28 @@ function AcpRegistryDialogBody({
       aria-describedby={undefined}
       data-step={step !== null}
       data-form={step?.kind === 'custom'}
+      onPointerDownOutside={preventOutsideDismissWhenDirty(() => step !== null && stepDirty)}
+      onInteractOutside={preventOutsideDismissWhenDirty(() => step !== null && stepDirty)}
       className="flex h-175 max-h-[calc(100vh-4rem)] flex-col overflow-hidden sm:max-w-[min(57.5rem,calc(100vw-4rem))] data-[step=true]:h-auto data-[step=true]:sm:max-w-120 data-[form=true]:sm:max-w-lg"
     >
       {step?.kind === 'custom' ? (
-        <AcpRegistryCustomStep
-          mode={step.mode}
-          allCustomIds={allCustomIds}
-          target={target}
-          acpAtLimit={acpAtLimit}
-          cliAtLimit={cliAtLimit}
-          onModeChange={(mode) => setStep({ kind: 'custom', mode })}
-          onSaveAgent={onSaveAgent}
-          onSaveCliAgent={onSaveCliAgent}
-          onBack={() => setStep(null)}
-          onClose={onClose}
-        />
+        <CustomAgentDirtyContext.Provider value={setStepDirty}>
+          <AcpRegistryCustomStep
+            mode={step.mode}
+            allCustomIds={allCustomIds}
+            target={target}
+            acpAtLimit={acpAtLimit}
+            cliAtLimit={cliAtLimit}
+            onModeChange={(mode) => setStep({ kind: 'custom', mode })}
+            onSaveAgent={onSaveAgent}
+            onSaveCliAgent={onSaveCliAgent}
+            onBack={() => {
+              setStepDirty(false)
+              setStep(null)
+            }}
+            onClose={onClose}
+          />
+        </CustomAgentDirtyContext.Provider>
       ) : step?.kind === 'install' ? (
         <div className="scrollbar-sleek max-h-[calc(100vh-4rem)] overflow-y-auto">
           <DialogTitle className="sr-only">{title}</DialogTitle>
@@ -285,6 +295,7 @@ function AcpRegistryDialogBody({
             entry={step.entry}
             target={target}
             hostLabel={hostLabel}
+            onDirtyChange={setStepDirty}
             onBack={() => setStep(null)}
             onClose={onClose}
             onInstalled={async (agent) => {

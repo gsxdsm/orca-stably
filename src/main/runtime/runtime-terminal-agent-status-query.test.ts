@@ -43,6 +43,7 @@ describe('Hermes terminal status', () => {
         tailRedrawCursor: null,
         tailTruncated: false,
         tailLinesTotal: 0,
+        tailCutLineNumbers: [],
         connected: true,
         launchAgent: 'hermes',
         foregroundAgent: 'hermes',
