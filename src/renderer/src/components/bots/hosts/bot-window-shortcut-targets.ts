@@ -11,7 +11,7 @@ import { selectSidebarChildrenByParentIdentity } from '@/store/slices/worktrees/
 import type { AppState } from '@/store/types'
 import { selectFolderWorkspaces } from '@/store/workspaces/catalog/workspace-record-fields'
 import { getRepoExecutionHostId, type ExecutionHostId } from '#shared/execution-host/execution-host'
-import { getBotWorkerWorktrees } from '#shared/bots/workspaces/bot-homes'
+import { createBotWorkerDedupe, getBotWorkerWorktrees } from '#shared/bots/workspaces/bot-homes'
 import { walkVisibleBotLines } from '#shared/bots/work/bot-line-lanes'
 import type { FolderWorkspace } from '#shared/folder-workspaces/folder-workspace-types'
 import type { ProjectGroup } from '#shared/project/groups/project-group-types'
@@ -35,6 +35,7 @@ import { botSmartSortSources } from '../sidebar/ordering/bot-smart-sort-sources'
 import { findBotForWindowClaim, findBotHomeForHost } from './use-current-window-bot'
 import {
   selectBotStoreInstallationId,
+  selectBotWorkerRouteFacts,
   selectStampedBotWorktrees,
   workerStampsFor
 } from '../work/use-bot-worker-statuses'
@@ -137,6 +138,7 @@ export function computeBotWindowUnmountedRows(
   const bots = readBots()
   const homes = withKeptBotHomes(selectFolderWorkspaces(state), readBotHostIds(), bots)
   const stampedRows = selectStampedBotWorktrees(state)
+  const routeFacts = selectBotWorkerRouteFacts(state, runtimeStatuses)
   const now = Date.now()
   const activeWorktreeId =
     state.activeView === 'tasks' || state.activeView === 'activity'
@@ -182,7 +184,8 @@ export function computeBotWindowUnmountedRows(
         botId: claim.botId,
         hostId: claim.hostId,
         installationId: selectBotStoreInstallationId(state, runtimeStatuses, claim.hostId)
-      })
+      }),
+      createBotWorkerDedupe({ ...routeFacts, preferredHostId: claim.hostId })
     )
     const ordered = rankWorktreesForSort({
       worktrees: [...childWorktrees],

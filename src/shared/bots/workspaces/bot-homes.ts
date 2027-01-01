@@ -12,6 +12,13 @@ import {
   type FolderWorkspaceChildWorktrees
 } from '../../folder-workspace-child-worktrees'
 import { folderWorkspaceKey } from '../../workspace/identity/workspace-scope'
+import {
+  createBotWorkerDedupe,
+  resolveBotWorkerInputs,
+  type BotWorkerDedupe
+} from '../work/bot-worker-route-dedupe'
+
+export { createBotWorkerDedupe, type BotWorkerDedupe }
 
 type BotHomeWorkspace = Pick<FolderWorkspace, 'id' | 'connectionId' | 'executionHostId'>
 /** A paired server's bots name that server, not `local`, once the phone has read them. */
@@ -221,26 +228,30 @@ export function createBotWorkerStampsLookup(
 }
 
 /** One bot's sidebar workspaces: direct home children plus every row stamped for this bot
- *  (including top-level creates), deduplicating stamped descendants beneath their owning parent. */
+ *  (including top-level creates), deduplicating stamped descendants beneath their owning parent
+ *  and collapsing duplicate routes to the same remote server when `dedupe` is supplied. */
 export function getBotWorkerWorktrees(
   home: BotHomeWorkspace,
   childrenByParentIdentity: ReadonlyMap<string, readonly Worktree[]>,
-  stamped?: BotWorkerStampedInput
+  stamped?: BotWorkerStampedInput,
+  dedupe?: BotWorkerDedupe
 ): FolderWorkspaceChildWorktrees {
   const homeIdentity = getFolderWorkspaceHostIdentity(home)
-  if (!stamped) {
+  if (!stamped && !dedupe) {
     return getFolderWorkspaceChildWorktrees(homeIdentity, childrenByParentIdentity)
   }
-  const matchOwner = createBotOwnerMatcher([stamped.owner])
+  const matchOwner = stamped ? createBotOwnerMatcher([stamped.owner]) : undefined
   const belongsToBot = (row: Worktree): boolean =>
-    !row.isArchived && (!row.botOwner || Boolean(matchOwner(row)))
-  const childrenOf = (parent: Pick<Worktree, 'id' | 'hostId'>): Worktree[] =>
-    (childrenByParentIdentity.get(getWorktreeHostIdentity(parent)) ?? []).filter(belongsToBot)
-  const homeChildren = (childrenByParentIdentity.get(homeIdentity) ?? []).filter(belongsToBot)
-  const stampedRows = stamped.rows.filter(
-    (row) =>
-      !row.isArchived && getWorktreeHostIdentity(row) !== homeIdentity && Boolean(matchOwner(row))
-  )
+    !row.isArchived && (!matchOwner || !row.botOwner || Boolean(matchOwner(row)))
+  const { homeChildren, stampedRows, childrenOf } = resolveBotWorkerInputs({
+    home,
+    homeIdentity,
+    childrenByParentIdentity,
+    stampedRows: stamped?.rows,
+    matchOwner,
+    belongsToBot,
+    dedupe
+  })
   if (stampedRows.length === 0) {
     return buildWorktreeLineageTree(homeChildren, childrenOf)
   }
