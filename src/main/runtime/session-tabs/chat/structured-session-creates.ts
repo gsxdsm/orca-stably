@@ -2,6 +2,7 @@ import { assertWslBridgePathOnline } from '../../../wsl/host-lifecycle/wsl-bridg
 import { AGENT_CHAT_PERMISSION_MODE_OPTION_ID } from '#shared/agent-launch/permissions/agent-chat-permission-mode'
 import { agentSessionRefusalError } from '#shared/agent-session/failures/agent-session-wire-refusals'
 import type { StructuredAgentId } from '#shared/agent-session/lifecycle/provider-handles/agent-session-provider-handle'
+import { hermesAcpLoadSessionId } from '#shared/hermes-session-id'
 import { structuredLaunchSeedOptions } from '#shared/native-chat/input/session-options/native-chat-session-option-defaults'
 import type { Repo } from '#shared/repository/repo-types'
 import { isFloatingWorkspaceSelector } from '#shared/workspace/identity/floating-workspace-worktree'
@@ -19,6 +20,7 @@ import {
   requireRegisteredStructuredAgent,
   structuredAgentRuntimeMetadata
 } from '../../agent-session/installation/structured-agent-runtime-metadata'
+import { withHermesLoadSessionId } from '../../agent-session/structured-agent-hermes-replay'
 import type { StructuredChatHost } from './structured-chat-host-contract'
 import {
   structuredAgentCreateSupportAt,
@@ -164,9 +166,14 @@ export class StructuredSessionCreates {
       resumesConversation: input.resumeFrom !== undefined
     })
     // Adopting a conversation reads the agent's own transcript, so only an agent registered with an
-    // importer adopts.
+    // importer adopts. Hermes reloads an ACP uuid; a TUI timestamp is not that id.
     const transcriptImport = structuredAgentRuntimeMetadata(input.agent)?.transcriptImport
-    if (!resolveAccountHome || !support.supported || (input.resumeFrom && !transcriptImport)) {
+    const hermesLoadId = hermesAcpLoadSessionId(input.agent, input.resumeFrom)
+    if (
+      !resolveAccountHome ||
+      !support.supported ||
+      (input.resumeFrom && !transcriptImport && !hermesLoadId)
+    ) {
       // An offline project says so, whichever runtime it is set to.
       if (!support.supported) {
         assertWslBridgePathOnline(
@@ -196,7 +203,7 @@ export class StructuredSessionCreates {
       ...(options ? { options } : {})
     })
     if (committedReplay) {
-      return committedReplay
+      return withHermesLoadSessionId(committedReplay, hermesLoadId)
     }
     const resumeFrom = input.resumeFrom
     if (resumeFrom) {
@@ -260,7 +267,9 @@ export class StructuredSessionCreates {
               conversationName: adoption.conversationName
             })
           }
-        : {}),
+        : hermesLoadId
+          ? { acpLoadSessionId: hermesLoadId }
+          : {}),
       ...(adoption && adoption.folder !== workspaceCwd
         ? { hostLaunchDirectory: adoption.folder }
         : {}),

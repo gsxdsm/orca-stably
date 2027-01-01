@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- Why: the composer pane wires the fork's terminal message queue into upstream's send hooks. */
 import { useNativeChatComposerEditSession } from '../queue/editing/use-native-chat-composer-edit-session'
 import { useNativeChatComposerNotice } from './controls/use-native-chat-composer-notice'
 import { useNativeChatMobileHoldNotice } from '../host-access/use-native-chat-mobile-hold-notice'
@@ -57,6 +58,7 @@ export const NativeChatComposerPane = forwardRef<ComposerHandle, C.NativeChatCom
       escapeStops = true,
       turnId,
       onOptimisticSend,
+      enqueueTerminalMessage,
       optimisticSendOutcome,
       onOptimisticSendCanceled,
       onSlashCommand,
@@ -281,6 +283,7 @@ export const NativeChatComposerPane = forwardRef<ComposerHandle, C.NativeChatCom
       launchDraftResolved: launchSeed?.launchDraftResolved === true,
       classifySend: picker.classifySend,
       onOptimisticSend,
+      enqueueTerminalMessage,
       optimisticSendOutcome,
       terminalTabId
     })

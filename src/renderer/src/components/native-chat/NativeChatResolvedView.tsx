@@ -35,7 +35,7 @@ import { useNativeChatTerminalPromptCard } from './prompts/use-native-chat-inter
 import { NativeChatPromptStrip } from './prompts/NativeChatPromptCollapse'
 import { NativeChatEmptyState } from './host-access/NativeChatEmptyState'
 import { useNativeChatInteractiveSend } from './session/terminal/send/use-native-chat-interactive-send'
-import { shouldClearNativeChatWorkingSuppression } from '../../../../shared/native-chat/transcript/streaming/native-chat-working-suppression'
+import { useNativeChatWorkingSuppression } from './use-native-chat-working-suppression'
 import { resolveNativeChatTerminalTurn } from '../../../../shared/native-chat/transcript/turns/native-chat-terminal-turn'
 import { useNativeChatTerminalTurnTiming } from './conversation/turns/use-native-chat-terminal-turn-timing'
 import { shouldPruneLaunchPrompt } from './session/terminal/delivery/native-chat-pending'
@@ -62,6 +62,8 @@ import { runNativeChatTerminalPaneShortcut } from './pane/routing/native-chat-pa
 import { NativeChatMarkdownImageOwnerContext } from './media/images/native-chat-markdown-image-owner'
 import { useRecheckNativeChatFileLinksWhenTurnEnds } from './links/actions/use-native-chat-file-link-existence'
 import { useNativeChatLocalCommandAnswer } from './session/options/terminal/use-native-chat-local-command-answer'
+import { useNativeChatTerminalQueue } from './use-native-chat-terminal-queue'
+import { NativeChatQueuedMessageList } from './queue/NativeChatQueuedMessageList'
 import { appStoreActions } from '@/store/actions'
 import { useLatestHandler } from '@/lib/use-latest-handler'
 import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
@@ -107,7 +109,20 @@ export function NativeChatResolvedView({
   // Adopt the TUI’s unsent launch context into the GUI composer.
   const launchDraftSignal = useNativeChatLaunchDraftSignal({ terminalTabId, agent, session })
   // Use the live session’s reconciled lifecycle for every working-state consumer.
-  const liveWorking = session.status === 'working'
+  const canSend = useNativeChatCanSend(targetPtyId)
+  // Share verified composer delivery with prompt answers and ESC-based Stop.
+  const send = useNativeChatInteractiveSend(paneKey, targetPtyId, agent)
+  const { messageListRef, revealLatest } = useNativeChatRevealLatest()
+  const interactiveSend = useNativeChatInteractiveSendReveal(send, targetPtyId, revealLatest)
+  const composerRef = useRef<NativeChatComposerHandle>(null)
+  const terminalQueue = useNativeChatTerminalQueue({
+    paneKey,
+    ptyId: targetPtyId,
+    enabled: agent === 'hermes' && isVisible && canSend,
+    environmentId: runtimeEnvironmentId,
+    composerRef
+  })
+  const liveWorking = terminalQueue.working ?? session.status === 'working'
   const { hookPreview, workingEpoch, turnEpoch } = useAgentStatusSelector(
     paneKey,
     useShallow((entry) => ({
@@ -121,16 +136,12 @@ export function NativeChatResolvedView({
       turnEpoch: entry?.turnStartedAt ?? null
     }))
   )
-  const sendWorkingEpoch =
-    (session.hookWorking ?? liveWorking) || session.hookAwaitingInput ? turnEpoch : undefined
-  const canSend = useNativeChatCanSend(targetPtyId)
-  // Share verified composer delivery with prompt answers and ESC-based Stop.
-  const send = useNativeChatInteractiveSend(paneKey, targetPtyId, agent)
-  const { messageListRef, revealLatest } = useNativeChatRevealLatest()
-  const interactiveSend = useNativeChatInteractiveSendReveal(send, targetPtyId, revealLatest)
-  const [workingInterrupted, setWorkingInterrupted] = useState(false)
-  const previousWorkingEpochRef = useRef<number | null>(null)
-  const composerRef = useRef<NativeChatComposerHandle>(null)
+  const [workingInterrupted, setWorkingInterrupted] = useNativeChatWorkingSuppression(
+    liveWorking,
+    workingEpoch
+  )
+  const sendWorking = terminalQueue.working ?? session.hookWorking ?? liveWorking
+  const sendWorkingEpoch = sendWorking || session.hookAwaitingInput ? turnEpoch : undefined
   // Keep Paste targeted while the question card replaces the composer.
   const questionAnswerInputRef = useRef<HTMLTextAreaElement>(null)
 
@@ -215,13 +226,11 @@ export function NativeChatResolvedView({
     () => pendingSendsAsMessages(pending, sessionAfterCommandBoundaries.messages, sendWorkingEpoch),
     [pending, sessionAfterCommandBoundaries.messages, sendWorkingEpoch]
   )
-  const messagesWithPending = useMemo(
-    () =>
-      pendingMessages.length === 0
-        ? sessionAfterCommandBoundaries.messages
-        : [...sessionAfterCommandBoundaries.messages, ...pendingMessages],
-    [sessionAfterCommandBoundaries.messages, pendingMessages]
-  )
+  const messagesWithPending = useMemo(() => {
+    return pendingMessages.length === 0
+      ? sessionAfterCommandBoundaries.messages
+      : [...sessionAfterCommandBoundaries.messages, ...pendingMessages]
+  }, [sessionAfterCommandBoundaries.messages, pendingMessages])
   const streamingText = useMemo(() => {
     return deriveNativeChatStreamingText({
       messages: messagesWithPending,
@@ -247,28 +256,10 @@ export function NativeChatResolvedView({
   const viewState = selectNativeChatViewState(sessionWithPending)
 
   const isConversation = viewState.kind === 'ready'
-  useEffect(() => {
-    if (
-      shouldClearNativeChatWorkingSuppression({
-        working: liveWorking,
-        interrupted: workingInterrupted,
-        workingEpoch,
-        previousWorkingEpoch: previousWorkingEpochRef.current
-      })
-    ) {
-      setWorkingInterrupted(false)
-    }
-    if (liveWorking && workingEpoch != null) {
-      previousWorkingEpochRef.current = workingEpoch
-    }
-    if (!liveWorking) {
-      previousWorkingEpochRef.current = null
-    }
-  }, [liveWorking, workingInterrupted, workingEpoch])
   const { isWorking, turnActive, awaitingInput } = resolveNativeChatTerminalTurn({
     isConversation,
     working: liveWorking,
-    hookAwaitingInput: session.hookAwaitingInput === true,
+    hookAwaitingInput: terminalQueue.awaitingInput ?? session.hookAwaitingInput === true,
     interrupted: workingInterrupted,
     hasPromptCard: promptCard !== null
   })
@@ -297,7 +288,7 @@ export function NativeChatResolvedView({
         delivery.onDeliverySettled(false)
       }
     })
-  }, [interactiveSend, clear, targetPtyId])
+  }, [interactiveSend, clear, targetPtyId, setWorkingInterrupted])
   const onSplit = useMemo<NativeChatSurfaceArgs['onSplit']>(
     () =>
       contextMenuActions
@@ -386,6 +377,13 @@ export function NativeChatResolvedView({
             <NativeChatPromptStrip card={collapsedCard} onExpand={promptCardPresentation.expand} />
           ) : null}
           <NativeChatComposerTrayStack />
+          <NativeChatQueuedMessageList
+            controller={terminalQueue.controller}
+            chatWorktreeId={null}
+            focusComposer={() => {
+              composerRef.current?.focus()
+            }}
+          />
           {/* Honor mobile PTY ownership; retain the hidden composer’s state but detach its ref from typing, paste and focus routes. */}
           <div
             data-native-chat-dock-contents
@@ -405,6 +403,7 @@ export function NativeChatResolvedView({
               onStop={stopAgent}
               turnId={`${turnEpoch}:${workingEpoch}`}
               onOptimisticSend={onOptimisticSend}
+              enqueueTerminalMessage={terminalQueue.available ? terminalQueue.enqueue : undefined}
               onOptimisticSendCanceled={delivery.cancel}
               optimisticSendOutcome={{
                 reject: delivery.reject,

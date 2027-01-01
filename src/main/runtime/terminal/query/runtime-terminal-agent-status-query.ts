@@ -34,6 +34,7 @@ import {
 } from '../wait/terminal-wait-detection'
 import { getTerminalState } from '../wait/terminal-wait-results'
 import { readTerminalWaitText } from '../wait/terminal-wait-tail-state'
+import { hermesNativeTitleStatus } from '../../../../shared/agent-status/title/providers/hermes-terminal-title'
 import { readTuiIdleTail } from '../wait/tui-idle-wait-text'
 
 type StatusFacts = {
@@ -258,7 +259,10 @@ export class RuntimeTerminalAgentStatusQuery {
         waitBlockedAt: pty.pty.waitBlockedAt,
         title: ptyTitle?.title ?? null,
         titleStatus: ptyTitle
-          ? detectAgentStatusFromTitle(ptyTitle.title)
+          ? (hermesNativeTitleStatus(
+              ptyTitle.title,
+              live.pty.foregroundAgent ?? live.pty.launchAgent
+            ) ?? detectAgentStatusFromTitle(ptyTitle.title))
           : pty.pty.lastAgentStatus,
         titleStatusIsLive: ptyTitle !== null
       }

@@ -62,7 +62,7 @@ export type OpenCodeNativeChatReadRequest = {
   /** The `nextCursor` of the page before: continues with the rows older than it. */
   olderThan?: string
   /** When 'zcode', reads apply ZCode's hidden-transcript filter. */
-  agent?: 'zcode'
+  agent?: 'zcode' | 'hermes'
 }
 
 export type OpenCodeForkCoverageRequest = {

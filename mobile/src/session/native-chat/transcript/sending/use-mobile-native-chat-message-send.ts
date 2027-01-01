@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- Why: send, hold and hand-back share one hook so unconfirmed-send ordering stays one behavior surface. */
 import { useCallback, type MutableRefObject } from 'react'
 import type { RpcClient } from '../../../../transport/rpc/rpc-client-contract'
 import {
@@ -34,6 +35,7 @@ import {
 import type { MobileNativeChatSendOrigin } from './mobile-native-chat-pending-echo'
 import type { MobileNativeChatSendErrorReporter } from '../../composer/delivery/use-mobile-native-chat-send-error'
 import * as sendCopy from '../../composer/delivery/use-mobile-native-chat-unconfirmed-sends'
+import { retryHeldHermesSubmit } from '../../mobile-hermes-held-submit'
 import type { MobileNativeChatLaunchDraftSeed } from '../../composer/drafts/use-mobile-native-chat-launch-draft-seed'
 import { buildNativeChatPasteBytes } from '../../../../../../src/shared/native-chat/input/composer/native-chat-paste-bytes'
 
@@ -129,18 +131,18 @@ export function useMobileNativeChatMessageSend(args: {
         onSendError(sendCopy.messageNotSentDisconnectedText())
         return 'rejected'
       }
-      const deadline = sharedDeadline ?? openMobileNativeChatSendBudget()
+      const deadline = sharedDeadline ?? openMobileNativeChatSendBudget(agent)
       // A picked skill leading the draft is chat, as on desktop; read it before the clear forgets it.
       const owner = nativeChatSendTextOwner(intent, syncComposer ? restoreRejectedDraft : null)
       const skillOrigin =
         owner.skillOrigin ??
         readMobileNativeChatSkillOrigin(origin.draftKey, origin.draftQuestion ?? null)
+      const classification = classifyMobileNativeChatSend(agent, text, skillOrigin)
       // Clear optimistically before slow/lost acknowledgements; only definite rejection restores the draft.
       if (syncComposer) {
         clearDraftForSend(origin, draftText)
       }
       const seededLaunchDraft = readSeededLaunchDraftSeed()
-      const classification = classifyMobileNativeChatSend(agent, text, skillOrigin)
       // Saved in the same write as the clear, so a kill before the outcome cannot lose the text.
       const inFlightId = owner.owned
         ? beginMobileNativeChatInFlightSend(origin, 'terminal', draftText, {
@@ -280,6 +282,16 @@ export function useMobileNativeChatMessageSend(args: {
       }
       if (outcome === 'rejected') {
         return refuse()
+      }
+      if (agent === 'hermes' && classification === 'chat') {
+        await retryHeldHermesSubmit({
+          client,
+          terminal: handle,
+          text,
+          deadline,
+          deviceToken: deviceTokenRef.current,
+          isCurrent: () => handleRef.current === handle && agentRef.current === 'hermes'
+        })
       }
       settleMobileNativeChatInFlightSend(inFlightId)
       if (sendsWhole) {

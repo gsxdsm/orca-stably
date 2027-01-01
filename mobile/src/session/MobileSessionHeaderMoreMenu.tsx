@@ -47,7 +47,9 @@ import {
   resolveMobileSessionHeaderMenu
 } from './mobile-header-menu-target'
 import { AGENT_SESSION_PHONE_RENAME_RUNTIME_CAPABILITY } from '../../../src/shared/agent-session/capabilities/structured-agent-session-surface-capabilities'
+import { HERMES_TRANSCRIPT_RUNTIME_CAPABILITY } from '../../../src/shared/native-chat/native-chat-hermes-capability'
 import { useRouteCapability } from '../worktree/execution-hosts/use-route-capability'
+import { useMobileStructuredChatLaunch } from './use-mobile-structured-chat-launch'
 import { isOwnBotHome } from '../../../src/shared/bots/chats/bot-home-of'
 
 type Props = {
@@ -141,6 +143,10 @@ export function MobileSessionHeaderMoreMenu({
     controller.connection.client,
     menu.visible ? workerSubjectOf(menu.tab ?? undefined) : null,
     controller.feedback.showToast
+  )
+  const structuredChat = useMobileStructuredChatLaunch(
+    controller.connection.client,
+    controller.connection.hostCapabilities
   )
   const thread = useSessionThreadActions(controller, activeSessionTab ?? null, menu.visible)
   // Prefetch on an active browser tab so the profile footer is ready before the menu opens.
@@ -254,6 +260,14 @@ export function MobileSessionHeaderMoreMenu({
               isTabChatView: controller.nativeChat.nativeChatController.isTabChatView,
               nativeChatTranscriptIsLocalReadable:
                 controller.nativeChat.nativeChatTranscriptIsLocalReadable,
+              hermesOverlaySupported:
+                controller.connection.hostCapabilities?.includes(
+                  HERMES_TRANSCRIPT_RUNTIME_CAPABILITY
+                ) === true,
+              structuredAgents: structuredChat?.registeredAgents ?? [],
+              hostAgentIdentity: controller.terminalState.terminals.find(
+                (terminal) => terminal.handle === tab.terminal
+              )?.agentIdentity,
               onToggleChat: controller.nativeChat.toggleTabChatView,
               chatContinuationActions: continueIn,
               isPhoneMode: (handle) =>

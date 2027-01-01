@@ -136,7 +136,6 @@ const HERMES_SESSION_HISTORY: StructuredAgentSessionHistory = {
   parseResumeArgs: parseHermesResumeArgs,
   parseResumeAfterTerminator: true
 }
-
 const hermesHome = (homePath: string, env: NodeJS.ProcessEnv) =>
   resolveDefaultHermesHome({ homeDir: homePath, env })
 
@@ -194,6 +193,8 @@ export const HERMES_LAUNCH_SPEC: AcpLaunchSpec = {
   versionArgs: ['acp'],
   dialect: HERMES_ACP_DIALECT,
   loginCommand: agentSessionSetupFor('hermes')?.loginCommand ?? [],
+  // `hermes-setup` is interactive and authenticates only after credentials exist.
+  authMethod: ({ advertised }) => advertised.find((id) => id !== 'hermes-setup'),
   account: hermesAccountBinding(),
   // The installers' command folders: ~/.local/bin, and the home's own bin on Windows.
   installDirectories: ({ env, homePath }) => [

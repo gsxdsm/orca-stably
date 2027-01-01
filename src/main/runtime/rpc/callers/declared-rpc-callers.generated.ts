@@ -1162,6 +1162,7 @@ export const DECLARED_RPC_CALLERS: Readonly<Record<string, RpcMethodCallers>> = 
   'mobileWeb.bundle.range': CALLERS_2,
   'nativeChat.readSession': CALLERS_9,
   'nativeChat.subscribe': CALLERS_9,
+  'nativeChat.terminalQueue': CALLERS_1,
   'nativeChat.unsubscribe': CALLERS_21,
   'network.browserTunnel': CALLERS_19,
   'network.portForward': CALLERS_19,

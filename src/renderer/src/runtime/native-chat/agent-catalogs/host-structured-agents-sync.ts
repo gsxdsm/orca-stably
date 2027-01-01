@@ -30,16 +30,16 @@ import {
   newAgentLaunchesMayOpenChats
 } from '../local-sessions/local-structured-chats'
 
-// Older hosts install structured storage just to answer; ask only with chats in use so unused profiles avoid that cost.
+// Paired hosts on older builds install structured storage just to answer; ask them only once chat is in use.
 function launchesMayOpenChats(state: Pick<AppState, 'settings'>): boolean {
   return newAgentLaunchesMayOpenChats(state.settings)
 }
 
 async function syncLocalHost(settings: AppState['settings']): Promise<void> {
-  if (!(await localStructuredChatsInUse(settings))) {
-    return
+  // This build lists agents without installing storage, so Chat | CLI can be offered before any chat exists.
+  if (await localStructuredChatsInUse(settings)) {
+    void useAppStore.getState().ensureNativeDetectedAgents()
   }
-  void useAppStore.getState().ensureNativeDetectedAgents()
   await loadHostStructuredAgents(
     LOCAL_EXECUTION_HOST_ID,
     await ensureLocalRuntimeCapabilities(),

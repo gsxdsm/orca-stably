@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- Why: draft, pending-send and discard state share one hook so send ordering stays one behavior surface. */
 import {
   useCallback,
   useEffect,
