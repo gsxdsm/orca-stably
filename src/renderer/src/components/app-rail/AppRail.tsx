@@ -21,6 +21,7 @@ import {
   railDestinationLabel,
   selectAppRailAutoHide
 } from './app-rail-layout'
+import { UsageRingStrip } from '../usage-indicators/UsageRingStrip'
 import { AppRailFrame } from './AppRailFrame'
 import { trackAppRailAutoHideToggled } from './app-rail-telemetry'
 import { activateListRailItem, navigateFromRail } from './app-rail-navigation'
@@ -490,6 +491,8 @@ export function AppRail({
             <AppRailCustomizeMenu rows={customizeRows} tabStop={tabStopItem === 'customize'} />
           )}
         </div>
+        {/* Usage rings sit just above the bottom group and scroll when more than fit. */}
+        <UsageRingStrip orientation="vertical" className="mt-auto mb-3.5 shrink" />
         <div className="flex flex-col items-center gap-3.5">
           {revealCurrentShown ? (
             <RevealCurrentRailButton tabStop={tabStopItem === 'revealCurrent'} />
