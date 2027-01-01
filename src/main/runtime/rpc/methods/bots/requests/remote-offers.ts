@@ -45,7 +45,7 @@ export const BOT_REMOTE_OFFER_METHODS = [
     name: 'bots.offer.reserve',
     permission: 'workspace',
     share: 'not-shared',
-    callers: { phone: 'refused', teammate: 'refused' },
+    callers: { phone: 'execution-host', teammate: 'refused' },
     params: BotRemoteOfferReserve,
     handler: async ({ offer, destinationInstallationId, create }, context) => {
       const host = await offerHost(context)
@@ -67,7 +67,7 @@ export const BOT_REMOTE_OFFER_METHODS = [
     name: 'bots.offer.reservation',
     permission: 'workspace',
     share: 'not-shared',
-    callers: { phone: 'refused', teammate: 'refused' },
+    callers: { phone: 'execution-host', teammate: 'refused' },
     params: BotOfferKey,
     handler: async (offer, context) => {
       await offerHost(context)
@@ -80,7 +80,7 @@ export const BOT_REMOTE_OFFER_METHODS = [
     name: 'bots.offer.settle',
     permission: 'workspace',
     share: 'not-shared',
-    callers: { phone: 'refused', teammate: 'refused' },
+    callers: { phone: 'execution-host', teammate: 'refused' },
     params: BotRemoteOfferReceipt,
     handler: async (receipt, context) => {
       await offerHost(context, receipt.reservation.sourceInstallationId)
@@ -98,7 +98,7 @@ export const BOT_REMOTE_OFFER_METHODS = [
     name: 'bots.offer.create',
     permission: 'workspace',
     share: 'not-shared',
-    callers: { phone: 'refused', teammate: 'refused' },
+    callers: { phone: 'execution-host', teammate: 'refused' },
     params: BotRemoteOfferSubmit,
     handler: async ({ reservation, create }, context) => {
       await offerHost(context, reservation.destinationInstallationId)
@@ -136,7 +136,7 @@ export const BOT_REMOTE_OFFER_METHODS = [
     name: 'bots.offer.lookup',
     permission: 'workspace',
     share: 'not-shared',
-    callers: { phone: 'refused', teammate: 'refused' },
+    callers: { phone: 'execution-host', teammate: 'refused' },
     params: BotRemoteOfferReservation,
     handler: async (reservation, context) => {
       await offerHost(context, reservation.destinationInstallationId)
@@ -150,7 +150,7 @@ export const BOT_REMOTE_OFFER_METHODS = [
     name: 'bots.offer.abandon',
     permission: 'workspace',
     share: 'not-shared',
-    callers: { phone: 'refused', teammate: 'refused' },
+    callers: { phone: 'execution-host', teammate: 'refused' },
     params: BotRemoteOfferReservation,
     handler: async (reservation, context) => {
       await offerHost(context, reservation.destinationInstallationId)

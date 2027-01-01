@@ -1,9 +1,11 @@
 import { Text, View } from 'react-native'
 import { Server } from 'lucide-react-native'
 import {
+  botProposalDetails,
   botCreateOfferAgent,
   type BotCreateOfferAgent
 } from '#shared/bots/create/bot-create-offer-view'
+import { botTemplateText } from '#shared/bots/create/bot-template-text'
 import type { BotOfferDestination, BotProposal } from '#shared/bots/create/bot-proposal'
 import { botInitial } from '#shared/bots/avatars/bot-avatar-fallback'
 import { BOTS_REMOTE_OFFER_ACCEPT_RUNTIME_CAPABILITY } from '#shared/bot-runtime-capabilities'
@@ -15,9 +17,14 @@ import { MobileAgentIcon } from '../../../../components/icons/MobileAgentIcon'
 import { spacing } from '../../../../theme/mobile-theme'
 import { themedStyleSheet, useThemedStyles } from '../../../../theme/themed-styles'
 import { useMobileColors } from '../../../../theme/use-mobile-color-scheme'
-import { chatMetaType } from '../messages/mobile-native-chat-message-styles'
+import { chatMetaType, chatRowType } from '../messages/mobile-native-chat-message-styles'
 import { CHAT_CARD_ICON, CHAT_CARD_INSET } from '../kit/mobile-native-chat-card-layout'
 import { MobileNativeChatCard, mobileNativeChatSavedForLater } from '../kit/MobileNativeChatCard'
+import {
+  MobileNativeChatDetailsSheet,
+  MobileNativeChatSheetButton,
+  type useMobileNativeChatDetailsSheet
+} from '../kit/MobileNativeChatDetailsSheet'
 import { mobileNativeChatSessionOptionSay } from '../../input/session-options/native-chat-session-option-copy'
 import { mobileBotCreateOfferSay } from './mobile-bot-card-copy'
 
@@ -108,7 +115,58 @@ export function MobileRemoteBotOfferCard({
   )
 }
 
+export function MobileBotCreateOfferDetailsSheet({
+  sheet,
+  title,
+  subtitle,
+  proposal,
+  host,
+  runs,
+  teammate,
+  editDisabled,
+  onEdit,
+  say
+}: {
+  sheet: ReturnType<typeof useMobileNativeChatDetailsSheet>
+  title: string
+  subtitle?: string
+  proposal: BotProposal
+  host?: string
+  runs: BotCreateOfferAgent | null
+  teammate: boolean
+  editDisabled: boolean
+  onEdit: () => void
+  say: ReturnType<typeof mobileBotCreateOfferSay>
+}): React.JSX.Element {
+  const styles = useThemedStyles(stylesSheet)
+  const t = useMobileTranslation()
+  return (
+    <MobileNativeChatDetailsSheet sheet={sheet} title={title} subtitle={subtitle}>
+      <View style={styles.details}>
+        {botProposalDetails(proposal, (text) => botTemplateText(text, t)).map((detail) => (
+          <View key={detail.label} style={styles.detail}>
+            <Text style={[styles.detailLabel, chatRowType(1)]}>{say(detail.label)}</Text>
+            <Text style={[styles.detailText, chatRowType(1)]}>{detail.text}</Text>
+          </View>
+        ))}
+      </View>
+      <MobileBotOfferRunMetadata host={host} runs={runs} fontScale={1} />
+      {teammate ? null : (
+        <MobileNativeChatSheetButton
+          label={say('edit')}
+          disabled={editDisabled}
+          onPress={() => sheet.close(onEdit)}
+        />
+      )}
+    </MobileNativeChatDetailsSheet>
+  )
+}
+
 const stylesSheet = themedStyleSheet((colors) => ({
+  details: { gap: spacing.md, paddingBottom: spacing.sm },
+  detail: { gap: spacing.xxs },
+  detailLabel: { color: colors.textPrimary, fontWeight: '500' },
+  detailText: { color: colors.textSecondary },
   onCard: { marginTop: spacing.xs, marginBottom: spacing.xs, paddingHorizontal: CHAT_CARD_INSET },
   clip: { flexShrink: 1, overflow: 'hidden' },
   runMetadata: { flexDirection: 'row', flexWrap: 'wrap', marginLeft: -spacing.md },
