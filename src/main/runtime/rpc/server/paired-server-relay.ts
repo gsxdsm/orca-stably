@@ -5,6 +5,10 @@ import type { WorkspaceSessionState } from '#shared/workspace-session/workspace-
 import type { DelegatedPhone } from '#shared/remote-runtime/pairing/delegated-mobile-device-contract'
 import { getHostDisplayLabelOverrides } from '#shared/execution-host/host-setting-overrides'
 import {
+  startOwnerNoticeRelay,
+  type OwnerNoticeRelayRuntime
+} from '../../../bots/owner-notice-relay-startup'
+import {
   pendingVmCheckouts,
   publishPendingVmCheckoutRepoChanges
 } from '../../../ephemeral-vm/pending-vm-checkouts'
@@ -45,13 +49,14 @@ type PairedServerRelayHost = {
       events: Pick<RuntimeEvents, 'clientEvents'>
       host: Pick<RuntimeHostPart, 'getStatus' | 'peekStore' | 'readMachineName' | 'requireStore'>
     }
-  }
+  } & OwnerNoticeRelayRuntime
 }
 
 /** The servers this computer is paired to, reached by its own phones and paired clients through it. */
 export class PairedServerRelay {
   // Why nullable: launch sets both for every runtime process; in-process test servers may not.
   private desktopRelay: MobileDesktopRelay | null = null
+  private stopOwnerNotices: (() => void) | null = null
   private catalog: MobileRelayHostCatalog | null = null
   private detachServerRows: (() => void) | null = null
   private detachHostChanges: (() => void) | null = null
@@ -69,6 +74,8 @@ export class PairedServerRelay {
   }
 
   detach(): void {
+    this.stopOwnerNotices?.()
+    this.stopOwnerNotices = null
     this.detachServerRows?.()
     this.detachServerRows = null
     this.detachHostChanges?.()
@@ -88,6 +95,11 @@ export class PairedServerRelay {
 
   setHosts(hosts: MobileDesktopRelayHosts | null): void {
     this.desktopRelay?.dispose()
+    this.stopOwnerNotices?.()
+    // Paired servers' bot asks reach this host's phones and banners only through it.
+    this.stopOwnerNotices = hosts?.watchNotices
+      ? startOwnerNoticeRelay(this.host.runtime, hosts)
+      : null
     this.desktopRelay = hosts
       ? new MobileDesktopRelay({
           hosts,
