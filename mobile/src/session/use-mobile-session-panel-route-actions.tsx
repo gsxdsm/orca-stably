@@ -22,6 +22,7 @@ import {
   workspaceRouteParams
 } from '../navigation/workspace-execution-host'
 import { MakeRoomContext } from '../layout/list-fold'
+import { useReleasedSideInset } from '../layout/released-side-inset'
 import { useHostUpdateToast } from '../host-update-notice/HostUpdateNotice'
 
 export function useMobileSessionPanelRouteActions(
@@ -43,6 +44,7 @@ export function useMobileSessionPanelRouteActions(
   const t = useMobileTranslation()
   const hostUpdate = useHostUpdateToast()
   const executionHost = useWorkspaceExecutionHost()
+  const releasedWidth = useReleasedSideInset()?.width ?? 0
   const { hostId, worktreeId, isFolderWorkspaceRoute, isFloatingWorkspaceRoute, router } =
     scope.route
   const { worktreeName, prRepoContextLoaded, prIsGithubRepo } = scope.workspace
@@ -100,13 +102,18 @@ export function useMobileSessionPanelRouteActions(
             }
           }))
 
-  const handleSessionContentRowLayout = useCallback((event: LayoutChangeEvent) => {
-    const width = Math.round(event.nativeEvent.layout.width)
-    if (width <= 0) {
-      return
-    }
-    setSessionContentRowWidth((prev) => (prev === width ? prev : width))
-  }, [])
+  // Why: the released strip is never dock space, whether the row or the chat pads for it.
+  const handleSessionContentRowLayout = useCallback(
+    (event: LayoutChangeEvent) => {
+      const rawWidth = Math.round(event.nativeEvent.layout.width)
+      if (rawWidth <= 0) {
+        return
+      }
+      const width = Math.max(0, rawWidth - releasedWidth)
+      setSessionContentRowWidth((prev) => (prev === width ? prev : width))
+    },
+    [releasedWidth, setSessionContentRowWidth]
+  )
 
   // `params` say where a pushed panel opens; a docked one is told by its own state.
   const makeRoom = useContext(MakeRoomContext)

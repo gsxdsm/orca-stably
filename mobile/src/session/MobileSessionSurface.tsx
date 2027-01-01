@@ -42,6 +42,8 @@ import { useSessionPageMotion } from './motion/use-session-page-motion'
 import { SessionThreads, type SessionThreadsController } from './threads/SessionThreads'
 import { SESSION_PANE_INTENT_PARAM } from './session-pane-intent'
 import { useSessionRouteRequest } from './use-session-route-request'
+import { useReleasedSideInset } from '../layout/released-side-inset'
+import { sideStripPadding } from './session-side-strip-inset'
 
 type MobileSessionSurfaceController = Pick<
   MobileSessionGroups,
@@ -68,6 +70,7 @@ export function MobileSessionSurface({
   controller: MobileSessionSurfaceController
 }) {
   const styles = useThemedStyles(stylesSheet)
+  const releasedStrip = useReleasedSideInset()
   const { setMobileSessionRootRef } = controller.accessorySelection
   const layout = useResponsiveLayout()
   const inRail = useNavRail()
@@ -186,7 +189,9 @@ export function MobileSessionSurface({
               />
             </TerminalRailScheme>
           </KeyboardYieldingHeader>
-          <MobileWorkerAutoCloseStrip controller={controller} />
+          <View style={sideStripPadding(releasedStrip)}>
+            <MobileWorkerAutoCloseStrip controller={controller} />
+          </View>
           {/* A chat's item chips and `item:<n>` links open the item's page in the bot panel. */}
           <BotItemOpenContext.Provider value={openItem}>
             <BotItemNumberOpenContext.Provider value={openItemNumber}>

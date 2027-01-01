@@ -1,5 +1,5 @@
 import {
-  TERMINAL_SETTINGS_STORAGE_KEYS,
+  LIVE_PAGE_STORAGE_KEYS,
   isHostWorkspaceStorageKey,
   isPageStorageKey,
   isPageStorageKeyForRoute,
@@ -87,7 +87,7 @@ export function refreshPageTerminalSettings(
   oversize: readonly string[]
 ): void {
   const nextOversize = new Set(oversizeKeys)
-  for (const key of TERMINAL_SETTINGS_STORAGE_KEYS) {
+  for (const key of LIVE_PAGE_STORAGE_KEYS) {
     const value = entries[key]
     if (value === undefined) {
       values.delete(key)

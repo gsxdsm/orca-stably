@@ -26,6 +26,12 @@ import {
 } from './MobileSessionConnectionBanner'
 import { MobileSessionPausedBotBanner } from './MobileSessionPausedBotBanner'
 import { MobileBotPausedContext, useMobilePausedBot } from './native-chat/use-mobile-paused-bot'
+import {
+  sideStripMargin,
+  sideStripPadding,
+  SideStripReservedByRowProvider,
+  useSessionSideStripInset
+} from './session-side-strip-inset'
 import { MobileDictationLiveContext } from '../dictation/mobile-dictation-live-context'
 import { useMobileDictationLive } from '../dictation/use-mobile-dictation-live'
 import { useThemedStyles } from '../theme/themed-styles'
@@ -89,6 +95,7 @@ export const MobileSessionContentRow = memo(function MobileSessionContentRow({
   const { botPanel } = controller.bot
   const { botItemsPageSlot } = controller.sheets
   const dictationLive = useMobileDictationLive(dictation, cancelDictation, hostId)
+  const strip = useSessionSideStripInset(canDockPanel && activePanel !== null)
   // The phone dock's open keys cover the terminal's bottom; its output lifts by that much.
   const [dockOverlap, setDockOverlap] = useState(0)
   const [terminalHeight, setTerminalHeight] = useState(0)
@@ -108,106 +115,118 @@ export const MobileSessionContentRow = memo(function MobileSessionContentRow({
     [columnRef, swipeOpensSidebar]
   )
   return (
-    <View style={styles.sessionContentRow} onLayout={handleSessionContentRowLayout}>
+    <SideStripReservedByRowProvider value={strip.row !== null}>
       <View
-        ref={setColumn}
-        style={[styles.sessionContentMain, margin > 0 && { paddingHorizontal: margin }]}
+        style={[styles.sessionContentRow, sideStripPadding(strip.row)]}
+        onLayout={handleSessionContentRowLayout}
       >
-        {createWarning.setupUpdate ? (
-          <View style={styles.createWarningNotice}>
-            <View style={styles.createWarningNoticeRow}>
-              <HostUpdateNotice
-                variant="row"
-                feature={t(
-                  'session.contentRow.setupNeedsNewerOrca',
-                  'Setup was approved. Running it here needs a newer version.'
-                )}
+        <View
+          ref={setColumn}
+          style={[styles.sessionContentMain, margin > 0 && { paddingHorizontal: margin }]}
+        >
+          {createWarning.setupUpdate ? (
+            <View style={[styles.createWarningNotice, sideStripMargin(strip.main)]}>
+              <View style={styles.createWarningNoticeRow}>
+                <HostUpdateNotice
+                  variant="row"
+                  feature={t(
+                    'session.contentRow.setupNeedsNewerOrca',
+                    'Setup was approved. Running it here needs a newer version.'
+                  )}
+                />
+              </View>
+              <CreateWarningDismiss
+                label={t('session.contentRow.dismissSetupUpdateNotice', 'Dismiss update notice')}
+                onPress={() =>
+                  setCreateWarningState((current) =>
+                    dismissMobileSessionCreateWarningState(current, 'setupUpdate')
+                  )
+                }
               />
             </View>
-            <CreateWarningDismiss
-              label={t('session.contentRow.dismissSetupUpdateNotice', 'Dismiss update notice')}
-              onPress={() =>
-                setCreateWarningState((current) =>
-                  dismissMobileSessionCreateWarningState(current, 'setupUpdate')
-                )
-              }
-            />
+          ) : null}
+          {createWarning.text ? (
+            <View style={[styles.createWarningBanner, sideStripMargin(strip.main)]}>
+              <AlertTriangle size={16} color={colors.statusAmber} strokeWidth={2.2} />
+              <Text style={styles.createWarningText}>{createWarning.text}</Text>
+              <CreateWarningDismiss
+                label={t(
+                  'session.contentRow.dismissCreationWarning',
+                  'Dismiss workspace creation warning'
+                )}
+                onPress={() =>
+                  setCreateWarningState((current) =>
+                    dismissMobileSessionCreateWarningState(current, 'text')
+                  )
+                }
+              />
+            </View>
+          ) : null}
+          <View style={sideStripMargin(strip.main)}>
+            <MobileSessionPausedBotBanner controller={controller} routeBot={pausedBot} />
           </View>
-        ) : null}
-        {createWarning.text ? (
-          <View style={styles.createWarningBanner}>
-            <AlertTriangle size={16} color={colors.statusAmber} strokeWidth={2.2} />
-            <Text style={styles.createWarningText}>{createWarning.text}</Text>
-            <CreateWarningDismiss
-              label={t(
-                'session.contentRow.dismissCreationWarning',
-                'Dismiss workspace creation warning'
-              )}
-              onPress={() =>
-                setCreateWarningState((current) =>
-                  dismissMobileSessionCreateWarningState(current, 'text')
-                )
-              }
-            />
-          </View>
-        ) : null}
-        <MobileSessionPausedBotBanner controller={controller} routeBot={pausedBot} />
-        <MobileSessionColumnContext.Provider value={columnRef}>
-          <MobileDictationLiveContext.Provider value={dictationLive}>
-            <SessionPageStage
-              motion={motion}
-              tabId={opening?.key ?? controller.tabState.activeSessionTabId}
-              view={!opening && controller.nativeChat.showNativeChat ? 'chat' : 'tab'}
-              opening={opening !== null}
-            >
-              {terminalGround === null ? null : (
-                // Shows round the keyboard's corners; notices above the terminal keep the app's own.
-                <View
-                  pointerEvents="none"
-                  style={[StyleSheet.absoluteFill, { backgroundColor: terminalGround }]}
-                />
-              )}
-              <MobileSessionDockOverlapContext.Provider value={dockOverlap}>
-                <MobileBotPausedContext.Provider value={pausedBot !== null}>
-                  <MobileSessionActiveContent
-                    controller={controller}
-                    onTerminalHeightChange={setTerminalHeight}
+          <MobileSessionColumnContext.Provider value={columnRef}>
+            <MobileDictationLiveContext.Provider value={dictationLive}>
+              <SessionPageStage
+                motion={motion}
+                tabId={opening?.key ?? controller.tabState.activeSessionTabId}
+                view={!opening && controller.nativeChat.showNativeChat ? 'chat' : 'tab'}
+                opening={opening !== null}
+              >
+                {terminalGround === null ? null : (
+                  // Shows round the keyboard's corners; notices above the terminal keep the app's own.
+                  <View
+                    pointerEvents="none"
+                    style={[StyleSheet.absoluteFill, { backgroundColor: terminalGround }]}
                   />
-                </MobileBotPausedContext.Provider>
-              </MobileSessionDockOverlapContext.Provider>
-              {/* Why: translate instead of resize so keyboard toggles don't trigger a server-side PTY viewport change. */}
-              <TerminalRailScheme controller={controller}>
-                <MobileSessionCommandDock
-                  controller={controller}
-                  terminalHeight={terminalHeight}
-                  onOverlapChange={setDockOverlap}
-                />
-              </TerminalRailScheme>
-              {opening ? (
-                <PendingTabPage
-                  tab={opening}
-                  terminals={controller.terminalState.terminals}
-                  ground={terminalGround}
-                />
-              ) : null}
-            </SessionPageStage>
-          </MobileDictationLiveContext.Provider>
-        </MobileSessionColumnContext.Provider>
-        <MobileSessionConnectionBanner controller={controller} connectionIssue={connectionIssue} />
+                )}
+                <MobileSessionDockOverlapContext.Provider value={dockOverlap}>
+                  <MobileBotPausedContext.Provider value={pausedBot !== null}>
+                    <MobileSessionActiveContent
+                      controller={controller}
+                      onTerminalHeightChange={setTerminalHeight}
+                    />
+                  </MobileBotPausedContext.Provider>
+                </MobileSessionDockOverlapContext.Provider>
+                {/* Why: translate instead of resize so keyboard toggles don't trigger a server-side PTY viewport change. */}
+                <TerminalRailScheme controller={controller}>
+                  <View style={sideStripMargin(strip.main)}>
+                    <MobileSessionCommandDock
+                      controller={controller}
+                      terminalHeight={terminalHeight}
+                      onOverlapChange={setDockOverlap}
+                    />
+                  </View>
+                </TerminalRailScheme>
+                {opening ? (
+                  <PendingTabPage
+                    tab={opening}
+                    terminals={controller.terminalState.terminals}
+                    ground={terminalGround}
+                  />
+                ) : null}
+              </SessionPageStage>
+            </MobileDictationLiveContext.Provider>
+          </MobileSessionColumnContext.Provider>
+          <MobileSessionConnectionBanner
+            controller={controller}
+            connectionIssue={connectionIssue}
+          />
+        </View>
+        {canDockPanel && (
+          <SessionDockColumn
+            activePanel={activePanel}
+            hostId={hostId}
+            worktreeId={worktreeId}
+            name={worktreeName || ''}
+            itemsOpen={botPanel}
+            itemsSlot={botItemsPageSlot}
+            availableWidth={sessionContentRowWidth}
+            onRequestClose={() => setActivePanel(null)}
+          />
+        )}
       </View>
-      {canDockPanel && (
-        <SessionDockColumn
-          activePanel={activePanel}
-          hostId={hostId}
-          worktreeId={worktreeId}
-          name={worktreeName || ''}
-          itemsOpen={botPanel}
-          itemsSlot={botItemsPageSlot}
-          availableWidth={sessionContentRowWidth}
-          onRequestClose={() => setActivePanel(null)}
-        />
-      )}
-    </View>
+    </SideStripReservedByRowProvider>
   )
 })
 

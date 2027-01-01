@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- Why: the active-content switch keeps every surface's props wiring in one place. */
 import { MobileSessionBotIdentity } from './native-chat/MobileSessionBotIdentity'
 import { MobileBotCardHostProvider } from './native-chat/transcript/bot-cards/MobileBotCardHostProvider'
 import { nativeChatTerminalRunner } from './native-chat/native-chat-terminal-runner'
@@ -7,7 +8,12 @@ import {
   terminalPaneDirection,
   terminalPaneKeyboardLayout
 } from '../terminal/session/pane-layout/mobile-terminal-pane-layout'
-import { Platform, Text, useWindowDimensions, View } from 'react-native'
+import { Platform, StyleSheet, Text, useWindowDimensions, View } from 'react-native'
+import {
+  sideStripMargin,
+  sideStripOffset,
+  useSessionSideStripInset
+} from './session-side-strip-inset'
 import { CircleAlert } from 'lucide-react-native'
 import { MobileBrowserTabBody } from '../browser/MobileBrowserTabBody'
 import { TerminalPaneView } from '../terminal/session/pane-layout/TerminalPaneView'
@@ -57,6 +63,9 @@ export function MobileSessionActiveContent(props: {
   const executionHost = useWorkspaceExecutionHost()
   const [paneFrame, setPaneFrame] = useState({ width: 0, height: 0 })
   const [terminalFrame, setTerminalFrame] = useState({ width: 0, height: 0 })
+  const { main: stripInset } = useSessionSideStripInset(
+    controller.screenLayout.canDockPanel && controller.screenLayout.activePanel !== null
+  )
   const paneDirection = terminalPaneDirection(
     paneFrame,
     controller.terminalPreferences.terminalSplitLayout,
@@ -296,7 +305,8 @@ export function MobileSessionActiveContent(props: {
       // Why: one frame under every branch; react-native-web observes onLayout only on a View that mounts with it.
       style={styles.contentFrame}
       onLayout={(e) => {
-        const { width, height } = e.nativeEvent.layout
+        const { height } = e.nativeEvent.layout
+        const width = e.nativeEvent.layout.width - (stripInset?.width ?? 0)
         notifyTerminalFrame({ width, height })
         onTerminalHeightChange(Math.floor(height))
         setPaneFrame((previous) =>
@@ -323,78 +333,81 @@ export function MobileSessionActiveContent(props: {
           }
         }}
       >
-        <MountedTerminalPanes terminals={terminals} visibleHandles={visibleTerminalHandles}>
-          {(terminal) => (
-            <TerminalPaneView
-              key={terminal.handle}
-              handle={terminal.handle}
-              asks={
-                terminal.handle === activeHandle
-                  ? terminalAgentAsk(controller.selection.activeSessionTab)
-                  : null
-              }
-              active={terminal.handle === activeHandle}
-              visible={visibleTerminalHandles.includes(terminal.handle)}
-              splitIndex={
-                terminalSplitActive && visibleTerminalHandles.includes(terminal.handle)
-                  ? visibleTerminalHandles.indexOf(terminal.handle)
-                  : undefined
-              }
-              splitDirection={paneDirection}
-              splitFrame={paneFrame}
-              keyboardInset={keyboardLift}
-              title={terminal.title}
-              onFrame={notifyTerminalPaneFrame}
-              keyboardLift={
-                terminal.handle !== activeHandle &&
-                !(terminalSplitActive && visibleTerminalHandles.includes(terminal.handle))
-                  ? 0
-                  : terminalSplitActive
-                    ? computeActiveTerminalKeyboardLift({
-                        keyboardLift: terminalPaneKeyboardLayout(
-                          paneFrame,
-                          paneDirection,
-                          visibleTerminalHandles.indexOf(terminal.handle),
-                          keyboardLift
-                        ).occlusion,
-                        metrics: controller.terminalState.terminalKeyboardMetrics.get(
-                          terminal.handle
-                        ),
-                        terminalFrameHeight:
-                          controller.panes.getTerminalPaneViewport(terminal.handle).terminalFrameRef
-                            .current?.height ?? 0
-                      })
-                    : activeTerminalKeyboardLift
-              }
-              terminalTheme={terminal.terminalTheme}
-              hostSettings={controller.hostSettings.terminalHostSettings}
-              textScale={terminalTextScale}
-              fontStyle={terminalFontStyle}
-              onTextScaleChange={commitPinchedTextScale}
-              onRef={setTerminalWebViewRef}
-              onDocumentReleased={releaseTerminalDocument}
-              onLeave={keepTerminalLastRows}
-              onWebReady={handleTerminalWebReady}
-              onCellBoxChange={notifyTerminalCellBoxChange}
-              onSelectionMode={handleSelectionMode}
-              onSelectionCopy={handleSelectionCopy}
-              onSelectionEvicted={handleSelectionEvicted}
-              onClipboardWrite={handleClipboardWrite}
-              onModesChanged={handleModesChanged}
-              onKeyboardAvoidanceMetrics={handleKeyboardAvoidanceMetrics}
-              onHaptic={handleHaptic}
-              onTerminalInput={handleTerminalInput}
-              onTerminalQueryReply={handleTerminalQueryReply}
-              onTerminalInteraction={handleTerminalInteraction}
-              onTerminalTap={handleTerminalTap}
-              onFileTap={handleFileTap}
-              onOpenUrl={terminalLinks.handleTerminalOpenUrl}
-              terminalResume={terminalResume}
-              connected={controller.connection.connState === 'connected'}
-              onRetry={controller.terminalSubscriber.retryTerminal}
-            />
-          )}
-        </MountedTerminalPanes>
+        {/* Terminals keep clear of a released strip; the chat overlay below fills it. */}
+        <View style={[StyleSheet.absoluteFill, sideStripOffset(stripInset)]}>
+          <MountedTerminalPanes terminals={terminals} visibleHandles={visibleTerminalHandles}>
+            {(terminal) => (
+              <TerminalPaneView
+                key={terminal.handle}
+                handle={terminal.handle}
+                asks={
+                  terminal.handle === activeHandle
+                    ? terminalAgentAsk(controller.selection.activeSessionTab)
+                    : null
+                }
+                active={terminal.handle === activeHandle}
+                visible={visibleTerminalHandles.includes(terminal.handle)}
+                splitIndex={
+                  terminalSplitActive && visibleTerminalHandles.includes(terminal.handle)
+                    ? visibleTerminalHandles.indexOf(terminal.handle)
+                    : undefined
+                }
+                splitDirection={paneDirection}
+                splitFrame={paneFrame}
+                keyboardInset={keyboardLift}
+                title={terminal.title}
+                onFrame={notifyTerminalPaneFrame}
+                keyboardLift={
+                  terminal.handle !== activeHandle &&
+                  !(terminalSplitActive && visibleTerminalHandles.includes(terminal.handle))
+                    ? 0
+                    : terminalSplitActive
+                      ? computeActiveTerminalKeyboardLift({
+                          keyboardLift: terminalPaneKeyboardLayout(
+                            paneFrame,
+                            paneDirection,
+                            visibleTerminalHandles.indexOf(terminal.handle),
+                            keyboardLift
+                          ).occlusion,
+                          metrics: controller.terminalState.terminalKeyboardMetrics.get(
+                            terminal.handle
+                          ),
+                          terminalFrameHeight:
+                            controller.panes.getTerminalPaneViewport(terminal.handle)
+                              .terminalFrameRef.current?.height ?? 0
+                        })
+                      : activeTerminalKeyboardLift
+                }
+                terminalTheme={terminal.terminalTheme}
+                hostSettings={controller.hostSettings.terminalHostSettings}
+                textScale={terminalTextScale}
+                fontStyle={terminalFontStyle}
+                onTextScaleChange={commitPinchedTextScale}
+                onRef={setTerminalWebViewRef}
+                onDocumentReleased={releaseTerminalDocument}
+                onLeave={keepTerminalLastRows}
+                onWebReady={handleTerminalWebReady}
+                onCellBoxChange={notifyTerminalCellBoxChange}
+                onSelectionMode={handleSelectionMode}
+                onSelectionCopy={handleSelectionCopy}
+                onSelectionEvicted={handleSelectionEvicted}
+                onClipboardWrite={handleClipboardWrite}
+                onModesChanged={handleModesChanged}
+                onKeyboardAvoidanceMetrics={handleKeyboardAvoidanceMetrics}
+                onHaptic={handleHaptic}
+                onTerminalInput={handleTerminalInput}
+                onTerminalQueryReply={handleTerminalQueryReply}
+                onTerminalInteraction={handleTerminalInteraction}
+                onTerminalTap={handleTerminalTap}
+                onFileTap={handleFileTap}
+                onOpenUrl={terminalLinks.handleTerminalOpenUrl}
+                terminalResume={terminalResume}
+                connected={controller.connection.connState === 'connected'}
+                onRetry={controller.terminalSubscriber.retryTerminal}
+              />
+            )}
+          </MountedTerminalPanes>
+        </View>
         {covered ? null : (
           <ChatDockHeightContext value={chatDock}>
             <MobileNativeChatDictationPreviewContext.Provider value={chatDictationPreview}>
@@ -459,7 +472,9 @@ export function MobileSessionActiveContent(props: {
           </ChatDockHeightContext>
         )}
       </View>
-      {cover}
+      {covered ? (
+        <View style={[styles.contentFrame, sideStripMargin(stripInset)]}>{cover}</View>
+      ) : null}
       {/* One toast for both, so its live region is there before a refused close switches back. */}
       {!covered || activePendingTerminalTab ? toast : null}
     </View>

@@ -46,6 +46,7 @@ import { useHostSidebarReveal } from '../layout/host-sidebar-reveal'
 import { RouteBesideHostListContext } from '../navigation/route-shown'
 import { useNavRail, useNavRailRoomOverKeyboard } from '../layout/nav-rail'
 import { useTopChromeSpace } from '../layout/use-top-chrome-space'
+import { useReleasedSideInset } from '../layout/released-side-inset'
 import { useKeyboardPersistingTaps } from '../platform/keyboard/keyboard-persisting-taps'
 
 export type MobileSessionHeaderController = Pick<
@@ -186,6 +187,7 @@ export function MobileSessionHeader({
   const besideHostList = useContext(RouteBesideHostListContext)
   const showsBack = !besideHostList || canReturnToChat || chatReturn.canReturn
   const topChrome = useTopChromeSpace()
+  const releasedStrip = useReleasedSideInset()
   // Why: the first tap must reach the bar with the keyboard open instead of only dismissing it (#5106).
   const keepsKeyboard = useKeyboardPersistingTaps('handled')
   // The clock only re-reads agent states; with no tabs there is nothing to age.
@@ -297,6 +299,12 @@ export function MobileSessionHeader({
       onRetry={press(redial)}
     />
   )
+  // Why: keep the larger of the strip and the top-chrome clearance so controls stay off the clock/camera.
+  const releasedStripPadding = releasedStrip
+    ? releasedStrip.side === 'right'
+      ? { paddingRight: Math.max(releasedStrip.width, topChrome.space?.right ?? 0) }
+      : { paddingLeft: Math.max(releasedStrip.width, topChrome.space?.left ?? 0) }
+    : null
   return (
     <View ref={topChrome.ref} style={barStyles.overChat} onLayout={topChrome.onLayout}>
       <GestureDetector gesture={swipe.gesture} touchAction="pan-y">
@@ -310,7 +318,9 @@ export function MobileSessionHeader({
                 paddingLeft: topChrome.space.left,
                 paddingRight: topChrome.space.right,
                 minHeight: topChrome.space.minHeight
-              }
+              },
+              // The background reaches the Duo's status column; tabs and buttons stay clear of it.
+              releasedStripPadding
             ]}
             edges={topChrome.space ? [] : ['top']}
           >

@@ -3,6 +3,9 @@ import { useEffect } from 'react'
 import { useHostConnectionInputs } from '../transport/connection/client-context-connection-metrics'
 import { useHostRequestStalled } from '../query/host-request-stall'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
+import { useNavRail } from '../layout/nav-rail'
+import { useDirectionPadAvailable } from '../layout/use-shell-side-rail'
+import { sessionCommandDockShown } from './mobile-session-command-dock-shown'
 import { useInitialSessionTerminalAutoCreate } from '../terminal/session/creation/use-initial-session-terminal-autocreate'
 import { mobileSessionStatusLabel } from '../transport/connection/mobile-session-connection-copy'
 import {
@@ -129,6 +132,13 @@ export function useMobileSessionPresentation(
           })
         : statusLine.label
 
+  const [sideRail, padAvailable] = [useNavRail(), useDirectionPadAvailable()]
+  // On the Duo's rail layout the chat composer also drops to the bottom edge.
+  const dockBottomInset =
+    (sessionCommandDockShown(scope) && (sideRail || padAvailable)) ||
+    (sideRail && scope.nativeChat.showNativeChat)
+      ? 0
+      : insets.bottom
   return {
     presentedConnState,
     hostRequestStalled,
@@ -143,6 +153,6 @@ export function useMobileSessionPresentation(
     statusDot,
     place,
     terminalSummary,
-    dockBottomInset: insets.bottom
+    dockBottomInset
   }
 }

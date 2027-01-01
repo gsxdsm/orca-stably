@@ -10,6 +10,10 @@ import { isAppPagePathname } from '../src/mobile-web-shell/page-storage/page-sto
 import { usePageBridgeClient } from '../src/transport/connection/client-context.web'
 import { themedStyleSheet, useThemedStyles } from '../src/theme/themed-styles'
 import { isOverlayPageRoute } from '../src/new-workspace/overlay-page-route'
+import { usePageGeometry } from '../src/layout/reserved-regions.web'
+
+// The session lays its chat across the Duo's status column itself; every other page stays clear of it.
+const SESSION_ROUTE = /^\/h\/[^/]+\/session\//
 
 // Provide shell insets below ExpoRoot (WebView CSS env insets are zero); pad only sides to avoid DefaultNavigator’s duplicate all-edge SafeAreaView.
 export default function PageRootLayout() {
@@ -23,6 +27,13 @@ export default function PageRootLayout() {
   const pathname = usePathname()
   const homePanes = useHomePanes()
   const transparent = isOverlayPageRoute(pathname)
+  const { sideRail } = usePageGeometry()
+  const releaseSide =
+    sideRail && SESSION_ROUTE.test(pathname)
+      ? insets.right >= insets.left
+        ? 'right'
+        : 'left'
+      : null
   const frame = useMemo(() => ({ x: 0, y: 0, width, height }), [width, height])
   return (
     <SafeAreaFrameContext.Provider value={frame}>
@@ -35,7 +46,9 @@ export default function PageRootLayout() {
           ]}
         >
           <SideRailProvider>
-            <SideSafeArea>{homePanes ? homePanes(<Slot />) : <Slot />}</SideSafeArea>
+            <SideSafeArea releaseSide={releaseSide}>
+              {homePanes ? homePanes(<Slot />) : <Slot />}
+            </SideSafeArea>
           </SideRailProvider>
         </View>
       </SafeAreaInsetsContext.Provider>

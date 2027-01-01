@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- Why: the fork's additions sit beside upstream's in this owner after the upstream merge. */
 import { isBotGroupMemberSession } from '#shared/bots/groups/bot-group'
 import { useMobileBotUpdateList } from './transcript/projection/use-mobile-bot-update-list'
 import { MobileBotFirstScreen, useMobileBotFirstScreen } from './MobileBotFirstScreen'
@@ -17,7 +18,6 @@ import {
 import { View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native'
 import { MobileNativeChatReadMark } from './status/MobileNativeChatReadMark'
 import { MobileNativeChatComposerNotices } from './status/MobileNativeChatComposerNotices'
-import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { GestureHandlerRootView } from 'react-native-gesture-handler'
 import { useMobileTranslation } from '../../i18n/use-mobile-translation'
 import { stylesSheet } from './mobile-native-chat-view-styles'
@@ -49,6 +49,7 @@ import {
 } from './composer/menus/use-mobile-native-chat-composer-tray'
 import { MobileNativeChatScrollRootsBoundary } from './transcript/viewport/MobileNativeChatScrollRootsBoundary'
 import { useMobileNativeChatUnderfill } from './transcript/ingestion/use-mobile-native-chat-underfill'
+import { useChatBottomFit } from './composer/use-chat-bottom-fit'
 import { MobileNativeChatRowList } from './transcript/MobileNativeChatRowList'
 import { useMobileNativeChatRowRenderer } from './transcript/projection/use-mobile-native-chat-row-renderer'
 import { MobileNativeChatDeliveryContext } from './transcript/notices/mobile-native-chat-delivery'
@@ -175,7 +176,7 @@ export function MobileNativeChatView({
   const styles = useThemedStyles(stylesSheet)
   const underlay = useMobileNativeChatUnderlay()
   const t = useMobileTranslation()
-  const insets = useSafeAreaInsets()
+  const { bottomInset, composerFit, transcriptInset } = useChatBottomFit(keyboardInset)
   const { fontScale, pinchGesture } = useMobileNativeChatPinchGesture()
   const { font, lineSpacing } = useNativeChatTextSettings()
 
@@ -386,18 +387,26 @@ export function MobileNativeChatView({
   // The queue sits above a shown prompt card in a closed box, rather than tucking into the composer.
   const lowerContent = (
     <>
-      <MobileNativeChatPromptStrip prompt={collapsed} />
-      <MobileNativeChatPromptStrip prompt={workerApproval.strip} />
-      <MobileNativeChatComposerNotices
-        lock={{ lockReason: offlineQueue.lockReason, waitingText: composerPlaceholder, hostOutage }}
-        startFailure={agentInstall ? null : startFailure}
-        sendError={{ message: banner, onDismiss: onDismissSendError }}
-        fontScale={fontScale}
-      />
-      <MobileNativeChatQueueAbovePromptContext value={promptShown || workerApproval.card !== null}>
-        {trayContent}
-        <MobileNativeChatOfflineQueue queue={offlineQueue} agent={agent} sessionId={sessionId} />
-      </MobileNativeChatQueueAbovePromptContext>
+      <View style={transcriptInset}>
+        <MobileNativeChatPromptStrip prompt={collapsed} />
+        <MobileNativeChatPromptStrip prompt={workerApproval.strip} />
+        <MobileNativeChatComposerNotices
+          lock={{
+            lockReason: offlineQueue.lockReason,
+            waitingText: composerPlaceholder,
+            hostOutage
+          }}
+          startFailure={agentInstall ? null : startFailure}
+          sendError={{ message: banner, onDismiss: onDismissSendError }}
+          fontScale={fontScale}
+        />
+        <MobileNativeChatQueueAbovePromptContext
+          value={promptShown || workerApproval.card !== null}
+        >
+          {trayContent}
+          <MobileNativeChatOfflineQueue queue={offlineQueue} agent={agent} sessionId={sessionId} />
+        </MobileNativeChatQueueAbovePromptContext>
+      </View>
       {workerApproval.card}
       <MobileNativeChatPromptCard
         key={promptKey ?? undefined}
@@ -415,6 +424,7 @@ export function MobileNativeChatView({
       >
         {questionAnswer.strip}
         <MobileNativeChatDraftComposer
+          {...composerFit}
           draftScopeKey={composerScopeKey}
           structured={structuredActivityUi ? structured : null}
           {...{ draftKey, sendSurfaceId, readOnly: member }}
@@ -444,7 +454,7 @@ export function MobileNativeChatView({
     ) : firstScreen ? (
       <MobileBotFirstScreen firstScreen={firstScreen} />
     ) : (
-      <View ref={underlay.wrapRef} style={styles.listWrap}>
+      <View ref={underlay.wrapRef} style={[styles.listWrap, transcriptInset]}>
         <LoadedContent fill>
           <MobileNativeChatDisclosureContext.Provider value={disclosures}>
             <MobileBotCardContexts
@@ -495,7 +505,7 @@ export function MobileNativeChatView({
           testID="native-chat-view"
           style={styles.root}
           keyboardLift={keyboardInset}
-          floor={insets.bottom}
+          floor={bottomInset}
           isFollowing={tail.pageListProps.isFollowing}
         >
           {readFailedFinally && emptyStateView ? (
