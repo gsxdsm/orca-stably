@@ -20,6 +20,7 @@ import { BotTasksCreateDialog } from './BotTasksCreateDialog'
 import { BotTasksFilterBar } from './BotTasksFilterBar'
 import { BotTasksHeader } from './BotTasksHeader'
 import { BotTasksListRow } from './BotTasksListRow'
+import { BotTasksSplitPane } from './BotTasksSplitPane'
 import {
   countBotTasksByStatus,
   dedupeAndSortBotTasks,
@@ -251,77 +252,83 @@ function BotTasksShowcase(): React.JSX.Element {
           hostLabels={HOST_LABELS}
           searchRef={{ current: null }}
         />
-        <div className="flex min-h-0 flex-1 overflow-hidden">
-          <div className="scrollbar-sleek w-[440px] shrink-0 overflow-y-auto border-r border-border/60">
-            {(['needs_you', 'working', 'waiting', 'planned'] as const).map((sec) =>
-              grouped[sec].length > 0 ? (
-                <section key={sec}>
-                  <div className="flex items-center justify-between border-b border-border/50 bg-muted/40 px-4 py-1.5 text-[11px] font-medium text-muted-foreground">
-                    <span>
-                      {sec === 'needs_you'
-                        ? 'Needs you'
-                        : sec === 'working'
-                          ? 'In progress'
-                          : sec === 'waiting'
-                            ? 'Waiting'
-                            : 'Planned'}
-                    </span>
-                    <span className="tabular-nums">{grouped[sec].length}</span>
-                  </div>
-                  {grouped[sec].map((entry) => (
-                    <BotTasksListRow
-                      key={entry.key}
-                      entry={entry}
-                      selected={entry.key === selected.key}
-                      showHostBadge
-                      now={NOW}
-                      onSelect={(e) => setSelectedKey(e.key)}
-                      quickActions={quickActions.actions}
-                    />
-                  ))}
-                </section>
-              ) : null
-            )}
-          </div>
-          <div className="flex min-w-0 flex-1 flex-col [--bot-item-surface:var(--background)]">
-            <div className="flex items-center justify-between border-b border-border/60 px-4 py-2">
-              <div className="flex items-center gap-2">
-                <BotAvatar bot={selected.bot} className="size-5 rounded text-2xs" />
-                <span className="text-xs font-medium">{selected.bot.name}</span>
-                <span className="rounded bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground">
-                  {selected.hostLabel}
+        <BotTasksSplitPane
+          list={
+            <div className="scrollbar-sleek min-h-0 flex-1 overflow-y-auto">
+              {(['needs_you', 'working', 'waiting', 'planned'] as const).map((sec) =>
+                grouped[sec].length > 0 ? (
+                  <section key={sec}>
+                    <div className="flex items-center justify-between border-b border-border/50 bg-muted/40 px-4 py-1.5 text-[11px] font-medium text-muted-foreground">
+                      <span>
+                        {sec === 'needs_you'
+                          ? 'Needs you'
+                          : sec === 'working'
+                            ? 'In progress'
+                            : sec === 'waiting'
+                              ? 'Waiting'
+                              : 'Planned'}
+                      </span>
+                      <span className="tabular-nums">{grouped[sec].length}</span>
+                    </div>
+                    {grouped[sec].map((entry) => (
+                      <BotTasksListRow
+                        key={entry.key}
+                        entry={entry}
+                        selected={entry.key === selected.key}
+                        showHostBadge
+                        now={NOW}
+                        onSelect={(e) => setSelectedKey(e.key)}
+                        quickActions={quickActions.actions}
+                      />
+                    ))}
+                  </section>
+                ) : null
+              )}
+            </div>
+          }
+          detail={
+            <div className="flex min-h-0 min-w-0 flex-1 flex-col [--bot-item-surface:var(--background)]">
+              <div className="flex items-center justify-between border-b border-border/60 px-4 py-2">
+                <div className="flex items-center gap-2">
+                  <BotAvatar bot={selected.bot} className="size-5 rounded text-2xs" />
+                  <span className="text-xs font-medium">{selected.bot.name}</span>
+                  <span className="rounded bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground">
+                    {selected.hostLabel}
+                  </span>
+                </div>
+                <span className="rounded-md border border-border px-2.5 py-1 text-xs font-medium">
+                  Open bot chat
                 </span>
               </div>
-              <span className="rounded-md border border-border px-2.5 py-1 text-xs font-medium">
-                Open bot chat
-              </span>
-            </div>
-            <BotItemStatusNoteScope>
-              <BotItemSnoozeScope>
-                <div className="pt-2">
-                  <BotItemHeader
-                    bot={selected.bot}
-                    item={selected.item}
-                    chatTitle="Home Chat"
-                    deleted={false}
-                    onStatus={(to) =>
-                      quickActions.actions.setStatus(selected.bot, selected.item, to)
-                    }
-                    snoozing={noopSnoozing}
-                    headerRef={{ current: null }}
-                  />
+              <BotItemStatusNoteScope>
+                <BotItemSnoozeScope>
+                  <div className="pt-2">
+                    <BotItemHeader
+                      bot={selected.bot}
+                      item={selected.item}
+                      chatTitle="Home Chat"
+                      deleted={false}
+                      onStatus={(to) =>
+                        quickActions.actions.setStatus(selected.bot, selected.item, to)
+                      }
+                      snoozing={noopSnoozing}
+                      headerRef={{ current: null }}
+                    />
+                  </div>
+                </BotItemSnoozeScope>
+              </BotItemStatusNoteScope>
+              <div className="px-5 pt-4">
+                <p className="text-xs leading-relaxed text-foreground">
+                  {selected.item.description}
+                </p>
+                <div className="mt-4 rounded-md border border-border/60 bg-muted/30 p-3 text-xs">
+                  <div className="font-medium text-muted-foreground">Done means</div>
+                  <div className="mt-1 text-foreground">{selected.item.doneMeans}</div>
                 </div>
-              </BotItemSnoozeScope>
-            </BotItemStatusNoteScope>
-            <div className="px-5 pt-4">
-              <p className="text-xs leading-relaxed text-foreground">{selected.item.description}</p>
-              <div className="mt-4 rounded-md border border-border/60 bg-muted/30 p-3 text-xs">
-                <div className="font-medium text-muted-foreground">Done means</div>
-                <div className="mt-1 text-foreground">{selected.item.doneMeans}</div>
               </div>
             </div>
-          </div>
-        </div>
+          }
+        />
       </div>
       {quickActions.dialogs}
     </div>
