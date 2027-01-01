@@ -34,6 +34,7 @@ import { isZstdTranscriptPath } from './transcript-streaming/transcript-zstd-dec
 import { readZstdNativeChatTranscriptTailFile } from './transcript-streaming/transcript-zstd-tail-reader'
 import { HOST_COPY } from '../../shared/host-copy/host-copy'
 import { errorMessage } from '../../shared/errors/error-message'
+import { attachResolvedToolImages } from './tool-result-images'
 
 export const MAX_NATIVE_CHAT_TRANSCRIPT_RECORD_BYTES = 2 * 1024 * 1024
 
@@ -166,7 +167,7 @@ export async function readNativeChatTranscriptTailFile<L = NativeChatTurnLifecyc
     )
     const selected = chronological.slice(selectedStart)
     return {
-      messages: selected.map((entry) => entry.message),
+      messages: attachResolvedToolImages(selected.map((entry) => entry.message)),
       ...(onDecodedLine ? { messageOffsets: selected.map((entry) => entry.offset) } : {}),
       ...(lifecycle ? { lifecycle } : {}),
       consumedTo,

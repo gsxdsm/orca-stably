@@ -161,6 +161,8 @@ const createTurnLifecycleFields = () => ({
 const KnownItemBody = lazyZodSchema(() => {
   const resolution = unwrapLazyZodSchema(AgentJournalResolutionSchema)
   const turnLifecycleFields = createTurnLifecycleFields()
+  const optionalText = z.string().optional()
+  const toolResultImageRef = z.object({ path: optionalText, url: optionalText, alt: optionalText })
   return z.discriminatedUnion('kind', [
     MessageBody,
     z.object({
@@ -194,7 +196,8 @@ const KnownItemBody = lazyZodSchema(() => {
       incompletePrEvidence: z.literal(true).optional(),
       verifiedPushEdges: z.literal(true).optional(),
       mcpApp: JournalMcpApp.optional(),
-      editPatch: EditPatch.optional()
+      editPatch: EditPatch.optional(),
+      images: z.array(toolResultImageRef).optional()
     }),
     z.object({
       kind: z.literal('diff'),

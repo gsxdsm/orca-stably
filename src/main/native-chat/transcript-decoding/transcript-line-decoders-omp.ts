@@ -12,7 +12,7 @@ import { asRecord } from '../../ai-vault/parsing/session-record-fields'
 import { extractString } from '../../../shared/text/trimmed-string'
 import { parseJsonObject } from '../../ai-vault/parsing/session-json-object'
 import { timestampMs } from '../../ai-vault/parsing/session-record-time'
-import { blockText, toolResultOutput } from './transcript-record-blocks'
+import { blockText, toolResultBlocks } from './transcript-record-blocks'
 import { agentSessionCompactionRow } from '../../../shared/agent-session/conversation-context/agent-session-compaction'
 import { structuredAgentSessionStatusBlock } from '../../../shared/agent-session/view/structured-agent-session-status-block'
 import { agentSessionReplyBoundaryBody } from '../agent-session-journal/item-lifecycle/journal-payload-bounds'
@@ -82,18 +82,14 @@ function decodeOmpRecord(
   const role = extractString(message.role)
 
   if (role === 'toolResult') {
-    const callId = extractString(message.toolCallId)
+    const callId = extractString(message.toolCallId) ?? undefined
     return {
       id,
       role: 'tool',
-      blocks: [
-        {
-          type: 'tool-result',
-          output: toolResultOutput(message.content),
-          ...(callId ? { callId } : {}),
-          ...(message.isError === true ? { isError: true } : {})
-        }
-      ],
+      blocks: toolResultBlocks(message.content, {
+        ...(callId ? { callId } : {}),
+        ...(message.isError === true ? { isError: true } : {})
+      }),
       timestamp,
       source: 'transcript'
     }

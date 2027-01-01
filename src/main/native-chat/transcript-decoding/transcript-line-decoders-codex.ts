@@ -8,7 +8,7 @@ import { asRecord } from '../../ai-vault/parsing/session-record-fields'
 import { extractString } from '#shared/text/trimmed-string'
 import { parseJsonObject } from '../../ai-vault/parsing/session-json-object'
 import { timestampMs } from '../../ai-vault/parsing/session-record-time'
-import { blockText, claudeContentBlocks, toolResultOutput } from './transcript-record-blocks'
+import { blockText, claudeContentBlocks, toolResultBlocks } from './transcript-record-blocks'
 import { providerDiagnostic } from '#shared/agent-session/failures/agent-session-failure'
 import { readCodexErrorMessage } from '../../codex/app-server/codex-structured-thread-facts'
 import { redactCodexCommand } from '../../codex/history/rollouts/codex-command-presentation'
@@ -137,7 +137,7 @@ function codexResponseItem(
     return {
       id,
       role: 'tool',
-      blocks: [codexToolResult(payload)],
+      blocks: codexToolResult(payload),
       timestamp,
       source: 'transcript'
     }
@@ -316,7 +316,7 @@ const FAILED_COMMAND =
 const FAILED_SHELL_COMMAND =
   /^Exit code: -?[1-9]\d*\nWall time: \d+(?:\.\d+)? seconds\n(?:Total output lines: \d+\n)?Output:\n/
 
-function codexToolResult(payload: Record<string, unknown>): NativeChatBlock {
+function codexToolResult(payload: Record<string, unknown>): NativeChatBlock[] {
   const { output } = payload
   const callId = extractString(payload.call_id)
   const record = asRecord(output)
@@ -326,12 +326,10 @@ function codexToolResult(payload: Record<string, unknown>): NativeChatBlock {
     (payload.type === 'function_call_output' &&
       typeof output === 'string' &&
       (FAILED_COMMAND.test(output) || FAILED_SHELL_COMMAND.test(output)))
-  return {
-    type: 'tool-result',
-    output: toolResultOutput(record?.content ?? record?.output ?? output),
+  return toolResultBlocks(record?.content ?? record?.output ?? output, {
     ...(callId ? { callId } : {}),
     ...(isError ? { isError: true } : {})
-  }
+  })
 }
 
 function codexSummaryText(summary: unknown): string | null {

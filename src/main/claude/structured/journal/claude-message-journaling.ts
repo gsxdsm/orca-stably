@@ -21,6 +21,10 @@ import {
   type ClaudeToolUse
 } from './claude-structured-item-translation'
 import { endedJournalReasoning } from '../../../native-chat/agent-session-journal/item-lifecycle/journal-reasoning-row'
+import {
+  resolveToolResultImageRefs,
+  toolInputFilePath
+} from '../../../native-chat/tool-result-images'
 import { claudeEnvelopeStopHookFeedbackRow } from './claude-stop-hook-feedback'
 import { AGENT_SESSION_GOAL_CHECK_PRESENTATION } from '#shared/agent-session/thread-goals/agent-session-goal-check-display'
 import {
@@ -249,7 +253,17 @@ export function journalClaudeMessage(
     const editPatch = results.length === 1 ? claudeJournalEditPatch(message, tool.input) : null
     const { output, ...ended } = claudeCommandOutcome(tool, result)
     const outcome = { ...ended, ...ctx.commandOutput.end(result.toolUseId) }
-    const resultBody = claudeToolBody({ tool, result: { ...result, output }, editPatch, outcome })
+    const images = resolveToolResultImageRefs({
+      sources: result.images ?? [],
+      filePath: toolInputFilePath(tool.input)
+    })
+    const resultBody = claudeToolBody({
+      tool,
+      result: { ...result, output },
+      editPatch,
+      outcome,
+      images
+    })
     const resultOptions = stamp(resultIdentity, resultBody)
     const written = { ...resultOptions, lifecycle: true }
     if (seen) {
