@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- Why: the fork's spanReleasedSide additions sit beside upstream's in this owner after the upstream merge. */
 import {
   type ReactNode,
   useCallback,

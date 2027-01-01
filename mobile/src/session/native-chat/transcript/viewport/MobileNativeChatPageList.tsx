@@ -305,8 +305,8 @@ export function MobileNativeChatPageList(props: Props): ReactElement {
     notePlace,
     latest,
     revealUndrawn: (index) => {
-      const { keys: curKeys, last: curLast, rowKeys: scoped } = latest.current
-      setDrawn(chatWindow.drawnStateFor(scoped.scope, curKeys, index, curLast))
+      const { keys: rows, n, rowKeys: scoped } = latest.current
+      setDrawn(chatWindow.drawnStateFor(scoped.scope, rows, index, n))
     }
   })
 

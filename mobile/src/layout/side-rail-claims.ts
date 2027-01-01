@@ -23,6 +23,7 @@ export type SideRailSlot = (typeof SIDE_RAIL_SLOTS)[number]
 type Owner = symbol
 /** `node` is what the rail draws; null for a screen that places its own in the slot's host. */
 export type SideRailClaim = { owner: Owner; slot: SideRailSlot; node: ReactNode }
+export type SideRailOverlay = { owner: Owner; key: string; node: ReactNode }
 
 /** Which claims show: a page opened over a list brings its own bar, so tools claimed before it are the list's, underneath. */
 export function shownClaims(
@@ -47,6 +48,9 @@ type SideRailButton = { size: number; gap: number }
 export function createSideRailStore() {
   let claims: readonly SideRailClaim[] = []
   let grounds: readonly { owner: Owner; color: string }[] = []
+  let overlays: readonly SideRailOverlay[] = []
+  let nextOverlayKey = 0
+  const overlayKeys = new Map<Owner, string>()
   let slots: readonly SideRailSlot[] = []
   let button: SideRailButton = { size: 0, gap: 0 }
   const hosts = new Map<SideRailSlot, Element>()
@@ -55,6 +59,7 @@ export function createSideRailStore() {
     subscribe: listeners.subscribe,
     read: () => claims,
     readGround: () => grounds.at(-1)?.color ?? null,
+    readOverlays: () => overlays,
     /** Updates in place, so a screen's rerender never moves or remounts its buttons. */
     show: (claim: SideRailClaim) => {
       claims = claims.some((one) => one.owner === claim.owner)
@@ -78,6 +83,24 @@ export function createSideRailStore() {
     hideGround: (owner: Owner) => {
       grounds = grounds.filter((one) => one.owner !== owner)
       listeners.notify()
+    },
+    showOverlay: (owner: Owner, node: ReactNode) => {
+      let key = overlayKeys.get(owner)
+      if (!key) {
+        key = `overlay-${++nextOverlayKey}`
+        overlayKeys.set(owner, key)
+      }
+      overlays = overlays.some((one) => one.owner === owner)
+        ? overlays.map((one) => (one.owner === owner ? { owner, key, node } : one))
+        : [...overlays, { owner, key, node }]
+      listeners.notify()
+    },
+    hideOverlay: (owner: Owner) => {
+      if (overlays.some((one) => one.owner === owner)) {
+        overlays = overlays.filter((one) => one.owner !== owner)
+        overlayKeys.delete(owner)
+        listeners.notify()
+      }
     },
     readButton: () => button,
     /** The slots the strip has room for, and how large its buttons are. */

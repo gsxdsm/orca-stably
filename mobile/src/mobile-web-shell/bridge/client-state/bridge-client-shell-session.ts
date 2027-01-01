@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- Why: the fork's additions sit beside upstream's in this owner after the upstream merge. */
 import { LIVE_PAGE_STORAGE_KEYS } from '../../page-storage/page-storage-keys'
 import type { BridgeClientNotifications } from './bridge-client-notifications'
 import {
@@ -297,10 +298,10 @@ export function createBridgeClientShellSession(args: {
     onFoldDivisionUpdate: listenTo(foldListeners),
     onTerminalKeyRailUpdate: listenTo(railListeners),
     onColorSchemeUpdate: listenTo(schemeListeners),
-    onHostAreaUpdate: listenTo(hostAreaListeners),
     onAppFactsUpdate: listenTo(appFactsListeners),
     onFontScaleUpdate: listenTo(fontScaleListeners),
     onUiLocaleUpdate: listenTo(uiLocaleListeners),
+    onHostAreaUpdate: listenTo(hostAreaListeners),
     close: () => {
       session = null
       pending.clear()

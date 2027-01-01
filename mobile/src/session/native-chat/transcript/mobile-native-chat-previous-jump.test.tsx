@@ -213,7 +213,7 @@ function tailOf(
     pinToTail: () => {},
     pinToTailAfterContentResize: () => {},
     jumpToTail: () => {},
-    sendWithPin: (send) => send(),
+    sendWithPin: async (send) => send(),
     onStructuredSendSettled: () => {},
     releaseFollow: () => {},
     markRows: () => undefined,
@@ -266,11 +266,11 @@ function Host(props: {
     header: null,
     footer: null,
     emptyStateView: null,
-    promptCardState: null,
     onScroll: () => {},
     hasHeader: false,
     // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the test replaces GestureDetector with a host tag that never reads the gesture.
-    pinchGesture: {} as never
+    pinchGesture: {} as never,
+    promptCardState: null
   })
 }
 

@@ -74,6 +74,7 @@ type MobileSessionSurfaceController = Pick<
   | 'presentation'
   | 'bot'
   | 'nativeSessions'
+  | 'nativeChat'
   | 'markdownActions'
 > &
   SessionThreadsController &

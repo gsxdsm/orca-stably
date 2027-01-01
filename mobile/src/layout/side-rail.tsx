@@ -111,6 +111,20 @@ export function useSideRailContent(node: ReactNode | null, slot: SideRailSlot = 
   useLayoutEffect(() => () => store?.hide(owner), [store, owner])
 }
 
+/** Renders `node` beside the rail outlet so it stays mounted when the keyboard covers the strip. */
+export function useSideRailOverlay(node: ReactNode | null): void {
+  const store = useSideRailStore()
+  const [owner] = useState(() => Symbol('side-rail-overlay'))
+  useLayoutEffect(() => {
+    if (node === null) {
+      store?.hideOverlay(owner)
+    } else {
+      store?.showOverlay(owner, node)
+    }
+  }, [store, owner, node])
+  useLayoutEffect(() => () => store?.hideOverlay(owner), [store, owner])
+}
+
 /** Paints the whole strip in the screen's own colour while it is in front. */
 export function useSideRailGround(color: string | null): void {
   const store = useSideRailStore()

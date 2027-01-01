@@ -1,4 +1,4 @@
-import { useCallback, useLayoutEffect, useMemo, useSyncExternalStore } from 'react'
+import { Fragment, useCallback, useLayoutEffect, useMemo, useSyncExternalStore } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { NavBarButtonGroup, RailCapsule } from '../components/nav-bar/NavBarButton'
 import { useKeyboardPersistingTaps } from '../platform/keyboard/keyboard-persisting-taps'
@@ -18,6 +18,7 @@ export function SideRailOutlet(props: { store: SideRailStore; strip: SideRailStr
   const { store, strip } = props
   const claims = useSyncExternalStore(store.subscribe, store.read)
   const ground = useSyncExternalStore(store.subscribe, store.readGround)
+  const overlays = useSyncExternalStore(store.subscribe, store.readOverlays)
   // A tap in the strip leaves the field its focus, and so its keyboard, as the page's own bars do.
   const keepsKeyboard = useKeyboardPersistingTaps('always')
   const claimed = SIDE_RAIL_SLOTS.filter((slot) => claims.some((one) => one.slot === slot)).join()
@@ -31,39 +32,43 @@ export function SideRailOutlet(props: { store: SideRailStore; strip: SideRailStr
     [layout]
   )
   useLayoutEffect(() => store.setLayout(slots, button), [store, slots, button])
-  if (!strip || !layout) {
-    return null
-  }
-  const shown = shownClaims(claims, slots)
-  const side = strip.side === 'right' ? styles.right : styles.left
+  const shown = strip && layout ? shownClaims(claims, slots) : null
+  const side = strip?.side === 'right' ? styles.right : styles.left
   return (
-    <SideRailButtonContext value={button}>
-      {ground === null ? null : (
-        <View
-          pointerEvents="none"
-          style={[styles.ground, side, { width: strip.width, backgroundColor: ground }]}
-        />
-      )}
-      <View
-        ref={keepsKeyboard}
-        pointerEvents="box-none"
-        style={[
-          styles.rail,
-          side,
-          { width: strip.width, top: strip.top, bottom: layout.bottom, gap: layout.groupGap }
-        ]}
-      >
-        {SIDE_RAIL_SLOTS.map((slot) => (
-          <Slot
-            key={slot}
-            slot={slot}
-            store={store}
-            claims={shown.filter((claim) => claim.slot === slot)}
-            margins={layout.margins}
-          />
-        ))}
-      </View>
-    </SideRailButtonContext>
+    <>
+      {strip && layout && shown ? (
+        <SideRailButtonContext value={button}>
+          {ground === null ? null : (
+            <View
+              pointerEvents="none"
+              style={[styles.ground, side, { width: strip.width, backgroundColor: ground }]}
+            />
+          )}
+          <View
+            ref={keepsKeyboard}
+            pointerEvents="box-none"
+            style={[
+              styles.rail,
+              side,
+              { width: strip.width, top: strip.top, bottom: layout.bottom, gap: layout.groupGap }
+            ]}
+          >
+            {SIDE_RAIL_SLOTS.map((slot) => (
+              <Slot
+                key={slot}
+                slot={slot}
+                store={store}
+                claims={shown.filter((claim) => claim.slot === slot)}
+                margins={layout.margins}
+              />
+            ))}
+          </View>
+        </SideRailButtonContext>
+      ) : null}
+      {overlays.map((entry) => (
+        <Fragment key={entry.key}>{entry.node}</Fragment>
+      ))}
+    </>
   )
 }
 

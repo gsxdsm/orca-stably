@@ -105,11 +105,10 @@ export function ComposerUsageSheet({
           })}
         </Text>
         <Text style={styles.subtitle}>
-          {active.notice ??
-            t(
-              'composerUsage.sheet.description',
-              'Pace compares what you have used with an even burn across each window.'
-            )}
+          {t(
+            'composerUsage.sheet.description',
+            'Pace compares what you have used with an even burn across each window.'
+          )}
         </Text>
         {active.windows.length > 1 ? (
           <MobileSegmentedControl<string>

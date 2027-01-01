@@ -145,6 +145,7 @@ function MobileNativeChatNativeRowList({
   hasHeader,
   pinchGesture
 }: Props): ReactElement {
+  const flatRef = useRef<FlatList<ChatRow>>(null)
   const [visibility] = useState(createMobileNativeChatRowVisibilityStore)
   const [onScreen] = useState(createMobileNativeChatRowVisibilityStore)
   const listRef = useRef({ rows, keyOf: rowKeys.keyOf })
@@ -191,7 +192,6 @@ function MobileNativeChatNativeRowList({
     },
     [visibility, onScreen]
   )
-  const flatRef = useRef<FlatList<ChatRow>>(null)
   const bag = useRef<NativeJumpBag | null>(null)
   if (bag.current === null) {
     bag.current = {

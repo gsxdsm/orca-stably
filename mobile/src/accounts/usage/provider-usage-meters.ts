@@ -16,7 +16,7 @@ export function readUsageAuthProvenance(limits: ProviderRateLimits | null): stri
   return typeof provenance === 'string' && provenance.trim() !== '' ? provenance : null
 }
 
-const MOBILE_USAGE_PROVIDER_IDS = [
+export const MOBILE_USAGE_PROVIDER_IDS = [
   'gemini',
   'opencodeGo',
   'antigravity',
@@ -108,7 +108,8 @@ export function providerUsagePlaceholder(
 
 export function getMeterResetLabel(meter: UsageMeter, now: number): string | null {
   if (meter.resetsAt != null) {
-    return `Resets in ${formatResetDuration(meter.resetsAt - now)}`
+    const duration = formatResetDuration(meter.resetsAt - now)
+    return duration === 'now' ? 'Resets now' : `Resets in ${duration}`
   }
   const description = meter.resetDescription?.trim()
   return description ? description : null

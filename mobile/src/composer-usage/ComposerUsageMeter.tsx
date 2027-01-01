@@ -157,20 +157,23 @@ export function ComposerUsageMeter({
   const [resetWidth, setResetWidth] = useState<number | null>(null)
   const [compactWidth, setCompactWidth] = useState<number | null>(null)
   const [percentWidth, setPercentWidth] = useState<number | null>(null)
-  // The same two at the wide meter's size, so it keeps the full reset label and shortens the bar.
   const [wideResetWidth, setWideResetWidth] = useState<number | null>(null)
   const [widePercentWidth, setWidePercentWidth] = useState<number | null>(null)
-  const fullWidth =
-    reading && resetWidth !== null && percentWidth !== null
+  // A wide row uses the one-line meter; a narrow row keeps the stacked meter.
+  const wide = reading
+    ? composerUsageWideMeterLayout({
+        room,
+        fullLabelWidth: wideResetWidth,
+        percentWidth: widePercentWidth,
+        gap: COMPOSER_USAGE_WIDE_GAP
+      })
+    : null
+  const fullWidth = wide
+    ? wide.width
+    : reading && resetWidth !== null && percentWidth !== null
       ? composerUsageMeterWidth(resetWidth + LABEL_GAP + TRACK_MIN_WIDTH, percentWidth)
       : null
   useEffect(() => onFullWidth?.(fullWidth), [fullWidth, onFullWidth])
-  const wide = composerUsageWideMeterLayout({
-    room,
-    fullLabelWidth: wideResetWidth,
-    percentWidth: widePercentWidth,
-    gap: COMPOSER_USAGE_WIDE_GAP
-  })
   if (!reading) {
     return null
   }
@@ -387,5 +390,18 @@ const stylesSheet = themedStyleSheet((colors) => ({
   },
   window: {
     color: colors.textMuted
+  },
+  track: {
+    flexGrow: 1,
+    flexShrink: 1,
+    minWidth: TRACK_MIN_WIDTH,
+    height: 4,
+    borderRadius: radii.pill,
+    backgroundColor: colors.translucentFill,
+    overflow: 'hidden'
+  },
+  fill: {
+    height: '100%',
+    borderRadius: radii.pill
   }
 }))

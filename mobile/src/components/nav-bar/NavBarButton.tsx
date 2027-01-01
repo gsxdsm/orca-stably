@@ -13,6 +13,7 @@ import {
 import {
   Pressable,
   StyleSheet,
+  Text,
   View,
   type HostInstance,
   type StyleProp,
@@ -22,7 +23,7 @@ import { ChevronLeft } from 'lucide-react-native'
 import { useReduceMotion } from '../../platform/accessibility/use-reduced-motion'
 import { MOVES_ON } from '../../platform/repeat-tap'
 import { SwapFace } from '../motion/ControlSwap'
-import { feedback, radii, spacing } from '../../theme/mobile-theme'
+import { feedback, radii, spacing, type } from '../../theme/mobile-theme'
 import { themedStyleSheet, useThemedStyles } from '../../theme/themed-styles'
 import { useMobileColors } from '../../theme/use-mobile-color-scheme'
 import { pressFeedbackStyle } from '../controls/press-feedback'
@@ -75,8 +76,8 @@ type NavBarButtonProps = {
   /** A hold offers more (on Back, replaces the session-list long press); its hint tells a screen reader what. */
   onLongPress?: () => void
   accessibilityHint?: string
-  /** A count on its corner, e.g. the filters applied. */
-  badge?: ReactNode
+  /** A count on its corner, e.g. the filters applied or items that need you. */
+  badge?: ReactNode | { count: number; color: string }
 }
 
 /**
@@ -129,7 +130,11 @@ export function NavBarButton({
     },
     [ref, coverCapsule]
   )
-  const iconSize = Icon === ChevronLeft ? BACK_ICON_SIZE : NAV_BAR_ICON_SIZE
+  const baseIconSize = Icon === ChevronLeft ? BACK_ICON_SIZE : NAV_BAR_ICON_SIZE
+  const iconSize =
+    size === NAV_BAR_BUTTON_SIZE
+      ? baseIconSize
+      : Math.round((baseIconSize * size) / NAV_BAR_BUTTON_SIZE)
   const draw = (Drawn: ComponentType<IconProps>) => (
     <Drawn
       size={iconSize}
@@ -199,10 +204,53 @@ export function NavBarButton({
           ) : (
             draw(Icon)
           )}
-          {badge ? <View style={styles.badge}>{badge}</View> : null}
+          {badge ? (
+            typeof badge === 'object' && 'count' in badge && 'color' in badge ? (
+              <NavBarBadge count={badge.count} color={badge.color} />
+            ) : (
+              <View style={styles.badge}>{badge}</View>
+            )
+          ) : null}
         </MotionView>
       )}
     </Pressable>
+  )
+}
+
+/** A count on a control's corner, ringed in the surface colour so it reads over the edge; nothing at 0. */
+export function NavBarBadge({
+  count,
+  color,
+  ringColor,
+  style
+}: {
+  count: number
+  color: string
+  ringColor?: string
+  style?: StyleProp<ViewStyle>
+}) {
+  const styles = useThemedStyles(stylesSheet)
+  const colors = useMobileColors()
+  if (count <= 0) {
+    return null
+  }
+  return (
+    <View
+      style={[
+        styles.countBadge,
+        { backgroundColor: color, borderColor: ringColor ?? colors.bgBase },
+        style
+      ]}
+    >
+      <Text
+        style={[
+          styles.badgeText,
+          { color: color === colors.countBadge ? colors.onCountBadge : colors.onAccent }
+        ]}
+      >
+        {count > 99 ? '99+' : count}
+      </Text>
+    </View>
   )
 }
 
@@ -366,5 +414,19 @@ const stylesSheet = themedStyleSheet((colors, scheme) => ({
   },
   disabled: {
     opacity: feedback.disabledOpacity
-  }
+  },
+  // 18 with its 2 pt ring leaves the 13 pt line of type.badge room.
+  countBadge: {
+    position: 'absolute',
+    top: -spacing.xs,
+    right: -spacing.xs,
+    minWidth: 18,
+    height: 18,
+    paddingHorizontal: spacing.xs,
+    borderRadius: radii.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 2
+  },
+  badgeText: type.badge
 }))

@@ -287,7 +287,7 @@ export function MobileNativeChatComposer({
     !draftUnsaved &&
     pickerState[0] == null &&
     !mobileNativeChatContextNearLimit(modes.context.usage)
-  const collapse = useMobileNativeChatComposerCollapse(collapsed, fitScreenCorners, !!widthToggle)
+  const collapse = useMobileNativeChatComposerCollapse(collapsed)
   const rail = useMobileNativeChatComposerRail(focused && !editSession)
   const fieldPlaceholder =
     goal.placeholder ?? placeholder ?? t('chat.composer.askAnything', 'Ask anything')
@@ -336,7 +336,6 @@ export function MobileNativeChatComposer({
           >
             {editSession || collapsed ? null : <ComposerUsageStrip agent={agent} spanSideStrip />}
             {collapsed ? null : <MobileNativeChatContextLimitLine {...modes.context} />}
-            {editSession || collapsed ? null : <ComposerUsageStrip agent={agent} />}
             {collapsed || !draftUnsaved ? null : <MobileNativeChatDraftUnsavedLine />}
             <MobileNativeChatComposerAttachments
               {...{ images: attachments, files, imageSource }}

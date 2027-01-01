@@ -1,5 +1,5 @@
 import { useEffect, useRef, type ReactNode } from 'react'
-import { Animated, Easing, Platform, Pressable, StyleSheet, View } from 'react-native'
+import { Animated, Easing, Platform, Pressable, View, StyleSheet } from 'react-native'
 import { ArrowDown, ArrowUp } from 'lucide-react-native'
 import { SHEET_CURVE } from '../../../components/motion/sheet-motion-values'
 import { useReduceMotion } from '../../../platform/accessibility/use-reduced-motion'
@@ -20,7 +20,6 @@ import { MobileEdgeFade } from '../../../components/list/MobileEdgeFade'
 import { useThemedStyles } from '../../../theme/themed-styles'
 import type { DuoRailControlFrame, DuoRailJumpFrames } from '../../../layout/duo-status-row'
 
-const JUMP_EASING = Easing.bezier(...SHEET_CURVE)
 const FAB_LIFT = NATIVE_CHAT_FAB_SIZE + NATIVE_CHAT_FAB_GAP
 const RAIL_ICON_STROKE = 2.1
 
@@ -45,7 +44,7 @@ function useShown(shown: boolean): Animated.Value {
     const animation = Animated.timing(value, {
       toValue: shown ? 1 : 0,
       duration: shown ? 160 : 120,
-      easing: JUMP_EASING,
+      easing: jumpEasing(),
       useNativeDriver: Platform.OS !== 'web'
     })
     animation.start()
@@ -66,7 +65,11 @@ function ChatJumpButton({
   shown: boolean
   shownValue: Animated.Value
   bottom?: number | Animated.AnimatedInterpolation<number>
-  frame?: ReturnType<typeof railFrame>
+  frame?: {
+    top: number | Animated.AnimatedInterpolation<number>
+    left: number
+    size: number
+  }
   label: string
   onPress: () => void
   icon: ReactNode
@@ -85,7 +88,13 @@ function ChatJumpButton({
       importantForAccessibility={shown ? 'auto' : 'no-hide-descendants'}
       style={
         frame
-          ? { position: 'absolute', left: frame.left, top: frame.top }
+          ? {
+              position: 'absolute',
+              top: frame.top,
+              left: frame.left,
+              width: frame.size,
+              height: frame.size
+            }
           : { position: 'absolute', right: 0, bottom }
       }
     >
@@ -150,6 +159,7 @@ export function MobileNativeChatFloatingControls({
   const colors = useMobileColors()
   const t = useMobileTranslation()
   const reducedMotion = useReduceMotion()
+  // Stays mounted so a scroll that flips it mid-fade turns the fade around instead of popping.
   const tailShown = useShown(showJumpToTail)
   const previousShown = useShown(showPreviousMessage)
   // Separate from the native-driver fade: `bottom` cannot run on the native driver.
@@ -162,7 +172,7 @@ export function MobileNativeChatFloatingControls({
     const animation = Animated.timing(tailLift, {
       toValue: showJumpToTail ? 1 : 0,
       duration: showJumpToTail ? 160 : 120,
-      easing: JUMP_EASING,
+      easing: jumpEasing(),
       useNativeDriver: false
     })
     animation.start()

@@ -241,7 +241,6 @@ export default function NativeChatSettingsScreen({ onBack }: { onBack?: () => vo
             />
           ) : null}
         </SettingsSection>
-
         <SettingsSection
           title={t('settings.nativeChatSettingsScreen.composerHeading', 'COMPOSER')}
           footer={t(

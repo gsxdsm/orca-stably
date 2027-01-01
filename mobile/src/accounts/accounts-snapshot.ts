@@ -4,7 +4,7 @@ import { translate } from '../i18n/mobile-i18n'
 import {
   AccountIdSchema,
   ProviderRateLimitsSchema as BaseProviderRateLimitsSchema,
-  type RateLimitWindowSchema,
+  RateLimitWindowSchema,
   TimestampSchema
 } from './accounts-snapshot-usage-schema'
 
