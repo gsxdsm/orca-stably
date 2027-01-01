@@ -62,7 +62,7 @@ export function projectServerOwnedWorker(
       ? { note: record.progress_note, updatedAt: record.progress_updated_at }
       : null
   const display = buildOrchestrationTaskDisplayMetadata({
-    spec: record.spec,
+    spec: record.spec ?? '',
     taskTitle: record.task_title,
     displayName: record.display_name
   })
@@ -109,7 +109,7 @@ export async function readServerOwnedWorkers(
     signal
   )
   signal?.throwIfAborted()
-  const byId = new Map(rows.map((row) => [row.dispatch_id, row]))
+  const byId = new Map(rows.map((row) => [row.root_id, row]))
   const hostNames = new Map<string, Promise<string | null>>()
   for (const id of unique) {
     signal?.throwIfAborted()

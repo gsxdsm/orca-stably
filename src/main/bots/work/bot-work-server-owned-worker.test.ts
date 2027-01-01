@@ -5,6 +5,7 @@ import type { ServerOwnedWorkerRow } from './bot-work-server-owned-worker-rows'
 
 function row(overrides: Partial<ServerOwnedWorkerRow> = {}): ServerOwnedWorkerRow {
   return {
+    root_id: 'dispatch-1',
     dispatch_id: 'dispatch-1',
     environment_id: 'env-1',
     task_id: 'task-1',

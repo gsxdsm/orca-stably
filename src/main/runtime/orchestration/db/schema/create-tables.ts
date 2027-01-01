@@ -72,7 +72,10 @@ export function createTables(db: Database.Database): void {
     ['remote_dispatches', 'completed_at'],
     ['remote_dispatches', 'progress_note'],
     ['remote_dispatches', 'progress_updated_at'],
-    ['remote_owned_questions', 'held_by']
+    ['remote_owned_questions', 'held_by'],
+    ['remote_placements', 'origin_ref'],
+    ['remote_dispatches', 'origin_ref'],
+    ['remote_dispatches', 'follow_up_of_dispatch_id']
   ] as const) {
     if (!hasColumn(db, table, column)) {
       db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} TEXT`)
@@ -98,6 +101,8 @@ export function createTables(db: Database.Database): void {
       ON remote_dispatches(creator_orca_session_id)
       WHERE status IN ('pending', 'dispatched') AND (task_settled_here = 0 OR stop_owed = 1)
         AND (worker_state IS NULL OR worker_state NOT IN ('succeeded', 'failed', 'stopped', 'abandoned'));
+    CREATE INDEX IF NOT EXISTS idx_remote_dispatches_follow_up
+      ON remote_dispatches(follow_up_of_dispatch_id) WHERE follow_up_of_dispatch_id IS NOT NULL;
   `)
   createMailboxDeliveryIndexesIfPossible(db)
   db.exec(DERIVED_DELIVERY_SCHEMA_SQL)

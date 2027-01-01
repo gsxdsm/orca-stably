@@ -141,6 +141,7 @@ export async function startFederatedWorker(
     taskRunId: runId,
     retryOf: params.retryOf,
     handoffMessageId: args.handoffMessageId,
+    originRef: params.origin,
     startOptions: {
       on: server.environmentId,
       serverName: server.name,
