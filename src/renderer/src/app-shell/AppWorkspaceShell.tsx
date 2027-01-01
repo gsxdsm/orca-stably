@@ -27,6 +27,8 @@ import Sidebar from '../components/sidebar/index'
 import { UnifiedThreads } from '../components/sidebar/threads/unified/sections'
 import { isSecondaryAppWindow } from '@/lib/workspace/ownership/window-ownership-identity'
 import { AppRail } from '../components/app-rail/AppRail'
+import { UsageRightRail } from '../components/usage-indicators/UsageRightRail'
+import { shouldShowStandaloneUsageRightRail } from '../components/usage-indicators/usage-rail-layout'
 import { RecoverableRenderErrorBoundary } from '../components/error-boundaries/RecoverableRenderErrorBoundary'
 import { FloatingTerminalToggleButton } from '../components/floating-terminal/trigger/FloatingTerminalToggleButton'
 import { TerminalWorkbenchContainer } from '../components/terminal/workbench/TerminalWorkbenchContainer'
@@ -279,6 +281,12 @@ export function AppWorkspaceShell(props: {
   }
   const shouldMountRightSidebar =
     layout.showRightSidebarControls && (layout.rightSidebarOpen || hasOpenedRightSidebar)
+  const activityBarPosition = useAppStoreKey('activityBarPosition')
+  const showStandaloneRightRail = shouldShowStandaloneUsageRightRail({
+    shouldMountRightSidebar,
+    rightSidebarOpen: layout.rightSidebarOpen,
+    activityBarPosition
+  })
 
   return (
     // Avoid active-worktree reset keys that remount whole surfaces during wake.
@@ -437,6 +445,7 @@ export function AppWorkspaceShell(props: {
             </RecoverableRenderErrorBoundary>
           </RightSidebarLazyHost>
         ) : null}
+        {showStandaloneRightRail ? <UsageRightRail /> : null}
         {/* Why: outside the content column so the parked launcher stays above the right sidebar too; hide while Settings is shown (unless open) so it never covers Settings switches. */}
         {floatingWorkspace.showToggleButton &&
         !capturingPluginShot &&

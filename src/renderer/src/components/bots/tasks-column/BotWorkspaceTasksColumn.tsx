@@ -27,22 +27,15 @@ import {
   BotWorkspaceTaskDetailPane,
   BotWorkspaceTaskRow,
   BotWorkspaceTaskSection,
-  BotWorkspaceTasksCollapsedRail,
   BotWorkspaceTasksHeader
 } from './BotWorkspaceTaskRows'
+import {
+  toggleBotWorkspaceTasksOpen,
+  useBotWorkspaceTasksOpen
+} from './bot-workspace-tasks-rail-state'
 
-const OPEN_STORAGE_KEY = 'orca.botWorkspace.tasksColumnOpen'
 const WIDTH_STORAGE_KEY = 'orca.botWorkspace.tasksColumnWidth'
 const EMPTY_ITEMS: readonly BotItem[] = []
-
-function readStoredOpen(): boolean {
-  try {
-    const raw = window.localStorage.getItem(OPEN_STORAGE_KEY)
-    return raw !== '0' && raw !== 'false'
-  } catch {
-    return true
-  }
-}
 
 function readStoredWidth(): number {
   try {
@@ -70,7 +63,7 @@ export function BotWorkspaceTasksColumn({
   return <BotWorkspaceTasksColumnInner key={botRefKey(bot)} bot={bot} />
 }
 
-function BotWorkspaceTasksColumnInner({ bot }: { bot: Bot }): React.JSX.Element {
+function BotWorkspaceTasksColumnInner({ bot }: { bot: Bot }): React.JSX.Element | null {
   const t = useTranslate()
   const now = useNow(60_000)
   const allBots = useBots()
@@ -87,7 +80,7 @@ function BotWorkspaceTasksColumnInner({ bot }: { bot: Bot }): React.JSX.Element 
   const offline = useBotHostOffline(bot.hostId)
   const { read, landed, state, retry } = useBotItems(bot)
 
-  const [open, setOpen] = useState<boolean>(readStoredOpen)
+  const open = useBotWorkspaceTasksOpen()
   const [width, setWidth] = useState<number>(readStoredWidth)
   const [query, setQuery] = useState('')
   const [selectedUid, setSelectedUid] = useState<string | null>(null)
@@ -95,17 +88,7 @@ function BotWorkspaceTasksColumnInner({ bot }: { bot: Bot }): React.JSX.Element 
   const [createOpen, setCreateOpen] = useState(false)
   const draggingRef = useRef(false)
 
-  const toggleOpen = useCallback(() => {
-    setOpen((prev) => {
-      const next = !prev
-      try {
-        window.localStorage.setItem(OPEN_STORAGE_KEY, next ? '1' : '0')
-      } catch {
-        // Ignore storage errors.
-      }
-      return next
-    })
-  }, [])
+  const toggleOpen = toggleBotWorkspaceTasksOpen
 
   const startResize = useCallback(
     (event: React.PointerEvent<HTMLDivElement>) => {
@@ -185,15 +168,9 @@ function BotWorkspaceTasksColumnInner({ bot }: { bot: Bot }): React.JSX.Element 
     appStoreActions.openTaskPage({}, { recordTasksInteraction: false })
   }, [])
 
+  // When collapsed, the toggle button and count badge live in the far-right plugin sidebar rail.
   if (!open) {
-    return (
-      <BotWorkspaceTasksCollapsedRail
-        botName={bot.name}
-        needsYouCount={buckets.needsYou.length}
-        totalOpen={buckets.totalOpen}
-        onExpand={toggleOpen}
-      />
-    )
+    return null
   }
 
   return (

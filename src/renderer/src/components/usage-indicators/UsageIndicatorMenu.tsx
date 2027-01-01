@@ -1,6 +1,7 @@
 import React, { useState } from 'react'
 import { Minus, Plus } from 'lucide-react'
 import { DropdownMenu, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { Button } from '@/components/ui/button'
 import { SettingsSegmentedControl } from '@/components/settings/form-controls/SettingsFormControls'
 import { useTranslate } from '@/i18n/use-translate'
@@ -20,27 +21,58 @@ import {
   useUsageWindowChoice
 } from './usage-indicator-preferences'
 import { USAGE_PACE_BAND_BG_CLASS } from './usage-indicator-labels'
+import type {
+  UsageIndicatorAnchorAlign,
+  UsageIndicatorAnchorSide,
+  UsageIndicatorPopoverCollisionPadding
+} from './usage-rail-layout'
 
-type Side = 'top' | 'right' | 'bottom' | 'left'
+const DEFAULT_COLLISION_PADDING: UsageIndicatorPopoverCollisionPadding = {
+  top: 8,
+  bottom: 32,
+  left: 8,
+  right: 8
+}
 
 /** The rings' and composer meter's pop-up: the status bar's Usage popover, opened from where it was clicked. */
 export function UsageIndicatorMenu({
   side,
   align,
+  collisionPadding = DEFAULT_COLLISION_PADDING,
+  tooltip,
+  tooltipSide,
   children
 }: {
-  side: Side
-  align: 'start' | 'center' | 'end'
+  side: UsageIndicatorAnchorSide
+  align: UsageIndicatorAnchorAlign
+  collisionPadding?: UsageIndicatorPopoverCollisionPadding
+  tooltip?: React.ReactNode
+  tooltipSide?: UsageIndicatorAnchorSide
   /** The trigger; it receives the menu's open state and handlers. */
   children: React.ReactElement
 }): React.JSX.Element {
   const [open, setOpen] = useState(false)
+  const trigger = <DropdownMenuTrigger asChild>{children}</DropdownMenuTrigger>
   return (
     <DropdownMenu open={open} onOpenChange={setOpen} modal={false}>
-      <DropdownMenuTrigger asChild>{children}</DropdownMenuTrigger>
+      {tooltip ? (
+        <Tooltip>
+          <TooltipTrigger asChild>{trigger}</TooltipTrigger>
+          <TooltipContent side={tooltipSide ?? side} sideOffset={8}>
+            {tooltip}
+          </TooltipContent>
+        </Tooltip>
+      ) : (
+        trigger
+      )}
       {/* Mounted only while open: the controller reads every provider's state. */}
       {open ? (
-        <UsageIndicatorMenuBody side={side} align={align} onClose={() => setOpen(false)} />
+        <UsageIndicatorMenuBody
+          side={side}
+          align={align}
+          collisionPadding={collisionPadding}
+          onClose={() => setOpen(false)}
+        />
       ) : null}
     </DropdownMenu>
   )
@@ -49,10 +81,12 @@ export function UsageIndicatorMenu({
 function UsageIndicatorMenuBody({
   side,
   align,
+  collisionPadding,
   onClose
 }: {
-  side: Side
-  align: 'start' | 'center' | 'end'
+  side: UsageIndicatorAnchorSide
+  align: UsageIndicatorAnchorAlign
+  collisionPadding: UsageIndicatorPopoverCollisionPadding
   onClose: () => void
 }): React.JSX.Element | null {
   const controller = useStatusBarController(false, { ignoreVisibility: true })
@@ -64,7 +98,7 @@ function UsageIndicatorMenuBody({
       controller={controller}
       side={side}
       align={align}
-      collisionPadding={{ top: 8, bottom: 32, left: 8, right: 8 }}
+      collisionPadding={collisionPadding}
       header={<UsageIndicatorOptions />}
       onNavigate={onClose}
     />

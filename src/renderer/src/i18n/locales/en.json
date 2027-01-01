@@ -38338,6 +38338,9 @@
     },
     "rings": {
       "label": "Agent usage"
+    },
+    "rightRail": {
+      "label": "Usage sidebar"
     }
   }
 }
