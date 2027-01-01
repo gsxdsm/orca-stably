@@ -39,6 +39,7 @@ export function followAgentChanges(parts: RuntimeParts): void {
   agentTransitions.subscribe((change) => workers.terminalWorkerTurnStops.observe(change))
   agentTransitions.subscribe((change) => workers.workerAutoReleaseActivity.observePane(change))
   offerMailAtStatuslessTurnEnd(parts)
+  agentTransitions.subscribe((change) => agents.terminalActivity.noteAgentChange(change))
 
   const saveMovedWorkerSessions = watchMovedWorkerResumeSessions(
     workers,

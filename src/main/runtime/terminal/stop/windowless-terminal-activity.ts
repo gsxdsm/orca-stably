@@ -4,8 +4,11 @@ import { parseExecutionHostId } from '#shared/execution-host/execution-host'
 import { isOwnerPty } from '../records/pty-audience'
 import {
   agentPaneWorkspace,
+  type AgentPaneChange,
   type AgentPaneWorkspace
 } from '../../../agent-hooks/observations/agent-transition-detector'
+import { agentPhaseTransition } from '#shared/agent-status/lifecycle/agent-transitions'
+import { RECENT_STAMP_THROTTLE_MS } from '#shared/sidebar-list/sorting/sort-stamps'
 import { isRemoteRuntimePtyId } from '#shared/remote-runtime/remote-runtime-pty-id'
 import { parseWorkspaceKey } from '#shared/workspace/identity/workspace-scope'
 import { getRepoIdFromWorktreeId } from '#shared/worktree/id'
@@ -79,6 +82,17 @@ export class WindowlessTerminalActivity {
     }
   }
 
+  /** Agents work for hours in one terminal: their prompts, finishes and input requests are its activity too. */
+  noteAgentChange(change: AgentPaneChange): void {
+    // The same turn edges main's sort stamps count for Recent.
+    if (change.kind !== 'moved' || agentPhaseTransition(change.from, change.to) === null) {
+      return
+    }
+    if (this.stampsActivity()) {
+      this.stamp(change.workspace, RECENT_STAMP_THROTTLE_MS)
+    }
+  }
+
   // Metadata only: clients re-list the record, and the cached git scans stay.
   notifyStamped(worktreeId: string): void {
     if (parseWorkspaceKey(worktreeId)?.type === 'folder') {
@@ -100,7 +114,7 @@ export class WindowlessTerminalActivity {
     )
   }
 
-  private stamp(workspace: AgentPaneWorkspace): void {
+  private stamp(workspace: AgentPaneWorkspace, throttleMs = 0): void {
     // A WSL move freezes only this machine's projects.
     if (
       !workspace.sshHostId &&
@@ -113,10 +127,19 @@ export class WindowlessTerminalActivity {
     }
     try {
       // Only a workspace with a record is stamped; writing would create one for a stale id.
-      if (!readWorkspaceRecord<object>(this.host.getStore(), workspace)) {
+      const stored = readWorkspaceRecord<{ lastActivityAt?: number }>(
+        this.host.getStore(),
+        workspace
+      )
+      if (!stored) {
         return
       }
-      writeWorkspaceRecord(this.host.getStore(), workspace, { lastActivityAt: Date.now() })
+      const now = Date.now()
+      // A busy agent re-lists the row at most this often, as main's stamps do.
+      if (throttleMs > 0 && now - (stored.lastActivityAt ?? 0) < throttleMs) {
+        return
+      }
+      writeWorkspaceRecord(this.host.getStore(), workspace, { lastActivityAt: now })
       this.stampNotices.schedule(workspace.worktreeId)
     } catch (error) {
       // The terminal already started or ended; a failed stamp must not fail that.

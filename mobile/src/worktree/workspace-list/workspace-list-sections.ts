@@ -175,21 +175,21 @@ export function buildMobileWorkspacePlan({
     owningSectionOf: (worktree) =>
       getProjectGroupingForRepo(worktree.repoId, repoMap, projectIndex),
     projectIdOf: (worktree) => worktree.repoId,
-    sectionsOf: ({ pinned, natural: canonicalGroupWorktrees, displayRootByIdentity }) => {
+    sectionsOf: ({ pinned, natural, displayRootByIdentity }) => {
       const sections: PlannedSection[] = []
       if (pinned.length > 0) {
         const pinnedRows = withFolderWorkspacesLast(pinned)
         sections.push(makeSection('pinned', groupLabels.pinned, pinnedRows, { icon: 'pin' }))
       }
       if (groupMode === 'none') {
-        if (canonicalGroupWorktrees.length > 0) {
+        if (natural.length > 0) {
           sections.push(
-            makeSection('all', groupLabels.all, withFolderWorkspacesLast(canonicalGroupWorktrees))
+            makeSection('all', groupLabels.all, withFolderWorkspacesLast(natural, sortMode))
           )
         }
       } else if (groupMode === 'repo') {
         const folderLane = bindGroupFolderRows(
-          canonicalGroupWorktrees,
+          natural,
           projectCatalog.projectGroups,
           (w) => displayRootByIdentity.get(getWorktreeRowIdentity(w)) ?? w,
           childrenByParentIdentity,
@@ -249,7 +249,7 @@ export function buildMobileWorkspacePlan({
       } else if (groupMode === 'workspace-status') {
         const renderableWorkspaceStatuses = withDefaultWorkspaceStatuses(workspaceStatuses)
         const byStatus = new Map<string, Worktree[]>()
-        for (const w of canonicalGroupWorktrees) {
+        for (const w of natural) {
           const key = getWorkspaceStatus(w, renderableWorkspaceStatuses)
           const list = byStatus.get(key) ?? []
           list.push(w)
@@ -262,14 +262,14 @@ export function buildMobileWorkspacePlan({
               makeSection(
                 getWorkspaceStatusGroupKey(status.id),
                 translateWorkspaceStatusLabel(status, t),
-                withFolderWorkspacesLast(items)
+                withFolderWorkspacesLast(items, sortMode)
               )
             )
           }
         }
       } else if (groupMode === 'pr-status') {
         const byGroup = new Map<string, Worktree[]>()
-        for (const w of canonicalGroupWorktrees) {
+        for (const w of natural) {
           const key = prGroupOfPsLinkedPR(w.linkedPR)
           const list = byGroup.get(key)
           if (list) {
@@ -285,7 +285,7 @@ export function buildMobileWorkspacePlan({
               makeSection(
                 getPRLaneKey(groupKey),
                 groupLabels[groupKey],
-                withFolderWorkspacesLast(items)
+                withFolderWorkspacesLast(items, sortMode)
               )
             )
           }
