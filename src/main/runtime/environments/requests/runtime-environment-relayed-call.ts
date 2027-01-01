@@ -17,7 +17,10 @@ function unsupportedRelayedOption(
   }
   // The relay names the host itself; an orchestration envelope's fences were minted for one runtime.
   const fenced = Object.entries(envelope ?? {}).some(
-    ([key, value]) => key !== 'orchestrationRequestId' && value !== undefined
+    ([key, value]) =>
+      key !== 'orchestrationRequestId' &&
+      key !== 'orchestrationContractVersion' &&
+      value !== undefined
   )
   if (fenced) {
     return 'an orchestration envelope'
@@ -73,6 +76,9 @@ export function callRelayedRuntimeEnvironment(
     ...(wake ? { wake: true } : {}),
     wakeBudget: options?.wakeBudget,
     ...(!background && options?.personAsked ? { personAsked: true } : {}),
+    ...(envelope?.orchestrationContractVersion !== undefined
+      ? { orchestrationContractVersion: envelope.orchestrationContractVersion }
+      : {}),
     ...(envelope?.orchestrationRequestId
       ? { orchestrationRequestId: envelope.orchestrationRequestId }
       : {}),

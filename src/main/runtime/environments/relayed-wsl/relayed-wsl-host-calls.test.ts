@@ -1,7 +1,9 @@
 // A relayed WSL host is called only through a paired machine that said it relays this client: an
 // older one ignores `executionHost` and would run the call on itself.
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { ORCHESTRATION_CONTRACT_VERSION } from '#shared/orchestration/orchestration-runtime-capabilities'
 import { RUNTIME_CLIENT_RELAY_RUNTIME_CAPABILITY } from '#shared/remote-runtime/relay/mobile-desktop-relay-contract'
+import { orchestrationMigrationFence } from '../../rpc/orchestration/compatibility/orchestration-contract-fence'
 import {
   parseRelayedWslHostEnvironmentId,
   toRelayedWslHostEnvironmentId
@@ -71,7 +73,8 @@ vi.mock('#shared/remote-runtime/host-catalog/runtime-environments', async (actua
   getPreferredPairedRuntimeConnection: (environment: { id: string }) => ({ via: environment.id })
 }))
 
-const { callRelayedWslHost } = await import('./relayed-wsl-host-calls')
+const { callRelayedWslHost, connectRelayedWslHost, relayedWslMachineOffline } =
+  await import('./relayed-wsl-host-calls')
 const { listRelayedWslHosts } = await import('./relayed-wsl-host-list')
 const { relayedWslHostsFrom } = await import('#shared/remote-runtime/relay/relayed-wsl-host-rows')
 const { forgetRelayedWslHostIdleMarksExcept } = await import('./relayed-wsl-host-idle-marks')
@@ -247,4 +250,136 @@ describe('relayed WSL host calls', () => {
     })
     expect(sent.map((args) => args[2])).toEqual(['status.get', 'repo.list'])
   })
+  it('follows the host’s runtime across a restart from any reply, never the machine’s own', async () => {
+    snapshots.set('windows', relaying([RUNTIME_CLIENT_RELAY_RUNTIME_CAPABILITY]))
+    await callRelayedWslHost('/data', target, { method: 'status.get' })
+    replyMeta.runtimeId = 'wsl-restarted'
+    await callRelayedWslHost('/data', target, { method: 'repo.list' })
+    // A reply the paired machine answered itself names its own runtime.
+    replyMeta.runtimeId = 'windows-runtime'
+    await callRelayedWslHost('/data', target, { method: 'repo.list' })
+    const pinned = (runtimeId: string) =>
+      callRelayedWslHost('/data', target, {
+        method: 'repo.list',
+        expectedEnvironmentRuntimeId: runtimeId
+      })
+    expect(await pinned('wsl-restarted')).toMatchObject({ ok: true })
+    expect(await pinned('wsl-runtime')).toMatchObject({ ok: false })
+  })
+
+  it('names the machine, not "your computer", when the machine can’t reach its host', async () => {
+    snapshots.set('windows', relaying([RUNTIME_CLIENT_RELAY_RUNTIME_CAPABILITY]))
+    refusal.next = {
+      code: 'remote_runtime_unavailable',
+      message: 'The WSL host Ubuntu is stopped. … on your computer.'
+    }
+    const response = await callRelayedWslHost('/data', target, { method: 'terminal.create' })
+    expect(response).toMatchObject({
+      ok: false,
+      error: { message: expect.stringMatching(/start it in Orca on Windows/) }
+    })
+    expect(JSON.stringify(response)).not.toContain('your computer')
+  })
+
+  it('never updates a host it reaches through another computer', async () => {
+    snapshots.set('windows', relaying([RUNTIME_CLIENT_RELAY_RUNTIME_CAPABILITY]))
+    for (const method of ['updater.check', 'updater.download', 'updater.install']) {
+      expect(await callRelayedWslHost('/data', target, { method })).toMatchObject({
+        ok: false,
+        error: { code: 'forbidden' }
+      })
+    }
+    expect(sent).toEqual([])
+  })
+
+  it('lifts its machine’s Relay dial hold on a Connect aimed at the relayed host', async () => {
+    snapshots.set('windows', relaying([RUNTIME_CLIENT_RELAY_RUNTIME_CAPABILITY]))
+    await connectRelayedWslHost('/data', target)
+    expect(holdsCleared).toEqual(['windows'])
+    expect(sent.map((args) => args[2])).toEqual(['ui.get', 'status.get'])
+  })
+
+  it('answers a Connect with its status read, whatever its waking call answered', async () => {
+    snapshots.set('windows', relaying([RUNTIME_CLIENT_RELAY_RUNTIME_CAPABILITY]))
+    refusal.next = { code: 'remote_runtime_unavailable', message: 'asleep' }
+    expect(await connectRelayedWslHost('/data', target)).toMatchObject({
+      ok: true,
+      result: { runtimeId: 'wsl-runtime' }
+    })
+    expect(sent.map((args) => args[2])).toEqual(['ui.get', 'status.get'])
+  })
+
+  it('still reads the status when its waking call times out or finds no socket', async () => {
+    snapshots.set('windows', relaying([RUNTIME_CLIENT_RELAY_RUNTIME_CAPABILITY]))
+    rejection.next = new Error('timed out')
+    expect(await connectRelayedWslHost('/data', target)).toMatchObject({ ok: true })
+    expect(sent.map((args) => args[2])).toEqual(['ui.get', 'status.get'])
+  })
+
+  it('stamps the current orchestration contract on relayed worker dismiss/stop mutations and passes the host contract fence', async () => {
+    snapshots.set('windows', relaying([RUNTIME_CLIENT_RELAY_RUNTIME_CAPABILITY]))
+    const ackParams = {
+      party: 'orca_session_id:sess-1',
+      settlements: [{ dispatchId: 'disp-old', settlement: 'settlement:old' }],
+      acknowledged: true
+    }
+    await callRelayedWslHost('/data', target, {
+      method: 'orchestration.workerDockAcknowledge',
+      params: ackParams
+    })
+    const ackEnvelope = sent[0][5] as {
+      executionHost: string
+      orchestrationContractVersion?: number
+    }
+    expect(ackEnvelope).toEqual({
+      executionHost: 'runtime:wsl%3AUbuntu',
+      orchestrationContractVersion: ORCHESTRATION_CONTRACT_VERSION
+    })
+    expect(
+      orchestrationMigrationFence(
+        {
+          id: 'req-1',
+          authToken: '',
+          method: 'orchestration.workerDockAcknowledge',
+          params: ackParams,
+          orchestrationContractVersion: ackEnvelope.orchestrationContractVersion
+        },
+        { runtimeId: 'wsl-runtime' }
+      )
+    ).toBeUndefined()
+
+    sent.length = 0
+    await callRelayedWslHost('/data', target, {
+      method: 'orchestration.workerStop',
+      params: { dispatch: 'disp-old' },
+      orchestrationRequestId: 'stop-req-1'
+    })
+    expect(sent[0][5]).toEqual({
+      executionHost: 'runtime:wsl%3AUbuntu',
+      orchestrationContractVersion: ORCHESTRATION_CONTRACT_VERSION,
+      orchestrationRequestId: 'stop-req-1'
+    })
+
+    sent.length = 0
+    await callRelayedWslHost('/data', target, {
+      method: 'orchestration.workerDockRead',
+      params: { party: 'orca_session_id:sess-1' }
+    })
+    expect(sent[0][5]).toEqual({
+      executionHost: 'runtime:wsl%3AUbuntu'
+    })
+  })
+})
+
+// Offline keeps what the machine last listed; a refusal or retirement withdraws it.
+it('counts a machine offline only while it is unreachable, never once it refused this client', () => {
+  expect(relayedWslMachineOffline('windows')).toBe(true)
+  snapshots.set('windows', relaying([RUNTIME_CLIENT_RELAY_RUNTIME_CAPABILITY], 'unavailable'))
+  expect(relayedWslMachineOffline('windows')).toBe(true)
+  snapshots.set('windows', relaying([RUNTIME_CLIENT_RELAY_RUNTIME_CAPABILITY], 'blocked'))
+  expect(relayedWslMachineOffline('windows')).toBe(false)
+  snapshots.set('windows', { ...relaying([], 'unavailable'), retired: true })
+  expect(relayedWslMachineOffline('windows')).toBe(false)
+  snapshots.set('windows', relaying([RUNTIME_CLIENT_RELAY_RUNTIME_CAPABILITY]))
+  expect(relayedWslMachineOffline('windows')).toBe(false)
 })
