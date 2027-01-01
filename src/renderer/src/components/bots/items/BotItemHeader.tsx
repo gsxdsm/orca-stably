@@ -62,7 +62,7 @@ export function BotItemHeader({
   const now = useNow(60_000)
   const snoozed = isBotItemSnoozed(item, now)
   const [editOpen, setEditOpen] = useState(false)
-  const canEdit = !deleted && botHostTakes(bot, BOTS_ITEM_OWNER_EDIT_CAPABILITY)
+  const canEdit = !deleted && !offline && botHostTakes(bot, BOTS_ITEM_OWNER_EDIT_CAPABILITY)
   return (
     <div
       ref={headerRef}
