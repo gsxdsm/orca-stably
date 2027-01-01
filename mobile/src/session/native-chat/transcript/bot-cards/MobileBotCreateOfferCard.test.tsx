@@ -24,6 +24,9 @@ vi.mock('../../../../worktree/execution-hosts/use-route-capability', () => ({
 vi.mock('@react-native-async-storage/async-storage', () => ({
   default: { getItem: vi.fn(), setItem: vi.fn(), removeItem: vi.fn() }
 }))
+vi.mock('expo-constants', () => ({
+  default: { deviceName: 'Test iPhone' }
+}))
 vi.mock('../../../../bots/create/MobileNewBotPickers', () => ({
   useNewBotAgentChoices: (
     client:
@@ -118,9 +121,13 @@ vi.mock('../../../../bots/avatars/MobileBotAvatar', () => ({
 vi.mock('../../../../components/icons/MobileAgentIcon', () => ({
   MobileAgentIcon: 'MobileAgentIcon'
 }))
-vi.mock('../../../../components/bottom-drawer/BottomDrawer', () => ({
-  BottomDrawer: ({ visible, children }: { visible: boolean; children?: ReactNode }) =>
-    createElement('BottomDrawer', { visible }, visible ? children : null)
+vi.mock('../../../../components/bottom-drawer/second-tap-guard', () => ({
+  useHoldTaps: () => () => {},
+  useReadBeforePress: () => () => true
+}))
+vi.mock('../messages/MobileNativeChatEventSheet', () => ({
+  MobileNativeChatEventSheet: ({ visible, children }: { visible: boolean; children?: ReactNode }) =>
+    createElement('MobileNativeChatEventSheet', { visible }, visible ? children : null)
 }))
 
 const DEST_INSTALLATION_ID = '7c2beebf-b9a1-464b-b813-60b1ef0dc46e'
