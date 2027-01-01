@@ -4,14 +4,14 @@
 // card in the box's place. Up and down under the box step through the list it opened from, "4 of 6".
 import { useCallback, useMemo, useRef, useState } from 'react'
 import { ScrollView, Text, View, type HostInstance, type TextInputInstance } from 'react-native'
-import { House, MessageSquare } from 'lucide-react-native'
+import { House, MessageSquare, Pencil } from 'lucide-react-native'
 import { SheetTopFade } from '../../components/bottom-drawer/sheet-top-fade'
 import { usePageSurface } from '../../components/bottom-drawer/use-page-surface'
-import type { ExecutionHostId } from '../../../../src/shared/execution-host/execution-host'
-import type { Bot } from '../../../../src/shared/bot-types'
 import {
   BOTS_ITEM_ATTACHMENT_STAGING_RUNTIME_CAPABILITY,
-  BOTS_ITEM_COMMENT_ATTACHMENTS_RUNTIME_CAPABILITY
+  BOTS_ITEM_COMMENT_ATTACHMENTS_RUNTIME_CAPABILITY,
+  BOTS_ITEM_OWNER_EDIT_CAPABILITY,
+  BOTS_ITEM_REASSIGN_CAPABILITY
 } from '../../../../src/shared/bot-runtime-capabilities'
 import { botItemAttachmentTarget } from '../../../../src/shared/agent-session/agent-session-attachments'
 import {
@@ -22,21 +22,24 @@ import {
 import { botItemEarlyQuestion } from '../../../../src/shared/bots/items/bot-item-question-view'
 import { botItemStatusName } from '../../../../src/shared/bots/items/bot-item-status-name'
 import { isBotItemReplyingTo } from '../../../../src/shared/bots/items/bot-item-replying'
-import type { BotChatTreeWorker } from '../../../../src/shared/bots/chat-tree/bot-chat-tree'
 import { ListGroup, SectionHeader } from '../../components/list/ListGroup'
 import { ListRow } from '../../components/list/ListRow'
 import { MobileEdgeFade } from '../../components/list/MobileEdgeFade'
 import { useRouteCapability } from '../../worktree/execution-hosts/use-route-capability'
 import { intlLocaleFor } from '../../i18n/ui-intl-locale'
 import { useMobileTranslation, useMobileUiLocale } from '../../i18n/use-mobile-translation'
-import type { RpcClient } from '../../transport/rpc/rpc-client-contract'
 import { useNavRailHasRoom } from '../../layout/nav-rail'
 import { useThemedStyles } from '../../theme/themed-styles'
 import { useMobileColors } from '../../theme/use-mobile-color-scheme'
 import { MobileNativeChatFloatingControls } from '../../session/native-chat/lower-region/MobileNativeChatFloatingControls'
+import { NavBarButton } from '../../components/nav-bar/NavBarButton'
+import {
+  MobileBotItemAssigneeRow,
+  MobileBotItemOwnerSheets,
+  type MobileBotItemPageProps
+} from './MobileBotItemOwnerControls'
 import type { BotItemQuestionStepsSend } from '../../../../src/shared/bots/items/use-bot-item-question-steps'
 import { mobileBotAvatarSource } from '../host-bot-row-facts'
-import type { PhoneBot } from '../core/host-bots-operations'
 import { MobileBotItemActivity } from './MobileBotItemActivity'
 import { MobileBotItemActivitySlot } from './MobileBotItemActivitySlot'
 import { MobileBotItemPendingComments } from './MobileBotItemPendingComments'
@@ -48,9 +51,8 @@ import { returnPhoneBotItemWords } from './phone-bot-item-refused-reply'
 import { failToast } from '../../components/feedback/fail-toast'
 import { useHeldBotItemMoves } from './bot-item-held-moves'
 import { MobileNativeChatOpenFileContext } from '../../session/native-chat/links/mobile-native-chat-open-file-context'
-import type { OpenBotItemFileOptions } from './bot-item-file-open'
 import { useMobileBotItemLinks } from './MobileBotItemLinks'
-import { botItemChatName, type BotItemSheet } from './MobileBotItemSheets'
+import { botItemChatName } from './MobileBotItemSheets'
 import { MobileBotItemStatusIcon } from './MobileBotItemStatusIcon'
 import { formatPhoneSnoozeTime } from './bot-item-snooze-time'
 import { useNow } from '../../hooks/use-now'
@@ -61,7 +63,6 @@ import {
   useBotItemAnsweredThisVisit
 } from './use-bot-item-activity-follow'
 import { usePhoneBotItemView, useReadBotItemsAhead } from './use-phone-bot-item-view'
-import type { PhoneBotItemStepper } from './use-phone-bot-item-walk'
 import { MobileBotItemPageHeader } from './MobileBotItemPageHeader'
 import { MobileBotItemPageMissing } from './MobileBotItemPageMissing'
 import { MobileBotItemDock } from './MobileBotItemDock'
@@ -85,63 +86,24 @@ function itemOnceAnswered(item: BotItem | null, replying: boolean): BotItem | nu
   return item?.status === 'needs_you' && replying ? { ...item, status: 'working' } : item
 }
 
-export function MobileBotItemPage({
-  client,
-  hostKey,
-  hostId,
-  executionHost,
-  bot,
-  uid,
-  reads,
-  online,
-  hostName,
-  direct = false,
-  onBack,
-  setSheet,
-  onOpenChat,
-  onOpenWorker,
-  onOpenFile,
-  onCommentBoxHeight,
-  roomBelow,
-  stepper,
-  rowOf,
-  isNew,
-  showToast
-}: {
-  client: RpcClient | null
-  /** The paired and execution host the item lives on; two hosts can hold the same bot and item ids. */
-  hostKey: string
-  /** That host's id, which the bot folder's file and skill reads go through. */
-  hostId: string
-  executionHost?: ExecutionHostId
-  bot: Pick<
-    PhoneBot,
-    'id' | 'name' | 'folderWorkspaceId' | 'agent' | 'avatar' | 'avatarColor' | 'avatarOutfit'
-  > &
-    Pick<Bot, 'shareViewer'>
-  uid: string
-  /** Up and down through the list the item opened from; null when it opened from elsewhere. */
-  stepper: PhoneBotItemStepper | null
-  /** An item as the list shows it, drawn at once while its page is read; null when it isn't listed. */
-  rowOf: (uid: string) => BotItem | null
-  /** It changed since the owner last looked. */
-  isNew: (row: BotItem) => boolean
-  showToast: (message: string) => void
-  reads: number
-  online: boolean
-  hostName: string
-  /** Opened with no list behind it, so Back names none. */
-  direct?: boolean
-  onBack: () => void
-  setSheet: (sheet: BotItemSheet) => void
-  onOpenChat: (item: BotItem, chatId?: string) => void
-  onOpenWorker: (worker: BotChatTreeWorker) => void
-  onOpenFile: (path: string, options?: OpenBotItemFileOptions) => void
-  /** The docked box's height, so a toast sits just above it. */
-  onCommentBoxHeight: (height: number) => void
-  /** What its parent keeps clear under the page; left out in a sheet, which lifts the page for the keyboard. */
-  roomBelow?: number
-}) {
+const NO_ROW = (): BotItem | null => null
+const NOT_NEW = (): boolean => false
+
+export function MobileBotItemPage(
+  props: MobileBotItemPageProps & {
+    /** An item as the list shows it, drawn at once while its page is read; null when it isn't listed. */
+    rowOf?: (uid: string) => BotItem | null
+    /** It changed since the owner last looked. */
+    isNew?: (row: BotItem) => boolean
+    /** What its parent keeps clear under the page; left out in a sheet, which lifts the page for the keyboard. */
+    roomBelow?: number
+  }
+) {
+  const { client, hostKey, hostId, executionHost, bot, uid, reads, online, hostName } = props
+  const { direct = false, onBack, setSheet, onOpenChat, onOpenWorker, onOpenFile } = props
+  const { onCommentBoxHeight, roomBelow, stepper, showToast } = props
+  const { rowOf = NO_ROW, isNew = NOT_NEW } = props
+  const { showMachineBadge = false, allBotTargets, onItemMutated, onItemMovedAcrossHosts } = props
   const colors = useMobileColors()
   const styles = useThemedStyles(mobileBotItemPageStyles)
   const surface = usePageSurface()
@@ -164,6 +126,10 @@ export function MobileBotItemPage({
   const now = useNow(60_000)
   const takesImages = useRouteCapability(BOTS_ITEM_COMMENT_ATTACHMENTS_RUNTIME_CAPABILITY)
   const stagesImages = useRouteCapability(BOTS_ITEM_ATTACHMENT_STAGING_RUNTIME_CAPABILITY)
+  const canEdit = useRouteCapability(BOTS_ITEM_OWNER_EDIT_CAPABILITY)
+  const canReassign = useRouteCapability(BOTS_ITEM_REASSIGN_CAPABILITY)
+  const [editOpen, setEditOpen] = useState(false)
+  const [reassignOpen, setReassignOpen] = useState(false)
   const pending = usePhoneBotItemPendingComments({
     client,
     key: itemKey,
@@ -312,6 +278,15 @@ export function MobileBotItemPage({
       direct={direct}
       onBack={onBack}
       onTitlePress={item ? titleScroll.scrollToTop : undefined}
+      trailingButtons={
+        item && canEdit && online && !view.failed ? (
+          <NavBarButton
+            icon={Pencil}
+            accessibilityLabel={t('bots.items.edit.title', 'Edit task')}
+            onPress={() => setEditOpen(true)}
+          />
+        ) : undefined
+      }
     />
   )
   if (!item || !shownItem) {
@@ -339,6 +314,13 @@ export function MobileBotItemPage({
   const chatTitle = botItemChatName(item, t)
   const ChatIcon = item.chat.kind === 'home' || item.chat.gone === true ? House : MessageSquare
   const closed = item.status === 'done' || item.status === 'canceled'
+  const reassignTargets = allBotTargets ?? []
+  const hasOtherTargets = reassignTargets.some(
+    (target) =>
+      (target.hostKey === hostKey && target.bot.id !== bot.id && canReassign) ||
+      (target.hostKey !== hostKey && target.online)
+  )
+  const showAssignedRow = showMachineBadge || (!closed && hasOtherTargets)
   const attachTo = stagesImages
     ? botItemAttachmentTarget(item.uid)
     : takesImages && !item.chat.gone
@@ -425,6 +407,17 @@ export function MobileBotItemPage({
                     picker
                     disabled={!online}
                     onPress={() => setSheet({ kind: 'snooze', items: [item] })}
+                  />
+                ) : null}
+                {showAssignedRow ? (
+                  <MobileBotItemAssigneeRow
+                    item={item}
+                    bot={bot}
+                    hostName={hostName}
+                    showMachineBadge={showMachineBadge}
+                    canPick={!closed && hasOtherTargets}
+                    disabled={!online || view.failed || closed || !hasOtherTargets}
+                    onPress={() => setReassignOpen(true)}
                   />
                 ) : null}
                 <ListRow
@@ -514,7 +507,7 @@ export function MobileBotItemPage({
                 bot,
                 showToast
               }}
-              online={online}
+              online={online && !view.failed}
               // While the card holds the answer, the box is a plain comment: one place to type the answer.
               question={waitingQuestion}
               fieldRef={commentField}
@@ -522,6 +515,18 @@ export function MobileBotItemPage({
             />
           </MobileBotItemDock>
         </MobileNativeChatRidingColumn>
+        <MobileBotItemOwnerSheets
+          {...{ item, bot, hostKey, hostName, client, editOpen, reassignOpen, showToast }}
+          allBotTargets={reassignTargets}
+          canSameHostReassign={canReassign}
+          onCloseEdit={() => setEditOpen(false)}
+          onCloseReassign={() => setReassignOpen(false)}
+          onMutated={() => {
+            view.retry()
+            onItemMutated?.()
+          }}
+          onMovedAcrossHosts={onItemMovedAcrossHosts}
+        />
       </View>
     </MobileNativeChatOpenFileContext>
   )

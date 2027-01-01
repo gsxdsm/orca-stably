@@ -20,7 +20,8 @@ export function MobileBotItemPageHeader({
   titleScrolledAway = false,
   direct,
   onBack,
-  onTitlePress
+  onTitlePress,
+  trailingButtons
 }: {
   /** Null while it loads or when it couldn't be read. */
   item: BotItem | null
@@ -33,6 +34,7 @@ export function MobileBotItemPageHeader({
   direct: boolean
   onBack: () => void
   onTitlePress?: () => void
+  trailingButtons?: ReactNode
 }) {
   const t = useMobileTranslation()
   const subtitle = [
@@ -70,6 +72,7 @@ export function MobileBotItemPageHeader({
           : t('bots.panel.backTo', 'Back to {{name}}', { name: t('bots.items.tab', 'Items') }),
         onPress: onBack
       }}
+      trailingButtons={trailingButtons}
     />
   )
 }

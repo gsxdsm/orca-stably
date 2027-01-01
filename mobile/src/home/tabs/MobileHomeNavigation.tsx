@@ -10,10 +10,8 @@ import { useSideRailStrip } from '../../layout/side-rail'
 import { sideRailInUse } from '../../layout/side-rail-strip'
 import { useMobileTranslation } from '../../i18n/use-mobile-translation'
 import { useRouteHandoff } from '../../navigation/route-handoff'
-import { useOpenMobileTasks } from '../../tasks/use-open-mobile-tasks'
 import { noteHomeTouched } from '../../whats-new/use-launch-announcement'
 import { WhatsNewSheet } from '../../whats-new/WhatsNewSheet'
-import { lastVisitedHostId } from '../../worktree/navigation/last-visited-worktree-by-host'
 import { HOME_BAR_SLOTS, useHomeTabOrder, type HomeDestinationId } from './home-tab-order'
 import type { HomeBarItemId, HomeTabId } from './home-tabs'
 import { HomeMoreSheet } from './HomeMoreSheet'
@@ -41,8 +39,6 @@ export function MobileHomeNavigation(props: {
     hostIds: string
     offer: ArtifactOffer
   } | null>(null)
-  const openTasks = useOpenMobileTasks()
-  const tasksPicker = useConnectedHostPicker(connectedHosts)
   const artifactsInBar = order.indexOf('artifacts') < HOME_BAR_SLOTS
   const navigationRequest = useRef(0)
   // Asked before More opens, so the sheet opens at its full height; in the bar, the row needs no answer.
@@ -101,18 +97,7 @@ export function MobileHomeNavigation(props: {
     } else if (id === 'whatsNew') {
       setWhatsNewOpen(true)
     } else if (id === 'tasks') {
-      if (connectedHosts.length === 0) {
-        Alert.alert(t('home.more.tasksNeedsComputer', 'Connect a computer to see its tasks'))
-      } else {
-        // The computer last used, else ask; the others' tasks are in their own page's menu.
-        void lastVisitedHostId().then((lastId) => {
-          if (request !== navigationRequest.current) {
-            return
-          }
-          const last = connectedHosts.find((host) => host.id === lastId)
-          tasksPicker.pickHost(openTasks, last ? [last] : connectedHosts)
-        })
-      }
+      router.push('/bot-tasks')
     } else if (id === 'artifacts') {
       void artifacts.refresh().then((offer) => {
         if (request === navigationRequest.current) {
@@ -177,8 +162,7 @@ export function MobileHomeNavigation(props: {
           const next = afterMore.current
           afterMore.current = null
           setPreviewed(null)
-          const usesComputers = next?.id === 'tasks' || next?.id === 'artifacts'
-          if (usesComputers && next.hostIds !== hostIds) {
+          if (next?.id === 'artifacts' && next.hostIds !== hostIds) {
             Alert.alert(t('home.more.hostsChanged', 'Connected computers changed. Try again.'))
           } else if (next?.id === 'artifacts' && next.offer.hosts.length > 0) {
             showArtifacts(next.offer)
@@ -192,10 +176,6 @@ export function MobileHomeNavigation(props: {
       <PickerModal
         title={t('home.more.artifactsOn', 'Open Artifacts on')}
         {...artifactPicker.pickerProps}
-      />
-      <PickerModal
-        title={t('home.listFooter.openTasksOn', 'Open Tasks on')}
-        {...tasksPicker.pickerProps}
       />
     </>
   )
