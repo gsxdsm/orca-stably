@@ -1,5 +1,11 @@
 import { useContext, useState } from 'react'
-import { ScrollView, View, useWindowDimensions } from 'react-native'
+import {
+  ScrollView,
+  View,
+  useWindowDimensions,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent
+} from 'react-native'
 import type { AccountsSnapshot } from '../accounts/accounts-snapshot'
 import { BottomDrawerModalHost } from '../components/bottom-drawer/bottom-drawer-modal-host'
 import { MobileEdgeFade } from '../components/list/MobileEdgeFade'
@@ -35,7 +41,7 @@ const RING_LABEL_OVERHANG = 5
 /** Extra gap below the solid circular Items button to match the blank descender under ring percent digits. */
 const LEADING_VISUAL_SLACK = 3
 const MIN_RING_GAP = 6
-const CUT_FADE = spacing.md
+const CUT_FADE = spacing.sm
 
 /** The rings in a rail of their own (a tablet's), sized for its larger screen. */
 export const STANDALONE_RING_DIAMETER = 60
@@ -108,6 +114,7 @@ export function RailUsageStack({
   // Kept after close so the sheet slides out still showing what it showed.
   const [shown, setShown] = useState<UsageProviderKey | null>(null)
   const [itemsOpen, setItemsOpen] = useState(false)
+  const [scrollFade, setScrollFade] = useState({ key: '', atBottom: false })
   const strip = useSideRailStrip()
   const center = useRailRingCenter(strip)
   // The band the rail gives the stack; a chat's composer can leave less than the whole column.
@@ -144,6 +151,17 @@ export function RailUsageStack({
     setShown(provider)
     setSelected(provider)
   }
+  const fadeKey = `${fit.scrollable}:${usages.length}:${room ?? ''}`
+  const showBottomFade = fit.scrollable && !(scrollFade.key === fadeKey && scrollFade.atBottom)
+  const onScroll = (event: NativeSyntheticEvent<NativeScrollEvent>): void => {
+    const { contentOffset, layoutMeasurement, contentSize } = event.nativeEvent
+    const atBottom =
+      contentSize.height <= layoutMeasurement.height + 2 ||
+      contentOffset.y + layoutMeasurement.height >= contentSize.height - 2
+    setScrollFade((prev) =>
+      prev.key === fadeKey && prev.atBottom === atBottom ? prev : { key: fadeKey, atBottom }
+    )
+  }
   return (
     <>
       <View
@@ -179,7 +197,7 @@ export function RailUsageStack({
         ) : null}
         <View style={styles.ringsWrap}>
           <ScrollView
-            style={fit.height === null ? styles.scroll : { flexGrow: 0, height: fit.height }}
+            style={styles.scroll}
             contentContainerStyle={[
               styles.column,
               hasItems && styles.columnAfterLeading,
@@ -193,9 +211,8 @@ export function RailUsageStack({
                   }
             ]}
             showsVerticalScrollIndicator={false}
-            // Shown in part, the stack rests on whole rings.
-            snapToInterval={fit.height === null ? undefined : fit.pitch}
-            decelerationRate={fit.height === null ? undefined : 'fast'}
+            onScroll={fit.scrollable ? onScroll : undefined}
+            scrollEventThrottle={16}
             testID="rail-usage-stack"
           >
             {usages.map((usage) => (
@@ -208,11 +225,11 @@ export function RailUsageStack({
               />
             ))}
           </ScrollView>
-          {fit.height === null ? null : (
-            <View style={[styles.cut, { top: fit.height - CUT_FADE }]} pointerEvents="none">
+          {showBottomFade ? (
+            <View style={styles.cut} pointerEvents="none">
               <MobileEdgeFade edge="bottom" size={CUT_FADE} color={fadeColor} />
             </View>
-          )}
+          ) : null}
         </View>
       </View>
       {sheetUsage ? (
@@ -275,6 +292,7 @@ const stylesSheet = themedStyleSheet(() => ({
     position: 'absolute',
     left: 0,
     right: 0,
+    bottom: 0,
     height: CUT_FADE
   }
 }))
