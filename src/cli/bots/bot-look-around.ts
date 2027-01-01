@@ -8,6 +8,12 @@ import { printResult } from '../output/command-result-output'
 import { RuntimeClientError } from '../runtime/connection/types'
 import { callerChat } from '../automations/automation-caller-chat'
 import { callBots, findBot } from './bot-client'
+import {
+  LookAroundAgentSetupSchema,
+  lookAroundSupported
+} from '../../shared/bots/look-around/bot-look-around'
+import { sameBotAgentSetup } from '../../shared/bots/settings/bot-agent-setup'
+import type { Bot } from '../../shared/bot-types'
 
 /** `--on` / `--off` style pairs; both at once is a mistake, not a choice. */
 function choice(
@@ -42,12 +48,52 @@ export const BOT_LOOK_AROUND_HANDLERS: Record<string, CommandHandler> = {
     const focus = flags.get('focus')
     const on = choice(flags, 'on', 'off')
     const weekdaysOnly = choice(flags, 'weekdays-only', 'every-day')
+    const agent = getPresentStringFlag(flags, 'agent')
+    const model = getPresentStringFlag(flags, 'model')
+    const effort = getPresentStringFlag(flags, 'effort')
+    if ((model || effort) && (!agent || agent === 'bot')) {
+      throw new RuntimeClientError(
+        'invalid_argument',
+        'Use --agent claude|codex with --model or --effort; --agent bot restores the bot’s setup.'
+      )
+    }
+    if (agent && agent !== 'bot' && !lookAroundSupported(agent)) {
+      throw new RuntimeClientError(
+        'invalid_argument',
+        'Look around needs Claude Code or Codex; use --agent claude, codex, or bot.'
+      )
+    }
+    const launch =
+      model || effort
+        ? {
+            ...(model ? { model } : {}),
+            ...(effort ? { options: { effort } } : {})
+          }
+        : undefined
+    const setup =
+      agent && agent !== 'bot'
+        ? LookAroundAgentSetupSchema.safeParse({
+            agent,
+            ...(launch ? { launch } : {})
+          })
+        : undefined
+    if (setup && !setup.success) {
+      throw new RuntimeClientError(
+        'invalid_argument',
+        setup.error.issues[0]?.message ?? 'Invalid Look around launch choice.'
+      )
+    }
     const result = await callBots<'bots.lookAround.set', Record<string, unknown>>(
       client,
       'bots.lookAround.set',
       {
         ...callerChat(),
         ...(botId ? { botId } : {}),
+        ...(agent === 'bot'
+          ? { agentSetup: null }
+          : setup?.success
+            ? { agentSetup: setup.data }
+            : {}),
         ...(on !== undefined ? { on } : {}),
         ...(every ? { every } : {}),
         ...(weekdaysOnly !== undefined ? { weekdaysOnly } : {}),
@@ -55,6 +101,19 @@ export const BOT_LOOK_AROUND_HANDLERS: Record<string, CommandHandler> = {
         ...(typeof focus === 'string' ? { focus } : focus === true ? { focus: '' } : {})
       }
     )
+    const reply: { change: string; bot?: Bot } = result.result
+    if (
+      agent &&
+      !sameBotAgentSetup(
+        setup?.success ? setup.data : undefined,
+        reply.bot?.lookAround?.agentSetup
+      )
+    ) {
+      throw new RuntimeClientError(
+        'unsupported',
+        'This Orca host did not save the Look around setup. Update Orca on that host.'
+      )
+    }
     printResult(result, json, (value) => value.change)
   }
 }

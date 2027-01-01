@@ -233,6 +233,8 @@ export const CLIENT_UI_METHODS = [
           bot = await keepSessionPicksOnBot(
             runtime.parts.bots.records,
             mutation,
+            undefined,
+            runtime.parts.bots.lookAround,
             (saved, previous) =>
               syncBotGroupSeats(
                 runtime,
