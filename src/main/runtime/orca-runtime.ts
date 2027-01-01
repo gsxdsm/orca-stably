@@ -5,6 +5,7 @@ import type { RuntimeConstructionDependencies } from './construction/runtime-con
 import type { RuntimeInstalledCommandSurfaces } from './construction/runtime-installed-command-surfaces'
 import type { RuntimeKey } from './construction/runtime-key'
 import type { RuntimeStore } from './construction/runtime-store-contract'
+import { captureTerminalInputScreen } from './terminal/output/terminal-input-screen-observation'
 import { installRuntimeLinearCommandSurface } from './integrations/linear/runtime-linear-command-surface'
 import type { AgentStatusStoreView } from './sidebar-inputs/workspace-facts/workspace-activity-facts-producer'
 import { runtimeInputs } from './parts/runtime-inputs'
@@ -27,6 +28,9 @@ export class OrcaRuntimeService {
     dependencies?: RuntimeConstructionDependencies
   ) {
     this.parts = createRuntimeParts(this, runtimeInputs(store, stats, dependencies))
+    this.parts.records.terminalRunFacts.setInputScreenReader((ptyId) =>
+      captureTerminalInputScreen(this.parts.screens.headlessTerminals.get(ptyId))
+    )
     installCommandSurfaces(this, this.parts)
     startRuntimeSubscriptions(this.parts)
   }

@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- Why: the fork's additions sit beside upstream's in this owner after the upstream merge. */
 import {
   readPageDeviceStore,
   type PageDeviceStore
@@ -41,6 +42,7 @@ export type DurableDraftRow = {
   /** Reads the row once per page; later calls wait for every earlier read and write. */
   load: (mode?: 'retry') => Promise<void>
   save: (timing: 'immediate' | 'deferred', edited?: boolean) => void
+  persist: () => Promise<boolean>
   tryEarlySave: () => void
   /** Re-read a shared row on reopen only when no local edit is outstanding. */
   refreshIfIdle: () => boolean
@@ -468,6 +470,14 @@ export function durableDraftRow(key: string, owner: DurableDraftRowOwner): Durab
           row.loading = null
         })
         return row.loading
+      },
+      persist: async () => {
+        if (row.timer !== null) {
+          clearTimeout(row.timer)
+          row.timer = null
+        }
+        await enqueue(row, () => write(row))
+        return row.state === 'loaded' && !row.writeFailed
       },
       persisted: (value, allowMemoryOnly = false) =>
         row.state === 'loaded' &&

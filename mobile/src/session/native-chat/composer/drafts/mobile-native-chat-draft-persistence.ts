@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- Why: the fork's additions sit beside upstream's in this owner after the upstream merge. */
 import {
   PAGE_STORAGE_MAX_VALUE_CHARS,
   workspaceScopedKey
@@ -203,7 +204,7 @@ function legacyBackend(key: string, workspace: Workspace): DurableDraftRowBacken
           syncUnsavedFromLive(workspace, snapshot(workspace), hadUnconfirmedWrite)
         }
       }
-      return ok
+      return ok && encoded === encodeLegacySlot(savedDraftsValue(parseSavedDrafts(value)))
     }
   }
 }
@@ -288,7 +289,9 @@ function deviceStoreBackend(workspace: Workspace, legacyKey: string): DurableDra
           syncUnsavedFromLive(workspace, snapshot(workspace), hadUnconfirmedWrite)
         }
       }
-      return ok
+      return (
+        ok && JSON.stringify(encoded) === JSON.stringify(savedDraftsValue(parseSavedDrafts(value)))
+      )
     }
   }
 }
@@ -536,6 +539,13 @@ export function closeSavedMobileNativeChatDraft(scope: string): void {
     }
     tab.workspace.row.save('immediate')
   }
+}
+
+export function persistMobileNativeChatDrafts(
+  hostId: string,
+  worktreeId: string
+): Promise<boolean> {
+  return workspaceFor(hostId, worktreeId).row.persist()
 }
 
 /** The saved draft must not come back: typed over before it loaded, then sent or cleared, or its tab was

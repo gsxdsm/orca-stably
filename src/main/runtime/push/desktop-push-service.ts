@@ -22,6 +22,8 @@ import { sendMobilePushTestNotification } from './push-test-result'
 import { PushGatewayClient } from './push-gateway-client'
 import type { PushPromptCategoryGate } from './push-prompt-category-gate'
 import { PushRegisterThrottle } from './push-register-throttle'
+import { notificationReplyTarget } from './notification-reply-target'
+import { PushReplyCategoryGate } from './push-reply-category-gate'
 import {
   readMobilePushDeliveryMode,
   type MobilePushDeliveryMode
@@ -83,6 +85,12 @@ export class DesktopPushService {
       deliveryMode: this.deliveryMode,
       promptCategory: prompt.gate,
       promptFor: prompt.promptFor,
+      replyFor: (event) => notificationReplyTarget(this.runtime, event),
+      replyCategory: new PushReplyCategoryGate(() =>
+        typeof client.readReplyCategory === 'function'
+          ? client.readReplyCategory()
+          : Promise.resolve(false)
+      ),
       coverage: options.coverage
     })
     this.registerThrottle = options.registerThrottle ?? new PushRegisterThrottle()

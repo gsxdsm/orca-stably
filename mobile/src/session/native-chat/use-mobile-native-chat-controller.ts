@@ -1,4 +1,4 @@
-/* eslint-disable max-lines -- Why: the chat controller keeps send, queue and crew wiring in one hook so ordering stays one behavior surface. */
+/* eslint-disable max-lines -- Why: the chat controller keeps send, queue and crew wiring in one hook so ordering stays one behavior surface; the fork's additions sit beside upstream's here. */
 import { asyncQuestionSourceScope } from '#shared/native-chat/input/native-chat-ask'
 import { useCallback, useLayoutEffect, useMemo, useRef, type MutableRefObject } from 'react'
 import type { RpcClient } from '../../transport/rpc/rpc-client-contract'
@@ -120,6 +120,7 @@ export function useMobileNativeChatController(args: ControllerArgs): MobileNativ
     hostId,
     worktreeId,
     tabId: activeSessionTabId,
+    notificationTab: activeSessionTab,
     sessionId: activeChatSessionId,
     messages: nativeChatSession.messages,
     launchDraft: activeSessionTab?.launchDraft ?? null,

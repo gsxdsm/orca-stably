@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- Why: the fork's additions sit beside upstream's in this owner after the upstream merge. */
 import {
   isTerminalInputPaused,
   TerminalInputPausedError,
@@ -318,4 +319,27 @@ export function assertTerminalSendExactPtyBinding(
     // Fall through to the stable guarded-send result below.
   }
   throw new Error('terminal_guard_not_writable')
+}
+
+export function reserveTerminalSendInput(
+  views: Pick<TerminalViewsPart, 'beginMobileInputFloor'>,
+  claim: MobileInputFloorClaimHolder,
+  mobileClientId: string | null | undefined,
+  reserveReply?: (ptyId: string) => void,
+  requireMobileFloor = true
+): ((ptyId: string) => void) | undefined {
+  if (!reserveReply && !mobileClientId) {
+    return undefined
+  }
+  return (ptyId) => {
+    reserveReply?.(ptyId)
+    if (mobileClientId) {
+      const next = views.beginMobileInputFloor(ptyId, mobileClientId)
+      // A send that names no client only borrowed the floor, so it finishes after that phone leaves.
+      if (!next && requireMobileFloor) {
+        throw new Error('mobile_input_floor_unavailable')
+      }
+      claim.current = next
+    }
+  }
 }

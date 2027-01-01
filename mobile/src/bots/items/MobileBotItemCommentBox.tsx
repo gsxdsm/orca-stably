@@ -1,3 +1,6 @@
+/* eslint-disable max-lines -- Why: the fork's additions sit beside upstream's in this owner after the upstream merge. */
+import { notificationReplyBotItemDraftScope } from '../../notifications/reply/notification-reply-draft-handoff'
+import { useNotificationReplyDrafts } from '../../notifications/reply/use-notification-reply-drafts'
 // The item page's comment box, docked at the bottom: it sends with the chat composer's arrow, and a sent
 // comment shows in Activity at once while it goes (one that fails stays there with Retry). Closing the
 // panel or the app keeps each item's draft, photos too. Offline, Comment waits. While the agent's
@@ -64,7 +67,15 @@ import { mobileBotItemCommentBoxStylesSheet as stylesSheet } from './MobileBotIt
 import { MobileBotItemReplyQuote } from './MobileBotItemReplyQuote'
 import { useBotDraftImages } from '../core/use-bot-draft-images'
 import { botItemAskCardKey } from './bot-item-ask-card-drafts'
-import { botItemCommentDraftKey, botItemCommentEditor } from './bot-item-comment-drafts'
+import {
+  botItemCommentDraftKey,
+  botItemCommentEditor,
+  returnBotItemCommentDraft
+} from './bot-item-comment-drafts'
+import {
+  loadMobileNativeChatDrafts,
+  persistMobileNativeChatDrafts
+} from '../../session/native-chat/composer/drafts/mobile-native-chat-draft-persistence'
 import {
   readMobileNativeChatDraftText,
   useMobileNativeChatDraft
@@ -132,6 +143,22 @@ export function MobileBotItemCommentBox({
   const wasBack = useBoxWasBack(boxHidden === true)
   const key = botItemAskCardKey(hostKey, bot.id, item.uid)
   const draftKey = botItemCommentDraftKey(key)
+  const restoreNotificationDraft = useCallback(
+    async (text: string) => {
+      const [draftHostId = '', draftItems = ''] = draftKey.split('\0')
+      if (!(await loadMobileNativeChatDrafts(draftHostId, draftItems))) {
+        return false
+      }
+      returnBotItemCommentDraft(draftKey, text)
+      return persistMobileNativeChatDrafts(draftHostId, draftItems)
+    },
+    [draftKey]
+  )
+  useNotificationReplyDrafts(
+    hostId,
+    notificationReplyBotItemDraftScope(hostId, item.uid),
+    restoreNotificationDraft
+  )
   const text = useMobileNativeChatDraft(draftKey)
   const editor = useMemo(() => botItemCommentEditor(draftKey), [draftKey])
   const quote = question && !replyMark.hidden ? question : null

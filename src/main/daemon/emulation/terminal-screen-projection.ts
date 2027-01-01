@@ -47,10 +47,9 @@ function projectComposer(
   const region = scrolledPart === undefined ? composer : null
   // Null means the typed text could not be verified, so report it as painted; '' means none was typed.
   // A projection has no agent, so MiniMax Code's editor is known by its rules around the `›` row.
-  const typed =
-    region &&
-    (readMiniMaxCodeComposerDraft(context) ?? readTerminalComposerTypedText(context) ?? region.text)
-  return { region, scrolledPart, typed: typed || undefined, pane: context?.paneColumns }
+  const read = readMiniMaxCodeComposerDraft(context) ?? readTerminalComposerTypedText(context)
+  const typed = region ? (read ?? region.text) : read === '' ? '' : undefined
+  return { region, scrolledPart, typed, pane: context?.paneColumns }
 }
 
 export function projectTerminalRows(
@@ -107,7 +106,7 @@ export function projectTerminalTailLines(
   }
   return {
     ...projectTerminalRows(tail, limit),
-    ...(typed ? { draft: typed } : {}),
+    ...(typed !== undefined ? { draft: typed } : {}),
     ...(scrolledPart === undefined ? {} : { composerScrolledPart: scrolledPart })
   }
 }
@@ -129,7 +128,7 @@ export function projectTerminalVisibleLines(
   }
   return {
     ...projectTerminalRows(visible),
-    ...(typed ? { draft: typed } : {}),
+    ...(typed !== undefined ? { draft: typed } : {}),
     ...(region ? { composerDraft: region.text } : {}),
     ...(scrolledPart === undefined ? {} : { composerScrolledPart: scrolledPart })
   }
