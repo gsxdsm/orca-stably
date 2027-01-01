@@ -67,6 +67,7 @@ export function usageBandColor(
   return usageBarFill(usedPercent, false, 'used', colors).color
 }
 
+
 // Match desktop/harness consumption meters: fresh empty/green, depleted full/red.
 export function UsageBar({
   label,

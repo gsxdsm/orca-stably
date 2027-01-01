@@ -26,6 +26,7 @@ import {
   ComposerUsageClientContext,
   ComposerUsageTabAgentContext
 } from '../composer-usage/composer-usage-client-context'
+import { ComposerUsageSheetHost } from '../composer-usage/ComposerUsageSheetHost'
 import { getMobileTerminalTabHostAgentIdentity } from './tabs/mobile-terminal-tab-agent'
 import {
   sideStripMargin,
@@ -183,47 +184,49 @@ export const MobileSessionContentRow = memo(function MobileSessionContentRow({
           <MobileSessionColumnContext.Provider value={columnRef}>
             <ComposerUsageClientContext.Provider value={connState === 'connected' ? client : null}>
               <ComposerUsageTabAgentContext.Provider value={tabAgent}>
-                <MobileDictationLiveContext.Provider value={dictationLive}>
-                  <SessionPageStage
-                    motion={motion}
-                    tabId={opening?.key ?? controller.tabState.activeSessionTabId}
-                    view={!opening && controller.nativeChat.showNativeChat ? 'chat' : 'tab'}
-                    opening={opening !== null}
-                  >
-                    {terminalGround === null ? null : (
-                      // Shows round the keyboard's corners; notices above the terminal keep the app's own.
-                      <View
-                        pointerEvents="none"
-                        style={[StyleSheet.absoluteFill, { backgroundColor: terminalGround }]}
-                      />
-                    )}
-                    <MobileSessionDockOverlapContext.Provider value={dockOverlap}>
-                      <MobileBotPausedContext.Provider value={pausedBot !== null}>
-                        <MobileSessionActiveContent
-                          controller={controller}
-                          onTerminalHeightChange={setTerminalHeight}
+                <ComposerUsageSheetHost>
+                  <MobileDictationLiveContext.Provider value={dictationLive}>
+                    <SessionPageStage
+                      motion={motion}
+                      tabId={opening?.key ?? controller.tabState.activeSessionTabId}
+                      view={!opening && controller.nativeChat.showNativeChat ? 'chat' : 'tab'}
+                      opening={opening !== null}
+                    >
+                      {terminalGround === null ? null : (
+                        // Shows round the keyboard's corners; notices above the terminal keep the app's own.
+                        <View
+                          pointerEvents="none"
+                          style={[StyleSheet.absoluteFill, { backgroundColor: terminalGround }]}
                         />
-                      </MobileBotPausedContext.Provider>
-                    </MobileSessionDockOverlapContext.Provider>
-                    {/* Why: translate instead of resize so keyboard toggles don't trigger a server-side PTY viewport change. */}
-                    <TerminalRailScheme controller={controller}>
-                      <View style={sideStripMargin(strip.main)}>
-                        <MobileSessionCommandDock
-                          controller={controller}
-                          terminalHeight={terminalHeight}
-                          onOverlapChange={setDockOverlap}
+                      )}
+                      <MobileSessionDockOverlapContext.Provider value={dockOverlap}>
+                        <MobileBotPausedContext.Provider value={pausedBot !== null}>
+                          <MobileSessionActiveContent
+                            controller={controller}
+                            onTerminalHeightChange={setTerminalHeight}
+                          />
+                        </MobileBotPausedContext.Provider>
+                      </MobileSessionDockOverlapContext.Provider>
+                      {/* Why: translate instead of resize so keyboard toggles don't trigger a server-side PTY viewport change. */}
+                      <TerminalRailScheme controller={controller}>
+                        <View style={sideStripMargin(strip.main)}>
+                          <MobileSessionCommandDock
+                            controller={controller}
+                            terminalHeight={terminalHeight}
+                            onOverlapChange={setDockOverlap}
+                          />
+                        </View>
+                      </TerminalRailScheme>
+                      {opening ? (
+                        <PendingTabPage
+                          tab={opening}
+                          terminals={controller.terminalState.terminals}
+                          ground={terminalGround}
                         />
-                      </View>
-                    </TerminalRailScheme>
-                    {opening ? (
-                      <PendingTabPage
-                        tab={opening}
-                        terminals={controller.terminalState.terminals}
-                        ground={terminalGround}
-                      />
-                    ) : null}
-                  </SessionPageStage>
-                </MobileDictationLiveContext.Provider>
+                      ) : null}
+                    </SessionPageStage>
+                  </MobileDictationLiveContext.Provider>
+                </ComposerUsageSheetHost>
               </ComposerUsageTabAgentContext.Provider>
             </ComposerUsageClientContext.Provider>
           </MobileSessionColumnContext.Provider>
