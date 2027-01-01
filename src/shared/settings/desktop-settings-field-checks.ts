@@ -307,7 +307,7 @@ function checkAgents(
   check.carry = (v, st) => G.carryRowsById(v, st, schema.shape, nested?.())
   return check
 }
-const SUB_SPECS = `en>enabled:b;wcu>enabled:b afterDays:${WC.WORKSPACE_CLEANUP_POLICY_MIN_DAYS}..${WC.WORKSPACE_CLEANUP_POLICY_MAX_DAYS}i;wci>enabled:b afterDays:${WC.WORKSPACE_CLEANUP_POLICY_MIN_DAYS}..${WC.WORKSPACE_CLEANUP_POLICY_MAX_DAYS}i action:wca;glp>host:s path:s;glr>host:s path:s lastOpenedAt:s;ghr>owner:s ownerType:organization|user number:i host:s?;ghrc>owner:s ownerType:organization|user number:i host:s? lastOpenedAt:s;ghv>viewId:s;wcs>id:sr rootPath:ne;wsp>builtIn:bs=>ev? custom:sr=>ev?;hso>displayLabel:s? terminalRemotePredictiveEcho:auto|always|off?;alc>model:s? options:sm?;wah>distro:s previousWslDistro:ns;pr0>name:s address:s;hp>id:ns by:person|automatic keep:t1?;rs>host:ns wsl:*=>ns hostPick:hp?;so2>model:s? valuesByModel:sb?;ncso>model:s? valuesByModel:sb? interactive:so2? interactiveByAccount:*=>so2?`
+const SUB_SPECS = `en>enabled:b;wcu>enabled:b afterDays:${WC.WORKSPACE_CLEANUP_POLICY_MIN_DAYS}..${WC.WORKSPACE_CLEANUP_POLICY_MAX_DAYS}i;wci>enabled:b afterDays:${WC.WORKSPACE_CLEANUP_POLICY_MIN_DAYS}..${WC.WORKSPACE_CLEANUP_POLICY_MAX_DAYS}i action:wca;glp>host:s path:s;glr>host:s path:s lastOpenedAt:s;ghr>owner:s ownerType:organization|user number:i host:s?;ghrc>owner:s ownerType:organization|user number:i host:s? lastOpenedAt:s;ghv>viewId:s;wcs>id:sr rootPath:ne;wsp>builtIn:bs=>ev? custom:sr=>ev?;hso>displayLabel:s? terminalRemotePredictiveEcho:auto|always|off?;alc>model:s? options:sm?;wah>distro:s previousWslDistro:ns;pr0>name:s address:s;hp>id:ns by:person|automatic keep:t1?;rs>host:ns wsl:*=>ns hostPick:hp?;so2>model:s? valuesByModel:sb?;ncso>model:s? valuesByModel:sb? interactive:so2? interactiveByAccount:*=>so2?;amr>model:ne label:s command:ne served:s? env:sm? shadows:sa?`
 for (const p of SUB_SPECS.split(';')) {
   ATOMS[p.slice(0, p.indexOf('>'))] = spec(p.slice(p.indexOf('>') + 1))
 }
@@ -351,11 +351,7 @@ export const READ_ONLY_SHARED_CHECKS = checkTable('providerAccountOrder>op=>sa')
 /** Main-owned protected keys ignored on desktop settings:set, validated on load. */
 export const PROT_CHECKS = {
   ...checkTable(
-    'floatingWorkspaceInSettings floatingTerminalDefaultedForAllUsers worktreeCardStyleInSettings workspaceBoardAvailable skillsPageAvailable orcaChatHistoryNoticeEligible agentCliAutoUpdatePromptSeen>b;disabledPlugins floatingTerminalTrustedCwds allowedUncHosts>sa;pluginConsents>sm;pluginExternalHostGrants>*=>sa;telemetry>so;activeRuntimeEnvironmentId>ns;settingsFileState>governed:sa pending:*=>so paused:t1?;accountCooldowns accountFallbackCooldowns>p=>*=>n;automaticAccountSwitchHandledCuts>p=>sa;automaticAccountSwitchFloors>p=>n;automaticAccountSwitchHistory>p=>so'
-  ),
-  agentModelRoutes: rec(
-    (k) => ATOMS.t(k, false),
-    opt(arr(spec('model:s label:s command:s served:s? env:sm? shadows:sa? source:s? efforts:sa?')))
+    'floatingWorkspaceInSettings floatingTerminalDefaultedForAllUsers worktreeCardStyleInSettings workspaceBoardAvailable skillsPageAvailable orcaChatHistoryNoticeEligible agentCliAutoUpdatePromptSeen>b;disabledPlugins floatingTerminalTrustedCwds allowedUncHosts>sa;pluginConsents>sm;pluginExternalHostGrants>*=>sa;telemetry>so;activeRuntimeEnvironmentId>ns;settingsFileState>governed:sa pending:*=>so paused:t1?;accountCooldowns accountFallbackCooldowns>p=>*=>n;automaticAccountSwitchHandledCuts>p=>sa;automaticAccountSwitchFloors>p=>n;automaticAccountSwitchHistory>p=>so;agentModelRoutes>t=>amr[]'
   ),
   antigravityChatAuth: (v) =>
     ATOMS.so(v, false) && AntigravityChatAuthConfigSchema.safeParse(v).success,
