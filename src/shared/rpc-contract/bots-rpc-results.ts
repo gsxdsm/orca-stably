@@ -125,6 +125,12 @@ type BotItemWriteAnswer = {
   intro?: string
 }
 
+type BotItemOwnerWriteAnswer = {
+  item: BotItem
+  eventId: string | null
+  woke: boolean
+}
+
 type BotItemEventsPage = { events: BotItemEvent[]; nextCursor?: string; earlierCursor?: string }
 
 type BotItemOwnerShown =
@@ -240,7 +246,9 @@ export type BotRpcResults = {
     counts: Partial<Record<BotItemStatus, number>>
     nextCursor?: string
   }
+  'bots.items.owner.add': BotItemOwnerWriteAnswer
   'bots.items.owner.comment': { eventId: string | null }
+  'bots.items.owner.edit': BotItemOwnerWriteAnswer
   'bots.items.owner.list': BotItemsListRead
   'bots.items.owner.mark': {
     marks: Record<string, BotItemActivityMark>

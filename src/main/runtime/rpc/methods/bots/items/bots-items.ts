@@ -291,7 +291,7 @@ const OWNER_REASSIGN = defineMethod({
   name: 'bots.items.owner.reassign',
   permission: 'workspace',
   share: SHARE_BY_BOT,
-  callers: { phone: 'refused', teammate: { class: 'scoped', hostWindow: 'none' } },
+  callers: { phone: 'execution-host', teammate: { class: 'scoped', hostWindow: 'none' } },
   params: BotItemsOwnerReassign,
   handler: async (params, context) => {
     const actor = ownerActor(context)

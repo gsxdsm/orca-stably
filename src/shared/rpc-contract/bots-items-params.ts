@@ -268,6 +268,38 @@ export const BotItemsOwnerReassign = lazyZodSchema(() =>
   })
 )
 
+export const BotItemsOwnerAdd = lazyZodSchema(() =>
+  z.object({
+    botId: requiredString('Missing bot'),
+    title: requiredString('Missing title'),
+    description: OptionalPlainString,
+    doneMeans: OptionalPlainString,
+    status: z.enum(['planned', 'working']).optional(),
+    startImmediately: OptionalBoolean,
+    chatId: OptionalString,
+    requestId: z.string().min(1).max(128).optional()
+  })
+)
+
+export const BotItemsOwnerEdit = lazyZodSchema(() =>
+  z
+    .object({
+      ...Owner,
+      item: Item,
+      expectedVersion: z.number().int().positive().optional(),
+      title: OptionalString,
+      description: OptionalPlainString,
+      doneMeans: OptionalPlainString
+    })
+    .refine(
+      (value) =>
+        value.title !== undefined ||
+        value.description !== undefined ||
+        value.doneMeans !== undefined,
+      'Provide at least one field to edit: title, description, or doneMeans.'
+    )
+)
+
 export const BotItemsOwnerOpened = lazyZodSchema(() =>
   z.object({
     botId: requiredString('Missing bot'),
@@ -318,3 +350,5 @@ export type BotItemChatOpenTargetResult = {
 
 export type BotItemsAddParams = z.infer<typeof BotItemsAdd>
 export type BotItemsOwnerListParams = z.infer<typeof BotItemsOwnerList>
+export type BotItemsOwnerAddParams = z.infer<typeof BotItemsOwnerAdd>
+export type BotItemsOwnerEditParams = z.infer<typeof BotItemsOwnerEdit>
