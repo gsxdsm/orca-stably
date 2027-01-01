@@ -1,4 +1,4 @@
-import { translate } from '../i18n/mobile-i18n'
+import { translate, type Translate } from '../i18n/mobile-i18n'
 import type { RuntimeWorktreeAgentRow } from '../../../src/shared/worktree/catalog/runtime-worktree-contracts'
 import {
   agentDisplayLabel,
@@ -18,7 +18,8 @@ export type SidebarSessionJump = {
 /** One entry per sidebar session, in the same order the detailed list draws them. */
 export function sidebarSessionJumps(
   agents: readonly RuntimeWorktreeAgentRow[] | undefined,
-  now: number
+  now: number,
+  t: Translate = translate
 ): SidebarSessionJump[] {
   if (!agents || agents.length === 0) {
     return []
@@ -26,7 +27,7 @@ export function sidebarSessionJumps(
   return flattenAgentRowLineage(agents).map((node) => ({
     paneKey: node.row.paneKey,
     depth: node.depth,
-    label: agentDisplayLabel(node.row, now, translate),
+    label: agentDisplayLabel(node.row, now, t),
     agentType: node.row.agentType,
     dotState: agentDotState(node.row, now)
   }))

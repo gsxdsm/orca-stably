@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- Why: the fork's additions sit beside upstream's in this owner after the upstream merge. */
 import type { ChildWorkFilter } from '../../observations/structured-agent-session-open-child-work'
 import type { LiveTextReaders } from '../../journal-ingress/structured-agent-session-event-sink'
 import type { UsageLimitDeliveryHooks } from '../../recovery/structured-agent-session-host-background'

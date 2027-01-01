@@ -17,7 +17,7 @@ import type { LocatedAgentPrompt } from './located-agent-prompt'
 
 type ChatPromptHost = Pick<
   StructuredAgentSessionHost,
-  'loadedSessionIds' | 'publishedActionablePrompts' | 'deps'
+  'loadedSessionIds' | 'publishedActionablePrompts' | 'deps' | 'mutations'
 >
 
 export function agentPromptResultFromRefusal(

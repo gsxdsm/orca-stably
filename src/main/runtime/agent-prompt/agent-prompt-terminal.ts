@@ -16,7 +16,7 @@ import {
 import type { LocatedAgentPrompt } from './located-agent-prompt'
 
 export type AgentPromptRuntime = TerminalAgentPromptAnswerRuntime & {
-  parts: {
+  parts: TerminalAgentPromptAnswerRuntime['parts'] & {
     agents: {
       agentTransitions: {
         trackedPanes(): readonly { paneKey: string; worktreeId: string }[]

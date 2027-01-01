@@ -285,6 +285,7 @@ export function useMobileNativeChatMessageSend(args: {
       if (outcome === 'rejected') {
         return refuse()
       }
+      settleMobileNativeChatInFlightSend(inFlightId)
       if (agent === 'hermes' && classification === 'chat') {
         await retryHeldHermesSubmit({
           client,
@@ -295,7 +296,6 @@ export function useMobileNativeChatMessageSend(args: {
           isCurrent: () => handleRef.current === handle && agentRef.current === 'hermes'
         })
       }
-      settleMobileNativeChatInFlightSend(inFlightId)
       if (sendsWhole) {
         clearMobileNativeChatInputStale(handle)
       }

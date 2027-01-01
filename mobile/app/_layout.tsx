@@ -34,6 +34,11 @@ import {
 } from '../src/notifications/foreground-delivery/push-receive'
 import { startPushTokenSync } from '../src/notifications/push-registration'
 import { ensureDesktopNotificationChannel } from '../src/notifications/foreground-delivery/desktop-notification-channel'
+import { WatchGatewayHost } from '../src/watch/watch-gateway-host'
+import {
+  dispatchWatchPromptResponse,
+  ensureWatchPromptCategory
+} from '../src/watch/watch-prompt-actions'
 import { loadHostCatalog } from '../src/host-catalog/host-store'
 import { LaunchPlaceRestore } from '../src/navigation/restore/LaunchPlaceRestore'
 import { LAUNCH_PLACE_KEY, launchPlaceReady } from '../src/navigation/restore/launch-place-session'
@@ -114,9 +119,11 @@ startHomeLaunch(bootPreferences.then(([, , , , , , page = null]) => page))
 
 // Create orca-desktop channel at boot: background FCM can arrive before socket subscription, and Android drops unknown-channel pushes.
 void ensureDesktopNotificationChannel().catch(() => {})
-// Channel names show in Android settings; rename them in the active language.
+void ensureWatchPromptCategory().catch(() => {})
+// Channel names and watch action titles show in system UI; rename them in the active language.
 subscribeMobileUiLanguage(() => {
   void ensureDesktopNotificationChannel().catch(() => {})
+  void ensureWatchPromptCategory().catch(() => {})
 })
 void registerPushDismissalTask().catch(() => {})
 
@@ -236,6 +243,7 @@ export default function RootLayout() {
 
     async function handleNotificationResponse(response: Notifications.NotificationResponse) {
       if (response.actionIdentifier !== Notifications.DEFAULT_ACTION_IDENTIFIER) {
+        dispatchWatchPromptResponse(response)
         clearLastNotificationResponse()
         return
       }
@@ -303,6 +311,7 @@ export default function RootLayout() {
 
   return (
     <RpcClientProvider>
+      <WatchGatewayHost />
       <OrcaQueryProvider>
         <NotificationViewingTracker />
         <LaunchPlaceRestore stored={storedLaunchPlace} />

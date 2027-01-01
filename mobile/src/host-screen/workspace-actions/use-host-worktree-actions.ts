@@ -314,14 +314,14 @@ export function useHostWorktreeActions(args: {
       if (routeHost === null) {
         return
       }
-      if (childId) {
-        setPendingSubagentFocus(home.worktreeId, childId)
-      }
       // Use an empty missing hostId: the shell refuses /h//session, whereas the string undefined would name an accepted host.
       const executionHost = routeHost ? `&executionHost=${encodeURIComponent(routeHost)}` : ''
       const pane = paneKey ? `&paneKey=${encodeURIComponent(paneKey)}` : ''
       const target = `/h/${encodeURIComponent(hostId ?? '')}/session/${encodeURIComponent(home.worktreeId)}?name=${encodeURIComponent(home.displayName || home.repo)}${executionHost}${pane}&${BRIDGE_OPEN_INTENT_ROUTE_PARAM}=1`
       navigateFromHostList(target, Boolean(paneKey), () => {
+        if (childId) {
+          setPendingSubagentFocus(home.worktreeId, childId)
+        }
         onArrive?.()
         clearSleptRow(getWorktreeRowIdentity(item))
         // Record this phone’s visit before navigation; a session opened in another page cannot publish its stored write back here.

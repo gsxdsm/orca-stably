@@ -62,8 +62,8 @@ export function HostScreenOverlays({
   /** The confirm opened by itself, so Cancel has no menu to go back to. */
   confirmOnly?: boolean
 }) {
-  const colors = useMobileColors()
   const now = useSharedNow(30_000)
+  const colors = useMobileColors()
   const t = useMobileTranslation()
   // A workspace on a server the computer reaches: its refusal names that server.
   const { dismissDeleteFailure, hostUpdateFailure } = controller.actions
