@@ -36,7 +36,11 @@ import { botServerHosts } from '../worktree/execution-hosts/server-workspaces'
 import { useOrderHold, useStillWhileHeld } from '../home/tabs/use-list-order-hold'
 import { useQueryClient } from '@tanstack/react-query'
 import { refreshBotListing } from '../bots/host-bot-listing-query'
-import type { ExecutionHostId } from '#shared/execution-host/execution-host'
+import {
+  LOCAL_EXECUTION_HOST_ID,
+  type ExecutionHostId
+} from '#shared/execution-host/execution-host'
+import { hostBotSortBy } from '../bots/host-bot-sections'
 import type { Worktree } from '../worktree/workspace-list/workspace-list-types'
 
 const NO_ROWS: Worktree[] = []
@@ -286,6 +290,10 @@ export function useHostScreenController({
     showClearProjectFilter,
     bots,
     botsLoading,
+    botSortBy: hostBotSortBy(
+      bots.find((listing) => listing.hostId === LOCAL_EXECUTION_HOST_ID),
+      state.view.sortBy
+    ),
     catalog,
     collapsedGroups,
     feed,

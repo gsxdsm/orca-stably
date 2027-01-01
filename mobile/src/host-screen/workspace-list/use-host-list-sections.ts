@@ -292,6 +292,7 @@ export function useHostListSections(inputs: HostListSectionsInputs): HostListSec
     listingsLive: inputs.botsLive,
     loading: inputs.botsLoading,
     discoveryFailed: inputs.botsDiscoveryFailed,
+    sortBy: state.view.sortBy,
     rows: displayWorktrees,
     collapsedGroups,
     repoHostIdByRepoId: state.repoHostIdByRepoId,

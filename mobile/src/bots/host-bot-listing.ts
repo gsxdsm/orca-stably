@@ -66,6 +66,7 @@ export type ListedHostBots = {
   ownChats?: Readonly<Record<string, readonly BotRowLineChat[]>>
   /** Each bot's work that is someone else's, which its status leaves out; absent from an older host. */
   othersWork?: Readonly<Record<string, BotOthersWork>>
+  lastChatActivityAt?: Readonly<Record<string, number>>
   /** Absent when the host takes a new bot from this phone. */
   createRefusal?: NewBotRefusal
   /** The host makes bots from template packages (`bots.templates.v2`). */
@@ -116,7 +117,10 @@ export function mergeHostBotListing(
   const threadFacts = {
     ...(kept && !threads && kept.links ? { links: kept.links } : {}),
     ...(keepOwnWork && kept.ownChats ? { ownChats: kept.ownChats } : {}),
-    ...(keepOwnWork && kept.othersWork ? { othersWork: kept.othersWork } : {})
+    ...(keepOwnWork && kept.othersWork ? { othersWork: kept.othersWork } : {}),
+    ...(kept && listing.kind === 'listed' && kept.lastChatActivityAt && !listing.lastChatActivityAt
+      ? { lastChatActivityAt: kept.lastChatActivityAt }
+      : {})
   }
   return { ...listing, ...threadFacts, ...(groups ? { groups } : {}) }
 }

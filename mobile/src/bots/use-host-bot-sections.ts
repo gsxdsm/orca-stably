@@ -5,6 +5,7 @@ import {
   type ExecutionHostId
 } from '#shared/execution-host/execution-host'
 import type { RpcClient } from '../transport/rpc/rpc-client-contract'
+import type { WorkspaceSortBy } from '#shared/workspace-view/workspace-view-options'
 import type { WorkspaceListItem, Worktree } from '../worktree/workspace-list/workspace-list-types'
 import type { MobileLineageStores } from '../worktree/agent-lineage/mobile-workspace-lineage'
 import type { LastVisitedWorktreeOnHost } from '../worktree/row-presentation/host-list-highlight'
@@ -43,6 +44,7 @@ export function useHostBotSections(args: {
   discoveryFailed?: boolean
   rows: readonly Worktree[]
   collapsedGroups: ReadonlySet<string>
+  sortBy: WorkspaceSortBy
   repoHostIdByRepoId: ReadonlyMap<string, ExecutionHostId>
   search: string
   showPaused: boolean
@@ -56,6 +58,7 @@ export function useHostBotSections(args: {
     discoveryFailed = false,
     rows,
     collapsedGroups,
+    sortBy,
     repoHostIdByRepoId,
     search,
     showPaused,
@@ -117,6 +120,7 @@ export function useHostBotSections(args: {
         showLoading,
         discoveryFailed: discoveryFailed && !paused,
         collapsedGroups: folds,
+        sortBy,
         repoHostIdByRepoId,
         search,
         showPaused,
@@ -136,6 +140,7 @@ export function useHostBotSections(args: {
       showLoading,
       discoveryFailed,
       folds,
+      sortBy,
       repoHostIdByRepoId,
       search,
       showPaused,

@@ -12,24 +12,28 @@ export type HostBotsCap = {
   hidden: number
 }
 
+type BotEntryRows = { entry: DrawnBotEntry; items: WorkspaceListItem[] }
+
 /** The first bots, plus any that need you, are working or hold the open row, then "Show {n} more"; null when all fit. */
 export function capHostBotEntries(
-  entries: readonly { entry: DrawnBotEntry; items: WorkspaceListItem[] }[],
+  entries: readonly BotEntryRows[],
   now: number,
   /** Rows drawn last time, which stay until a live read says what each bot is doing. */
-  held?: ReadonlySet<string>
+  held?: ReadonlySet<string>,
+  keepRecentPrefix = false
 ): HostBotsCap | null {
-  const { visible: kept, hiddenCount: hidden } = visibleWithOverflow(
-    entries,
-    HOST_BOTS_SHOWN,
-    ({ entry, items }) =>
-      entry.activity.signal === 'attention' ||
-      (entry.preview !== undefined &&
-        mobileBotRowNeedsYou(entry.preview.needs.line, entry.preview.needs.agents, now) > 0) ||
-      entry.live ||
-      held?.has(items[0]?.view.sectionListKey ?? '') ||
-      items.some((item) => item.row.isActive === true)
-  )
+  const keep = ({ entry, items }: BotEntryRows) =>
+    entry.activity.signal === 'attention' ||
+    (entry.preview !== undefined &&
+      mobileBotRowNeedsYou(entry.preview.needs.line, entry.preview.needs.agents, now) > 0) ||
+    entry.live ||
+    Boolean(held?.has(items[0]?.view.sectionListKey ?? '')) ||
+    items.some((item) => item.row.isActive === true)
+  // Keep the newer rows above any live exception that needs to stay visible.
+  const limit = keepRecentPrefix
+    ? Math.max(HOST_BOTS_SHOWN, entries.findLastIndex(keep) + 1)
+    : HOST_BOTS_SHOWN
+  const { visible: kept, hiddenCount: hidden } = visibleWithOverflow(entries, limit, keep)
   if (hidden === 0) {
     return null
   }

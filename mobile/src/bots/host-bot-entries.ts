@@ -3,6 +3,7 @@ import { botPreviewFacts } from '../../../src/shared/bots/sidebar/bot-collapsed-
 import { hostBotActivity } from './work/host-bot-activity'
 import { accessRequestPerson } from '../../../src/shared/bots/access/bot-access-request'
 import { getBotSidebarEntries } from '../../../src/shared/bots/sidebar/bot-sidebar-entries'
+import type { WorkspaceSortBy } from '../../../src/shared/workspace-view/workspace-view-options'
 import { foldBotStatus, type BotRowStatus } from '../../../src/shared/bots/sidebar/bot-row-status'
 import {
   botFoldLiveStatus,
@@ -39,12 +40,16 @@ import {
   phonePurposeSnippet,
   matches,
   placeWorkerLine,
-  type HostBotSectionInputs,
+  type HostBotSectionInputs as BaseHostBotSectionInputs,
   type DrawnBotEntry,
   type BotHostNames
 } from './host-bot-entries-shared'
 
-export type { HostBotSectionInputs, DrawnBotEntry, BotHostNames }
+export type HostBotSectionInputs = BaseHostBotSectionInputs & {
+  sortBy?: WorkspaceSortBy
+}
+
+export type { DrawnBotEntry, BotHostNames }
 
 /** The host rows that are its groups' homes, which list as rooms, never as folders. */
 export function hostGroupHomeIdentities(
@@ -76,7 +81,7 @@ export function drawHostBotEntries(
   hosts: BotHostNames
 ): { drawn: DrawnBotEntry[]; listed: Set<string>; total: number } {
   const shown = inputs.drawRow
-  const { hostId } = listing
+  const { hostId, offline } = listing
   const hostKey = hostBotsKey(inputs.pairedHostId, hostId)
   const hostOf = (row: Worktree) => resolveWorktreeHostId(row, inputs.repoHostIdByRepoId)
   const identity = (row: Worktree) => composeWorktreeHostIdentity(hostOf(row), row.worktreeId)
@@ -100,7 +105,7 @@ export function drawHostBotEntries(
   const purposes = query && hostId === LOCAL_EXECUTION_HOST_ID ? inputs.purposes : undefined
   const listed = new Set<string>()
   const drawn: DrawnBotEntry[] = []
-  const offline = listing.offline
+  // A server bot says where it runs; a down one says the host's word in place of its own.
   const host =
     hostId === LOCAL_EXECUTION_HOST_ID
       ? undefined
@@ -283,7 +288,10 @@ export function drawHostBotEntries(
       activity: {
         ...hostBotActivity(preview, botFacts.line, offline, [drawnHome, ...lines]),
         // Other people's work never moves it up the list.
-        activityAt: activityAt([home.row, ...statusWorkers])
+        activityAt: Math.max(
+          listing.lastChatActivityAt?.[bot.id] ?? 0,
+          activityAt([home.row, ...statusWorkers])
+        )
       }
     })
   }
