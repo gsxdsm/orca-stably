@@ -88,13 +88,13 @@ export function useBotPreviewFacts(
           paused: bot.paused
         })
         const attention = facts.attention || mark === 'a'
-        // Agent Activity ranks what the row shows: a down host's cached marks rank as quiet.
+        // Agent Activity ranks what the row shows: a down host's cached marks rank as quiet; Needs you, then working, then recency.
         const hostDown = botHostDownOfMark(mark)
         const sortSignal: BotPreviewSignal = hostDown
           ? null
           : mark === 'p'
             ? 'attention'
-            : botPreviewSignal({ ...facts, attention })
+            : botPreviewSignal({ ...facts, unread: false, attention })
         return { ...facts, bot, home, attention, sortSignal, hostDown }
       }),
     [rows, homeWorkersByHostIdentity, hostMarks]

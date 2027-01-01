@@ -14,7 +14,6 @@ import { composeWorktreeHostIdentity } from '#shared/worktree/host-qualified-ide
 import type {
   BotsListEndLine,
   Section,
-  WorkspaceListItem,
   Worktree
 } from '../worktree/workspace-list/workspace-list-types'
 import { resolveWorktreeHostId } from '../worktree/row-presentation/worktree-host-context-labels'
@@ -30,9 +29,15 @@ import {
   type DrawnBotEntry,
   type HostBotSectionInputs
 } from './host-bot-entries'
+import { pausedHeader, withBotDividers } from './host-bot-entries-shared'
 import { lazyHostBotLineage } from './work/host-bot-worker-lines'
 import type { Translate } from '../i18n/mobile-i18n'
 import { capHostBotEntries, type HostBotsCap } from './host-bots-cap'
+import {
+  alignHostBotSortActivity,
+  dedupeDrawnBotEntries,
+  resolveEffectiveHostBotView
+} from './host-bot-multi-host'
 
 export type { HostBotListing } from './host-bot-listing'
 
@@ -200,6 +205,13 @@ export function buildHostBotSections(inputs: HostBotSectionInputs): HostBotSecti
       text: t('bots.list.discoveryFailed', 'Couldn’t check servers. Pull to retry.')
     })
   }
+  if (drawn.length > 0) {
+    drawn.splice(
+      0,
+      drawn.length,
+      ...alignHostBotSortActivity(dedupeDrawnBotEntries(drawn), Date.now(), t)
+    )
+  }
   const newBotDefault = defaultNewBotHostId(listings)
   // This computer always comes first, so only a server's turn waits for the reads still out.
   const waitsForReads = total === 0 && loading && newBotDefault !== LOCAL_EXECUTION_HOST_ID
@@ -218,7 +230,7 @@ export function buildHostBotSections(inputs: HostBotSectionInputs): HostBotSecti
   const heldAt = ({ items }: DrawnBotEntry) => places?.get(items[0]?.view.sectionListKey ?? '')
   const arranged = arrangeBotSidebarEntries(
     drawn.map((entry) => ({ ...entry.entry, drawn: entry })),
-    view,
+    resolveEffectiveHostBotView(view, listings),
     // Without its live state every bot reads as asleep.
     ({ drawn: entry }) =>
       heldAt(entry) === undefined ? entry.activity : { ...entry.activity, asleep: false }
@@ -281,41 +293,6 @@ export function buildHostBotSections(inputs: HostBotSectionInputs): HostBotSecti
     ],
     listedIdentities,
     ...(capped ? { capped } : {})
-  }
-}
-
-/** Each bot or group after the first draws the divider above it. */
-function withBotDividers(
-  entries: readonly DrawnBotEntry[]
-): { entry: DrawnBotEntry; items: WorkspaceListItem[] }[] {
-  return entries.map((entry, index) => ({
-    entry,
-    items: entry.items.map((item, at) =>
-      index > 0 && at === 0
-        ? { row: item.row, view: { ...item.view, botDivider: true as const } }
-        : item
-    )
-  }))
-}
-
-/** The Paused section's header: how many, the first few faces, and what they need. */
-function pausedHeader(paused: readonly DrawnBotEntry[], open: boolean): WorkspaceListItem {
-  const first = paused[0].items[0]
-  return {
-    // The row it borrows is never drawn; not active, so the list's scroll never targets it.
-    row: { ...first.row, isActive: false },
-    view: {
-      sectionListKey: 'bots-paused',
-      botsPaused: {
-        count: paused.length,
-        open,
-        faces: paused.slice(0, 3).flatMap(({ items }) => {
-          const facts = items[0]?.view.botFacts
-          return facts ? [{ id: facts.botId, avatar: facts.avatar }] : []
-        }),
-        needs: paused.flatMap(({ preview }) => (preview ? [preview.needs] : []))
-      }
-    }
   }
 }
 

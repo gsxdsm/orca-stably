@@ -9,12 +9,14 @@ import { rpcClientForExecutionHost } from '../worktree/execution-hosts/execution
 import type { RpcClient } from '../transport/rpc/rpc-client-contract'
 import type { ConnectionState } from '../transport/connection/connection-state'
 import { mergeHostBotListing, shownHostBotListings, type HostBotListing } from './host-bot-listing'
+import { mergeMultiHostBotListings } from './host-bot-multi-host'
 import { hostBotsKey } from './core/host-bots-read'
 import type { ListingTarget } from './host-bot-listing-read'
 import { useQueries, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import * as botQueries from './host-bot-listing-query'
 import { keptBotListsFamily, keptBots, useKeepBots } from './hosts/kept-bot-lists'
 import { useKeptServerBotListings } from './hosts/use-kept-server-bot-listings'
+import { useOtherPairedHostBotListings } from './use-other-paired-host-bots'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
 
 const NO_LISTINGS: readonly HostBotListing[] = []
@@ -144,16 +146,33 @@ export function useHostBots(args: {
     )
   })
   const pending = enabled && (waiting || !!hydrating)
+  const otherPairedListings = useOtherPairedHostBotListings({
+    currentPairedHostId: pairedHostId,
+    paused
+  })
   const shownListings = useMemo(
     () =>
-      shownHostBotListings(listings, serverHosts, t, {
-        confirmedServerHosts: confirmed,
-        hydratedServerIds,
-        failedHostIds: new Set(failed),
-        relaysCreate,
-        localHostLabel: hostLabel
-      }),
-    [listings, serverHosts, t, confirmed, hydratedServerIds, failed, hostLabel, relaysCreate]
+      mergeMultiHostBotListings(
+        shownHostBotListings(listings, serverHosts, t, {
+          confirmedServerHosts: confirmed,
+          hydratedServerIds,
+          failedHostIds: new Set(failed),
+          relaysCreate,
+          localHostLabel: hostLabel
+        }),
+        otherPairedListings
+      ),
+    [
+      listings,
+      serverHosts,
+      t,
+      confirmed,
+      hydratedServerIds,
+      failed,
+      hostLabel,
+      relaysCreate,
+      otherPairedListings
+    ]
   )
 
   const answered = !paused && live.length > 0
