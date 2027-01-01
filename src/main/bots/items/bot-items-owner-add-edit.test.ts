@@ -351,6 +351,15 @@ describe('bot items owner add & edit', () => {
       phone: 'execution-host',
       teammate: { class: 'scoped', hostWindow: 'none' }
     })
+    expect(BOT_ITEMS_METHODS.find((m) => m.name === 'bots.items.owner.add')?.callers.phone).toBe(
+      'execution-host'
+    )
+    expect(BOT_ITEMS_METHODS.find((m) => m.name === 'bots.items.owner.edit')?.callers.phone).toBe(
+      'execution-host'
+    )
+    expect(
+      BOT_ITEMS_METHODS.find((m) => m.name === 'bots.items.owner.reassign')?.callers.phone
+    ).toBe('execution-host')
 
     expect(RPC_PARAMS_BY_METHOD).toHaveProperty('bots.items.owner.add')
     expect(RPC_PARAMS_BY_METHOD).toHaveProperty('bots.items.owner.edit')

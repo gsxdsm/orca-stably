@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- Why: the fork's additions sit beside upstream's in this owner after the upstream merge. */
 // One item's page inside the bot panel, in the desktop's order: title, description (three lines, Show
 // more), the close note, Status (what it waits on under it) and Snoozed while it is, Chat, Done means,
 // Links, Activity, and the comment box docked at the bottom. The agent's question docks chat's answer
@@ -35,6 +36,7 @@ import { MobileNativeChatFloatingControls } from '../../session/native-chat/lowe
 import { NavBarButton } from '../../components/nav-bar/NavBarButton'
 import {
   MobileBotItemAssigneeRow,
+  MobileBotItemOwnerActionBar,
   MobileBotItemOwnerSheets,
   type MobileBotItemPageProps
 } from './MobileBotItemOwnerControls'
@@ -89,21 +91,19 @@ function itemOnceAnswered(item: BotItem | null, replying: boolean): BotItem | nu
 const NO_ROW = (): BotItem | null => null
 const NOT_NEW = (): boolean => false
 
-export function MobileBotItemPage(
-  props: Omit<MobileBotItemPageProps, 'rowOf' | 'isNew' | 'roomBelow'> & {
-    /** An item as the list shows it, drawn at once while its page is read; null when it isn't listed. */
-    rowOf?: (uid: string) => BotItem | null
-    /** It changed since the owner last looked. */
-    isNew?: (row: BotItem) => boolean
-    /** What its parent keeps clear under the page; left out in a sheet, which lifts the page for the keyboard. */
-    roomBelow?: number
-  }
-) {
+export function MobileBotItemPage(props: MobileBotItemPageProps) {
   const { client, hostKey, hostId, executionHost, bot, uid, reads, online, hostName } = props
-  const { direct = false, onBack, setSheet, onOpenChat, onOpenWorker, onOpenFile } = props
-  const { onCommentBoxHeight, roomBelow, stepper, showToast } = props
-  const { rowOf = NO_ROW, isNew = NOT_NEW } = props
-  const { showMachineBadge = false, allBotTargets, onItemMutated, onItemMovedAcrossHosts } = props
+  const { onBack, setSheet, onOpenChat, onOpenWorker, onOpenFile, onCommentBoxHeight } = props
+  const { stepper, showToast, showMachineBadge = false, allBotTargets, roomBelow } = props
+  const {
+    onItemMutated,
+    onItemMovedAcrossHosts,
+    direct = false,
+    hideBack = false,
+    onQuickMove,
+    rowOf = NO_ROW,
+    isNew = NOT_NEW
+  } = props
   const colors = useMobileColors()
   const styles = useThemedStyles(mobileBotItemPageStyles)
   const surface = usePageSurface()
@@ -276,6 +276,7 @@ export function MobileBotItemPage(
       }
       titleScrolledAway={titleScroll.away}
       direct={direct}
+      hideBack={hideBack}
       onBack={onBack}
       onTitlePress={item ? titleScroll.scrollToTop : undefined}
       trailingButtons={
@@ -434,6 +435,17 @@ export function MobileBotItemPage(
                   onPress={() => onOpenChat(item)}
                 />
               </ListGroup>
+              {onQuickMove ? (
+                <MobileBotItemOwnerActionBar
+                  item={item}
+                  canEdit={canEdit}
+                  disabled={!online || view.failed}
+                  onMarkDone={() => onQuickMove(item, 'done')}
+                  onCancel={() => onQuickMove(item, 'canceled')}
+                  onReopen={() => onQuickMove(item, 'planned')}
+                  onEdit={() => setEditOpen(true)}
+                />
+              ) : null}
               {item.doneMeans ? (
                 <View style={[styles.note, styles.doneMeans]}>
                   <Text style={styles.doneMeansLabel}>

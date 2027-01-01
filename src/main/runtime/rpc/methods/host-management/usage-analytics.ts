@@ -8,7 +8,7 @@ export const USAGE_ANALYTICS_METHODS = [
     name: 'usage.call',
     permission: 'workspace',
     share: 'not-shared',
-    callers: { phone: 'refused', teammate: 'refused' },
+    callers: { phone: 'execution-host', teammate: 'refused' },
     params: UsageCallParams,
     handler: async (params) => invokeHostUsageAnalytics(params)
   })

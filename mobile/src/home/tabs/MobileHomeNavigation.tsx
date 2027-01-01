@@ -25,10 +25,11 @@ export function MobileHomeNavigation(props: {
   agentsBadge: number
   botsBadge: number
   activityBadge: number
+  tasksBadge?: number
   connectedHosts: HostProfile[]
   onSelect: (tab: HomeTabId) => void
 }) {
-  const { agentsBadge, botsBadge, activityBadge, connectedHosts, onSelect } = props
+  const { agentsBadge, botsBadge, activityBadge, tasksBadge = 0, connectedHosts, onSelect } = props
   const t = useMobileTranslation()
   const router = useRouteHandoff()
   const order = useHomeTabOrder()
@@ -50,8 +51,8 @@ export function MobileHomeNavigation(props: {
   const artifactPicker = useConnectedHostPicker(connectedHosts)
   const library = useArtifactLibraryFrame()
   const badges = useMemo<HomeTabBadges>(
-    () => ({ agents: agentsBadge, bots: botsBadge, activity: activityBadge }),
-    [agentsBadge, botsBadge, activityBadge]
+    () => ({ agents: agentsBadge, bots: botsBadge, activity: activityBadge, tasks: tasksBadge }),
+    [agentsBadge, botsBadge, activityBadge, tasksBadge]
   )
 
   const showArtifacts = (offer: ArtifactOffer) => {

@@ -12,11 +12,10 @@ import { actingTeammateOf } from '../../../../../bots/team-share/bot-share-chats
 import { readAgentSessionRecordStore } from '../../../../orchestration/addressing/session-lineage/structured-session-lineage'
 import { MEMBER_SCOPED } from '../../../callers/rpc-method-callers'
 import { defineMethod } from '../../../core'
-import { MEMBER_SCOPED } from '../../../callers/rpc-method-callers'
+import { botChatAddress } from '../../orchestration/messaging/bot-chat-address'
 import { assertItemsOfBot, itemsViewerOf, ownerActor } from './owner-person'
 import { botItemsForClient } from './waiting-compat'
 import { resolveItem } from './write-support'
-import { botChatAddress } from '../../orchestration/messaging/bot-chat-address'
 
 export const BOT_ITEM_OWNER_ADD_METHOD = defineMethod({
   name: 'bots.items.owner.add',
