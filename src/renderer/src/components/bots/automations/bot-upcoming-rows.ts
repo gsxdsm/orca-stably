@@ -3,7 +3,7 @@ import { automationPausedBot } from '#shared/automations/automation-paused-bot'
 import { tidyUpSupported, type Bot } from '#shared/bot-types'
 import type { BotActivity } from '#shared/bots/work/bot-activity-model'
 import type { BotAutomationRow } from '#shared/bots/automations/bot-automation-rows'
-import { botLookAround, lookAroundSupported } from '#shared/bots/look-around/bot-look-around'
+import { botLookAround, lookAroundRuns } from '#shared/bots/look-around/bot-look-around'
 import { botTidyUp } from '#shared/bots/soul-memory/bot-tidy-up'
 
 /** `on`: its own switch is on and its bot isn't paused. */
@@ -29,8 +29,8 @@ export function botUpcomingRows(
   if (tidyUpSupported(bot.agent)) {
     rows.push({ kind: 'tidy-up', key: 'tidy-up', on: !bot.paused && botTidyUp(bot).on })
   }
-  // Look around runs only for agents Orca can hold to reads.
-  if (lookAroundSupported(bot.agent)) {
+  // Look around runs only on agents Orca can hold to reads.
+  if (lookAroundRuns(bot)) {
     rows.push({ kind: 'look-around', key: 'look-around', on: !bot.paused && botLookAround(bot).on })
   }
   for (const row of [...activity.automations].sort(byCreation)) {
