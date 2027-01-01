@@ -7,10 +7,10 @@ import { botAutomationWhen } from '@/components/bots/automations/bot-automation-
 import { botAgentLabel } from '@/components/bots/core/bot-presentation'
 import { launchModelLabel } from '@/components/agent/agent-launch-model-label'
 import { webhookResultsTo } from '@/components/bots/webhooks/webhook-copy'
-import { automationHookId } from '../../../../../shared/automation-event-triggers'
-import { LOCAL_EXECUTION_HOST_ID } from '../../../../../shared/execution-host/execution-host'
-import type { NativeChatMessage } from '../../../../../shared/native-chat/native-chat-types'
-import { automationRowMark } from '../../../../../shared/automations/automation-chat-row'
+import { automationHookId } from '#shared/automation-event-triggers'
+import { LOCAL_EXECUTION_HOST_ID } from '#shared/execution-host/execution-host'
+import type { NativeChatMessage } from '#shared/native-chat/native-chat-types'
+import { automationRowMark } from '#shared/automations/automation-chat-row'
 import { useAutomationRunWording } from './automation-run-wording'
 import { useAutomationSavedTarget } from './automation-saved-target'
 import {
@@ -19,7 +19,7 @@ import {
 } from '@/lib/agent-session/tab-identity/native-chat-visual-owner'
 import { useNativeChatDisclosure } from '../messages/disclosure/native-chat-disclosure-store'
 import { NativeChatAutomationCardDetails } from '../NativeChatAutomationCardDetails'
-import { structuredAgentSessionTabId } from '../../../../../shared/agent-session/view/structured-agent-session-projection'
+import { structuredAgentSessionTabId } from '#shared/agent-session/view/structured-agent-session-projection'
 import { requestNativeChatComposerFocus } from '@/lib/text-input/focus/native-chat-composer-focus-intent'
 import { NativeChatAutomationRowFrame, ROW_NOTE } from './NativeChatAutomationRowFrame'
 import { RUN_LINK_BUTTON } from './automation-run-link-button'
@@ -84,7 +84,7 @@ export function NativeChatAutomationSavedRow({
   const toggle = useRef<HTMLButtonElement>(null)
   const wording = useAutomationRunWording(automation)
   const memberReason = useChatMemberReason()
-  // A Member reads what was saved, not its address or its live settings.
+  // A Member never gets its address.
   const hookId = memberReason ? null : automationHookId(automation)
   const resolved = useAutomationSavedTarget(owner, saved)
   const when = botAutomationWhen(automation)
@@ -132,7 +132,7 @@ export function NativeChatAutomationSavedRow({
       >
         <>
           <p className={ROW_NOTE}>{facts.join(' · ')}</p>
-          {open && !memberReason ? (
+          {open ? (
             <NativeChatAutomationCardDetails
               automationId={automation.id}
               environmentId={
@@ -141,19 +141,17 @@ export function NativeChatAutomationSavedRow({
               onEditInChat={owner ? () => draftChangeInChat(owner, automation.name) : null}
             />
           ) : null}
-          {memberReason ? null : (
-            <div className="mt-2">
-              <button
-                type="button"
-                className={RUN_LINK_BUTTON}
-                onClick={() =>
-                  openBotAutomation(resolved.hostId ?? LOCAL_EXECUTION_HOST_ID, automation.id, null)
-                }
-              >
-                {wording.say('openAutomation')}
-              </button>
-            </div>
-          )}
+          <div className="mt-2">
+            <button
+              type="button"
+              className={RUN_LINK_BUTTON}
+              onClick={() =>
+                openBotAutomation(resolved.hostId ?? LOCAL_EXECUTION_HOST_ID, automation.id, null)
+              }
+            >
+              {wording.say('openAutomation')}
+            </button>
+          </div>
         </>
       </NativeChatAutomationRowFrame>
     </div>

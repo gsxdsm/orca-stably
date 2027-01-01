@@ -1,11 +1,14 @@
-import type { AutomationUpdateInput } from '../../shared/automations/automation-definition'
+import type { AutomationUpdateInput } from '#shared/automations/automation-definition'
+import { hasAutomationSchedule } from '#shared/automation-event-triggers'
+import type { WorkspaceRunContext } from '#shared/work-items/task-source-context'
 import type { CommandHandler } from '../dispatch/dispatch'
 import {
   formatAutomationList,
   formatAutomationRemoved,
   formatAutomationRun,
   formatAutomationShow,
-  printAutomationResult
+  printAutomationResult,
+  type AutomationShowPayload
 } from './automation-format'
 import { formatAutomationRuns, formatAutomationRunsPage } from './automation-runs-format'
 import { printResult } from '../output/command-result-output'
@@ -21,7 +24,6 @@ import { getOptionalPositiveIntegerValueFlag } from '../orchestration/numeric-fl
 import {
   createRepoAutomation,
   resolveAutomationDestination,
-  resolveAutomationMutationState,
   type AutomationCreateParams
 } from './automation-destination'
 import {
@@ -31,7 +33,8 @@ import {
   readAutomationRunsPage
 } from './automation-runs-paging'
 import { RuntimeClientError } from '../runtime/connection/types'
-import { getExplicitTarget, resolveDefaultTarget } from './automation-target-flags'
+import { resolveCurrentWorktreeSelector } from '../workspace-selection/workspace-selector'
+import { getExplicitTarget } from './automation-target-flags'
 import {
   getBaseBranchFlag,
   getEnabledFlag,
@@ -52,10 +55,10 @@ import {
   createBotAutomation,
   editedBotTarget,
   editNeedsBot,
-  getBotAgentSetupEdit,
   getBotTargetEditFlags,
   getBotTargetFlags,
-  recordRemoteAutomationSavedCard
+  recordRemoteAutomationSavedCard,
+  resolveBotAgentSetupEdit
 } from './automation-bot-create'
 import { findBot } from '../bots/bot-client'
 import { writeStdoutLine } from '../output/stdout-line'
@@ -73,6 +76,34 @@ import { watchPrCreateFlags } from './automation-watch-pr'
 type AutomationUpdateParams = AutomationUpdateInput & {
   repo?: string
   workspace?: string
+}
+
+async function resolveDefaultTarget(
+  flags: Map<string, string | boolean>,
+  cwd: string,
+  client: Parameters<CommandHandler>[0]['client']
+): Promise<{ repo?: string; workspace?: string; runContext?: WorkspaceRunContext }> {
+  const target = await getExplicitTarget(flags, cwd, client)
+  if (target.repo || target.workspace || client.isRemote) {
+    return target
+  }
+  try {
+    return { workspace: await resolveCurrentWorktreeSelector(cwd, client, 'workspace') }
+  } catch (error) {
+    if (error instanceof RuntimeClientError && error.code === 'selector_ambiguous') {
+      throw error
+    }
+    return {}
+  }
+}
+
+// Read the authoritative owner for fencing; older hosts omit it and impose no precondition.
+async function resolveAutomationMutationState(
+  client: Parameters<CommandHandler>[0]['client'],
+  id: string
+): Promise<AutomationShowPayload> {
+  const result = await client.call('automation.show', { id })
+  return result.result
 }
 
 export const AUTOMATION_HANDLERS: Record<string, CommandHandler> = {
@@ -99,7 +130,7 @@ export const AUTOMATION_HANDLERS: Record<string, CommandHandler> = {
     }
     if (bot) {
       const saved = await createBotAutomation(client, flags, bot, schedule, on, once)
-      printSavedAutomation(saved, json, on)
+      printSavedAutomation(saved, json, on, bot.bot.paused)
       return
     }
     const target = await resolveDefaultTarget(flags, cwd, client)
@@ -146,15 +177,14 @@ export const AUTOMATION_HANDLERS: Record<string, CommandHandler> = {
     // `--trigger none` on edit leaves only the automation's events to start it.
     const schedule = getScheduleFlag(flags, { allowEventOnly: true })
     const on = getEventTriggersFlag(flags)
-    const once = getOnceFlags(flags)
     const botEdits = getBotTargetEditFlags(flags)
-    const agentEdit = getBotAgentSetupEdit(flags)
+    const agentEdit = await resolveBotAgentSetupEdit(client, flags)
     const sourceContext = getSourceContextFlag(flags)
     const id = getRequiredStringFlag(flags, 'id')
     // Built before the owner read so a contradictory flag still fails without a runtime call.
     const precheckFlags = readPrecheckFlags(flags)
     const updates = {
-      name: getOptionalStringFlag(flags, 'name'),
+      name: getPresentStringFlag(flags, 'name'),
       prompt: getOptionalPromptFlag(flags),
       agentId: getOptionalProviderFlag(flags),
       extraAgentArgs: getExtraAgentArgsFlag(flags),
@@ -170,15 +200,13 @@ export const AUTOMATION_HANDLERS: Record<string, CommandHandler> = {
       enabled: getEnabledFlag(flags),
       missedRunGraceMinutes: getOptionalNonNegativeIntegerFlag(flags, 'missed-run-grace-minutes'),
       ...(on ? { on } : {}),
-      ...(once ? { once } : {}),
       ...schedule
     } satisfies AutomationUpdateParams
     await assertAutomationFieldsSupported(client, updates)
-    const { owner: expectedOwner, automation: current } = await resolveAutomationMutationState(
-      client,
-      id
-    )
+    const before = await resolveAutomationMutationState(client, id)
+    const { owner: expectedOwner, automation: current } = before
     const precheck = resolvePrecheck(precheckFlags, current.precheck)
+    const once = getOnceFlags(flags, current)
     assertAutomationSetupMode(
       setupDecision,
       updates.workspaceMode ?? (target.workspace ? 'existing' : current.workspaceMode)
@@ -200,15 +228,24 @@ export const AUTOMATION_HANDLERS: Record<string, CommandHandler> = {
       updates: {
         ...updates,
         ...(precheck !== undefined ? { precheck } : {}),
+        ...(once ? { once } : {}),
         ...(bot ? { bot } : {})
       },
       ...callerChat()
     })
-    await recordRemoteAutomationSavedCard(client, 'updated', result.result.automation, {
+    const saved = result.result.automation
+    await recordRemoteAutomationSavedCard(client, 'updated', saved, {
       botName: liveBot?.name
     })
-    printSavedAutomation(result, json, on, current)
-    const pinned = result.result.automation.bot?.agentSetup
+    const showsNextRun = saved.once !== undefined || hasAutomationSchedule(saved)
+    // The host names a paused bot only for an automation that is on, so ask again after turning it on.
+    const shown =
+      !json && !liveBot && saved.bot && saved.enabled && !current.enabled && showsNextRun
+        ? await resolveAutomationMutationState(client, id).catch(() => before)
+        : before
+    const botPaused = liveBot?.paused ?? shown.pausedBotAutomationIds?.includes(saved.id) ?? false
+    printSavedAutomation(result, json, on, botPaused, current)
+    const pinned = saved.bot?.agentSetup
     // Only a setup taken from the bot's current agent is a pin; another agent was asked for.
     if (liveBot && pinned?.agent === liveBot.agent && !json) {
       writeStdoutLine(
