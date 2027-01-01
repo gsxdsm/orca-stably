@@ -1,15 +1,25 @@
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
-import { Animated, Easing, Platform } from 'react-native'
+import { Animated, Easing, Platform, useWindowDimensions } from 'react-native'
+import {
+  IMAGE_VIEWER_DISMISS_MS,
+  IMAGE_VIEWER_FADE_DISTANCE,
+  imageViewerDismissTarget,
+  shouldDismissImageViewer
+} from '../../../components/image-viewer-swipe'
 import {
   cubicBezierCss,
+  REDUCED_MOTION_DISMISS_FADE_MS,
   REDUCED_MOTION_FADE_MS,
   SHEET_CURVE
 } from '../../../components/motion/sheet-motion-values'
 import { useReduceMotion } from '../../../platform/accessibility/use-reduced-motion'
+import type { MobilePanZoomDismiss } from './use-mobile-pan-zoom'
 
 const VIEWER_EASING = Easing.bezier(...SHEET_CURVE)
 const VIEWER_OPEN_MS = 250
 const VIEWER_CLOSE_MS = 200
+const VIEWER_SETTLE = { stiffness: 280, damping: 34, mass: 1 } as const
+const NATIVE_DRIVER = Platform.OS !== 'web'
 const ZOOM_OPEN_MS = 300
 const ZOOM_CLOSE_MS = 250
 const ZOOM_EASING = cubicBezierCss(SHEET_CURVE)
@@ -85,12 +95,28 @@ export function useViewerPresence(
   onClose: () => void
 ) {
   const reducedMotion = useReduceMotion()
+  const { width, height } = useWindowDimensions()
   const [zoomsIn] = useState(() => !reducedMotion && shownThumbnail(thumbnail) !== null)
   const shown = useRef(new Animated.Value(0)).current
   const stage = useRef(new Animated.Value(zoomsIn ? 1 : 0)).current
+  const dragX = useRef(new Animated.Value(0)).current
+  const dragY = useRef(new Animated.Value(0)).current
+  const dragSpan = useRef(new Animated.Value(0)).current
   const closing = useRef(false)
   const mountedAt = useRef(0)
   const zoom = useRef<{ animation: Animation; end: () => void } | null>(null)
+  const dragMotion = useRef<Animated.CompositeAnimation | null>(null)
+  const onCloseRef = useRef(onClose)
+  const widthRef = useRef(width)
+  const heightRef = useRef(height)
+  const reducedRef = useRef(reducedMotion)
+
+  useLayoutEffect(() => {
+    onCloseRef.current = onClose
+    widthRef.current = width
+    heightRef.current = height
+    reducedRef.current = reducedMotion
+  }, [onClose, width, height, reducedMotion])
 
   const run = (values: Animated.Value[], toValue: number, ms: number) =>
     Animated.parallel(
@@ -99,10 +125,36 @@ export function useViewerPresence(
           toValue,
           duration: reducedMotion ? REDUCED_MOTION_FADE_MS : ms,
           easing: VIEWER_EASING,
-          useNativeDriver: Platform.OS !== 'web'
+          useNativeDriver: NATIVE_DRIVER
         })
       )
     )
+
+  const stopDrag = () => {
+    dragMotion.current?.stop()
+    dragMotion.current = null
+  }
+
+  const placeDrag = (x: number, y: number) => {
+    dragX.setValue(x)
+    dragY.setValue(y)
+    dragSpan.setValue(Math.hypot(x, y))
+  }
+
+  const settle = () => {
+    stopDrag()
+    if (reducedRef.current) {
+      placeDrag(0, 0)
+      return
+    }
+    const spring = Animated.parallel([
+      Animated.spring(dragX, { toValue: 0, ...VIEWER_SETTLE, useNativeDriver: NATIVE_DRIVER }),
+      Animated.spring(dragY, { toValue: 0, ...VIEWER_SETTLE, useNativeDriver: NATIVE_DRIVER }),
+      Animated.spring(dragSpan, { toValue: 0, ...VIEWER_SETTLE, useNativeDriver: NATIVE_DRIVER })
+    ])
+    dragMotion.current = spring
+    spring.start()
+  }
 
   useLayoutEffect(() => {
     mountedAt.current = performance.now()
@@ -154,11 +206,120 @@ export function useViewerPresence(
     return true
   }
 
+  const close = () => {
+    if (closing.current) {
+      return
+    }
+    closing.current = true
+    stopDrag()
+    const to = reducedRef.current ? null : shownThumbnail(thumbnail)
+    if (to && play(to, 'over', ZOOM_CLOSE_MS, () => onCloseRef.current())) {
+      run([shown], 0, ZOOM_CLOSE_MS).start()
+      return
+    }
+    run([shown, stage], 0, VIEWER_CLOSE_MS).start(({ finished }) => {
+      if (finished) {
+        onCloseRef.current()
+      }
+    })
+  }
+
+  const dismiss: MobilePanZoomDismiss = {
+    onMove: (translationX, translationY) => {
+      if (closing.current) {
+        return
+      }
+      stopDrag()
+      placeDrag(translationX, translationY)
+    },
+    onRelease: (translationX, translationY, velocityX, velocityY) => {
+      if (closing.current) {
+        return
+      }
+      if (!shouldDismissImageViewer(translationX, translationY, velocityX, velocityY)) {
+        settle()
+        return
+      }
+      closing.current = true
+      stopDrag()
+      if (reducedRef.current) {
+        const fade = Animated.parallel([
+          Animated.timing(shown, {
+            toValue: 0,
+            duration: REDUCED_MOTION_DISMISS_FADE_MS,
+            easing: VIEWER_EASING,
+            useNativeDriver: NATIVE_DRIVER
+          }),
+          Animated.timing(stage, {
+            toValue: 0,
+            duration: REDUCED_MOTION_DISMISS_FADE_MS,
+            easing: VIEWER_EASING,
+            useNativeDriver: NATIVE_DRIVER
+          })
+        ])
+        dragMotion.current = fade
+        fade.start(({ finished }) => {
+          if (finished) {
+            onCloseRef.current()
+          }
+        })
+        return
+      }
+      const target = imageViewerDismissTarget(
+        translationX,
+        translationY,
+        widthRef.current,
+        heightRef.current
+      )
+      const fly = Animated.parallel([
+        Animated.timing(dragX, {
+          toValue: target.x,
+          duration: IMAGE_VIEWER_DISMISS_MS,
+          easing: VIEWER_EASING,
+          useNativeDriver: NATIVE_DRIVER
+        }),
+        Animated.timing(dragY, {
+          toValue: target.y,
+          duration: IMAGE_VIEWER_DISMISS_MS,
+          easing: VIEWER_EASING,
+          useNativeDriver: NATIVE_DRIVER
+        }),
+        Animated.timing(dragSpan, {
+          toValue: Math.hypot(target.x, target.y),
+          duration: IMAGE_VIEWER_DISMISS_MS,
+          easing: VIEWER_EASING,
+          useNativeDriver: NATIVE_DRIVER
+        })
+      ])
+      dragMotion.current = fly
+      fly.start(({ finished }) => {
+        if (finished) {
+          onCloseRef.current()
+        }
+      })
+    },
+    onCancel: () => {
+      if (!closing.current) {
+        settle()
+      }
+    },
+    onBack: () => close()
+  }
+
+  const dragFade = dragSpan.interpolate({
+    inputRange: [0, IMAGE_VIEWER_FADE_DISTANCE],
+    outputRange: [1, 0],
+    extrapolate: 'clamp'
+  })
+
   return {
-    backdropStyle: { opacity: shown },
+    backdropStyle: { opacity: Animated.multiply(shown, dragFade) },
+    chromeStyle: { opacity: shown },
     stageStyle: {
       opacity: stage,
       transform: [
+        { translateX: dragX },
+        { translateY: dragY },
         {
           scale: reducedMotion
             ? 1
@@ -174,21 +335,7 @@ export function useViewerPresence(
       }
       mountedAt.current = 0
     },
-    close: () => {
-      if (closing.current) {
-        return
-      }
-      closing.current = true
-      const to = reducedMotion ? null : shownThumbnail(thumbnail)
-      if (to && play(to, 'over', ZOOM_CLOSE_MS, onClose)) {
-        run([shown], 0, ZOOM_CLOSE_MS).start()
-        return
-      }
-      run([shown, stage], 0, VIEWER_CLOSE_MS).start(({ finished }) => {
-        if (finished) {
-          onClose()
-        }
-      })
-    }
+    close,
+    dismiss
   }
 }

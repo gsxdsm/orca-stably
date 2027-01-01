@@ -25,7 +25,6 @@ import { REDUCED_MOTION_FADE_MS } from '../../../components/motion/sheet-motion-
 import { useReduceMotion } from '../../../platform/accessibility/use-reduced-motion'
 import { RouteModal } from '../../../navigation/route-modal'
 import { useBackClaim } from '../../../navigation/use-back-claim'
-
 // Page Pressables ignore hitSlop, so each round button is itself the 44pt target.
 const BUTTON_SIZE = 44
 // A cached image loads within a frame or two; only a real wait shows the spinner.
@@ -109,7 +108,7 @@ export function MobileImageViewer({
   const shownUri = state === 'failed' ? null : uri
   const picture = { uri: shownUri, label, size, upscale }
   const { leaving, image, leavingImage, step, takeArrival } = useViewerStep(attempt.count, picture)
-  const { backdropStyle, stageStyle, onPlaced, close } = useViewerPresence(
+  const { backdropStyle, chromeStyle, stageStyle, onPlaced, close, dismiss } = useViewerPresence(
     image,
     thumbnail,
     onClose
@@ -124,7 +123,7 @@ export function MobileImageViewer({
   return (
     <RouteModal visible transparent animationType="none" onRequestClose={close}>
       <View style={styles.viewer}>
-        <Animated.View style={[styles.backdrop, backdropStyle]} />
+        <Animated.View pointerEvents="none" style={[styles.backdrop, backdropStyle]} />
         <Animated.View style={[styles.stage, stageStyle]}>
           {leaving ? (
             <div key={leaving.of} style={LEAVING_PANE_STYLE} aria-hidden>
@@ -142,6 +141,7 @@ export function MobileImageViewer({
               slideRef={image}
               insets={contentInsets}
               swipe={stepping ? { onPrevious: stepPrevious, onNext: stepNext, takeArrival } : null}
+              dismiss={dismiss}
               onLoad={() => {
                 if (shownUri) {
                   setSettled({ uri: shownUri, loaded: true })
@@ -168,7 +168,7 @@ export function MobileImageViewer({
             ) : null}
           </div>
         </Animated.View>
-        <Animated.View pointerEvents="box-none" style={[styles.controls, backdropStyle]}>
+        <Animated.View pointerEvents="box-none" style={[styles.controls, chromeStyle]}>
           {stepping ? (
             <>
               <StepButton

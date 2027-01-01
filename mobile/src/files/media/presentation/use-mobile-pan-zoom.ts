@@ -7,6 +7,12 @@ import {
   getPanZoomFitScale,
   zoomViewAt
 } from '#shared/document-preview/pan-zoom-view'
+import {
+  beginImageViewerSwipe,
+  imageViewerReleaseVelocity,
+  moveImageViewerSwipe,
+  type ImageViewerSwipe
+} from '../../../components/image-viewer-swipe'
 import { COMMIT_VELOCITY } from '../../../components/motion/gesture-release-motion'
 import { useBackClaim } from '../../../navigation/use-back-claim'
 import { EDGE_GIVE } from './pan-zoom-motion'
@@ -51,6 +57,20 @@ export type MobilePanZoomSwipe = {
   takeArrival: () => number
 }
 
+/** A fitted image can follow the finger in any direction. Zoomed pans and pinches never report one. */
+export type MobilePanZoomDismiss = {
+  onMove: (translationX: number, translationY: number) => void
+  onRelease: (
+    translationX: number,
+    translationY: number,
+    velocityX: number,
+    velocityY: number
+  ) => void
+  onCancel: () => void
+  /** Fitted Back closes the viewer. While this is set, the claim also blocks the iOS edge swipe. */
+  onBack: () => void
+}
+
 export type MobilePanZoom = {
   setCanvas: (canvas: HTMLDivElement | null) => void
   setImage: (image: HTMLImageElement | null) => void
@@ -79,7 +99,8 @@ export function useMobilePanZoom(
   insets?: MobilePanZoomInsets,
   swipe?: MobilePanZoomSwipe | null,
   /** False while the image slides away: Back is no longer its own. */
-  active = true
+  active = true,
+  dismiss?: MobilePanZoomDismiss | null
 ): MobilePanZoom {
   const [canvas, setCanvas] = useState<HTMLDivElement | null>(null)
   const [viewport, setViewport] = useState<PanZoomSize | null>(null)
@@ -89,11 +110,14 @@ export function useMobilePanZoom(
   const tap = useRef<{ start: PanZoomPoint; moved: boolean } | null>(null)
   const lastTap = useRef<Tap | null>(null)
   const swiping = useRef<Swipe | null>(null)
+  const dismissSwipeRef = useRef<ImageViewerSwipe | null>(null)
   // Why a ref: callers pass fresh closures every render, and a step must not rebuild the handlers.
   const swipeRef = useRef(swipe)
+  const dismissRef = useRef(dismiss ?? null)
   useLayoutEffect(() => {
     swipeRef.current = swipe
-  }, [swipe])
+    dismissRef.current = dismiss ?? null
+  }, [swipe, dismiss])
 
   useEffect(() => {
     if (!canvas) {
@@ -122,14 +146,26 @@ export function useMobilePanZoom(
   }, [content, viewport, upscale, insets])
   const { shown, latest, setImage, motion } = usePanZoomMotion(content, geometry)
 
-  // While zoomed, Back returns to fit; on iOS this also stops the full-screen back swipe from eating a pan.
+  // A dismissable viewer claims Back the whole time it is open, so the iOS edge swipe cannot pop the
+  // screen out from under a sideways drag. Zoomed Back still returns to fit before that claim closes it.
   useBackClaim(
-    active && geometry && shown.view && shown.view.zoom !== 1
-      ? () => {
-          motion.zoomTo(null, geometry)
-          return true
-        }
-      : null
+    !active
+      ? null
+      : dismiss
+        ? () => {
+            if (geometry && latest.current.view && latest.current.view.zoom !== 1) {
+              motion.zoomTo(null, geometry)
+              return true
+            }
+            dismissRef.current?.onBack()
+            return true
+          }
+        : geometry && shown.view && shown.view.zoom !== 1
+          ? () => {
+              motion.zoomTo(null, geometry)
+              return true
+            }
+          : null
   )
 
   const inSet = Boolean(swipe)
@@ -191,6 +227,24 @@ export function useMobilePanZoom(
       if (pointers.current.size > 0) {
         return
       }
+      const activeDismiss = dismissSwipeRef.current
+      dismissSwipeRef.current = null
+      if (activeDismiss?.phase === 'tracking') {
+        swiping.current = null
+        tap.current = null
+        if (!released) {
+          dismissRef.current?.onCancel()
+        } else {
+          const releaseVelocity = imageViewerReleaseVelocity(activeDismiss, event.timeStamp)
+          dismissRef.current?.onRelease(
+            activeDismiss.translationX,
+            activeDismiss.translationY,
+            releaseVelocity.x,
+            releaseVelocity.y
+          )
+        }
+        return
+      }
       const swiped = swiping.current
       const tapped = tap.current
       swiping.current = null
@@ -226,7 +280,7 @@ export function useMobilePanZoom(
     return {
       onPointerDown: (event) => {
         // An image that has not loaded has no geometry, yet must still let the reader swipe away.
-        if (!geometry && !inSet) {
+        if (!geometry && !inSet && !dismissRef.current) {
           return
         }
         event.currentTarget.setPointerCapture(event.pointerId)
@@ -242,14 +296,36 @@ export function useMobilePanZoom(
         tap.current = pointers.current.size === 1 ? { start: point, moved: false } : null
         pinch.current = pointers.current.size === 2 ? pinchOf([...pointers.current.values()]) : null
         const { x } = latest.current.pull
+        const atFit = zoomNow() <= 1 + FIT_SLOP
         // A second finger turns the gesture into a pinch for good. One that catches an image between places goes on with that swipe.
         swiping.current =
-          inSet && pointers.current.size === 1 && zoomNow() <= 1 + FIT_SLOP
+          inSet && pointers.current.size === 1 && atFit
             ? {
                 start: { x: point.x - x / swipeGive(x), y: point.y },
                 sideways: Math.abs(x) > 1 ? true : null
               }
             : null
+        if (!dismissRef.current) {
+          dismissSwipeRef.current = null
+        } else if (pointers.current.size >= 2) {
+          if (dismissSwipeRef.current?.phase === 'tracking') {
+            dismissRef.current.onCancel()
+          }
+          dismissSwipeRef.current = dismissSwipeRef.current
+            ? {
+                ...dismissSwipeRef.current,
+                phase: 'pinch',
+                translationX: 0,
+                translationY: 0,
+                velocityX: 0,
+                velocityY: 0
+              }
+            : null
+        } else if (swiping.current?.sideways === true) {
+          dismissSwipeRef.current = null
+        } else {
+          dismissSwipeRef.current = beginImageViewerSwipe(point, event.timeStamp, atFit)
+        }
       },
       onPointerMove: (event) => {
         const last = pointers.current.get(event.pointerId)
@@ -263,6 +339,49 @@ export function useMobilePanZoom(
           Math.hypot(point.x - tap.current.start.x, point.y - tap.current.start.y) > TAP_SLOP_PX
         ) {
           tap.current.moved = true
+        }
+        const drag = swiping.current
+        if (drag && pointers.current.size === 1) {
+          const dx = point.x - drag.start.x
+          const dy = point.y - drag.start.y
+          if (drag.sideways === null && Math.hypot(dx, dy) > TAP_SLOP_PX) {
+            drag.sideways = Math.abs(dx) > Math.abs(dy)
+            if (drag.sideways) {
+              if (dismissSwipeRef.current?.phase === 'tracking') {
+                dismissRef.current?.onCancel()
+              }
+              dismissSwipeRef.current = null
+            }
+          }
+          if (drag.sideways) {
+            moves.current = [
+              ...moves.current.filter(({ at }) => event.timeStamp - at < VELOCITY_WINDOW_MS),
+              { at: event.timeStamp, point }
+            ]
+            motion.show({ view: latest.current.view, pull: { x: dx * swipeGive(dx), y: 0 } })
+            return
+          }
+        }
+        if (
+          dismissSwipeRef.current &&
+          dismissRef.current &&
+          (!drag || drag.sideways === false || pointers.current.size >= 2)
+        ) {
+          const before = dismissSwipeRef.current.phase
+          const next = moveImageViewerSwipe(
+            dismissSwipeRef.current,
+            point,
+            event.timeStamp,
+            pointers.current.size
+          )
+          dismissSwipeRef.current = next
+          if (before === 'tracking' && next.phase !== 'tracking') {
+            dismissRef.current.onCancel()
+          }
+          if (next.phase === 'tracking') {
+            dismissRef.current.onMove(next.translationX, next.translationY)
+            return
+          }
         }
         const previousPinch = pinch.current
         if (previousPinch && pointers.current.size === 2 && geometry) {
@@ -278,18 +397,6 @@ export function useMobilePanZoom(
           ...moves.current.filter(({ at }) => event.timeStamp - at < VELOCITY_WINDOW_MS),
           { at: event.timeStamp, point }
         ]
-        const drag = swiping.current
-        if (drag) {
-          const dx = point.x - drag.start.x
-          const dy = point.y - drag.start.y
-          if (drag.sideways === null && Math.hypot(dx, dy) > TAP_SLOP_PX) {
-            drag.sideways = Math.abs(dx) > Math.abs(dy)
-          }
-          if (drag.sideways) {
-            motion.show({ view: latest.current.view, pull: { x: dx * swipeGive(dx), y: 0 } })
-            return
-          }
-        }
         if (geometry) {
           const delta = { x: point.x - last.x, y: point.y - last.y }
           motion.show(draggedBy(latest.current, delta, geometry))
