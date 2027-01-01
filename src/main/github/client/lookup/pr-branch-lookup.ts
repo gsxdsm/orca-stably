@@ -4,7 +4,7 @@ import { ghExecFileAsync } from '../../../git/command-runner/hosted-cli/gh-exec-
 import type {
   GitHubRepositoryIdentity as OwnerRepo,
   GitHubRepositoryIdentity as GitHubApiRepository
-} from '../../../../shared/github/repositories/repository-identity'
+} from '#shared/github/repositories/repository-identity'
 import type { ghRepoExecOptions } from '../../repositories/github-repository-identity'
 import {
   githubHostExecOptions,
@@ -46,7 +46,7 @@ function parseBranchList<T extends { state: string; number: number }>(stdout: st
   return parsed
 }
 
-export async function getRestPRForBranch(
+async function getRestPRForBranch(
   prRepo: GitHubApiRepository,
   headOwner: string,
   branchName: string,
@@ -70,7 +70,7 @@ export async function getRestPRForBranch(
   return pr ? mapRestPullRequest(pr) : null
 }
 
-export async function getFallbackPRListForBranch(
+async function getFallbackPRListForBranch(
   prRepo: GitHubApiRepository,
   branchName: string,
   ghOptions: ReturnType<typeof ghRepoExecOptions>
@@ -107,7 +107,7 @@ export async function getFallbackPRListForBranch(
   return pr ? { ...pr, statusCheckRollup: [], checksUnavailable: true } : null
 }
 
-export async function hydrateBranchLookupWithExactPR(
+async function hydrateBranchLookupWithExactPR(
   ownerRepo: OwnerRepo,
   branchData: PullRequestLookupData | null,
   ghOptions: GhExecOptions,
