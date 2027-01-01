@@ -49,12 +49,12 @@ const lucideIconsDir = fs.realpathSync(
   path.join(projectRoot, 'node_modules', 'lucide-react-native', 'dist', 'esm', 'icons')
 )
 
-// Always mobile's copy: src/shared would get the root install's, which release builds do not have.
+// Always mobile's copy: src/shared would get the root install's (absent in release builds) or a duplicate React.
 const mobilePackage = path.join(projectRoot, 'package.json')
 const singlePackageOwners = {
+  diff: mobilePackage,
   react: mobilePackage,
   'react-native': mobilePackage,
-  diff: mobilePackage,
   // Compiled code imports these helpers, but mobile does not declare them.
   '@babel/runtime': require.resolve('expo/package.json')
 }
