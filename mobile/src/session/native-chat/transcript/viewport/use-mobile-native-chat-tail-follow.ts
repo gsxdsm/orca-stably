@@ -49,6 +49,8 @@ export function isAtTail(event: MobileScrollTailMetrics): boolean {
 export type MobileNativeChatListHandle = {
   scrollToOffset: (params: { animated: boolean; offset: number }) => void
   scrollToEnd: (params: { animated: boolean }) => void
+  hasPreviousMessage?: (keys: readonly string[]) => boolean
+  revealPreviousMessage?: (keys: readonly string[], animated: boolean) => void
   /** Lists that ease their own jumps; others jump. */
   easeToEnd?: () => void
   /** Lists that pin a sent message to the top note which row is newest before the send. */
@@ -82,6 +84,11 @@ export type MobileNativeChatTailFollow = {
     onLaidOut: () => void
   }
   showJumpToTail: boolean
+  showPreviousMessage: boolean
+  /** Latest user and assistant row keys, in document order. The view writes this during render. */
+  previousStopsRef: { current: readonly string[] }
+  jumpToPreviousMessage: (animated: boolean) => void
+  refreshPreviousMessage: () => void
   /** The reader scrolled up or opened a row; a message pinned by a send is not that. */
   readerAway: boolean
   pinToTail: (event?: LayoutChangeEvent) => void
@@ -123,6 +130,10 @@ export function useMobileNativeChatTailFollow(args: {
   const atTailRef = useRef(true)
   const userScrollActiveRef = useRef(false)
   const userScrollSettleFrameRef = useRef<number | null>(null)
+  // A previous-message jump must not re-arm tail follow when its scroll events look like a reader.
+  const programmaticRef = useRef(false)
+  const previousStopsRef = useRef<readonly string[]>([])
+  const [showPreviousMessage, setShowPreviousMessage] = useState(false)
   const scopeKeyRef = useRef(scopeKey)
   const restoredScopeRef = useRef<string | null>(null)
   // The reader opened or closed a row, so the next layout decides whether they are at the end.
@@ -230,14 +241,19 @@ export function useMobileNativeChatTailFollow(args: {
     [hasItems, onLaidOut, setAtTail, viewport]
   )
 
+  const refreshPreviousMessage = useCallback(() => {
+    const next = listRef.current?.hasPreviousMessage?.(previousStopsRef.current) ?? false
+    setShowPreviousMessage((current) => (current === next ? current : next))
+  }, [])
   const recordScrollMetrics = useCallback(
     (event: MobileScrollTailMetrics) => {
       viewport.record(event)
       if (listReportsGestures()) {
         setAtTail(isAtTail(event))
       }
+      refreshPreviousMessage()
     },
-    [setAtTail, viewport]
+    [refreshPreviousMessage, setAtTail, viewport]
   )
 
   // Detach even on one-point reader moves; programmatic corrections must not alter intent.
@@ -245,17 +261,22 @@ export function useMobileNativeChatTailFollow(args: {
     (fromEnd: number, byReader: boolean) => {
       pinned.sawEnd(fromEnd, byReader)
       setAtTail(fromEnd <= AT_TAIL_SLOP)
-      if (byReader) {
+      if (byReader && !programmaticRef.current) {
         setFollowing(fromEnd <= 1 && !pinned.active())
         setReaderAway(fromEnd > 1)
       }
+      if (programmaticRef.current && fromEnd > 1) {
+        programmaticRef.current = false
+      }
+      refreshPreviousMessage()
     },
-    [pinned, setAtTail, setFollowing]
+    [pinned, refreshPreviousMessage, setAtTail, setFollowing]
   )
 
   const followTail = useCallback(
     (eased = false) => {
       clearUserScrollSettle()
+      programmaticRef.current = false
       userScrollActiveRef.current = false
       pinned.clear()
       setAtTail(true)
@@ -268,6 +289,19 @@ export function useMobileNativeChatTailFollow(args: {
       }
     },
     [clearUserScrollSettle, hasItems, pinned, pinToTail, setAtTail, setFollowing]
+  )
+
+  const jumpToPreviousMessage = useCallback(
+    (animated: boolean) => {
+      clearUserScrollSettle()
+      userScrollActiveRef.current = false
+      programmaticRef.current = true
+      setAtTail(false)
+      setFollowing(false)
+      listRef.current?.revealPreviousMessage?.(previousStopsRef.current, animated)
+      requestAnimationFrame(refreshPreviousMessage)
+    },
+    [clearUserScrollSettle, refreshPreviousMessage, setAtTail, setFollowing]
   )
 
   // The reader chose the tail (send, jump to latest), even while the chat's rows are still loading.
@@ -308,6 +342,7 @@ export function useMobileNativeChatTailFollow(args: {
 
   const beginUserScroll = useCallback(() => {
     clearUserScrollSettle()
+    programmaticRef.current = false
     userScrollActiveRef.current = true
     setFollowing(false)
   }, [clearUserScrollSettle, setFollowing])
@@ -407,6 +442,10 @@ export function useMobileNativeChatTailFollow(args: {
       onLaidOut
     },
     showJumpToTail,
+    showPreviousMessage,
+    previousStopsRef,
+    jumpToPreviousMessage,
+    refreshPreviousMessage,
     readerAway,
     pinToTail,
     pinToTailAfterContentResize,

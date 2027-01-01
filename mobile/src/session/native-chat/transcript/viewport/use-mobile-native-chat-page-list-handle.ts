@@ -37,13 +37,24 @@ export function useMobileNativeChatPageListHandle<
     drawAndFetch: (s: S, freshTail: boolean) => void
     /** Going to the end ends a status-bar tap's trip to the top. */
     topTrip: { cancel: () => void; placeAfterLayout: (s: S) => boolean }
+    cancelAlign?: () => void
+    hasPreviousMessage?: MobileNativeChatListHandle['hasPreviousMessage']
+    revealPreviousMessage?: MobileNativeChatListHandle['revealPreviousMessage']
   }
 ): {
   /** Before rows open, fold or leave: notes where the reader sees each one, and returns their scroller. */
   markRows: () => S | null
 } {
   const { scroller, write, sendPin, latest, setDrawn, touching, isFollowing, unhold, redraw } = args
-  const { drawAndFetch, notePlace, slide, topTrip } = args
+  const {
+    drawAndFetch,
+    notePlace,
+    slide,
+    topTrip,
+    cancelAlign,
+    hasPreviousMessage,
+    revealPreviousMessage
+  } = args
   const markRows = useCallback(() => {
     const s = scroller()
     if (s) {
@@ -55,6 +66,7 @@ export function useMobileNativeChatPageListHandle<
   }, [drawAndFetch, scroller, slide, topTrip])
   useImperativeHandle(ref, () => {
     const toEnd = (eased: boolean) => {
+      cancelAlign?.()
       sendPin.interrupt()
       topTrip.cancel()
       const { rowKeys, keys, first, last, n } = latest.current
@@ -99,18 +111,29 @@ export function useMobileNativeChatPageListHandle<
       },
       markRows,
       scrollToOffset: ({ offset }) => {
+        cancelAlign?.()
         const s = scroller()
         if (s) {
           write(s, offset - (s.scrollHeight - s.clientHeight))
         }
-      }
+      },
+      hasPreviousMessage,
+      revealPreviousMessage: revealPreviousMessage
+        ? (keys, animated) => {
+            topTrip.cancel()
+            revealPreviousMessage(keys, animated)
+          }
+        : undefined
     }
   }, [
+    cancelAlign,
+    hasPreviousMessage,
     isFollowing,
     latest,
     markRows,
     notePlace,
     redraw,
+    revealPreviousMessage,
     scroller,
     sendPin,
     setDrawn,

@@ -48,6 +48,7 @@ import {
   type ComposerTrayProps
 } from './composer/menus/use-mobile-native-chat-composer-tray'
 import { MobileNativeChatScrollRootsBoundary } from './transcript/viewport/MobileNativeChatScrollRootsBoundary'
+import { useMobileNativeChatPreviousStops } from './transcript/use-mobile-native-chat-previous-stops'
 import { useMobileNativeChatUnderfill } from './transcript/ingestion/use-mobile-native-chat-underfill'
 import { useChatBottomFit } from './composer/use-chat-bottom-fit'
 import { MobileNativeChatRowList } from './transcript/MobileNativeChatRowList'
@@ -190,7 +191,8 @@ export function MobileNativeChatView({
     turnLive: agentWorking === true,
     turnJournal
   })
-  const { jumpToTail, sendWithPin, recordScrollMetrics, scrollMayLoadEarlier } = tail
+  const { jumpToTail, sendWithPin, recordScrollMetrics } = tail
+  const { scrollMayLoadEarlier, jumpToPreviousMessage, onStructuredSendSettled } = tail
 
   const hasAttachments = Boolean(attachments?.length || structured?.files.length || isAttaching)
   const {
@@ -214,7 +216,6 @@ export function MobileNativeChatView({
   // Lock only terminal-backed Send (shown or deferred): it can answer an agent prompt, while drafting is harmless and structured sends queue.
   const hasPrompt = promptShown || promptDeferred
   const member = isBotGroupMemberSession(sessionId)
-  const { onStructuredSendSettled } = tail
   const sendStructured = useCallback<typeof onSend>(
     async (text, intent) => {
       let clientMessageId: string | undefined
@@ -350,6 +351,7 @@ export function MobileNativeChatView({
   const header = mobileNativeChatListHeader(headerHasMore, olderPages, loadEarlier, styles, t)
   // Changing text size, face or spacing relays out every row, so preserve the page’s reading anchor.
   const layoutKey = `${useSystemTextScale()}:${fontScale}:${font}:${lineSpacing}`
+  useMobileNativeChatPreviousStops(tail, turns, rowKeys.keyOf, layoutKey)
   // Kept stable, or an unchanged footer would lay the held list out again.
   const readMark = useMemo(
     () => (attentionRead ? <MobileNativeChatReadMark read={attentionRead} /> : null),
@@ -472,8 +474,7 @@ export function MobileNativeChatView({
                         {...list}
                         {...{ tail, rowKeys, footer, emptyStateView, onScroll, layoutKey }}
                         {...{ header, hasHeader: hasMore === true, onNearTop: loadEarlierNearTop }}
-                        onUnderfilled={underfill.fill}
-                        turnEnds={turns.turnEnds}
+                        {...{ onUnderfilled: underfill.fill, turnEnds: turns.turnEnds }}
                         onStepsLeft={turns.onStepsLeft}
                         {...{ roots: disclosures.roots, contentContainerStyle: styles.listContent }}
                         {...{ itemJump, pinchGesture, promptCardState }}
@@ -487,16 +488,12 @@ export function MobileNativeChatView({
           <MobileNativeChatFloatingControls
             canvasFades
             {...{ showJumpToTail: tail.showJumpToTail, onJumpToTail: jumpToTail }}
+            showPreviousMessage={tail.showPreviousMessage}
+            onJumpToPrevious={jumpToPreviousMessage}
           />
         </LoadedContent>
       </View>
     )
-
-  const body = (
-    <MobileNativeChatDeliveryContext.Provider value={delivery}>
-      {transcript}
-    </MobileNativeChatDeliveryContext.Provider>
-  )
 
   return (
     <MobileNativeChatOpenFileContext value={onOpenFile}>
@@ -512,15 +509,16 @@ export function MobileNativeChatView({
             emptyStateView
           ) : (
             <>
-              {body}
+              <MobileNativeChatDeliveryContext.Provider value={delivery}>
+                {transcript}
+              </MobileNativeChatDeliveryContext.Provider>
               <MobileNativeChatDockMotion
                 scope={sendSurfaceId}
                 dock={dockKey}
                 markRows={tail.markRows}
               />
               <MobileNativeChatLowerRegion
-                scopeKey={sendSurfaceId}
-                composerPresent={!promptOwnsInput}
+                {...{ scopeKey: sendSurfaceId, composerPresent: !promptOwnsInput }}
               >
                 {lowerContent}
               </MobileNativeChatLowerRegion>

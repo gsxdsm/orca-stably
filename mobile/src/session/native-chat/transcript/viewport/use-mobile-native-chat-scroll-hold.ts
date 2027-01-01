@@ -24,6 +24,7 @@ export function useMobileNativeChatScrollHold<RenderItem, ResolveRow, Footer>(ar
   redraw: () => void
   onSettled: (s: Scroller) => void
   onDispose: () => void
+  onContactStart?: () => void
 }): {
   heldRef: RefObject<MobileNativeChatHeldSnap<RenderItem, ResolveRow, Footer> | null>
   held: MobileNativeChatHeldSnap<RenderItem, ResolveRow, Footer> | null
@@ -33,8 +34,19 @@ export function useMobileNativeChatScrollHold<RenderItem, ResolveRow, Footer>(ar
   hold: () => void
   unhold: () => void
 } {
-  const { liveSnap, scroller, isFollowing, readerScrolledAt, redraw, onSettled, onDispose } = args
+  const {
+    liveSnap,
+    scroller,
+    isFollowing,
+    readerScrolledAt,
+    redraw,
+    onSettled,
+    onDispose,
+    onContactStart
+  } = args
   const live = useRef(liveSnap)
+  const onContactStartRef = useRef(onContactStart)
+  onContactStartRef.current = onContactStart
   const heldRef = useRef<MobileNativeChatHeldSnap<RenderItem, ResolveRow, Footer> | null>(null)
   const touching = useRef(false)
   const settleTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
@@ -106,6 +118,7 @@ export function useMobileNativeChatScrollHold<RenderItem, ResolveRow, Footer>(ar
       return
     }
     const down = () => {
+      onContactStartRef.current?.()
       touching.current = true
       hold()
     }

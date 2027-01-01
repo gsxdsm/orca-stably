@@ -4,6 +4,8 @@ import { feedback, radii, spacing, type } from '../../theme/mobile-theme'
 import { themedStyleSheet } from '../../theme/themed-styles'
 
 const FLOATING_CONTROLS_BOTTOM = spacing.md
+export const NATIVE_CHAT_FAB_SIZE = 38
+export const NATIVE_CHAT_FAB_GAP = spacing.sm
 const LOAD_EARLIER_HEIGHT = 44
 const RETRY_PILL_HEIGHT = 36
 
@@ -50,9 +52,9 @@ export const stylesSheet = themedStyleSheet((colors, scheme) => ({
     position: 'absolute',
     right: spacing.md,
     bottom: FLOATING_CONTROLS_BOTTOM,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm
+    width: NATIVE_CHAT_FAB_SIZE,
+    // Room for the previous-message button stacked on the jump-to-latest button.
+    height: NATIVE_CHAT_FAB_SIZE * 2 + NATIVE_CHAT_FAB_GAP
   },
   floatingControlsInRail: { display: 'none' },
   listWrap: {
@@ -67,8 +69,8 @@ export const stylesSheet = themedStyleSheet((colors, scheme) => ({
     flexGrow: 1
   },
   fab: {
-    width: 38,
-    height: 38,
+    width: NATIVE_CHAT_FAB_SIZE,
+    height: NATIVE_CHAT_FAB_SIZE,
     borderRadius: radii.pill,
     alignItems: 'center',
     justifyContent: 'center',
