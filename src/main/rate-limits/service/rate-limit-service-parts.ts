@@ -1,4 +1,5 @@
 import type { RateLimitState } from '../../../shared/agent-usage/rate-limits/rate-limit-types'
+import type { UsageHistoryRecorder } from '../usage-history/usage-history-recorder'
 import type { ClaudeUsageProxySettings } from '../providers/claude/claude-settings-proxy'
 import { AccountUsageRequests } from './account-usage-requests'
 import { ActiveReadings } from './active-readings'
@@ -53,6 +54,8 @@ export function createRateLimitServiceParts(host: {
   const codex = new CodexUsageAccount(credentialWatcher)
   const muse: MuseUsageAccount = { generation: 0, lastActiveAccountId: undefined }
   const history = new UsageReadingHistory(() => antigravity.accounts.list.length > 0)
+  let usageHistoryRecorder: UsageHistoryRecorder | null = null
+  const usageHistory = (): UsageHistoryRecorder | null => usageHistoryRecorder
   const readings: ActiveReadings = new ActiveReadings(
     history,
     () => publisher.push(),
@@ -61,7 +64,8 @@ export function createRateLimitServiceParts(host: {
         ? claude.target.runtime
         : provider === 'codex'
           ? codex.target.runtime
-          : undefined
+          : undefined,
+    usageHistory
   )
   const publisher: UsageStatePublisher = new UsageStatePublisher({
     window,
@@ -86,6 +90,7 @@ export function createRateLimitServiceParts(host: {
     window,
     backoff,
     history,
+    usageHistory,
     readings,
     publisher,
     claude,
@@ -200,5 +205,9 @@ export function createRateLimitServiceParts(host: {
       resolveCodexHome: (target) => codex.resolveHome(target)
     })
   }
-  return { ...parts, readState }
+  const setUsageHistoryRecorder = (recorder: UsageHistoryRecorder): void => {
+    usageHistoryRecorder = recorder
+    recorder.record(readings.current)
+  }
+  return { ...parts, readState, setUsageHistoryRecorder }
 }

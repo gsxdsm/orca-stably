@@ -5,10 +5,10 @@ import {
   MESSAGE_PADDING_HORIZONTAL
 } from '../components/composer-input/composer-input-styles'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
+import type { AccountsSnapshot } from '../accounts/accounts-snapshot'
 import { radii, spacing, typography } from '../theme/mobile-theme'
 import { themedStyleSheet, useThemedStyles } from '../theme/themed-styles'
 import { useMobileColors } from '../theme/use-mobile-color-scheme'
-import type { AccountsSnapshot } from '../accounts/accounts-snapshot'
 import { useAccountsSnapshot } from './accounts-snapshot-store'
 import {
   formatUsageWindowLength,
@@ -37,8 +37,6 @@ import { computeUsagePace } from './usage-window-pace'
 
 type Props = {
   agent: string | null | undefined
-  /** The chat composer spans the Duo's status column, so its sheet does too; the terminal's keeps clear of the rail. */
-  spanSideStrip?: boolean
 }
 
 type Reading = {
@@ -106,7 +104,7 @@ function useComposerUsageReading(agent: string | null | undefined): Reading | nu
 }
 
 /** The composer action row's flexible gap, with the compact usage meter centered in it unless it sits above. */
-export function ComposerUsageSlot({ agent, spanSideStrip }: Props): React.JSX.Element {
+export function ComposerUsageSlot({ agent }: Props): React.JSX.Element {
   const composerInputStyles = useThemedStyles(composerInputStylesSheet)
   const styles = useThemedStyles(stylesSheet)
   const position = useComposerUsagePosition()
@@ -125,12 +123,7 @@ export function ComposerUsageSlot({ agent, spanSideStrip }: Props): React.JSX.El
       ]}
       onLayout={(event) => setRoom(event.nativeEvent.layout.width)}
     >
-      <ComposerUsageMeter
-        agent={agent}
-        spanSideStrip={spanSideStrip}
-        room={room}
-        onFullWidth={setBasis}
-      />
+      <ComposerUsageMeter agent={agent} room={room} onFullWidth={setBasis} />
     </View>
   )
 }
@@ -138,7 +131,6 @@ export function ComposerUsageSlot({ agent, spanSideStrip }: Props): React.JSX.El
 /** Time-to-reset label and percent over a full-width bar: narrow enough to leave the model pill its name. */
 export function ComposerUsageMeter({
   agent,
-  spanSideStrip = false,
   room = null,
   onFullWidth
 }: Props & {
@@ -218,7 +210,6 @@ export function ComposerUsageMeter({
         onClose={() => setOpen(false)}
         usage={reading.usage}
         snapshot={reading.snapshot}
-        spanSideStrip={spanSideStrip}
       />
     </>
   )
@@ -228,7 +219,10 @@ export function ComposerUsageMeter({
 export function ComposerUsageStrip({
   agent,
   spanSideStrip = false
-}: Props): React.JSX.Element | null {
+}: Props & {
+  /** The pop-up spans the Duo side strip, as this composer does. */
+  spanSideStrip?: boolean
+}): React.JSX.Element | null {
   const composerInputStyles = useThemedStyles(composerInputStylesSheet)
   const styles = useThemedStyles(stylesSheet)
   const position = useComposerUsagePosition()

@@ -456,7 +456,7 @@ export class RateLimitService {
 
   setUsageHistoryRecorder(recorder: UsageHistoryRecorder): void {
     this.usageHistory = recorder
-    recorder.record(this.parts.readings.current)
+    this.parts.setUsageHistoryRecorder(recorder)
     // A client that read state before the saved history loaded gets it without waiting for a poll.
     void recorder.loaded.then(() => {
       if (this.usageHistory === recorder) {

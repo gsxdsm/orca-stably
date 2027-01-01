@@ -180,6 +180,7 @@ export function MobileWebShellScreen({
   })
   const readySessionId = state.kind === 'ready' ? state.sessionId : null
   const keyRail = useShellKeyRail({ sessionId: readySessionId, overlay, routeGrants })
+  // The session page lays its chat across the status column, so this screen gives up its padding while focused.
   useShellDuoSideRelease(!overlay && routeGrants.includes(BRIDGE_TERMINAL_KEY_RAIL_GRANT))
   // Focus, not mount: a screen kept under a push must take its rings down with it.
   const [shellFocused, setShellFocused] = useState(false)

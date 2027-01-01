@@ -504,7 +504,7 @@ export function MobileNativeChatPageList(props: Props): ReactElement {
       drawAndFetch(s)
     },
     [
-      align,
+      aligning,
       onScroll,
       scroller,
       onEndDistance,

@@ -9,6 +9,7 @@ import {
 } from './api-spend'
 import { MuseWeeklyExpiry, withoutExpiredMuseWeekly } from './service-muse-usage-fetch'
 import type { InternalRateLimitState } from './service-types'
+import type { UsageHistoryRecorder } from '../usage-history/usage-history-recorder'
 import type { UsageReadingHistory } from './usage-reading-history'
 
 /** The reading shown for each provider's selected account. */
@@ -35,7 +36,8 @@ export class ActiveReadings {
   constructor(
     private readonly history: Pick<UsageReadingHistory, 'recordChanges'>,
     private readonly push: () => void,
-    private readonly fetchRuntime: (provider: ApiSpendProvider) => 'host' | 'wsl' | undefined
+    private readonly fetchRuntime: (provider: ApiSpendProvider) => 'host' | 'wsl' | undefined,
+    private readonly usageHistory?: () => UsageHistoryRecorder | null
   ) {}
 
   // Why here: every active-slot write passes through, so inactive-account readings never start a read.
@@ -70,6 +72,7 @@ export class ActiveReadings {
   private apply(next: InternalRateLimitState): void {
     const previous = this.current
     this.current = next
+    this.usageHistory?.()?.record(next)
     this.push()
     this.history.recordChanges(previous, next)
   }

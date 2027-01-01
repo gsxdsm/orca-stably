@@ -1,3 +1,4 @@
+import type { UsageHistoryRecorder } from '../usage-history/usage-history-recorder'
 import type { ActiveReadings } from './active-readings'
 import type { AntigravityUsage } from './antigravity-usage'
 import type { ClaudeUsageAccount } from './claude-usage-account'
@@ -20,6 +21,7 @@ export async function readUsageState(parts: {
   inactiveCodex: InactiveCodexUsage
   antigravity: AntigravityUsage
   siblings: SiblingProviders
+  usageHistory?: () => UsageHistoryRecorder | null
 }): Promise<AccountStreamUsage> {
   const persisted = await readPersistedCredentialFlags()
   const { readings, publisher, claude, codex, inactiveClaude, inactiveCodex, siblings } = parts
@@ -44,7 +46,8 @@ export async function readUsageState(parts: {
       inactiveClaudeAccounts: listInactiveUsage(inactiveClaude.cache, inactiveClaude.fetching),
       inactiveCodexAccounts: listInactiveUsage(inactiveCodex.cache, inactiveCodex.fetching),
       antigravityAccounts: accounts.list,
-      inactiveAntigravityReads: inactive.publishedReads()
+      inactiveAntigravityReads: inactive.publishedReads(),
+      usageHistory: parts.usageHistory?.()?.snapshot()
     }
   }
 }

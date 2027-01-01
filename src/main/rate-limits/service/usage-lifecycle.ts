@@ -13,6 +13,7 @@ import type { MuseUsageAccount } from './service-muse-usage-fetch'
 import { MIN_REFETCH_MS } from './service-types'
 import type { SharedFetchQueue } from './shared-fetch-queue'
 import type { CursorSignInRefresh } from './sibling-providers/cursor-sign-in-refresh'
+import type { UsageHistoryRecorder } from '../usage-history/usage-history-recorder'
 import type { UsagePolling } from './usage-polling'
 import type { UsageReadingHistory } from './usage-reading-history'
 import type { UsageStatePublisher } from './usage-state-publisher'
@@ -29,6 +30,7 @@ export class UsageLifecycle {
       gate: ProviderUsageGate
       readings: ActiveReadings
       history: UsageReadingHistory
+      usageHistory?: () => UsageHistoryRecorder | null
       publisher: UsageStatePublisher
       window: UsageWindow
       claude: ClaudeUsageAccount
@@ -110,6 +112,7 @@ export class UsageLifecycle {
     this.deps.readings.stopMuseExpiry()
     this.deps.window.detach()
     this.deps.history.store?.stop()
+    void this.deps.usageHistory?.()?.flush()
   }
 
   attach(mainWindow: BrowserWindow, publishToWindows?: (state: RateLimitState) => void): void {
