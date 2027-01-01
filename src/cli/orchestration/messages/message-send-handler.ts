@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- Why: the fork's additions sit beside upstream's in this owner after the upstream merge. */
 import type { CommandHandler } from '../../dispatch/dispatch'
 import { printResult } from '../../output/command-result-output'
 import { printOrchestrationResult } from '../agent-view'
@@ -112,7 +113,7 @@ export const ORCHESTRATION_SEND_HANDLER: Record<string, CommandHandler> = {
       rejectLifecycleGroupRecipient(type, to)
     }
     if (
-      (type === 'worker_done' || type === 'heartbeat') &&
+      (type === 'worker_done' || type === 'heartbeat' || flags.has('wait-until')) &&
       !getOptionalStringFlag(flags, 'from') &&
       !process.env.ORCA_TERMINAL_HANDLE &&
       !readInjectedAgentSessionId()
@@ -192,6 +193,12 @@ export const ORCHESTRATION_SEND_HANDLER: Record<string, CommandHandler> = {
       interrupt && !response.result.interrupt
         ? { ...response, result: { ...response.result, interrupt: INTERRUPT_UNAVAILABLE } }
         : response
+    if (flags.has('wait-until') && !result.result.scheduledWait) {
+      throw new RuntimeClientError(
+        'incompatible_runtime',
+        'The connected runtime did not confirm the scheduled wait. The status may have been sent; update the runtime before relying on idle-stop suppression.'
+      )
+    }
     await requireWorkerDoneSettlement(client, type, sendParams.payload, result.result)
     if ('lifecycle' in result.result && result.result.lifecycle?.action === 'rejected') {
       throw new RuntimeClientError(result.result.lifecycle.code, result.result.lifecycle.reason)
@@ -295,6 +302,7 @@ type SendFields = {
   warnings?: string[]
   interrupt?: SendInterruptStatus
   next?: string
+  scheduledWait?: { dispatchId: string; until: string; reason: string }
 }
 
 function confirmedNext(next: string | undefined): string | undefined {
@@ -315,7 +323,8 @@ function sendFields(value: Exclude<OrchestrationSendResult, { delivery: string }
     questionNotLinked: formatUnlinkedQuestion(value),
     warnings: value.warnings?.length ? value.warnings.map((warning) => warning.message) : undefined,
     interrupt: value.interrupt,
-    next: value.next
+    next: value.next,
+    scheduledWait: value.scheduledWait
   }
   if ('message' in value) {
     return { messageId: value.message.id, ...common }

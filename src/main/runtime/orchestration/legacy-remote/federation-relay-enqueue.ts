@@ -1,4 +1,5 @@
 import { OrchestrationStore } from '../db/orchestration-store'
+import { recordWorkerScheduledWait, clearWorkerScheduledWait } from '../db/worker-scheduled-waits'
 import { encodeFederatedControlMessage } from './federation-control-message'
 import {
   answerSenderRelayReport,
@@ -129,6 +130,8 @@ export class FederationRelayQueueStore extends OrchestrationStore {
     answerSenderReport?: unknown
     remoteQuestion?: true
     onInserted?: (sequence: number) => void
+    scheduledWait?: { until: string; reason: string; from: string }
+    clearScheduledWait?: true
   }): FederationRelayItemRow {
     const answer = readAnswerSenderRelayReport(params.answerSenderReport)
     const byteCount = Buffer.byteLength(params.payload, 'utf8')
@@ -291,6 +294,17 @@ export class FederationRelayQueueStore extends OrchestrationStore {
         params.dispatchId,
         params.settleRemoteOutcome
       )
+      if (params.direction === 'to_home' && (params.scheduledWait || params.clearScheduledWait)) {
+        if (params.scheduledWait) {
+          recordWorkerScheduledWait(this.orchestration, {
+            dispatchId: params.dispatchId,
+            messageId,
+            ...params.scheduledWait
+          })
+        } else {
+          clearWorkerScheduledWait(this.orchestration, params.dispatchId)
+        }
+      }
       return this.orchestration.relayItems.getFederationRelayItem(
         params.dispatchId,
         params.direction,

@@ -30,6 +30,9 @@ export class WorkerAutoReleaseActivity {
   constructor(private readonly getDb: () => OrchestrationDb | null) {}
 
   observePane(change: AgentPaneChange): void {
+    if (change.kind === 'moved' && change.to === 'working') {
+      this.clearScheduledWait(change.paneKey)
+    }
     // Every hook event is 'observed'; only phase moves (and seeds) change whether the agent works.
     if (change.kind !== 'observed') {
       this.apply(
@@ -39,11 +42,31 @@ export class WorkerAutoReleaseActivity {
     }
   }
 
-  observeChat(summary: Pick<AgentSessionStatusSummary, 'sessionId' | 'status'>): void {
+  observeChat(
+    summary: Pick<AgentSessionStatusSummary, 'sessionId' | 'status' | 'statusStartedAt'>
+  ): void {
     const working = chatStatusInTurn(summary.status)
-    if (this.chatWorking.get(summary.sessionId) !== working) {
-      this.applyToChat(summary.sessionId, working)
+    const previous = this.chatWorking.get(summary.sessionId)
+    if (previous === working) {
+      return
     }
+    if (working) {
+      try {
+        const db = this.getDb()
+        const paneKey =
+          db && resolveStructuredWorkerIdentityForSession(summary.sessionId, db)?.paneKey
+        if (paneKey) {
+          if (previous === false) {
+            this.clearScheduledWait(paneKey)
+          } else if (previous === undefined && summary.statusStartedAt !== undefined) {
+            this.clearScheduledWaitBeforeTurn(paneKey, summary.statusStartedAt)
+          }
+        }
+      } catch (error) {
+        console.warn('[orchestration] worker scheduled wait clear failed', error)
+      }
+    }
+    this.applyToChat(summary.sessionId, working)
   }
 
   /** The rest its status cannot tell: the chat closed, or work that refused its close ended while it read idle. */
@@ -66,6 +89,27 @@ export class WorkerAutoReleaseActivity {
       }
     } catch (error) {
       console.warn('[orchestration] worker auto-release activity update failed', error)
+    }
+  }
+
+  private clearScheduledWait(paneKey: string): void {
+    this.guardedClear(() => this.getDb()?.scheduledWaits.clearWorkerScheduledWaitForPane(paneKey))
+  }
+
+  private clearScheduledWaitBeforeTurn(paneKey: string, turnStartedAtMs: number): void {
+    this.guardedClear(() =>
+      this.getDb()?.scheduledWaits.clearWorkerScheduledWaitForPaneIfTurnStartedAfter(
+        paneKey,
+        turnStartedAtMs
+      )
+    )
+  }
+
+  private guardedClear(clear: () => void): void {
+    try {
+      clear()
+    } catch (error) {
+      console.warn('[orchestration] worker scheduled wait clear failed', error)
     }
   }
 

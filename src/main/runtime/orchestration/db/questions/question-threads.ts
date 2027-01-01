@@ -1,5 +1,6 @@
 import { ORCHESTRATION_FEDERATION_CONTROL_MAIL_PROTOCOL_VERSION } from '#shared/orchestration/orchestration-runtime-capabilities'
 import { OrchestrationStore } from '../orchestration-store'
+import { clearWorkerScheduledWait } from '../worker-scheduled-waits'
 import type { MessageRow, QuestionRow } from '../orchestration-records'
 import { OrchestrationError } from '../../orchestration-error'
 import { exposeQuestionTimestamps } from '../utc-timestamp'
@@ -145,6 +146,7 @@ export class QuestionStore extends OrchestrationStore {
           .run(message.id, params.runId, params.dispatchId, params.askerHandle)
         const question = this.getQuestionRaw(message.id) as QuestionRow
         const storedMessage = this.orchestration.inbox.getMessageById(message.id)!
+        clearWorkerScheduledWait(this.orchestration, params.dispatchId)
         return { question: exposeQuestionTimestamps(question), message: storedMessage }
       })
     )

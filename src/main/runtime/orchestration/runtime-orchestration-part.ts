@@ -37,6 +37,7 @@ import type {
 } from './terminal-authority/orchestration-compatibility-authority'
 import { OrchestrationSshAttachments } from './terminal-authority/orchestration-ssh-attachments'
 import { getWorkerTerminalAutoReleaseScheduler } from './terminal-authority/release/worker-terminal-auto-release-scheduler'
+import { getWorkerScheduledWaitScheduler } from './worker-scheduled-wait-scheduler'
 import { retireOrchestrationAuthorityAbsentFromInventory } from './terminal-authority/runtime-restored-orchestration-authority-sweep'
 import { StartupWorkerAuthorityRestore } from './terminal-authority/startup-worker-authority-restore'
 import { readTerminalDispatchAuthority } from './terminal-authority/terminal-dispatch-authority'
@@ -294,6 +295,7 @@ export class RuntimeOrchestrationPart implements RuntimeOrchestration {
     this.deps.crew().bindOrchestrationReaders(db)
     // Recover deadlines armed before a restart.
     getWorkerTerminalAutoReleaseScheduler(this.deps.host.service).rearm()
+    getWorkerScheduledWaitScheduler(this.deps.host.service).rearm()
     this.deps.crew().continueRestoredWorkerMail(db)
     // No terminal prompt's hold survives a restart; its card must not stay answerable.
     closeOrphanedTerminalApprovals(db)

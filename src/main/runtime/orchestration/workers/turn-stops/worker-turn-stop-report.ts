@@ -1,3 +1,4 @@
+import { clearWorkerScheduledWait, deferScheduledWorkerStop } from '../../db/worker-scheduled-waits'
 import type { OrchestrationDb } from '../../db/orchestration-db'
 import { dispatchReportMailbox } from '../reports/dispatch-report-mailbox'
 import { hasOutboundCoordinatorReport } from '../../db/messages/dispatch-outbound-coordinator-report'
@@ -34,6 +35,8 @@ export type WorkerTurnStopReason =
   | 'start-failed'
   /** The turn ended while background tasks the worker started still run: passive presence, not a stop alert. */
   | 'background-wait'
+  /** The worker's declared scheduled wait passed its deadline without progress. */
+  | 'wait-expired'
 
 export type WorkerTurnStop = {
   /** The worker's own mailbox identity: terminal handle, chat address or structured worker handle. */
@@ -175,13 +178,21 @@ export function isDeliberateRest(
   deps: Pick<WorkerTurnStopReportDeps, 'isWaitingForMail' | 'redirectedMailWaits'>
 ): boolean | 'reported' | { mailboxes: string[] } {
   const dispatchId = workerTurnStopDispatchId(target)
+  // A declared scheduled wait holds a clean idle stop until its deadline; any other rest ends the wait.
+  const scheduledWait = deferScheduledWorkerStop(db, dispatchId)
+  if (stop.reason === 'finished' && scheduledWait) {
+    return true
+  }
+  if (stop.reason !== 'finished' && stop.reason !== 'wait-expired') {
+    clearWorkerScheduledWait(db, dispatchId)
+  }
   if (stop.reason === 'interrupted' || (stop.requestError && !stop.requestError.heldByWaits)) {
     return false
   }
   if (stop.reason === 'background-wait') {
     return true
   }
-  const dispatchWait = deps.isWaitingForMail(`dispatch:${dispatchId}`)
+  const dispatchWait = !scheduledWait && deps.isWaitingForMail(`dispatch:${dispatchId}`)
   if (stop.reason !== 'finished') {
     return dispatchWait
   }

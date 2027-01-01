@@ -24,6 +24,7 @@ export type OrchestrationSendResult = {
   next?: string
   interrupt?: SendInterruptStatus
   warnings?: SendRecipientWarning[]
+  scheduledWait?: { dispatchId: string; until: string; reason: string }
 } & (
   | {
       message: { id: string; run_id?: string }
