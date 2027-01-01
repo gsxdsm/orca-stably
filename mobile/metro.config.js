@@ -48,9 +48,10 @@ const lucideIconsDir = fs.realpathSync(
   path.join(projectRoot, 'node_modules', 'lucide-react-native', 'dist', 'esm', 'icons')
 )
 
-// One copy each, whoever imports them: from src/shared, Metro would also find the root install's React.
+// Resolve through mobile's package so src/shared imports use mobile-owned packages and one copy of React.
 const mobilePackage = path.join(projectRoot, 'package.json')
 const singlePackageOwners = {
+  diff: mobilePackage,
   react: mobilePackage,
   'react-native': mobilePackage,
   // Compiled code imports these helpers, but mobile does not declare them.
