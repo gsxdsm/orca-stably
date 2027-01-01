@@ -15,7 +15,8 @@ export const COMPOSER_LINE_HEIGHT = 22
 export const LARGE_TEXT_SIZE = 18
 export const LARGE_LINE_HEIGHT = 25
 export const MESSAGE_PADDING_VERTICAL = 2
-export const MESSAGE_PADDING_HORIZONTAL = 6
+export const MESSAGE_TEXT_INSET = 6
+export const MESSAGE_PADDING_HORIZONTAL = MESSAGE_TEXT_INSET
 export const MESSAGE_MIN_HEIGHT = 30
 /** The message text's height for this many lines, its own padding included. */
 export const linesHeight = (lines: number, lineHeight = COMPOSER_LINE_HEIGHT) =>

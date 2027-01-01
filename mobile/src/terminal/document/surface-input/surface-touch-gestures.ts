@@ -59,7 +59,9 @@ export type TerminalTouchState = {
   swipeStartY: number | null
 } & TerminalTouchSwipeState
 
-function getDistance(a: Touch, b: Touch) {
+export { updateTouchVelocity }
+
+export function getDistance(a: Touch, b: Touch) {
   const dx = a.clientX - b.clientX,
     dy = a.clientY - b.clientY
   return Math.sqrt(dx * dx + dy * dy)

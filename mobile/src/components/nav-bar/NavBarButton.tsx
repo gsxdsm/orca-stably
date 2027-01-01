@@ -143,7 +143,11 @@ export function NavBarButton({
     <Pressable
       {...(Icon === ChevronLeft && MOVES_ON)}
       // Keep opacity on Pressable (collapsable={false}) so pressing never reparents children during Android Fabric screen pops.
-      style={[styles.target, dimmed && styles.disabled, covered && styles.covered]}
+      style={[
+        size < NAV_BAR_BUTTON_SIZE + 2 * TARGET_PAD && styles.target,
+        dimmed && styles.disabled,
+        covered && styles.covered
+      ]}
       onPress={onPress}
       onLongPress={onLongPress}
       accessibilityHint={accessibilityHint}

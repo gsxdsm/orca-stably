@@ -1,5 +1,5 @@
 import type { MobileSessionGroups } from './mobile-session-groups'
-import { useCallback, useEffect, useMemo, useRef } from 'react'
+import { useCallback, useEffect, useMemo, useRef, type ComponentProps } from 'react'
 import { View, type HostInstance } from 'react-native'
 import { stylesSheet } from './mobile-session-styles'
 import { useThemedStyles } from '../theme/themed-styles'
@@ -23,6 +23,10 @@ import { openBotChatTab, type BotChatTabScope } from './bot-chat-tab-open'
 import { KeyboardYieldingHeader } from '../components/nav-bar/KeyboardYieldingHeader'
 import { useNavRail } from '../layout/nav-rail'
 import { useResponsiveLayout } from '../layout/responsive-layout'
+import { useReleasedSideInset } from '../layout/released-side-inset'
+import { useKeyboardOcclusion } from '../platform/keyboard/keyboard-occlusion'
+import { DuoRailBackButton } from './DuoRailBackButton'
+import { sideStripPadding } from './session-side-strip-inset'
 import { useIsBesideHome, useOpensBeside } from '../navigation/open-beside'
 import {
   MobileSessionSidebar,
@@ -41,9 +45,14 @@ import { SessionStepStage } from './motion/SessionStepStage'
 import { useSessionPageMotion } from './motion/use-session-page-motion'
 import { SessionThreads, type SessionThreadsController } from './threads/SessionThreads'
 import { SESSION_PANE_INTENT_PARAM } from './session-pane-intent'
+import { useSessionRailBack } from './use-duo-rail-back'
 import { useSessionRouteRequest } from './use-session-route-request'
-import { useReleasedSideInset } from '../layout/released-side-inset'
-import { sideStripPadding } from './session-side-strip-inset'
+
+function KeyboardDuoRailBackButton(
+  props: Omit<ComponentProps<typeof DuoRailBackButton>, 'keyboardInset'>
+) {
+  return <DuoRailBackButton {...props} keyboardInset={useKeyboardOcclusion()} />
+}
 
 type MobileSessionSurfaceController = Pick<
   MobileSessionGroups,
@@ -76,6 +85,7 @@ export function MobileSessionSurface({
   const inRail = useNavRail()
   // Enter is last in the strip there.
   const keysInRail = useTerminalRailGround(controller) !== null
+  const onRailBack = useSessionRailBack(controller.markdownActions.requestLeaveSession)
   const { itemsOnPhone, openBotPanel, routeBot, openItemNumber } = controller.bot
   const { rememberChat } = controller.fileActions.chatReturn
   const latestChatTabScope: BotChatTabScope = {
@@ -214,6 +224,10 @@ export function MobileSessionSurface({
             </BotItemNumberOpenContext.Provider>
           </BotItemOpenContext.Provider>
         </SessionStepStage>
+        <KeyboardDuoRailBackButton
+          chatVisible={controller.nativeChat.showNativeChat}
+          onBack={onRailBack}
+        />
       </MobileSessionSidebarStage>
       {/* On an opened iPhone Duo Home's list and tabs are right here. */}
       {inRail && !keysInRail && !opensBeside ? (

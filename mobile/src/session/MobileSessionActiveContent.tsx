@@ -1,23 +1,13 @@
-/* eslint-disable max-lines -- Why: the active-content switch keeps every surface's props wiring in one place. */
 import { MobileSessionBotIdentity } from './native-chat/MobileSessionBotIdentity'
 import { MobileBotCardHostProvider } from './native-chat/transcript/bot-cards/MobileBotCardHostProvider'
 import { nativeChatTerminalRunner } from './native-chat/native-chat-terminal-runner'
 import { useCallback, useMemo, useState } from 'react'
-import { computeActiveTerminalKeyboardLift } from '../terminal/keyboard/terminal-keyboard-avoidance-lift'
-import {
-  terminalPaneDirection,
-  terminalPaneKeyboardLayout
-} from '../terminal/session/pane-layout/mobile-terminal-pane-layout'
-import { Platform, StyleSheet, Text, useWindowDimensions, View } from 'react-native'
-import {
-  sideStripMargin,
-  sideStripOffset,
-  useSessionSideStripInset
-} from './session-side-strip-inset'
+import { terminalPaneDirection } from '../terminal/session/pane-layout/mobile-terminal-pane-layout'
+import { Platform, Text, useWindowDimensions, View } from 'react-native'
+import { sideStripMargin, useSessionSideStripInset } from './session-side-strip-inset'
 import { CircleAlert } from 'lucide-react-native'
 import { MobileBrowserTabBody } from '../browser/MobileBrowserTabBody'
-import { TerminalPaneView } from '../terminal/session/pane-layout/TerminalPaneView'
-import { MountedTerminalPanes } from '../terminal/session/pane-layout/mounted-terminal-lru'
+import { MobileSessionTerminalPanes } from './MobileSessionTerminalPanes'
 import { MobileNativeChatOverlay } from './native-chat/MobileNativeChatOverlayVisibility'
 import { useMobileAgentInstall } from './native-chat/install/use-mobile-agent-install'
 import { useMobileSessionNativeChatHostOutage } from './native-chat/status/mobile-native-chat-host-outage'
@@ -50,7 +40,6 @@ import { MobileTerminalAccountRefusal } from './MobileTerminalAccountRefusal'
 import { MobileStateView } from '../components/feedback/MobileStateView'
 import { MobileSessionMarkdownPane } from '../files/session-documents/MobileSessionMarkdownReader'
 import { workspaceDraftRowKey } from '../drafts/durable-draft-rows'
-import { terminalAgentAsk } from '../terminal/session/accessory-keys/send-agent-smart-key'
 import type { MobileSessionActiveContentController } from './mobile-session-active-content-controller'
 
 export function MobileSessionActiveContent(props: {
@@ -73,23 +62,7 @@ export function MobileSessionActiveContent(props: {
   )
   const { hostId, worktreeId } = controller.route
   const { client } = controller.connection
-  const { terminals } = controller.terminalState
-  const { terminalTextScale, terminalFontStyle } = controller.terminalPreferences
-  const { commitPinchedTextScale } = controller.preferenceFocus
-  const { activeHandle } = controller.tabState
-  const {
-    terminalSplitActive,
-    notifyTerminalPaneFrame,
-    handleTerminalInteraction,
-    handleTerminalTap,
-    setTerminalWebViewRef,
-    keepTerminalLastRows,
-    handleTerminalWebReady,
-    notifyTerminalFrame
-  } = controller.terminalWebview
-  const { handleTerminalSwipeDown } = controller.liveInput
-  const { requestLeaveSession } = controller.markdownActions
-  const { visibleTerminalHandles } = controller.visiblePanes
+  const { notifyTerminalFrame } = controller.terminalWebview
   const { diffComments, diffCommentBusy } = controller.diffNotes
   const {
     noteAnnouncement,
@@ -113,19 +86,7 @@ export function MobileSessionActiveContent(props: {
     handleDictationPressIn,
     handleDictationPressOut
   } = controller.dictationControls
-  const { releaseTerminalDocument, terminalResume } = controller.subscriptions
-  const { notifyTerminalCellBoxChange } = controller.keyboardState
-  const { handleFileTap, handleNativeChatFileTap } = controller.fileActions
-  const { handleTerminalInput, handleTerminalQueryReply } = controller.terminalInput
-  const {
-    handleSelectionMode,
-    handleSelectionCopy,
-    handleSelectionEvicted,
-    handleClipboardWrite,
-    handleModesChanged,
-    handleKeyboardAvoidanceMetrics,
-    handleHaptic
-  } = controller.accessorySelection
+  const { handleNativeChatFileTap } = controller.fileActions
   const { nativeChatImages, nativeChatStructuredComposer } = controller.attachments
   const {
     activeMarkdownTab,
@@ -336,83 +297,17 @@ export function MobileSessionActiveContent(props: {
         }}
       >
         {/* Terminals keep clear of a released strip; the chat overlay below fills it. */}
-        <View style={[StyleSheet.absoluteFill, sideStripOffset(stripInset)]}>
-          <MountedTerminalPanes terminals={terminals} visibleHandles={visibleTerminalHandles}>
-            {(terminal) => (
-              <TerminalPaneView
-                key={terminal.handle}
-                handle={terminal.handle}
-                asks={
-                  terminal.handle === activeHandle
-                    ? terminalAgentAsk(controller.selection.activeSessionTab)
-                    : null
-                }
-                active={terminal.handle === activeHandle}
-                visible={visibleTerminalHandles.includes(terminal.handle)}
-                splitIndex={
-                  terminalSplitActive && visibleTerminalHandles.includes(terminal.handle)
-                    ? visibleTerminalHandles.indexOf(terminal.handle)
-                    : undefined
-                }
-                splitDirection={paneDirection}
-                splitFrame={paneFrame}
-                keyboardInset={keyboardLift}
-                title={terminal.title}
-                onFrame={notifyTerminalPaneFrame}
-                keyboardLift={
-                  terminal.handle !== activeHandle &&
-                  !(terminalSplitActive && visibleTerminalHandles.includes(terminal.handle))
-                    ? 0
-                    : terminalSplitActive
-                      ? computeActiveTerminalKeyboardLift({
-                          keyboardLift: terminalPaneKeyboardLayout(
-                            paneFrame,
-                            paneDirection,
-                            visibleTerminalHandles.indexOf(terminal.handle),
-                            keyboardLift
-                          ).occlusion,
-                          metrics: controller.terminalState.terminalKeyboardMetrics.get(
-                            terminal.handle
-                          ),
-                          terminalFrameHeight:
-                            controller.panes.getTerminalPaneViewport(terminal.handle)
-                              .terminalFrameRef.current?.height ?? 0
-                        })
-                      : activeTerminalKeyboardLift
-                }
-                terminalTheme={terminal.terminalTheme}
-                hostSettings={controller.hostSettings.terminalHostSettings}
-                textScale={terminalTextScale}
-                fontStyle={terminalFontStyle}
-                onTextScaleChange={commitPinchedTextScale}
-                onRef={setTerminalWebViewRef}
-                onDocumentReleased={releaseTerminalDocument}
-                onLeave={keepTerminalLastRows}
-                onWebReady={handleTerminalWebReady}
-                onCellBoxChange={notifyTerminalCellBoxChange}
-                onSelectionMode={handleSelectionMode}
-                onSelectionCopy={handleSelectionCopy}
-                onSelectionEvicted={handleSelectionEvicted}
-                onClipboardWrite={handleClipboardWrite}
-                onModesChanged={handleModesChanged}
-                onKeyboardAvoidanceMetrics={handleKeyboardAvoidanceMetrics}
-                onHaptic={handleHaptic}
-                onTerminalInput={handleTerminalInput}
-                onTerminalQueryReply={handleTerminalQueryReply}
-                onTerminalInteraction={handleTerminalInteraction}
-                onTerminalTap={handleTerminalTap}
-                onTerminalSwipeDown={handleTerminalSwipeDown}
-                // The terminal owns its touches, so the stack's swipe-back never sees them; it reports the swipe instead.
-                onTerminalSwipeBack={requestLeaveSession}
-                onFileTap={handleFileTap}
-                onOpenUrl={terminalLinks.handleTerminalOpenUrl}
-                terminalResume={terminalResume}
-                connected={controller.connection.connState === 'connected'}
-                onRetry={controller.terminalSubscriber.retryTerminal}
-              />
-            )}
-          </MountedTerminalPanes>
-        </View>
+        <MobileSessionTerminalPanes
+          {...{
+            controller,
+            paneFrame,
+            paneDirection,
+            stripInset,
+            keyboardLift,
+            activeTerminalKeyboardLift
+          }}
+          onOpenUrl={terminalLinks.handleTerminalOpenUrl}
+        />
         {covered ? null : (
           <ChatDockHeightContext value={chatDock}>
             <MobileNativeChatDictationPreviewContext.Provider value={chatDictationPreview}>
