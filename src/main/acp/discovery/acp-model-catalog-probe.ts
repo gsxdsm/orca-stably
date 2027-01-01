@@ -3,6 +3,7 @@ import {
   type AgentCliVersionReader
 } from '../../agent-launch/preflight/agent-cli-version-probe'
 import { observeAcpForkSupport } from '../capabilities/acp-fork-support'
+import { prepareAcpListingConnection } from '../launch/acp-prepared-connection'
 import {
   assertStructuredAgentResolutionCurrent,
   type StructuredAgentResolutionOperation
@@ -210,6 +211,7 @@ export function createAcpModelCatalogProbe(
                 : launch
               const started: string[] = []
               let listingProcess: ProviderAcquisitionConnection | undefined
+              const prepared = await prepareAcpListingConnection(spec.prepareConnection, env)
               try {
                 assertStructuredAgentResolutionCurrent(operation)
                 const base = spec.args({ fullAccess: false, pluginDirs: [], model })
@@ -222,9 +224,11 @@ export function createAcpModelCatalogProbe(
                 return await runAgentModelCatalogSession(
                   () =>
                     (listingProcess = gate.retain(
-                      (deps.connectSession ?? connectAcp)(
-                        { ...sessionLaunch, args, env: { ...launch.env, ...folderEnv } },
-                        connectionOptions
+                      prepared.wrap(
+                        (deps.connectSession ?? connectAcp)(
+                          { ...sessionLaunch, args, env: { ...launch.env, ...folderEnv } },
+                          connectionOptions
+                        )
                       )
                     )),
                   (connection, ready) => {
@@ -258,6 +262,7 @@ export function createAcpModelCatalogProbe(
                   run
                 )
               } finally {
+                await prepared.close()
                 await cleanupAcpListingSession({
                   agent: spec.agent,
                   listing,

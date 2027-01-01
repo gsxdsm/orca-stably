@@ -12,6 +12,7 @@ import {
 import type { StructuredAgentSessionAcquireInput } from '../../native-chat/agent-session-wire/providers/structured-agent-session-adapter'
 import { restartPreparationGuard } from '../session/start/acp-restart-account'
 import { acpPrivateTempConnect } from './acp-private-temp'
+import { connectPreparedAcpLaunch } from './acp-prepared-connection'
 import type { AcpStructuredLaunch } from './acp-structured-launch-resolution'
 import type { AcpStructuredSessionAdapterDeps } from '../session/acp-structured-session-adapter-deps'
 import type { AcpKeptLaunch, AcpLaunchSpec, AcpPreparedAccount } from './acp-launch-contract'
@@ -275,23 +276,22 @@ export function acpReleaseWithChild<
 }
 
 /** The connect function a launch spawns through: private temp folder, and its files released with the child. */
-export async function acpLaunchConnect<
+export function acpLaunchConnect<
   Connection extends Pick<AcpStructuredConnection, 'onExit'> = AcpStructuredConnection
 >(
-  deps: Parameters<typeof acpPrivateTempConnect<Connection>>[0],
-  launch: Pick<AcpStructuredLaunch, 'release'>,
+  deps: Parameters<typeof acpPrivateTempConnect<Connection>>[0] & {
+    spec: Pick<AcpLaunchSpec, 'privateTempDirectory' | 'prepareConnection'>
+  },
+  launch: Pick<AcpStructuredLaunch, 'release'> & Partial<Pick<AcpStructuredLaunch, 'env'>>,
   closedBeforeSpawn: () => void
 ): Promise<ConnectAcpAgent<Connection>> {
-  const connect = deps.spec.privateTempDirectory
-    ? await acpPrivateTempConnect(deps, closedBeforeSpawn).catch((error: unknown) => {
-        void launch.release?.().catch(() => undefined)
-        throw error
-      })
-    : (...args: Parameters<ConnectAcpAgent<Connection>>) => {
-        closedBeforeSpawn()
-        return deps.connect(...args)
-      }
-  return acpReleaseWithChild(connect, launch.release)
+  return connectPreparedAcpLaunch(
+    deps,
+    launch,
+    closedBeforeSpawn,
+    () => acpPrivateTempConnect(deps, closedBeforeSpawn),
+    acpReleaseWithChild
+  )
 }
 
 /** Reserve the actual fallback across its last preparation and the child spawn handshake. */

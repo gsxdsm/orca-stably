@@ -8,6 +8,7 @@ import {
 import { resolveStructuredEnvAccountHomePath } from '../../runtime/agent-session/environment/structured-agent-account-home'
 
 import type { AcpPreparedAccount } from './acp-launch-contract'
+export type { AcpPrepareConnection } from './acp-prepared-connection'
 
 type AccountPin = { accountHomeVariable: string } | { accountLocatorKind: 'opencode' }
 
