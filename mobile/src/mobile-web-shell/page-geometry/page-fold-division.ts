@@ -31,11 +31,14 @@ export function usePageFoldDivision(routeGrants: readonly string[]): {
   onShellLayout: (event: LayoutChangeEvent) => void
 } {
   useWholeWindow(routeGrants.includes(BRIDGE_SIDE_STRIP_GRANT))
-  const { divisions, windowSafeArea } = useReservedRegions()
+  const { divisions, occlusions: rawOcclusions, windowSafeArea } = useReservedRegions()
   // The page only reads these for its header; its side rail comes from the native strip.
-  const occlusions = useTopChromeOcclusions()
+  const topChromeOcclusions = useTopChromeOcclusions()
   const strip = useSideRailStrip()
   const sideRail = strip !== null
+  // The page's side-rail controls (Back, jump arrows, free band) need the status column occlusion
+  // whenever a side rail is present, including folded Duo cover screens where hasFoldDivision is false.
+  const occlusions = sideRail ? rawOcclusions : topChromeOcclusions
   const directionPadAvailable = useSideRailDirectionPadAvailable()
   const rootRef = useRef<HostInstance>(null)
   const layoutRef = useRef<WindowFrame | null>(null)

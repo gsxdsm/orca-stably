@@ -31,7 +31,7 @@ import { railRingStackFit } from './rail-ring-stack-fit'
 const RING_LABEL_OVERHANG = 5
 /** Extra gap below the solid circular Items button to match the blank descender under ring percent digits. */
 const LEADING_VISUAL_SLACK = 3
-const MIN_RING_GAP = spacing.sm
+const MIN_RING_GAP = 6
 const CUT_FADE = spacing.md
 /**
  * How far the reported status column runs below the Wi-Fi ring's page dots (iOS 27.1 simulator).
@@ -47,6 +47,8 @@ const FOCUS_ROW_MARGIN = 13
 
 /** The rings in a rail of their own (a tablet's), sized for its larger screen. */
 export const STANDALONE_RING_DIAMETER = 60
+const COMPACT_RING_DIAMETER = 40
+const COMPACT_ITEMS_SIZE = 40
 
 type RailItemsControl = { visible: boolean; show: () => void }
 
@@ -94,14 +96,13 @@ export function RailUsageStack({
   itemsControl,
   snapshot,
   bots = null,
-  standalone = false
+  layout = 'duo'
 }: {
   itemsControl?: RailItemsControl
   snapshot: AccountsSnapshot | null
   /** Bots reachable from the Items button above the rings; omit to show rings only. */
   bots?: RailBotsSource | null
-  /** Centred in its own column rather than on the Duo status glyph's axis. */
-  standalone?: boolean
+  layout?: 'duo' | 'tablet' | 'compact'
 }): React.JSX.Element | null {
   const colors = useMobileColors()
   const styles = useThemedStyles(stylesSheet)
@@ -118,22 +119,32 @@ export function RailUsageStack({
   const center = useRailRingCenter(strip)
   // The band the rail gives the stack; a chat's composer can leave less than the whole column.
   const [room, setRoom] = useState<number | null>(null)
-  // A tablet's own rail has no status column to rise into.
-  const lift = useStatusColumnLift(useContext(RailBandAtStripTopContext) && !standalone)
+  const standalone = layout !== 'duo'
+  const compact = layout === 'compact'
+  // App-owned rails have no status column to rise into.
+  const atStripTop = useContext(RailBandAtStripTopContext) && !standalone
+  const lift = useStatusColumnLift(atStripTop)
   const hasItems = bots !== null
   const fit = railRingStackFit({
     count: standalone ? 0 : usages.length,
     room,
     ring: DUO_STATUS_RING_DIAMETER,
+    minRing: DUO_STATUS_RING_DIAMETER * 0.75,
     overhang: RING_LABEL_OVERHANG,
     gap: COLUMN_GAP,
     minGap: MIN_RING_GAP,
     paddingTop: COLUMN_PADDING_TOP,
     paddingBottom: COLUMN_PADDING_BOTTOM,
     peek: CUT_FADE,
-    leadingHeight: !standalone && hasItems ? DUO_STATUS_RING_DIAMETER + LEADING_VISUAL_SLACK : 0
+    leadingHeight: !standalone && hasItems ? DUO_STATUS_RING_DIAMETER + LEADING_VISUAL_SLACK : 0,
+    tightenTop: !standalone && !atStripTop
   })
-  if (usages.length === 0 || (strip === null && !standalone)) {
+  const diameter = standalone
+    ? compact
+      ? COMPACT_RING_DIAMETER
+      : STANDALONE_RING_DIAMETER
+    : (fit.diameter ?? DUO_STATUS_RING_DIAMETER)
+  if ((usages.length === 0 && !(compact && hasItems)) || (strip === null && !standalone)) {
     return null
   }
   const sheetUsage = usages.find((usage) => usage.provider === shown) ?? usages[0]
@@ -155,13 +166,19 @@ export function RailUsageStack({
                 ? styles.leadingStandalone
                 : {
                     paddingLeft: center - DUO_STATUS_RING_DIAMETER / 2,
-                    paddingTop: COLUMN_PADDING_TOP,
+                    paddingTop: fit.paddingTop,
                     paddingBottom: fit.clearGap + LEADING_VISUAL_SLACK
                   }
             ]}
           >
             <RailItemsButton
-              size={standalone ? DUO_RAIL_CONTROL_SIZE : DUO_STATUS_RING_DIAMETER}
+              size={
+                compact
+                  ? COMPACT_ITEMS_SIZE
+                  : standalone
+                    ? DUO_RAIL_CONTROL_SIZE
+                    : DUO_STATUS_RING_DIAMETER
+              }
               needsYou={bots.needsYou}
               active={itemsControl?.visible ?? itemsOpen}
               onPress={itemsControl?.show ?? (() => setItemsOpen(true))}
@@ -177,7 +194,8 @@ export function RailUsageStack({
               standalone
                 ? styles.centered
                 : {
-                    paddingLeft: center - DUO_STATUS_RING_DIAMETER / 2,
+                    paddingLeft: center - diameter / 2,
+                    paddingTop: hasItems ? 0 : fit.paddingTop,
                     gap: fit.gap,
                     paddingBottom: fit.paddingBottom
                   }
@@ -193,7 +211,7 @@ export function RailUsageStack({
                 key={usage.provider}
                 usage={usage}
                 now={now}
-                diameter={standalone ? STANDALONE_RING_DIAMETER : undefined}
+                diameter={diameter}
                 onPress={() => open(usage.provider)}
               />
             ))}
@@ -205,14 +223,16 @@ export function RailUsageStack({
           )}
         </View>
       </View>
-      <BottomDrawerModalHost>
-        <ComposerUsageSheet
-          visible={selected !== null}
-          onClose={() => setSelected(null)}
-          usage={sheetUsage}
-          snapshot={snapshot}
-        />
-      </BottomDrawerModalHost>
+      {sheetUsage ? (
+        <BottomDrawerModalHost>
+          <ComposerUsageSheet
+            visible={selected !== null}
+            onClose={() => setSelected(null)}
+            usage={sheetUsage}
+            snapshot={snapshot}
+          />
+        </BottomDrawerModalHost>
+      ) : null}
       {bots ? (
         <RailBotItemsSheet
           visible={itemsOpen}
