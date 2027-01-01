@@ -1,3 +1,4 @@
+import type { SubscriptionEndReason } from '../../../client/runtime-subscription-registry'
 import type { RuntimeEvents } from '../../../events/runtime-events-contract'
 import type { PtyHostPart } from '../../../terminal/lifecycle/pty-host-part'
 import type { HeadlessScreensPart } from '../../../terminal/output/headless-screens-part'
@@ -76,12 +77,13 @@ export function registerTerminalSubscription({
   let inputDrain: Promise<void> | undefined
   const presenceOwner = controller.signal
 
-  const end = (): void => {
+  const end = (reason?: SubscriptionEndReason): void => {
     if (ended) {
       return
     }
     ended = true
-    emit({ type: 'end' })
+    // A same-client subscribe took this slot; say so, or two pages of one phone rearm against each other.
+    emit(reason ? { type: 'end', reason } : { type: 'end' })
   }
   const releaseOnce = (): void => {
     // Registry records in-flight cleanup after calling it; latch first against reentrant release.
@@ -155,11 +157,11 @@ export function registerTerminalSubscription({
     ? null
     : runtime.parts.events.subscriptions.registerOwned(
         subscriptionId,
-        () => {
+        (reason) => {
           try {
             releaseOnce()
           } finally {
-            end()
+            end(reason)
           }
         },
         connectionId,
