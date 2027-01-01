@@ -24,6 +24,7 @@ import type { LiveUsageAccountResolver } from '../../providers/accounts/provider
 import type { ClaudeUsageProxySettings } from '../providers/claude/claude-settings-proxy'
 import { withCodexUsageRetry } from '../providers/codex/codex-usage-refresh-retry'
 import type { UsageReadingsStore } from '../readings/usage-readings-store'
+import type { UsageHistoryRecorder } from '../usage-history/usage-history-recorder'
 import { createRateLimitServiceParts } from './rate-limit-service-parts'
 import { isWithinRefetchLimit } from './failure-backoff'
 import type * as config from './service-types'
@@ -36,9 +37,45 @@ type Args<T, Method extends keyof T> = T[Method] extends (...args: infer A) => u
 /** Reads each provider's usage limits and publishes them to the desktop and paired clients. */
 export class RateLimitService {
   private networkProxySettingsResolver: (() => ClaudeUsageProxySettings) | null = null
+  private usageHistory: UsageHistoryRecorder | null = null
   private readonly parts = createRateLimitServiceParts({
     networkProxySettings: () => this.networkProxySettingsResolver?.()
   })
+
+  constructor() {
+    const updateReadings = this.parts.readings.update.bind(this.parts.readings)
+    this.parts.readings.update = (next) => {
+      updateReadings(next)
+      this.usageHistory?.record(this.parts.readings.current)
+    }
+    const replaceReading = this.parts.readings.replace.bind(this.parts.readings)
+    this.parts.readings.replace = (provider, reading) => {
+      replaceReading(provider, reading)
+      this.usageHistory?.record(this.parts.readings.current)
+    }
+  }
+
+  private withUsageHistoryState(state: RateLimitState): RateLimitState {
+    return this.usageHistory ? { ...state, usageHistory: this.usageHistory.snapshot() } : state
+  }
+
+  private withUsageHistory(state: AccountStreamUsage): AccountStreamUsage {
+    return this.usageHistory
+      ? { ...state, rateLimits: this.withUsageHistoryState(state.rateLimits) }
+      : state
+  }
+
+  private publishToDesktop(
+    state: RateLimitState,
+    publish: ((state: RateLimitState) => void) | null
+  ): void {
+    const next = this.withUsageHistoryState(state)
+    if (publish) {
+      publish(next)
+    } else if (this.parts.window.current && !this.parts.window.current.isDestroyed()) {
+      this.parts.window.current.webContents.send('rateLimits:update', next)
+    }
+  }
 
   start(options?: { fetchImmediately?: boolean }): void {
     this.parts.lifecycle.start(options)
@@ -46,14 +83,21 @@ export class RateLimitService {
 
   stop(): void {
     this.parts.lifecycle.stop()
+    void this.usageHistory?.flush()
   }
 
   attach(mainWindow: BrowserWindow, publishToWindows?: (state: RateLimitState) => void): void {
-    this.parts.lifecycle.attach(mainWindow, publishToWindows)
+    this.parts.lifecycle.attach(mainWindow, (state) =>
+      this.publishToDesktop(state, publishToWindows ?? null)
+    )
   }
 
   setDesktopPublisher(publish: ((state: RateLimitState) => void) | null): void {
     this.parts.window.publishState = publish
+      ? (state) => this.publishToDesktop(state, publish)
+      : this.parts.window.current
+        ? (state) => this.publishToDesktop(state, null)
+        : null
   }
 
   refreshOnOwnerReturn(): Promise<void> {
@@ -69,11 +113,11 @@ export class RateLimitService {
   }
 
   getStateForAccountStream(): Promise<AccountStreamUsage> {
-    return this.parts.readState()
+    return this.parts.readState().then((state) => this.withUsageHistory(state))
   }
 
   onStateChange(listener: (state: AccountStreamUsage) => void): () => void {
-    return this.parts.publisher.onStateChange(listener)
+    return this.parts.publisher.onStateChange((state) => listener(this.withUsageHistory(state)))
   }
 
   onUsageChange(...args: Args<Parts['publisher']['deltas'], 'subscribe'>) {
@@ -388,6 +432,17 @@ export class RateLimitService {
 
   setNetworkProxySettingsResolver(resolver: () => ClaudeUsageProxySettings): void {
     this.networkProxySettingsResolver = resolver
+  }
+
+  setUsageHistoryRecorder(recorder: UsageHistoryRecorder): void {
+    this.usageHistory = recorder
+    recorder.record(this.parts.readings.current)
+    // A client that read state before the saved history loaded gets it without waiting for a poll.
+    void recorder.loaded.then(() => {
+      if (this.usageHistory === recorder) {
+        this.parts.publisher.push()
+      }
+    })
   }
 
   setReadingsStore(store: UsageReadingsStore | null): void {

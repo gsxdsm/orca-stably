@@ -1,6 +1,9 @@
 // Keep Electron imports out: both desktop and orcad bundle these account services.
+import { join } from 'node:path'
 import { isTuiAgentEnabled } from '#shared/agent-launch/catalog/tui-agent-selection'
+import { getAppEnvironment, hasAppEnvironment } from '../../../shared/app-lifecycle/app-environment'
 import { setAntigravityAccountSwitchingEnabled } from '../../antigravity/accounts/native-account-host'
+import { UsageHistoryRecorder } from '../../rate-limits/usage-history/usage-history-recorder'
 import { getClaudeAgentViewService } from '../../claude/agent-view/agent-view-service'
 import { pendingAgentHookBirthProof } from '../../agent-hooks/installation/agent-hook-birth-proof'
 import { createAgentViewReconciler } from './provider-agent-view-reconcile'
@@ -58,6 +61,13 @@ export function createProviderAccountServices(
   if (options.readingsFilePath) {
     rateLimits.setReadingsStore(new UsageReadingsStore(options.readingsFilePath))
   }
+  rateLimits.setUsageHistoryRecorder(
+    new UsageHistoryRecorder(
+      hasAppEnvironment()
+        ? join(getAppEnvironment().getPath('userData'), 'orca-usage-window-history.json')
+        : null
+    )
+  )
   const accountSwitchingEnabled = () => true
   rateLimits.setLiveUsageAccountResolver(providerLiveUsageAccounts(() => store.getSettings()))
   rateLimits.setAccountUsageDeltasEnabled(accountSwitchingEnabled)

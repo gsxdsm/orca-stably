@@ -1,3 +1,4 @@
+import type { UsageHistoryByWindow } from './usage-window-history'
 export type RateLimitWindow = {
   /** Percentage of the window consumed (0–100). */
   usedPercent: number
@@ -333,6 +334,8 @@ export type RateLimitState = {
   antigravityAccounts?: AntigravityAccountUsage[]
   /** Last inactive-read outcome per saved Antigravity account without a reading; absent on older hosts. */
   inactiveAntigravityReads?: InactiveAntigravityRead[]
+  /** Used-percent samples of each active provider window since its last reset; absent on older hosts. */
+  usageHistory?: UsageHistoryByWindow
 }
 
 export type RuntimeTargetUsageProvider = 'claude' | 'codex'
