@@ -12,6 +12,7 @@ import type {
 } from './watch-contract'
 import { startWatchHostActivity, type WatchHostActivity } from './watch-host-activity'
 import { agentPromptRespond } from './watch-agent-prompt-operations'
+import { createWatchConnectingTracker, subscribeWatchCommands } from './watch-gateway-availability'
 import { createWatchGatewayController, type WatchGatewayController } from './watch-gateway'
 import {
   assembleWatchSources,
@@ -32,12 +33,13 @@ import { boundWatchThreadPage, readWatchThreadHistory } from './watch-thread-his
 import { sendWatchItemReply } from './watch-item-reply'
 import { controlWatchAgent } from './watch-agent-control'
 
-export type WatchLiveHost = WatchHost & { client: RpcClient }
+export type WatchLiveHost = WatchHost & { client?: RpcClient }
 
 const FEED_MEMORY = 40
 
 export function startWatchGateway(options: {
   now?: () => number
+  connectingTimeoutMs?: number
   push: (snapshot: WatchSnapshot) => void
   sendReply: (replyToken: string, reply: WatchReply) => void
   subscribeCommands: (
@@ -63,6 +65,10 @@ export function startWatchGateway(options: {
   const usage = new Map<string, WatchUsage[]>()
   const stops = new Map<string, () => void>()
   let controller: WatchGatewayController
+  const connecting = createWatchConnectingTracker({
+    timeoutMs: options.connectingTimeoutMs,
+    onExpire: () => controller.publish()
+  })
 
   function sources() {
     const entries = [...activity.values()]
@@ -83,7 +89,7 @@ export function startWatchGateway(options: {
 
   controller = createWatchGatewayController({
     now,
-    hosts: () => [...hosts.values()].map(({ client: _client, ...host }) => host),
+    hosts: () => connecting.hostsOf(hosts.values()),
     sources,
     schedule: (delayMs, run) => {
       const timer = setTimeout(run, delayMs)
@@ -185,7 +191,7 @@ export function startWatchGateway(options: {
     controller.publish()
   }
 
-  async function refreshHost(host: WatchLiveHost) {
+  async function refreshHost(host: WatchHost & { client: RpcClient }) {
     const [nextRows, nextPrompts] = await Promise.all([
       readWatchWorktrees(host.client),
       readWatchPrompts(host.client, host.hostId)
@@ -198,7 +204,7 @@ export function startWatchGateway(options: {
     controller.publish()
   }
 
-  function watchHost(host: WatchLiveHost): () => void {
+  function watchHost(host: WatchHost & { client: RpcClient }): () => void {
     let stopped = false
     let refreshQueued = false
     let refreshing = false
@@ -254,54 +260,45 @@ export function startWatchGateway(options: {
     }
   }
 
-  const stopCommands = options.subscribeCommands((event) => {
-    void controller.handleCommand(event.command).then(
-      (reply) => options.sendReply(event.replyToken, reply),
-      () =>
-        options.sendReply(event.replyToken, {
-          v: 1,
-          id: 'invalid',
-          ok: false,
-          reason: 'unavailable'
-        })
-    )
-  })
+  const stopCommands = subscribeWatchCommands(options, controller.handleCommand)
+
+  function clearHostState(hostId: string) {
+    stops.get(hostId)?.()
+    for (const store of [stops, rows, prompts, usage]) {
+      store.delete(hostId)
+    }
+  }
 
   return {
     setHosts(next) {
+      connecting.sync(next)
       const seen = new Set<string>()
       for (const host of next) {
         seen.add(host.hostId)
         const previous = hosts.get(host.hostId)
         hosts.set(host.hostId, host)
         if (previous?.client !== host.client) {
-          stops.get(host.hostId)?.()
-          rows.delete(host.hostId)
-          prompts.delete(host.hostId)
-          usage.delete(host.hostId)
-          stops.set(host.hostId, watchHost(host))
-        } else if (previous.connection !== host.connection || previous.name !== host.name) {
+          clearHostState(host.hostId)
+          if (host.client) {
+            stops.set(host.hostId, watchHost({ ...host, client: host.client }))
+          }
+        } else if (previous?.connection !== host.connection || previous?.name !== host.name) {
           controller.publish()
         }
       }
       for (const hostId of hosts.keys()) {
         if (!seen.has(hostId)) {
-          stops.get(hostId)?.()
-          stops.delete(hostId)
+          clearHostState(hostId)
           hosts.delete(hostId)
-          rows.delete(hostId)
-          prompts.delete(hostId)
           activity.delete(hostId)
-          usage.delete(hostId)
         }
       }
       controller.publish()
     },
     stop() {
+      connecting.stop()
       stopCommands()
-      for (const stop of stops.values()) {
-        stop()
-      }
+      stops.forEach((stop) => stop())
       stops.clear()
       controller.stop()
     }

@@ -541,11 +541,16 @@ export function closeSavedMobileNativeChatDraft(scope: string): void {
   }
 }
 
-export function persistMobileNativeChatDrafts(
+export async function persistMobileNativeChatDrafts(
   hostId: string,
   worktreeId: string
 ): Promise<boolean> {
-  return workspaceFor(hostId, worktreeId).row.persist()
+  const workspace = workspaceFor(hostId, worktreeId)
+  return (
+    (await workspace.row.persist()) &&
+    workspace.omittedText.size === 0 &&
+    workspace.committedUnsaved.size === 0
+  )
 }
 
 /** The saved draft must not come back: typed over before it loaded, then sent or cleared, or its tab was
