@@ -8,14 +8,28 @@ const appStateListeners = new Set<() => void>()
 let currentAppState: AppStateStatus | null = null
 let appStateSubscription: ReturnType<typeof AppState.addEventListener> | null = null
 
+// Vitest partial mocks of react-native throw on accessing unmocked exports like AppState.
+function getAppState(): typeof AppState | undefined {
+  try {
+    return AppState
+  } catch {
+    return undefined
+  }
+}
+
 export function subscribeToAppState(listener: () => void): () => void {
   appStateListeners.add(listener)
   if (!appStateSubscription) {
-    currentAppState = currentAppStateStatus()
-    appStateSubscription = AppState.addEventListener('change', (nextState) => {
-      currentAppState = nextState
-      appStateListeners.forEach((notify) => notify())
-    })
+    const appState = getAppState()
+    if (appState?.addEventListener) {
+      currentAppState = currentAppStateStatus()
+      appStateSubscription = appState.addEventListener('change', (nextState) => {
+        currentAppState = nextState
+        appStateListeners.forEach((notify) => notify())
+      })
+    } else {
+      currentAppState = 'active'
+    }
   }
 
   return () => {
@@ -28,7 +42,8 @@ export function subscribeToAppState(listener: () => void): () => void {
 }
 
 function isAppActive(): boolean {
-  return (appStateSubscription ? currentAppState : AppState.currentState) === 'active'
+  const state = appStateSubscription ? currentAppState : (getAppState()?.currentState ?? 'active')
+  return state === 'active'
 }
 
 /** True while the app (or the page's document) is in the foreground. */
