@@ -9,6 +9,7 @@ import type { PendingSessionSelection } from '../../session/tabs/pending-session
 import { hostOs } from '../../platform/host-os'
 import { useState, useRef, useCallback, useSyncExternalStore } from 'react'
 import type { TerminalFrame } from '../webview/terminal-webview-messages'
+import { Keyboard } from 'react-native'
 import type { MobileTextInputHandle } from '../../platform/text-input/text-input-handle'
 import { useFocusEffect } from 'expo-router'
 import type { RpcClient } from '../../transport/rpc/rpc-client-contract'
@@ -175,11 +176,13 @@ export function useMobileSessionTerminalRuntime(
   const canSend = inputGate.canSend && clientId !== null && !showsLastRows
   const {
     focusLiveInput,
+    handleTerminalSwipeDown,
     handleTerminalTap: focusTerminalTap,
     resetLiveInputFocus
   } = useTerminalLiveInputFocus({
     activeHandleRef,
     canSend,
+    dismissKeyboard: () => Keyboard.dismiss(),
     inputRef: liveInputRef,
     lifecycleIdentity: client,
     lifecycleKey: JSON.stringify([hostId, worktreeId, presentedConnState]),
@@ -269,6 +272,7 @@ export function useMobileSessionTerminalRuntime(
       canCompose,
       canSend,
       focusLiveInput,
+      handleTerminalSwipeDown,
       focusTerminalTap,
       resetLiveInputFocus,
       getLiveInteractionGeneration: getLiveInputInteractionGeneration

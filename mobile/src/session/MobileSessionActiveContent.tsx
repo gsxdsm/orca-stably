@@ -87,6 +87,8 @@ export function MobileSessionActiveContent(props: {
     handleTerminalWebReady,
     notifyTerminalFrame
   } = controller.terminalWebview
+  const { handleTerminalSwipeDown } = controller.liveInput
+  const { requestLeaveSession } = controller.markdownActions
   const { visibleTerminalHandles } = controller.visiblePanes
   const { diffComments, diffCommentBusy } = controller.diffNotes
   const {
@@ -399,6 +401,9 @@ export function MobileSessionActiveContent(props: {
                 onTerminalQueryReply={handleTerminalQueryReply}
                 onTerminalInteraction={handleTerminalInteraction}
                 onTerminalTap={handleTerminalTap}
+                onTerminalSwipeDown={handleTerminalSwipeDown}
+                // The terminal owns its touches, so the stack's swipe-back never sees them; it reports the swipe instead.
+                onTerminalSwipeBack={requestLeaveSession}
                 onFileTap={handleFileTap}
                 onOpenUrl={terminalLinks.handleTerminalOpenUrl}
                 terminalResume={terminalResume}

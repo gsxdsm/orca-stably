@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- Why: the controller keeps the fork swipe gestures beside upstream terminal font wiring. */
 import { parseTerminalKittyKeyboardFlags } from '#shared/terminal/protocol/input-modes/terminal-kitty-keyboard-flags'
 import { useCallback, useEffect, useMemo, useRef } from 'react'
 import { readTerminalCellBox, type TerminalCellBox } from '../viewport/terminal-cell-box'
@@ -45,6 +46,8 @@ export function useTerminalWebViewController(
     onTerminalQueryReply,
     onTerminalInteraction,
     onTerminalTap,
+    onTerminalSwipeDown,
+    onTerminalSwipeBack,
     onFileTap,
     onOpenUrl,
     onCellBoxChange
@@ -178,6 +181,8 @@ export function useTerminalWebViewController(
           onTerminalInput: interactionActive ? onTerminalInput : undefined,
           onTerminalInteraction: interactionActive ? onTerminalInteraction : undefined,
           onTerminalTap: interactionActive ? onTerminalTap : undefined,
+          onTerminalSwipeDown: interactionActive ? onTerminalSwipeDown : undefined,
+          onTerminalSwipeBack: interactionActive ? onTerminalSwipeBack : undefined,
           onFileTap: interactionActive ? onFileTap : undefined,
           onOpenUrl: interactionActive ? onOpenUrl : undefined
         })
@@ -193,6 +198,8 @@ export function useTerminalWebViewController(
       onTerminalQueryReply,
       onTerminalInteraction,
       onTerminalTap,
+      onTerminalSwipeDown,
+      onTerminalSwipeBack,
       onFileTap,
       onOpenUrl,
       onCellBoxChange,
