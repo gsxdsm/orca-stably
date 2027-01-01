@@ -10,6 +10,7 @@ import {
 } from '../../../shared/bot-roster'
 import { BotAgentSchema } from '../../../shared/bot-types'
 import { sharedHostKey } from '#shared/remote-runtime/pairing/shared-host-keys'
+import type { PairedServerBotsAnswer } from '../../../shared/bots/paired-server-bots'
 import { withTimeoutResult } from '../../../shared/concurrency/promise-timeout-fallback'
 import type { RuntimeOrchestrationEnvelope } from '../../../shared/remote-runtime/rpc/runtime-rpc-envelope'
 import { stripAnsiEscapeSequences } from '#shared/terminal/protocol/escape/ansi-escape-sequences'
@@ -51,6 +52,8 @@ const PairedRosterEntry = lazyZodSchema(() =>
 )
 
 const PairedRoster = lazyZodSchema(() => z.object({ bots: z.array(z.unknown()) }))
+
+const PairedStatus = lazyZodSchema(() => z.object({ runtimeId: z.string().min(1) }))
 
 export type PairedBotServers = {
   listOrchestrationWorkerServers(): Promise<readonly { environmentId: string; name: string }[]>
@@ -111,6 +114,54 @@ export async function readPairedBotRosters(
       }
     })
   )
+}
+
+/**
+ * This host's paired servers and their bots, for a client that reaches only this host. One hop:
+ * each server is asked only for its own bots, so a circular pairing never fans out again, and one
+ * whose process is this host's own (a pairing back to itself) is left out.
+ */
+export async function readPairedServerBots(
+  orchestration: PairedBotServers,
+  ownRuntimeId: string
+): Promise<{ answer: PairedServerBotsAnswer; rosters: PairedBotRoster[] }> {
+  const [rosters, runtimeIds] = await Promise.all([
+    readPairedBotRosters(orchestration),
+    orchestration
+      .listOrchestrationWorkerServers()
+      .catch(() => [])
+      .then((servers) =>
+        Promise.all(
+          servers.map(async ({ environmentId }) => {
+            const status = await orchestration
+              .callOrchestrationWorkerServer(
+                environmentId,
+                'status.get',
+                undefined,
+                ROSTER_READ_TIMEOUT_MS
+              )
+              .catch(() => null)
+            const parsed = PairedStatus.safeParse(status)
+            return [environmentId, parsed.success ? parsed.data.runtimeId : null] as const
+          })
+        )
+      )
+      .then((entries) => new Map(entries))
+  ])
+  const servers = rosters.flatMap((roster) => {
+    const runtimeId = runtimeIds.get(roster.environmentId) ?? null
+    return runtimeId === ownRuntimeId
+      ? []
+      : [
+          {
+            environmentId: roster.environmentId,
+            name: roster.server.name,
+            runtimeId,
+            bots: 'bots' in roster ? roster.bots : null
+          }
+        ]
+  })
+  return { answer: { runtimeId: ownRuntimeId, servers }, rosters }
 }
 
 /** A paired server's bots as last read; null before any read of it answered. */

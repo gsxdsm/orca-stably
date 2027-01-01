@@ -36478,6 +36478,30 @@
       "thisChatOnly": "This chat only",
       "defaultStays": "{{name}}’s default stays {{agent}}. Switch in Home Chat to change it."
     },
+    "followUpsChangeNotice": {
+      "title": "New: bots read follow-ups sooner",
+      "details": "Details"
+    },
+    "followUpsChangeDialog": {
+      "title": "Messages to a busy bot",
+      "description": "What happens when you send a message while a bot is working.",
+      "steerTitle": "Pick up at the next step",
+      "steerTag": "New default",
+      "steerDescription": "Faster, and corrections land sooner. The bot may change course mid-task.",
+      "queueTitle": "Wait until done",
+      "queueTag": "Previous",
+      "queueDescription": "Current work isn’t interrupted, but your message waits its turn.",
+      "footnote": "Slack messages aren’t affected. You can change this anytime in Settings › Bots.",
+      "usePrevious": "Use previous",
+      "keepNew": "Keep new default"
+    },
+    "pairedServers": {
+      "readOnly": "On {{server}}, read only here. Open its chats in Orca on {{server}} or a window paired to it.",
+      "on": "On {{server}}",
+      "unreachable": "Can’t reach {{server}} right now.",
+      "none": "No bots on {{server}}.",
+      "paused": "Paused"
+    },
     "pins": {
       "saveFailed": "Could not save pins on this device.",
       "removed": "{{name}} unpinned",

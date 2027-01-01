@@ -470,6 +470,7 @@ export const DECLARED_RPC_CALLERS: Readonly<Record<string, RpcMethodCallers>> = 
   'bots.offer.reservation': CALLERS_0,
   'bots.offer.reserve': CALLERS_0,
   'bots.offer.settle': CALLERS_0,
+  'bots.pairedServers': CALLERS_0,
   'bots.plugin.claimState': CALLERS_16,
   'bots.plugin.connect': CALLERS_16,
   'bots.plugin.disconnect': CALLERS_16,
