@@ -266,12 +266,16 @@ describe('bot items owner add & edit', () => {
           tabClose: {
             canSaveMainLayout: () => false
           },
+          orchestration: {
+            getOrchestrationDb: () => null,
+            getExistingOrchestrationDb: () => null
+          },
           bots: {
+            lookAround: { botOfLook: () => null, botOfTidyUp: () => null },
             records: {
               assertEnabled: () => {},
               list: () => [BOT_ACTIVE, BOT_PAUSED]
             },
-            lookAround: { botOfLook: () => null, botOfTidyUp: () => null },
             botItems: {
               store: () => store,
               chatRootOf: (id: string) => id,
@@ -298,38 +302,34 @@ describe('bot items owner add & edit', () => {
                   othersLastEventId: `e${r!.lastEventId}`
                 }))
             }
-          },
-          orchestration: {
-            getOrchestrationDb: () => null,
-            getExistingOrchestrationDb: () => null
           }
         }
       }
     } as unknown as RpcContext
 
     // Active bot with startImmediately (default true) wakes bot
-    const activeRes = (await addMethod.handler(
+    const activeRes = await addMethod.handler(
       { botId: BOT_ACTIVE.id, title: 'Wake active bot' },
       context
-    )) as { item: { uid: string; status: string }; woke: boolean }
+    )
     expect(activeRes.woke).toBe(true)
     expect(activeRes.item.status).toBe('working')
     expect(changed).toHaveBeenCalledTimes(1)
     expect(sendOwedMail).toHaveBeenCalledTimes(1)
 
     // Paused bot does NOT wake even when startImmediately=true
-    const pausedRes = (await addMethod.handler(
+    const pausedRes = await addMethod.handler(
       { botId: BOT_PAUSED.id, title: 'Queue for paused bot', startImmediately: true },
       context
-    )) as { item: { uid: string }; woke: boolean }
+    )
     expect(pausedRes.woke).toBe(false)
     expect(sendOwedMail).toHaveBeenCalledTimes(1)
 
     // Edit active item wakes bot and notifies changed
-    const editRes = (await editMethod.handler(
+    const editRes = await editMethod.handler(
       { botId: BOT_ACTIVE.id, item: activeRes.item.uid, title: 'Wake active bot v2' },
       context
-    )) as { item: { title: string }; woke: boolean }
+    )
     expect(editRes.item.title).toBe('Wake active bot v2')
     expect(editRes.woke).toBe(true)
     expect(sendOwedMail).toHaveBeenCalledTimes(2)
