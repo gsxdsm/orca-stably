@@ -82,7 +82,6 @@ export function sessionOfPageLocation(href: string): ViewedWorkspace | null {
     return null
   }
 }
-
 export function shouldSuppressNotificationWhileViewing(
   event: { worktreeId?: string; paneKey?: string; executionHost?: string },
   hostId: string,

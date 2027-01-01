@@ -44,6 +44,7 @@ export function OpenCodeIcon({ size = 16 }: { size?: number }) {
   )
 }
 
+
 // Desktop status-bar mark; the frame's even-odd hole keeps the dark square visible.
 export function OpenCodeGoIcon({ size = 16 }: { size?: number }) {
   return (

@@ -289,7 +289,7 @@ export function MobileNativeChatComposer({
     !draftUnsaved &&
     pickerState[0] == null &&
     !mobileNativeChatContextNearLimit(modes.context.usage)
-  const collapse = useMobileNativeChatComposerCollapse(collapsed)
+  const collapse = useMobileNativeChatComposerCollapse(collapsed, fitScreenCorners, !!widthToggle)
   const rail = useMobileNativeChatComposerRail(focused && !editSession)
   const fieldPlaceholder =
     goal.placeholder ?? placeholder ?? t('chat.composer.askAnything', 'Ask anything')
@@ -413,13 +413,11 @@ export function MobileNativeChatComposer({
                   />
                 )}
               </MobileNativeChatDictationLeading>
-              {/* The pill's field lies over the row's middle, so the usage slot and toggle wait for the full form. */}
-              {collapsed ? null : (
-                <MobileNativeChatActionGap
-                  agent={editSession ? null : agent}
-                  toggle={widthToggle}
-                />
-              )}
+              <MobileNativeChatActionGap
+                collapsed={collapsed}
+                agent={editSession ? null : agent}
+                toggle={widthToggle}
+              />
               {editSession ? mic : null}
               {editSession ? (
                 <MobileNativeChatEditActions

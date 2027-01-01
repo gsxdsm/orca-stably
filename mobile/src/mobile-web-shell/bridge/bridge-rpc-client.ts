@@ -143,6 +143,9 @@ export function createBridgeRpcClient(options: BridgeRpcClientOptions): BridgeRp
     }
   })
 
+  // The last cover the page reported, resent to each new init like the rail claim.
+  let sideStripCover: Parameters<BridgeRpcClient['notifySideStripCover']> | null = null
+
   // A swipe the page follows ends here instead of in a `back` frame; a committed one goes Back the same way.
   const backSwipe = createBridgeClientBackSwipe(back.press)
 
@@ -161,6 +164,9 @@ export function createBridgeRpcClient(options: BridgeRpcClientOptions): BridgeRp
       shellSession.accept(message)
       back.reassert()
       terminalKeys.reassert()
+      if (sideStripCover !== null) {
+        notifications.notifySideStripCover(...sideStripCover)
+      }
       connectorReturnClaims.reassert()
       dismissZone.reassert()
     },
@@ -333,6 +339,10 @@ export function createBridgeRpcClient(options: BridgeRpcClientOptions): BridgeRp
     notifyHaptics: notifications.notifyHaptics,
     notifyPageFault: notifications.notifyPageFault,
     notifyPagePainted: notifications.notifyPagePainted,
+    notifySideStripCover: (covered, free) => {
+      sideStripCover = [covered, free]
+      notifications.notifySideStripCover(covered, free)
+    },
     notifyPageLocation: (href, trail) => {
       // The stack can change under the same place.
       if (href !== reportedHref) {

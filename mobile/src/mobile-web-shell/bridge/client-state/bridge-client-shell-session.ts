@@ -66,6 +66,8 @@ export type BridgeClientShellSession = {
   onColorSchemeUpdate: (listener: (scheme: BridgeColorScheme) => void) => () => void
   onFontScaleUpdate: (listener: (scale: number) => void) => () => void
   onUiLocaleUpdate: (listener: (locale: BridgeUiLocale | null) => void) => () => void
+  /** Fires when an `init` moved whether the page owns the host area, including a replacement's. */
+  onHostAreaUpdate: (listener: (ownsHostArea: boolean) => void) => () => void
   onAppFactsUpdate: (listener: (facts: BridgeAppFacts) => void) => () => void
   /** Drops the session and every listener waiting on one, which `close` is the only caller of. */
   close: () => void
@@ -85,6 +87,7 @@ export type BridgeShellSessionListeners = Pick<
   | 'onPageGeometryUpdate'
   | 'onFoldDivisionUpdate'
   | 'onTerminalKeyRailUpdate'
+  | 'onHostAreaUpdate'
   | 'onAppFactsUpdate'
 >
 
@@ -104,6 +107,7 @@ export function shellSessionListeners(
     onPageGeometryUpdate: session.onPageGeometryUpdate,
     onFoldDivisionUpdate: session.onFoldDivisionUpdate,
     onTerminalKeyRailUpdate: session.onTerminalKeyRailUpdate,
+    onHostAreaUpdate: session.onHostAreaUpdate,
     onAppFactsUpdate: session.onAppFactsUpdate
   }
 }
@@ -147,6 +151,7 @@ export function createBridgeClientShellSession(args: {
   const schemeListeners = new Set<(scheme: BridgeColorScheme) => void>()
   const fontScaleListeners = new Set<(scale: number) => void>()
   const uiLocaleListeners = new Set<(locale: BridgeUiLocale | null) => void>()
+  const hostAreaListeners = new Set<(ownsHostArea: boolean) => void>()
   const appFactsListeners = new Set<(facts: BridgeAppFacts) => void>()
 
   return {
@@ -197,6 +202,9 @@ export function createBridgeClientShellSession(args: {
       const movedFontScale = held !== null && held.fontScale !== fontScale
       const uiLocale = message.uiLocale ?? null
       const movedUiLocale = held !== null && held.uiLocale !== uiLocale
+      // A fold can hand the page the host area mid-session; readers render before this init lands.
+      const ownsHostArea = message.ownsHostArea === true
+      const movedHostArea = held !== null && held.ownsHostArea !== ownsHostArea
       // Compared by value: every other repeated `init` carries the same facts.
       // Computers not read yet are not none: a page drawn from the last launch keeps the ones it has.
       const sentApp = message.app
@@ -228,6 +236,7 @@ export function createBridgeClientShellSession(args: {
               colorScheme,
               fontScale,
               uiLocale,
+              ownsHostArea,
               app,
               hostStatus: message.hostStatus ?? null,
               hostStatusComplete: message.hostStatusComplete === true
@@ -254,6 +263,11 @@ export function createBridgeClientShellSession(args: {
       announce(movedUiLocale, uiLocaleListeners, uiLocale)
       if (app !== null) {
         announce(movedApp, appFactsListeners, app)
+      }
+      if (movedHostArea) {
+        for (const listener of hostAreaListeners) {
+          listener(ownsHostArea)
+        }
       }
       // Only a route that moved is an update. The shell answers every `ready` with the route it
       // holds, and the page re-asks after a refused `state` frame, so publishing each of those
@@ -285,6 +299,7 @@ export function createBridgeClientShellSession(args: {
     onFoldDivisionUpdate: listenTo(foldListeners),
     onTerminalKeyRailUpdate: listenTo(railListeners),
     onColorSchemeUpdate: listenTo(schemeListeners),
+    onHostAreaUpdate: listenTo(hostAreaListeners),
     onAppFactsUpdate: listenTo(appFactsListeners),
     onFontScaleUpdate: listenTo(fontScaleListeners),
     onUiLocaleUpdate: listenTo(uiLocaleListeners),

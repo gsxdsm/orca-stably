@@ -95,7 +95,6 @@ public class OrcaReservedRegionsModule: Module {
       isUserInteractionEnabled = false
       isAccessibilityElement = false
     }
-
     // A hinge interaction in the window crashes UIKit's split keyboard on an unfolded Duo when a web
     // view takes focus (iOS 27.2), so a fold that keeps the window size is caught by re-reading here.
     private var regionsTimer: Timer?
