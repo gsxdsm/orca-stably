@@ -1,4 +1,5 @@
 import {
+  Ban,
   Circle,
   CircleCheck,
   CircleDot,
@@ -32,6 +33,9 @@ function statusLabel(task: NativeChatTask, t: Translate = translate): string {
   if (task.status === 'in_progress') {
     return t('components.native-chat.taskList.inProgress', 'In progress')
   }
+  if (task.status === 'cancelled') {
+    return t('components.native-chat.taskList.cancelled', 'Cancelled')
+  }
   if (task.status === 'skipped') {
     return t('components.native-chat.taskList.skipped', 'Skipped')
   }
@@ -62,6 +66,8 @@ function changeLabel(change: NativeChatTaskChange, t: Translate = translate): st
       })
     case 'updated':
       return t('components.native-chat.taskList.updated', 'Updated {{task}}', { task })
+    case 'cancelledTask':
+      return t('components.native-chat.taskList.cancelledTask', 'Cancelled {{task}}', { task })
   }
 }
 
@@ -70,6 +76,7 @@ const TASK_ICONS = {
   in_progress: CircleDot,
   skipped: CircleMinus,
   failed: CircleX,
+  cancelled: Ban,
   pending: Circle
 } as const
 
@@ -91,7 +98,8 @@ function TaskRow({
     <li
       className={cn(
         'flex items-start gap-1.5',
-        task.status === 'in_progress' && 'font-medium text-chat-foreground-strong'
+        task.status === 'in_progress' && 'font-medium text-chat-foreground-strong',
+        !label && (task.status === 'completed' || task.status === 'cancelled') && 'line-through'
       )}
     >
       <Icon
@@ -105,7 +113,11 @@ function TaskRow({
         <span
           className={cn(
             'min-w-0 whitespace-pre-wrap break-words',
-            !label && (task.status === 'completed' || task.status === 'skipped') && 'line-through'
+            !label &&
+              (task.status === 'completed' ||
+                task.status === 'skipped' ||
+                task.status === 'cancelled') &&
+              'line-through'
           )}
         >
           {text}
@@ -151,13 +163,23 @@ export function NativeChatTaskList({
 }: {
   list: TaskList
   previous?: TaskList
-  presentation?: 'inline' | 'composer'
+  presentation?: 'inline' | 'composer' | 'sheet'
   /** Identity the full list's open state is remembered under while its row is unmounted. */
   disclosureKey?: string
 }): React.JSX.Element {
   const t = useTranslate()
   const fullList = useNativeChatDisclosure(disclosureKey, false)
   const completed = nativeChatCompletedTaskCount(list)
+  if (presentation === 'sheet') {
+    return (
+      <div className="max-h-80 overflow-y-auto px-3 py-2 text-xs text-muted-foreground scrollbar-sleek">
+        <NativeChatChecklist list={list} />
+        {list.explanation ? (
+          <p className="whitespace-pre-wrap break-words">{list.explanation}</p>
+        ) : null}
+      </div>
+    )
+  }
   if (presentation === 'composer') {
     return (
       <div

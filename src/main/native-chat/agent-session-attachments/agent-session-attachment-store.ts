@@ -12,8 +12,8 @@ import { readAttachmentTextChunk } from './agent-session-attachment-text-read'
 import { attachmentContentUploadId } from './agent-session-attachment-content-id'
 import type { AttachmentTextRequest } from '../../../shared/attachment-text/attachment-text-source'
 import { randomUUID } from 'node:crypto'
-import { existsSync, mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { appendFile, rm, writeFile } from 'node:fs/promises'
+import { existsSync, mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import {
   sanitizeAgentSessionAttachmentName,

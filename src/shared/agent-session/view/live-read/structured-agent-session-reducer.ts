@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- Why: the fork's additions sit beside upstream's in this owner after the upstream merge. */
 import { trimStructuredAgentSessionHistory } from './structured-agent-session-history-retention'
 import {
   hostClockField,
@@ -112,6 +113,8 @@ export type StructuredAgentSessionState = AgentSessionCurrentRequestsState & {
   actionablePromptIds?: string[]
   /** Host main-agent work state; older hosts derive from items/submissions. */
   working?: boolean
+  /** Whole-journal tasks. Older hosts omit the field. */
+  taskList?: AgentSessionHistoryPage['taskList']
   /** Bump when a live turn revision falls outside the window so whole-journal turn readers refresh. */
   unloadedTurnRevisions?: number
   /** Bumped when loaded transcript rows are replaced or trimmed, never on reconnects or older pages. */

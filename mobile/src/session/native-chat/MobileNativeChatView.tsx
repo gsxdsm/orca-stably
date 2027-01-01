@@ -15,6 +15,7 @@ import {
   MobileNativeChatDisclosureContext,
   useMobileNativeChatDisclosures
 } from './transcript/viewport/mobile-native-chat-disclosure-store'
+import { MobileNativeChatOpenSubagentProvider } from './input/mobile-native-chat-open-subagent'
 import { View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native'
 import { MobileNativeChatReadMark } from './status/MobileNativeChatReadMark'
 import { MobileNativeChatComposerNotices } from './status/MobileNativeChatComposerNotices'
@@ -51,6 +52,8 @@ import {
 } from './composer/menus/use-mobile-native-chat-composer-tray'
 import { MobileNativeChatScrollRootsBoundary } from './transcript/viewport/MobileNativeChatScrollRootsBoundary'
 import { useMobileNativeChatPreviousStops } from './transcript/use-mobile-native-chat-previous-stops'
+import { MobileNativeChatActivityBar } from './input/MobileNativeChatActivityBar'
+import { useMobileNativeChatSubagentTranscript } from './input/use-mobile-native-chat-subagent-transcript'
 import { useMobileNativeChatUnderfill } from './transcript/ingestion/use-mobile-native-chat-underfill'
 import { useChatBottomFit } from './composer/use-chat-bottom-fit'
 import { DuoRailComposerTop, MobileNativeChatJumpControls } from '../duo-rail-jump-controls'
@@ -80,6 +83,9 @@ export function MobileNativeChatView({
   itemNavigation,
   messages,
   folded,
+  taskList = null,
+  subagentSeed = null,
+  readSubagentPage = null,
   status,
   error,
   readFailedFinally = false,
@@ -183,16 +189,39 @@ export function MobileNativeChatView({
   const t = useMobileTranslation()
   const { bottomInset, composerFit, transcriptInset } = useChatBottomFit(keyboardInset)
   const { fontScale, pinchGesture } = useMobileNativeChatPinchGesture()
+  const subagent = useMobileNativeChatSubagentTranscript({
+    messages,
+    folded,
+    streaming,
+    pending,
+    agent,
+    sendSurfaceId,
+    taskList,
+    subagentSeed,
+    readSubagentPage
+  })
+  const historyHasMore = subagent.childHistory?.hasMore ?? hasMore
+  const historyOlderPages = subagent.childHistory?.olderPages ?? olderPages
+  const onHistoryLoadEarlier = subagent.childHistory?.loadEarlier ?? onLoadEarlier
   const { font, lineSpacing } = useNativeChatTextSettings()
 
+  const transcriptScopeKey = subagent.focusedId
+    ? `${sendSurfaceId}\0${subagent.focusedId}`
+    : sendSurfaceId
   const data = useMobileNativeChatTransientData(
-    { folded, streaming, pending, imagePreviewsByMessageId },
-    sendSurfaceId
+    {
+      folded: subagent.shownFolded,
+      streaming: subagent.shownStreaming,
+      pending: subagent.shownPending,
+      imagePreviewsByMessageId: subagent.focusedId ? undefined : imagePreviewsByMessageId
+    },
+    transcriptScopeKey
   )
+  // A focused subagent is a different transcript, so tail-follow restarts with it.
   const tail = useMobileNativeChatTailFollow({
     hasItems: data.length > 0,
-    scopeKey: sendSurfaceId,
-    turnLive: agentWorking === true,
+    scopeKey: transcriptScopeKey,
+    turnLive: subagent.focusedId ? false : agentWorking === true,
     turnJournal
   })
   const { jumpToTail, sendWithPin, recordScrollMetrics } = tail
@@ -270,9 +299,10 @@ export function MobileNativeChatView({
     { scope: sendSurfaceId, agent, draftKey, inputRef, hasAttachments, dictating },
     !promptOwnsInput && !offlineQueue.composerHidden
   )
-
-  const loadEarlier = useCallback(() => onLoadEarlier?.(), [onLoadEarlier])
-  const loadEarlierNearTop = hasMore && olderPages === 'idle' ? loadEarlier : undefined
+  const loadEarlier = useCallback(() => onHistoryLoadEarlier?.(), [onHistoryLoadEarlier])
+  // After failure require a tap; automatic near-top retries could spin forever.
+  const loadEarlierNearTop =
+    historyHasMore && historyOlderPages === 'idle' ? loadEarlier : undefined
   const onScroll = useCallback(
     (e: NativeSyntheticEvent<NativeScrollEvent>) => {
       const { contentOffset } = e.nativeEvent
@@ -295,23 +325,28 @@ export function MobileNativeChatView({
   const turns = useMobileNativeChatTurnDisclosure({
     messages: data,
     enabled: true,
-    isWorking: agentWorking === true,
+    isWorking: subagent.focusedId ? false : agentWorking === true,
     workingStartedAt,
     settledTurns,
     turnJournal,
-    thinking: turnIndicator?.thinking === true,
-    activityText: turnIndicator?.activityText ?? null,
-    retry: turnIndicator?.retry ?? null,
-    stopping: turnIndicator?.stopping === true,
-    waitingOnYou,
+    thinking: subagent.focusedId ? false : turnIndicator?.thinking === true,
+    activityText: subagent.focusedId ? null : (turnIndicator?.activityText ?? null),
+    retry: subagent.focusedId ? null : (turnIndicator?.retry ?? null),
+    stopping: subagent.focusedId ? false : turnIndicator?.stopping === true,
+    waitingOnYou: subagent.focusedId ? false : waitingOnYou,
     receipts,
-    scopeKey: sendSurfaceId,
+    scopeKey: subagent.focusedId ? `${sendSurfaceId}\0${subagent.focusedId}` : sendSurfaceId,
     readerAway: tail.readerAway,
     showsTurnDiffs: drawsChangedFilesCard
   })
 
   const workerReceipts = useMobileWorkerApprovalReceiptPlacement(turns, workerApprovals?.receipts)
-  const rowKeys = useMobileNativeChatRowKeys(folded, messages, sendSurfaceId, turns.presentation)
+  const rowKeys = useMobileNativeChatRowKeys(
+    subagent.shownFolded,
+    subagent.rowSource,
+    transcriptScopeKey,
+    turns.presentation
+  )
   const disclosures = useMobileNativeChatDisclosures(sendSurfaceId)
   const taskListPredecessors = useMemo(() => nativeChatTaskListPredecessors(data), [data])
   const renderItem = useMobileNativeChatRowRenderer({
@@ -340,8 +375,8 @@ export function MobileNativeChatView({
     rows: list.rows,
     rowKeys,
     ready: status === 'ready',
-    hasMore,
-    olderPages,
+    hasMore: historyHasMore,
+    olderPages: historyOlderPages,
     loadEarlier,
     tail
   })
@@ -351,8 +386,14 @@ export function MobileNativeChatView({
     oldestItemId: turnJournal?.items[0]?.itemId,
     loadEarlier: loadEarlierNearTop && onLoadEarlier
   })
-  const headerHasMore = hasMore && !(underfill.stopped && olderPages === 'idle')
-  const header = mobileNativeChatListHeader(headerHasMore, olderPages, loadEarlier, styles, t)
+  const headerHasMore = historyHasMore && !(underfill.stopped && historyOlderPages === 'idle')
+  const header = mobileNativeChatListHeader(
+    headerHasMore,
+    historyOlderPages,
+    loadEarlier,
+    styles,
+    t
+  )
   // Changing text size, face or spacing relays out every row, so preserve the page’s reading anchor.
   const layoutKey = `${useSystemTextScale()}:${fontScale}:${font}:${lineSpacing}`
   useMobileNativeChatPreviousStops(tail, turns, rowKeys.keyOf, layoutKey)
@@ -363,8 +404,8 @@ export function MobileNativeChatView({
   )
   const footer = mobileNativeChatListFooter({
     readMark,
-    awaitingInput,
-    liveLine: turns.liveLine,
+    awaitingInput: subagent.focusedId ? null : awaitingInput,
+    liveLine: subagent.focusedId ? null : turns.liveLine,
     promptCardState,
     gapAbove: turns.footerGap,
     agent,
@@ -378,17 +419,19 @@ export function MobileNativeChatView({
   const dockKey = [promptCardKey, queueKey, ...offlineKeys].join('\0')
   const emptyAgent = pickedTargetSelection?.agent ?? agent
   const emptyState = mobileNativeChatEmptyState(status, emptyAgent, t, error, sessionLive, clearing)
+  const suppressEmptyState = subagent.focusedId != null && !readFailedFinally
 
   const composerPlaceholder = mobileNativeChatComposerPlaceholder(
     offlineQueue.lockReason,
     t,
     turnIndicator?.afterStop
   )
-  const emptyStateView = !emptyState ? null : agentInstall && status === 'ready' ? (
-    <Install.MobileNativeChatInstallHero install={agentInstall} />
-  ) : (
-    <MobileNativeChatEmptyStateView copy={emptyState} onRetry={onRetryRead} />
-  )
+  const emptyStateView =
+    !emptyState || suppressEmptyState ? null : agentInstall && status === 'ready' ? (
+      <Install.MobileNativeChatInstallHero install={agentInstall} />
+    ) : (
+      <MobileNativeChatEmptyStateView copy={emptyState} onRetry={onRetryRead} />
+    )
 
   // The queue sits above a shown prompt card in a closed box, rather than tucking into the composer.
   const lowerContent = (
@@ -428,6 +471,14 @@ export function MobileNativeChatView({
         keyboardInset={keyboardInset}
         hidden={promptOwnsInput || offlineQueue.composerHidden}
       >
+        <MobileNativeChatActivityBar
+          list={subagent.taskList}
+          subagents={subagent.subagents}
+          focused={subagent.focused}
+          focusedTranscriptEmpty={subagent.focusedTranscriptEmpty}
+          fontScale={fontScale}
+          onFocusSubagent={subagent.onFocusSubagent}
+        />
         <MobileNativeChatComposerSlot
           {...{ hidden: promptOwnsInput || offlineQueue.composerHidden, readOnly: member }}
           dimmed={agentInstall !== null}
@@ -468,31 +519,44 @@ export function MobileNativeChatView({
       <View ref={underlay.wrapRef} style={[styles.listWrap, transcriptInset]}>
         <LoadedContent fill>
           <MobileNativeChatDisclosureContext.Provider value={disclosures}>
-            <MobileBotCardContexts
-              typed={handleSend}
-              {...{ sessionId, fontScale }}
-              answering={questionAnswer.control}
-            >
-              <MobileNativeChatScrollRootsBoundary
-                {...{ rowKeys, layoutKey, roots: disclosures.roots }}
+            <MobileNativeChatOpenSubagentProvider onOpen={subagent.onFocusSubagent}>
+              <MobileBotCardContexts
+                typed={handleSend}
+                {...{ sessionId, fontScale }}
+                answering={questionAnswer.control}
               >
-                <MobileWorkerApprovalReceiptsContext value={workerReceipts}>
-                  <MobileNativeChatChangedFilesCardContext value={drawsChangedFilesCard}>
-                    <View ref={underlay.holderRef} style={underlay.holderStyle ?? styles.listFill}>
-                      <MobileNativeChatRowList
-                        {...list}
-                        {...{ tail, rowKeys, footer, emptyStateView, onScroll, layoutKey }}
-                        {...{ header, hasHeader: hasMore === true, onNearTop: loadEarlierNearTop }}
-                        {...{ onUnderfilled: underfill.fill, turnEnds: turns.turnEnds }}
-                        onStepsLeft={turns.onStepsLeft}
-                        {...{ roots: disclosures.roots, contentContainerStyle: styles.listContent }}
-                        {...{ itemJump, pinchGesture, promptCardState }}
-                      />
-                    </View>
-                  </MobileNativeChatChangedFilesCardContext>
-                </MobileWorkerApprovalReceiptsContext>
-              </MobileNativeChatScrollRootsBoundary>
-            </MobileBotCardContexts>
+                <MobileNativeChatScrollRootsBoundary
+                  {...{ rowKeys, layoutKey, roots: disclosures.roots }}
+                >
+                  <MobileWorkerApprovalReceiptsContext value={workerReceipts}>
+                    <MobileNativeChatChangedFilesCardContext value={drawsChangedFilesCard}>
+                      <View
+                        ref={underlay.holderRef}
+                        style={underlay.holderStyle ?? styles.listFill}
+                      >
+                        <MobileNativeChatRowList
+                          {...list}
+                          {...{ tail, rowKeys, footer, emptyStateView, onScroll, layoutKey }}
+                          {...{
+                            header,
+                            hasHeader: historyHasMore === true,
+                            onNearTop: loadEarlierNearTop
+                          }}
+                          onUnderfilled={underfill.fill}
+                          turnEnds={turns.turnEnds}
+                          onStepsLeft={turns.onStepsLeft}
+                          {...{
+                            roots: disclosures.roots,
+                            contentContainerStyle: styles.listContent
+                          }}
+                          {...{ itemJump, pinchGesture, promptCardState }}
+                        />
+                      </View>
+                    </MobileNativeChatChangedFilesCardContext>
+                  </MobileWorkerApprovalReceiptsContext>
+                </MobileNativeChatScrollRootsBoundary>
+              </MobileBotCardContexts>
+            </MobileNativeChatOpenSubagentProvider>
           </MobileNativeChatDisclosureContext.Provider>
           {/* Rows fade into the canvas under the tabs and above the composer, not at a hard edge; glass lets them run on under both. */}
           {!GLASS_ON ? (

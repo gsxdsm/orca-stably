@@ -41,11 +41,16 @@ import type { useMobileNativeChatSession } from './conversation/use-mobile-nativ
 import type { MobileNativeChatSessionOptionPickersProps } from './input/session-options/MobileNativeChatSessionOptionPickers'
 import type { MobileStructuredMcpPanel } from './mcp/use-mobile-structured-mcp-panel'
 import type { MobileStructuredAccountUsage } from './usage/use-mobile-structured-account-usage'
+import type { useMobileNativeChatSubagentReader } from './input/read-mobile-native-chat-subagent-page'
 import type { MobileNativeChatVisualSource } from './visual/mobile-native-chat-visual-read'
 import type { NativeChatContextUsageSummary } from '#shared/native-chat/native-chat-context-usage-summary'
 import type { useMobileStructuredSessionCommands } from './composer/commands/use-mobile-structured-session-commands'
 import type { MobileChatAttentionRead } from './status/use-mobile-chat-attention-read'
 import type { MobileNativeChatUsageLimit } from './status/use-mobile-native-chat-usage-limit'
+
+export type MobileNativeChatShownSession = ReturnType<typeof useMobileNativeChatSession> & {
+  readSubagentPage: ReturnType<typeof useMobileNativeChatSubagentReader>
+}
 
 export type MobileNativeChatController = {
   sessionViewReady: boolean
@@ -65,7 +70,7 @@ export type MobileNativeChatController = {
   chatPending: MobileNativeChatPendingMessage[]
   withdrawChatSend: (id: string) => void
   chatImagePreviewsByMessageId: Record<string, string[]>
-  nativeChatSession: ReturnType<typeof useMobileNativeChatSession>
+  nativeChatSession: MobileNativeChatShownSession
   nativeChatStructured: boolean
   /** What showing this chat reads; null for a terminal chat, whose alerts carry no journal position. */
   nativeChatAttentionRead: MobileChatAttentionRead | null

@@ -10,6 +10,11 @@ import {
 } from '#shared/native-chat/tools/native-chat-tool-icon'
 import { nativeChatToolRowVerbCopy } from './native-chat-tool-row-verb-copy'
 import { nativeChatToolLineView } from '#shared/native-chat/tools/native-chat-tool-line-view'
+import {
+  nativeChatSpawnedSubagentId,
+  nativeChatSubagentCallTitle
+} from '#shared/native-chat/input/native-chat-subagent-brief'
+import { useMobileNativeChatOpenSubagent } from '../../input/mobile-native-chat-open-subagent'
 import { nativeChatCommandLanguage } from '#shared/native-chat/tools/native-chat-command-language'
 import {
   nativeChatFullCommand,
@@ -194,6 +199,9 @@ export const MobileNativeChatToolLine = memo(function MobileNativeChatToolLine({
     () => nativeChatToolLineView(block, result, hasDiffRow),
     [block, result, hasDiffRow]
   )
+  const onOpenSubagent = useMobileNativeChatOpenSubagent()
+  const spawnId = call ? nativeChatSpawnedSubagentId(call.name, result) : null
+  const opensChild = spawnId != null && onOpenSubagent != null
   const duration = call ? mobileNativeChatStepDuration(call.durationMs, t) : null
   const hasExecutionDetails =
     duration !== null || mobileNativeChatStepExitCode(call?.exitCode) !== undefined
@@ -252,17 +260,35 @@ export const MobileNativeChatToolLine = memo(function MobileNativeChatToolLine({
       <View style={styles.line}>
         <Pressable
           style={({ pressed }) => [styles.line, styles.cardToggle, pressed && pressedStyle]}
+          testID={opensChild ? 'native-chat-open-subagent' : undefined}
           // A step's command and output open in a sheet: one scroll per gesture, none in the chat.
-          onPress={() => (canOpenDetail ? setSheet('open') : openFile ? openFile() : undefined)}
-          disabled={!canOpenDetail && !openFile}
+          onPress={() => {
+            if (opensChild && spawnId) {
+              onOpenSubagent?.(spawnId)
+              return
+            }
+            if (canOpenDetail) {
+              setSheet('open')
+            } else if (openFile) {
+              openFile()
+            }
+          }}
+          disabled={!opensChild && !canOpenDetail && !openFile}
           accessibilityRole="button"
+          accessibilityLabel={
+            opensChild && call
+              ? t('chat.activity.openSubagent', 'Open {{name}}', {
+                  name: nativeChatSubagentCallTitle(call.input, name)
+                })
+              : undefined
+          }
           accessibilityValue={
             label?.fullCommand && label.fullCommand !== target
               ? { text: truncateToolDetail(label.fullCommand) }
               : undefined
           }
           accessibilityHint={
-            canOpenDetail
+            !opensChild && canOpenDetail
               ? t('chat.nativeChatToolLine.opensDetails', 'Opens its details')
               : undefined
           }

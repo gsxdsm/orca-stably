@@ -22,6 +22,12 @@ import type {
 import type { NativeChatTranscriptPage } from '#shared/native-chat/transcript/streaming/native-chat-transcript-frames'
 import type { RpcClient } from '../../../transport/rpc/rpc-client-contract'
 import { nativeChatSessionPageRead } from '../agent-session/mobile-native-chat-page-read-operations'
+import type { NativeChatSubagentActivity } from '../../../../../src/shared/native-chat/input/native-chat-activity'
+import {
+  readNativeChatTaskSeedList,
+  type NativeChatTaskSeedList
+} from '../../../../../src/shared/native-chat/input/native-chat-claude-task-updates'
+import { readNativeChatSubagentActivities } from '../../../../../src/shared/native-chat/input/native-chat-tool-subagents'
 import {
   applyMobileNativeChatStreamFrame,
   type MobileNativeChatStreamFrame
@@ -58,6 +64,10 @@ export type MobileNativeChatSession = MobileSessionItemPresentation & {
   loadEarlier: (maxPages?: number) => void
   /** Latest provider turn boundary from the transcript feed; absent from older hosts. */
   transcriptLifecycle?: NativeChatTurnLifecycle
+  /** Tasks from history outside the loaded tail. */
+  taskList?: NativeChatTaskSeedList | null
+  /** Children from history outside the loaded tail. */
+  subagentSeed?: readonly NativeChatSubagentActivity[] | null
   /** When the rows on screen were saved, while they are an earlier launch's copy no read has confirmed. */
   savedAt?: number | null
 }
@@ -168,7 +178,6 @@ function useHeldTranscript(identity: string | null) {
     identity === null ? undefined : cache.heldMobileNativeChatTranscript(identity)
   )
 }
-
 // Retain paged history across contiguous replay; ordered read windows replace while live appends merge by id.
 export function useMobileNativeChatSession(args: {
   client: RpcClient | null
@@ -208,6 +217,11 @@ export function useMobileNativeChatSession(args: {
     lifecycle: NativeChatTurnLifecycle | undefined
   } | null>(null)
   const [hasMore, setHasMore] = useState(false)
+  const [taskSeed, setTaskSeed] = useState<{
+    identity: string
+    taskList: NativeChatTaskSeedList | null
+    subagents: readonly NativeChatSubagentActivity[] | null
+  } | null>(null)
   const { phase: olderPages, load: loadOlderPages, supersede } = useMobileOlderPageLoader()
   const beforeOffsetRef = useRef<number | null>(null)
   const deletionVersionRef = useRef(0)
@@ -305,6 +319,17 @@ export function useMobileNativeChatSession(args: {
           return
         }
         const frame = raw as MobileNativeChatStreamFrame
+        if (frame.type === 'task-list') {
+          setTaskSeed({
+            identity,
+            taskList: readNativeChatTaskSeedList(frame.taskList),
+            subagents: readNativeChatSubagentActivities(frame.subagents)
+          })
+          return
+        }
+        if (frame.type === 'replacement') {
+          setTaskSeed(null)
+        }
         // No file yet says nothing about rows this subscription already holds: unsettle the read, keep the rows.
         if (
           frame.type === 'snapshot' &&
@@ -501,6 +526,8 @@ export function useMobileNativeChatSession(args: {
     olderPages,
     loadEarlier,
     transcriptLifecycle: lifecycle?.identity === identity ? lifecycle.lifecycle : undefined,
+    taskList: taskSeed?.identity === identity ? taskSeed.taskList : undefined,
+    subagentSeed: taskSeed?.identity === identity ? taskSeed.subagents : undefined,
     savedAt: held?.savedAt ?? null
   }
 }

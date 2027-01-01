@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- Why: the fork's additions sit beside upstream's in this owner after the upstream merge. */
 import {
   NATIVE_CHAT_INTERRUPTED_STATUS_TEXT,
   type NativeChatBlock,
@@ -9,6 +10,7 @@ import { extractString } from '#shared/text/trimmed-string'
 import { parseJsonObject } from '../../ai-vault/parsing/session-json-object'
 import { timestampMs } from '../../ai-vault/parsing/session-record-time'
 import { blockText, claudeContentBlocks, toolResultBlocks } from './transcript-record-blocks'
+import { codexSubagentActivityMessage } from '../transcript-codex-subagent-activity'
 import { providerDiagnostic } from '#shared/agent-session/failures/agent-session-failure'
 import { readCodexErrorMessage } from '../../codex/app-server/codex-structured-thread-facts'
 import { redactCodexCommand } from '../../codex/history/rollouts/codex-command-presentation'
@@ -228,6 +230,9 @@ function codexCompletedTurnItem(
   }
   if (item.type === 'ContextCompaction') {
     return codexCompactionMarker(id, timestamp)
+  }
+  if (item.type === 'SubAgentActivity') {
+    return codexSubagentActivityMessage(payload, timestamp)
   }
   if (item.type === 'ImageGeneration' || item.kind === 'image_gen.generation') {
     return codexGeneratedImage(item, id, timestamp)

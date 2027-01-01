@@ -21,6 +21,7 @@ const TASK_STATUS_MARKER: Record<NativeChatTaskStatus, string> = {
   in_progress: '[>]',
   skipped: '[-]',
   failed: '[!]',
+  cancelled: '[-]',
   pending: '[ ]'
 }
 

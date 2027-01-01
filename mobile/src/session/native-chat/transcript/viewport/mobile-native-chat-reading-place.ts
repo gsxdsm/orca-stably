@@ -388,6 +388,9 @@ function drawn(
   if (member?.startsWith('root:')) {
     return roots?.frame(member.slice(5))
   }
+  if ((member === undefined || member === 'run') && keys.placement(key) !== unit.placed) {
+    return undefined
+  }
   if (member === undefined) {
     const row = keys.placement(key) === unit.placed ? rows.get(key) : undefined
     if (!unit.diagram) {
