@@ -9,6 +9,7 @@ import { TransientToast, useTransientToast } from '../components/feedback/Transi
 import { ListRow } from '../components/list/ListGroup'
 import { Presence } from '../components/motion/AutoHeight'
 import { MobileSegmentedControl } from '../components/controls/MobileSegmentedControl'
+import { MobileSwitch } from '../components/controls/MobileSwitch'
 import { PickerModal, type PickerOption } from '../components/sheets/PickerModal'
 import type { Translate } from '../i18n/mobile-i18n'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
@@ -20,12 +21,15 @@ import {
   useNativeChatTextSettingsSnapshot,
   type NativeChatFont
 } from '../session/native-chat/preferences/native-chat-text-settings'
-import { MobileSwitch } from '../components/controls/MobileSwitch'
 import { useSideRailStrip } from '../layout/side-rail'
 import {
   setRailRingsDuringChats,
   useRailRingsDuringChats
 } from '../rail-usage/rail-rings-during-chats-preference'
+import {
+  setChatHardwareEnterToSend,
+  useChatHardwareEnterToSend
+} from '../session/native-chat/preferences/mobile-chat-keyboard-settings'
 import {
   nativeChatLineSpacingSegments,
   NativeChatTextPreview,
@@ -80,6 +84,11 @@ export default function NativeChatSettingsScreen({ onBack }: { onBack?: () => vo
       })
     }
   }
+  const enterToSend = useChatHardwareEnterToSend()
+  const enterLabel = t(
+    'settings.nativeChatSettingsScreen.hardwareEnterToSend',
+    'Enter to send (hardware keyboard)'
+  )
 
   // Only a window with a side rail (the iPhone Duo's status column) has rings to show.
   const hasSideRail = useSideRailStrip() !== null
@@ -179,6 +188,26 @@ export default function NativeChatSettingsScreen({ onBack }: { onBack?: () => vo
               }
             />
           ) : null}
+        </SettingsSection>
+
+        <SettingsSection
+          title={t('settings.nativeChatSettingsScreen.composerHeading', 'COMPOSER')}
+          footer={t(
+            'settings.nativeChatSettingsScreen.hardwareEnterDescription',
+            'Return sends a chat message; Shift+Return adds a new line. The on-screen keyboard always adds a new line. Terminal keys are unchanged.'
+          )}
+        >
+          <ListRow
+            key="hardwareEnter"
+            title={enterLabel}
+            accessory={
+              <MobileSwitch
+                accessibilityLabel={enterLabel}
+                value={enterToSend}
+                onValueChange={(next) => void setChatHardwareEnterToSend(next)}
+              />
+            }
+          />
         </SettingsSection>
 
         <Presence>
