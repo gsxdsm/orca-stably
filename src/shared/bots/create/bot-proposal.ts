@@ -21,6 +21,10 @@ import { HANDED_WORKSPACES_MAX, HandedWorkspaceSchema } from '../workspaces/bot-
 import { RuntimeHostDescriptorSchema } from '../../remote-runtime/host-status/runtime-host-descriptor'
 import { escapeRegex } from '../../text/regex-escaping'
 import { sentenceStop } from '../../text/sentence-joining'
+import {
+  stripDefaultProactivitySection,
+  withDefaultProactivitySection
+} from '../bot-proactive-partner-defaults'
 
 const line = (max: number) => z.string().trim().min(1).max(max)
 
@@ -200,13 +204,15 @@ export function proposalSoul(name: string, seed: BotProposalSeed): string {
     template ? `- Started from the ${template.name} template.` : null
   ].filter((entry): entry is string => entry !== null)
   const purpose = seed.purpose.trim().replace(/\r\n?/g, '\n')
-  return `${[
-    `# ${name}`,
-    // New bot's identity box takes several lines, so its lists and paragraphs stay as typed.
-    purpose.includes('\n') ? purpose : oneLine(purpose),
-    ...(how.length ? [`## How I work\n\n${how.join('\n')}`] : []),
-    `## Never\n\n${READ_ONLY_START}`
-  ].join('\n\n')}\n`
+  return withDefaultProactivitySection(
+    `${[
+      `# ${name}`,
+      // New bot's identity box takes several lines, so its lists and paragraphs stay as typed.
+      purpose.includes('\n') ? purpose : oneLine(purpose),
+      ...(how.length ? [`## How I work\n\n${how.join('\n')}`] : []),
+      `## Never\n\n${READ_ONLY_START}`
+    ].join('\n\n')}\n`
+  )
 }
 
 const NL = '\\r?\\n'
@@ -217,7 +223,7 @@ const PROPOSAL_SOUL = new RegExp(
 /** SOUL.md still in the shape proposalSoul wrote: no section or line added, moved or dropped since.
  *  A purpose of several lines does not count: a line added to it later would look the same. */
 export function isProposalSoul(soul: string): boolean {
-  return PROPOSAL_SOUL.test(soul.trim())
+  return PROPOSAL_SOUL.test(stripDefaultProactivitySection(soul).trim())
 }
 
 // ---- The card a bot shows with `orca bot create --offer` ----
