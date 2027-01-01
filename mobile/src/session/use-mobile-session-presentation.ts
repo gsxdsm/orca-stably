@@ -6,7 +6,10 @@ import { useMobileTranslation } from '../i18n/use-mobile-translation'
 import { useNavRail } from '../layout/nav-rail'
 import { useDirectionPadAvailable } from '../layout/use-shell-side-rail'
 import { sessionCommandDockShown } from './mobile-session-command-dock-shown'
-import { useInitialSessionTerminalAutoCreate } from '../terminal/session/creation/use-initial-session-terminal-autocreate'
+import {
+  useInitialSessionTerminalAutoCreate,
+  useRequestedSessionTerminal
+} from '../terminal/session/creation/use-initial-session-terminal-autocreate'
 import { mobileSessionStatusLabel } from '../transport/connection/mobile-session-connection-copy'
 import {
   isSessionErrorVerdict,
@@ -85,6 +88,13 @@ export function useMobileSessionPresentation(
     stateRef: initialSessionAutoCreateRef,
     worktreeId,
     consumeCreationRoute: () => router.setParams({ created: undefined }),
+    createTerminal: () => void handleCreateTerminal()
+  })
+  useRequestedSessionTerminal({
+    client,
+    connState,
+    terminalsLoaded,
+    createInFlight: creating || creatingBrowser || creatingMarkdown,
     createTerminal: () => void handleCreateTerminal()
   })
 

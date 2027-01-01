@@ -42,6 +42,7 @@ import {
 } from '../account/computers/use-account-computers'
 import { useHomeReconnect, useSheetHost } from './use-home-computer-actions'
 import { useHomeSparePage } from './use-home-spare-page'
+import { useHomeHostTerminalTargets } from './use-home-host-terminal-targets'
 import { HOME_TABS, type HomeTabId } from './tabs/home-tabs'
 import { MobileHomeActivityTab } from './tabs/MobileHomeActivityTab'
 import { useHomeActivityHost } from './tabs/use-home-activity-host'
@@ -233,6 +234,10 @@ export function MobileHomeScreen() {
   const actionTargetPath = actionTarget ? data.hostConnections[actionTarget.id]?.path : undefined
   const actionTargetConnected =
     actionTarget != null && data.hostStates[actionTarget.id] === 'connected'
+  const terminalTargets = useHomeHostTerminalTargets({
+    hostId: actionTarget?.id,
+    client: actionTarget && actionTargetConnected ? clientOf(actionTarget.id) : null
+  })
 
   const newWorkspace = () =>
     data.router.push(
@@ -457,6 +462,7 @@ export function MobileHomeScreen() {
               actionTarget && canRemove(actionTarget, account)
                 ? (host) => setConfirmRemove(host)
                 : undefined,
+            ...terminalTargets,
             t
           })}
           onClose={() => setActionTarget(null)}
