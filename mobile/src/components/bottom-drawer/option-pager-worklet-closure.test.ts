@@ -1,10 +1,16 @@
 import { readFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
 import path from 'node:path'
-import { transformSync } from '@babel/core'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { botItemAnswersText } from '../../../../src/shared/bots/items/bot-item-answer-lines'
+import type { BotItemQuestionShape } from '../../../../src/shared/bots/items/bot-item-ask'
 import type { BotItem, BotItemEvent } from '../../../../src/shared/bots/items/bot-items'
 import { botItemWaitingAsk } from '../../../../src/shared/bots/items/bot-item-question-answers'
+
+const require = createRequire(import.meta.url)
+const { transformSync } = require('@babel/core') as {
+  transformSync: (code: string, opts: Record<string, unknown>) => { code?: string | null } | null
+}
 
 vi.mock('react-native', () => ({
   AppState: { addEventListener: () => ({ remove: () => {} }) }
@@ -80,11 +86,10 @@ describe('bot question answering flows', () => {
             question: 'Ship release now?',
             replies: [
               { label: 'Yes, ship it', recommended: true },
-              { label: 'Wait until tomorrow' }
+              { label: 'Wait until tomorrow', recommended: false }
             ]
           }
-        ],
-        at: 1000
+        ]
       }
     })
     const events: BotItemEvent[] = [
@@ -120,17 +125,23 @@ describe('bot question answering flows', () => {
   })
 
   it('formats multi-ask option selections and custom replies without throwing', () => {
-    const shape = {
+    const shape: BotItemQuestionShape = {
       body: '',
       decisions: [
         {
           question: 'Target channel?',
-          replies: [{ label: 'Beta', recommended: true }, { label: 'Production' }]
+          replies: [
+            { label: 'Beta', recommended: true },
+            { label: 'Production', recommended: false }
+          ]
         },
         {
           question: 'Alerts to enable?',
           multi: true,
-          replies: [{ label: 'Crash alerts' }, { label: 'Latency alerts' }]
+          replies: [
+            { label: 'Crash alerts', recommended: false },
+            { label: 'Latency alerts', recommended: false }
+          ]
         },
         {
           question: 'Release note?',
