@@ -32,6 +32,7 @@ it('does not acknowledge a durable handoff when fitting discards the receiving d
   setMobileNativeChatDraftSource({
     saved: () => drafts,
     restore: () => {},
+    adopt: () => {},
     move: () => {},
     pause: () => {},
     held: () => []
