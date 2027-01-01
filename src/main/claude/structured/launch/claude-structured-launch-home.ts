@@ -37,6 +37,18 @@ async function claudeTranscriptExists(input: {
   return path !== null
 }
 
+/** Claude rejects `--session-id <id>` with "Session ID <id> is already in use" when its
+ *  active config dir (for example a wrapper's CLAUDE_CONFIG_DIR) already holds that transcript. */
+export function claudeDeathEvidenceProvesExistingSession(
+  detail: string | null | undefined,
+  providerSessionId: string
+): boolean {
+  if (!detail || !providerSessionId) {
+    return false
+  }
+  return detail.includes(`Session ID ${providerSessionId} is already in use`)
+}
+
 /** A stored leaf implies resume; refuse known history in another account instead of starting fresh. */
 export async function claudeLaunchResumesTranscript(input: {
   router: ClaudeProfileRouter | undefined
@@ -55,10 +67,15 @@ export async function claudeLaunchResumesTranscript(input: {
   /** Ephemeral runs write no transcript, so a missing file starts fresh even with a saved leaf. */
   ephemeral?: boolean
   followDesktopSelection?: boolean
+  /** Prior startup exit detail; a Session ID already-in-use exit proves the transcript exists. */
+  deathEvidenceDetail?: string | null
   hasTranscript?: typeof claudeTranscriptExists
 }): Promise<boolean> {
   const { router, providerSessionId, claudeConfigDir, cwd, cwdBucketOnly } = input
-  const hasHistory = input.leafUuid !== null || input.adopted === true
+  const hasHistory =
+    input.leafUuid !== null ||
+    input.adopted === true ||
+    claudeDeathEvidenceProvesExistingSession(input.deathEvidenceDetail, providerSessionId)
   if (!input.ephemeral && !router && !input.followDesktopSelection && hasHistory) {
     return true
   }

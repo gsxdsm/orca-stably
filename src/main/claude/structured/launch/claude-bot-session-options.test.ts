@@ -73,3 +73,46 @@ it('denies every MCP tool when a managed-mcp.json rules out strict MCP for a tid
     expect.arrayContaining(['mcp__*', 'ListMcpResourcesTool', 'ReadMcpResourceTool'])
   )
 })
+
+it('switches from --session-id to --resume after a Session ID already-in-use exit with null leafUuid', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'claude-session-id-collision-'))
+  roots.push(root)
+  const accountHome = join(root, 'claude-home')
+  const repo = join(root, 'repo')
+  const savedSessionId = '5677ea2f-21c9-474c-9e5f-042092ce90b1'
+  const handle = claudeProviderHandle(savedSessionId, null)
+  const resolve = (deathDetail: string | null) => {
+    const base = agentSessionRecordFixture()
+    const record = {
+      ...base,
+      provider: 'claude' as const,
+      providerHandleChain: [
+        { linkId: 'link-1', handle, origin: 'created' as const, mintedAtFence: 1, observedAt: 1 }
+      ],
+      accountHome: { variable: 'CLAUDE_CONFIG_DIR', path: accountHome },
+      lease: {
+        ...base.lease,
+        deathEvidence: deathDetail
+          ? { kind: 'exit-observed' as const, detail: deathDetail, observedAt: 2, ownerFence: 1 }
+          : null
+      }
+    }
+    return resolveClaudeLaunchPartFixture(
+      record,
+      { cwd: repo, providerHandle: handle },
+      { hasTranscript: async () => false }
+    )
+  }
+
+  const fresh = await resolve(null)
+  expect(fresh.launch.resumesTranscript).toBe(false)
+  expect(fresh.launch.options.sessionId).toBe(savedSessionId)
+  expect(fresh.launch.options.resume).toBeUndefined()
+
+  const recovered = await resolve(
+    `claude stream-json exited (code 1): Error: Session ID ${savedSessionId} is already in use.`
+  )
+  expect(recovered.launch.resumesTranscript).toBe(true)
+  expect(recovered.launch.options.resume).toBe(savedSessionId)
+  expect(recovered.launch.options.sessionId).toBeUndefined()
+})
