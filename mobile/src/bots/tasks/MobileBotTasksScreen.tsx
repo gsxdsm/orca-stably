@@ -13,6 +13,7 @@ import { useNow } from '../../hooks/use-now'
 import { useMobileTranslation } from '../../i18n/use-mobile-translation'
 import { useResponsiveLayout } from '../../layout/responsive-layout'
 import { useOpenMobileTasks } from '../../tasks/use-open-mobile-tasks'
+import { useMobileSessionKeyboardLift } from '../../terminal/session/input-controls/use-mobile-session-keyboard-lift'
 import { spacing } from '../../theme/mobile-theme'
 import { useThemedStyles } from '../../theme/themed-styles'
 import {
@@ -40,6 +41,7 @@ export function MobileBotTasksScreen(): React.JSX.Element {
   const t = useMobileTranslation()
   const router = useRouter()
   const insets = useSafeAreaInsets()
+  const keyboardLift = useMobileSessionKeyboardLift(insets.bottom)
   const { isWideLayout } = useResponsiveLayout()
   const now = useNow(60_000, true)
   const { message, action, showToast } = useTransientToast()
@@ -217,7 +219,7 @@ export function MobileBotTasksScreen(): React.JSX.Element {
         style={styles.list}
         contentContainerStyle={[
           styles.listContent,
-          { paddingBottom: Math.max(insets.bottom, spacing.lg) + spacing.lg }
+          { paddingBottom: Math.max(insets.bottom, spacing.lg) + spacing.lg + keyboardLift }
         ]}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
@@ -283,7 +285,10 @@ export function MobileBotTasksScreen(): React.JSX.Element {
       {isWideLayout ? (
         <View testID="mobile-bot-tasks-split" style={styles.splitRow}>
           {masterListPane}
-          <View style={[styles.detailWrap, { paddingBottom: insets.bottom }]}>
+          <View
+            testID="mobile-bot-tasks-detail"
+            style={[styles.detailWrap, { paddingBottom: insets.bottom + keyboardLift }]}
+          >
             {selectedItem ? (
               <MobileBotTasksDetailHost
                 selected={selectedItem}
@@ -322,7 +327,10 @@ export function MobileBotTasksScreen(): React.JSX.Element {
           </View>
         </View>
       ) : showSinglePaneDetail && selectedItem ? (
-        <View style={[styles.detailWrap, { paddingBottom: insets.bottom }]}>
+        <View
+          testID="mobile-bot-tasks-detail"
+          style={[styles.detailWrap, { paddingBottom: insets.bottom + keyboardLift }]}
+        >
           <MobileBotTasksDetailHost
             selected={selectedItem}
             allBotTargets={targets}
@@ -391,7 +399,11 @@ export function MobileBotTasksScreen(): React.JSX.Element {
         {...externalTasksPicker.pickerProps}
       />
 
-      <TransientToast message={message} action={action} bottomInset={insets.bottom} />
+      <TransientToast
+        message={message}
+        action={action}
+        bottomInset={insets.bottom + keyboardLift}
+      />
     </View>
   )
 }

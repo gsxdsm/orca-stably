@@ -92,6 +92,7 @@ export function MobileBotTasksFilterBar({
       <View style={styles.pillsWrap}>
         <ScrollView
           horizontal
+          keyboardShouldPersistTaps="handled"
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.pillsRow}
         >
