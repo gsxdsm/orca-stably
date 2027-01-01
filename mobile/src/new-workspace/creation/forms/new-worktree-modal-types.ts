@@ -55,6 +55,8 @@ export type NewWorktreeModalProps = {
   /** Which Orca each server is, so one the phone also pairs with isn't listed twice. */
   installationByServer?: ReadonlyMap<ExecutionHostId, string>
   hostId?: string
+  /** A project to start on instead of the last visited one, such as one the phone just added. */
+  initialRepoId?: string | null
   /** The paired computer's capabilities: whether it takes new projects from the phone, and relays them. */
   hostCapabilities?: readonly string[]
   /** The host list's badge labels, so a run target reads as its row does. */

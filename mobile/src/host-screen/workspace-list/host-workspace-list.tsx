@@ -357,9 +357,11 @@ export function HostWorkspaceList({
         sectionCount={sections.filter((s) => isSearching || !s.botPreview).length}
         noProjects={state.servedProjectSections?.repos.length === 0}
         onAddProject={
-          controller.hostCapabilities.includes(MOBILE_PROJECT_ADMISSION_RUNTIME_CAPABILITY)
-            ? actions.openNewWorktreeModal
-            : null
+          actions.addProjectSupported && connState === 'connected' && !isReadOnly
+            ? actions.openCreateMenu
+            : controller.hostCapabilities.includes(MOBILE_PROJECT_ADMISSION_RUNTIME_CAPABILITY)
+              ? actions.openNewWorktreeModal
+              : null
         }
         catalogError={state.catalogError}
         search={state.search}

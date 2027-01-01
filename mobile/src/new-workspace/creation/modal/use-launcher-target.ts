@@ -90,10 +90,16 @@ export function useLauncherRepositories(props: NewWorktreeModalProps) {
     defaultWorktreeHostId: runHost,
     movedProject: project?.carried,
     draftProject: group ? null : draftProject,
-    initialRepo: folderLaunch && {
-      id: folderLaunch.repoId,
-      executionHostId: folderLaunch.executionHostId
-    }
+    ...(folderLaunch
+      ? {
+          initialRepo: {
+            id: folderLaunch.repoId,
+            executionHostId: folderLaunch.executionHostId
+          }
+        }
+      : props.initialRepoId
+        ? { initialRepo: { id: props.initialRepoId } }
+        : {})
   })
   const { selectedRepo } = repoCatalog
   const shown = group

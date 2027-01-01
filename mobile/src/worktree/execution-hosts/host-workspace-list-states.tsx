@@ -32,7 +32,7 @@ export function HostWorkspaceListStates(
     /** The computer has no project to start one in. */
     noProjects: boolean
     /** Null when the computer can't take one from a phone. */
-    onAddProject: (() => void) | null
+    onAddProject?: (() => void) | null
     onClearFilters: () => void
     onRetryLoad: () => void
   }
@@ -92,6 +92,7 @@ export function HostWorkspaceListStates(
     )
   }
   if (state === 'empty') {
+    const unfiltered = !props.search && props.activeFilterCount === 0 && props.onAddProject
     const paused = props.pausedBotMatches ?? 0
     if (props.noProjects && props.canCreate && !props.search && props.activeFilterCount === 0) {
       return (
@@ -144,7 +145,12 @@ export function HostWorkspaceListStates(
                 label: t('worktree.hostWorkspaceListStates.clearFilters', 'Clear filters'),
                 onPress: props.onClearFilters
               }
-            : null
+            : props.onAddProject && unfiltered
+              ? {
+                  label: t('worktree.hostWorkspaceListStates.addProject', 'Add a project'),
+                  onPress: props.onAddProject
+                }
+              : null
         }
         bottomInset={bottomInset}
       />

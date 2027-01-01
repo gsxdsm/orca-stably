@@ -93,7 +93,7 @@ export function useNewWorkspaceRepositories(args: {
   visible: boolean
   preferLast?: boolean
   /** Picked once it is listed, in place of the last visited repo. */
-  initialRepo?: { id: string; executionHostId: ExecutionHostId }
+  initialRepo?: { id: string; executionHostId?: ExecutionHostId }
   /** The project shown on the computer the launcher was just moved from. */
   movedProject?: string | null
   /** The project the unsent text was written for. */
@@ -220,7 +220,8 @@ export function useNewWorkspaceRepositories(args: {
       repos,
       selectedRepo,
       initialRepoId,
-      initialRepoHost,
+      initialRepoHost:
+        initialRepoHost ?? (initialRepoId != null ? LOCAL_EXECUTION_HOST_ID : undefined),
       desktopFetchSettled: desktop.settled,
       serverHostIds: [...serverClients.keys()],
       loadedServerHostIds,

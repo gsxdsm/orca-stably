@@ -4,6 +4,7 @@ import { workspaceRouteHref } from '../navigation/workspace-execution-host'
 import { useWorkspaceServer } from '../worktree/execution-hosts/workspace-server'
 import { ActionSheetContent } from '../components/sheets/ActionSheetModal'
 import { BottomDrawer } from '../components/bottom-drawer/BottomDrawer'
+import { AddProjectSheet } from '../add-project/AddProjectSheet'
 import { BottomDrawerModalHost } from '../components/bottom-drawer/bottom-drawer-modal-host'
 import { ConfirmModal } from '../components/sheets/ConfirmModal'
 import { OrcaHookTrustDrawer } from '../components/hook-trust/OrcaHookTrustDrawer'
@@ -69,8 +70,17 @@ export function HostScreenOverlays({
     deleteHostId && isRemoteExecutionHostId(deleteHostId)
       ? controller.state.hostLabelById.get(deleteHostId)
       : undefined
-  const { actions, catalog, client, connState, hostCapabilities, hostDisplay, hostId, state } =
-    controller
+  const {
+    actions,
+    catalog,
+    client,
+    connState,
+    hostCapabilities,
+    hostDisplay,
+    hostId,
+    refreshAfterProjectAdded,
+    state
+  } = controller
   const actionTarget = state.actionTarget
   const busy = actionTarget !== null || (!controller.hidden && actions.archiveTrustRequest !== null)
   // Only a failure waits, so it never rises over the confirm's Delete.
@@ -269,8 +279,17 @@ export function HostScreenOverlays({
         onCancel={() => state.setConfirmRemoveHost(false)}
       />
 
+      <AddProjectSheet
+        visible={state.showAddProject}
+        client={client}
+        onClose={actions.closeAddProject}
+        onNewWorkspace={actions.openNewWorktreeForRepo}
+        onProjectAdded={refreshAfterProjectAdded}
+      />
+
       <NewWorktreeModalController
         visible={state.showNewWorktree}
+        initialRepoId={state.newWorktreeInitialRepoId}
         closesOnSend
         client={client}
         hostCapabilities={hostCapabilities}

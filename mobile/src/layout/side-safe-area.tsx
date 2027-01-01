@@ -44,8 +44,8 @@ export function SideSafeArea({
     ? (releaseSide ?? (claims > 0 ? (insets.right >= insets.left ? 'right' : 'left') : null))
     : null
   const released = useMemo<ReleasedSideInset | null>(
-    () => (side !== null && insets[side] > 0 ? { side, width: insets[side] } : null),
-    [side, insets]
+    () => (inset && side !== null && insets[side] > 0 ? { side, width: insets[side] } : null),
+    [inset, side, insets]
   )
   const padLeft = inset ? (released?.side === 'left' ? 0 : insets.left) : 0
   const padRight = inset ? (released?.side === 'right' ? 0 : insets.right) : 0

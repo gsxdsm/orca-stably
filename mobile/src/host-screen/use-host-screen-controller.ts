@@ -206,6 +206,11 @@ export function useHostScreenController({
     navigationSeqRef.current += 1
   }, [navigationSeqRef, pathname])
 
+  // A new project changes the repo catalog as well as the rows, so force both past their throttles.
+  const refreshAfterProjectAdded = useCallback(() => {
+    void catalog.fetchWorktrees({ allowDuringModal: true })
+  }, [catalog])
+
   const hostPlatform = useResolvedHostPlatform(state, hostId)
   const { worktrees: displayWorktrees, hostContextOf } = useHostDisplayWorktrees(
     list.hostId,
@@ -303,6 +308,7 @@ export function useHostScreenController({
     onHideSidebar,
     redial,
     redialing,
+    refreshAfterProjectAdded,
     routeNotice,
     router,
     sectionsResult,

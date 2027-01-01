@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- Why: the fork's additions sit beside upstream's in this owner after the upstream merge. */
 import { useCallback, useRef } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { ORCA_SIDEBAR_INPUTS_IS_MAIN } from '#shared/sidebar-list/feed/sidebar-inputs-switch'
@@ -26,6 +27,7 @@ import { isWorktreePinned } from '../../worktree/workspace-list/workspace-list-s
 import type { Worktree } from '../../worktree/workspace-list/workspace-list-types'
 import { worktreeSleep } from '../host-screen-operations'
 import { activateTappedWorktree } from '../worktree-activation'
+import { useHostNewWorkspaceActions } from '../use-host-new-workspace-actions'
 import { useNativeLauncher } from '../../new-workspace/use-native-launcher'
 import type { HostScreenState } from '../use-host-screen-state'
 import { removeHostErrorMessage, useHostWorktreeDelete } from './use-host-worktree-delete'
@@ -77,7 +79,9 @@ export function useHostWorktreeActions(args: {
     setOptimisticActiveWorktreeIdentity,
     setPinnedIds,
     serverWorkspaces,
+    setNewWorktreeInitialRepoId,
     setNewWorktreeVisible,
+    setShowAddProject,
     setServerNotice,
     setSleptIds,
     worktrees
@@ -97,6 +101,12 @@ export function useHostWorktreeActions(args: {
     }
   }, [leaveHostList])
 
+  const newWorkspace = useHostNewWorkspaceActions({
+    hostCapabilities,
+    setNewWorktreeInitialRepoId,
+    setNewWorktreeVisible,
+    setShowAddProject
+  })
   const openNativeLauncher = useNativeLauncher(router)
   const openLauncherOn = useCallback(
     (launcherHostId: string | undefined) => {
@@ -107,10 +117,6 @@ export function useHostWorktreeActions(args: {
     [openNativeLauncher, setNewWorktreeVisible]
   )
   const openNewWorktreeModal = useCallback(() => openLauncherOn(hostId), [hostId, openLauncherOn])
-  const closeNewWorktreeModal = useCallback(
-    () => setNewWorktreeVisible(false),
-    [setNewWorktreeVisible]
-  )
 
   const updateLocalPins = useCallback(
     (worktreeId: string, pinned: boolean) => {
@@ -343,9 +349,9 @@ export function useHostWorktreeActions(args: {
     navigateFromHostList,
     navigationSeqRef,
     openFloatingWorkspace,
+    ...newWorkspace,
     openLauncherOn,
     openNewWorktreeModal,
-    closeNewWorktreeModal,
     openWorktreeSession,
     putWorktreeToSleep,
     renameWorktree,
