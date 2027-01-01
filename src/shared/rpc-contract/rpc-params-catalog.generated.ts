@@ -9,6 +9,7 @@ import {
   AiVaultSetSearchEnabledParamsSchema
 } from '../ai-vault/search/ai-vault-search-contract'
 import { UsageCallParams } from '../backend/backend-service-contract'
+import { BotUsageMetricsParamsSchema } from '../bots/bot-usage-metrics'
 import {
   BotGroupCreate,
   BotGroupDelete,
@@ -1731,6 +1732,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'bots.memory.forget': BotMemoryForget,
   'bots.memory.history': BotChat,
   'bots.memory.undo': BotMemoryUndo,
+  'bots.metrics.usage': BotUsageMetricsParamsSchema,
   'bots.offer.abandon': BotRemoteOfferReservation,
   'bots.offer.answer': BotOfferAnswerParams,
   'bots.offer.create': BotRemoteOfferSubmit,

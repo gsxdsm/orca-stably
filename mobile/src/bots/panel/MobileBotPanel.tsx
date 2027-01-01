@@ -58,6 +58,7 @@ import { MobileBotItemPage } from '../items/MobileBotItemPage'
 import { MobileBotItemSheets, type BotItemSheet } from '../items/MobileBotItemSheets'
 import { MobileBotItemSelectionBar } from '../items/MobileBotItemSelectionBar'
 import { MobileBotItemsTab } from '../items/MobileBotItemsTab'
+import { useOpenBotMetrics } from '../metrics/use-open-bot-metrics'
 import { MobileBotPanelHeader, type PanelTab } from './MobileBotPanelHeader'
 import { useBotItemMoves } from '../items/use-bot-item-moves'
 import { useNeedsYouAnswersOwner } from '../items/needs-you-held-answers'
@@ -120,6 +121,7 @@ export function MobileBotPanel(props: {
   const t = useMobileTranslation()
   const colors = useMobileColors()
   const inRail = useNavRail()
+  const openMetrics = useOpenBotMetrics()
   const insets = useSafeAreaInsets()
   const panelRef = useRef<HostInstance>(null)
   const keyboardLift = useMobileSessionKeyboardLift(insets.bottom, panelRef)
@@ -368,6 +370,7 @@ export function MobileBotPanel(props: {
         needsYou={needsYou}
         needsYouOnly={filter.needsYou}
         onNeedsYouOnly={() => changeFilter({ ...filter, needsYou: !filter.needsYou })}
+        onMetrics={() => openMetrics(bot.id, props.hostKey, props.onClose)}
         onSettings={() => showSettings(undefined)}
         dividerOpacity={dividers[tab].dividerOpacity}
       />

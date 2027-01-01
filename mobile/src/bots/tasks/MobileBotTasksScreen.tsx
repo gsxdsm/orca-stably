@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { ScrollView, Text, View } from 'react-native'
 import { useRouter } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { ChevronLeft, Ellipsis, ExternalLink, Inbox, Plus } from 'lucide-react-native'
+import { BarChart3, ChevronLeft, Ellipsis, ExternalLink, Inbox, Plus } from 'lucide-react-native'
 import { BOT_ITEM_GROUP_IDS } from '../../../../src/shared/bots/bot-item-groups'
 import { MobileNoMatchState, MobileStateView } from '../../components/feedback/MobileStateView'
 import { TransientToast, useTransientToast } from '../../components/feedback/TransientToast'
@@ -181,6 +181,11 @@ export function MobileBotTasksScreen(): React.JSX.Element {
               </Text>
             </View>
             <View style={styles.headerRight}>
+              <NavBarButton
+                icon={BarChart3}
+                accessibilityLabel={t('bots.metrics.title', 'Bot Metrics')}
+                onPress={() => router.push('/bot-metrics')}
+              />
               <NavBarButton
                 icon={Plus}
                 accessibilityLabel={t('bots.tasks.newTask', 'New task')}
