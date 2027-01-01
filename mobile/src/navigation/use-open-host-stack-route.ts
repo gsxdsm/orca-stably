@@ -1,5 +1,5 @@
 import { useCallback, useContext, useEffect, useMemo, useRef } from 'react'
-import { useNavigation, useNavigationContainerRef, useRouter } from 'expo-router'
+import { useNavigation, useNavigationContainerRef } from 'expo-router'
 import { Platform } from 'react-native'
 import {
   coordinateHostStackNavigation,
@@ -12,6 +12,7 @@ import { useWorkspacePeerRouteSupport } from './use-workspace-peer-route-support
 import { acceptsWorkspacePeerRoute } from '../mobile-web-shell/bridge/page-lifecycle/workspace-peer-route-support'
 import { workspaceExecutionHostsMatch } from './route-param-reader'
 import { openOnAppStack } from './open-on-app-stack'
+import { useRouteHandoff } from './route-handoff'
 
 // One root navigator needs one pending transition so Resume and Tasks pushes can cancel each other.
 let pendingNavigation: PendingHostStackNavigation | null = null
@@ -32,7 +33,7 @@ export function useOpenHostStackRoute(
     }),
     [container, screenNavigation]
   )
-  const router = useRouter()
+  const router = useRouteHandoff()
   const peer = useContext(WorkspacePeerContext)
   const supportsPeerRoutes = useWorkspacePeerRouteSupport()
   // Unmount may cancel only its own transition, never another screen’s notification push.
