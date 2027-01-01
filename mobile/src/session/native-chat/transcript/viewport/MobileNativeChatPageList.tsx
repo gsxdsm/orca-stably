@@ -23,6 +23,8 @@ import type {
 import type { NativeChatMessage } from '#shared/native-chat/native-chat-types'
 import type { MobileNativeChatRowKeys } from '../projection/mobile-native-chat-row-keys'
 import { MobileNativeChatPageScroll } from './MobileNativeChatPageScroll'
+import type { MobileNativeChatPinchAnchor } from './mobile-native-chat-pinch-anchor'
+import { guardMobileNativeChatAgainstPageZoom } from './mobile-native-chat-page-zoom-guard'
 import {
   mobileNativeChatRowBoxProps,
   type MobileNativeChatScrollNode
@@ -88,6 +90,7 @@ type Props = {
   emptyStateView: ReactElement | null
   onScroll: (event: NativeSyntheticEvent<NativeScrollEvent>) => void
   onNearTop?: () => void
+  pinchAnchor?: MobileNativeChatPinchAnchor
   /** The loaded rows don't fill the screen. */
   onUnderfilled?: () => void
   /** The turn a send pinned is still running. */
@@ -105,8 +108,9 @@ export function MobileNativeChatPageList(props: Props): ReactElement {
   const { ref, itemJump, roots, isFollowing, detachedByOpenRow, onEndDistance } = props
   const { onPlaceRestored, rows: liveRows, rowKeys, renderItem, runs, resolveRow } = props
   const { layoutKey, turnEnds = 0, onStepsLeft, contentContainerStyle, header } = props
-  const { footer: liveFooter, emptyStateView, onScroll, onNearTop, onUnderfilled } = props
-  const { pinnedTurn, onSendPinned, onSentRowGone, onLeaveTail, onReturnToTail, onLaidOut } = props
+  const { footer: liveFooter, emptyStateView, onScroll, onNearTop, pinchAnchor } = props
+  const { onUnderfilled, pinnedTurn, onSendPinned, onSentRowGone, onLeaveTail } = props
+  const { onReturnToTail, onLaidOut } = props
   const scroll = useRef<ScrollViewInstance>(null)
   const rowsBoxRef = useRef<HTMLDivElement | null>(null)
   const scroller = useCallback((): Scroller | null => {
@@ -308,16 +312,33 @@ export function MobileNativeChatPageList(props: Props): ReactElement {
 
   const { aligning, finishPendingAlign } = align
   const settleLayout = useCallback(
-    (s: Scroller, force = false, fromLayout = false) => {
+    (s: Scroller, force = false, fromLayout = false, pinched: (() => number) | null = null) => {
       slide.layout(() => {
-        drawAndFetch(s, !aligning.current && topTrip.placeAfterLayout(s, force), fromLayout)
+        const freshTail = !aligning.current && topTrip.placeAfterLayout(s, force)
+        // Off the tail, the text under the fingers stays put through the rewrap.
+        const drift = pinched && !isFollowing() ? pinched() : 0
+        if (Math.abs(drift) >= 0.5) {
+          write(s, s.scrollTop + drift)
+          notePlace(s)
+        }
+        drawAndFetch(s, freshTail, fromLayout)
         finishPendingAlign(s)
         if (latest.current.drawsLive) {
           onLaidOut()
         }
       })
     },
-    [aligning, drawAndFetch, finishPendingAlign, onLaidOut, slide, topTrip]
+    [
+      aligning,
+      drawAndFetch,
+      finishPendingAlign,
+      isFollowing,
+      notePlace,
+      onLaidOut,
+      slide,
+      topTrip,
+      write
+    ]
   )
 
   useLayoutEffect(() => {
@@ -364,6 +385,16 @@ export function MobileNativeChatPageList(props: Props): ReactElement {
     keepDrawn: (at) => setDrawn(chatWindow.drawnStateFor(rowKeys.scope, keys, at, last))
   })
 
+  useEffect(() => {
+    pinchAnchor?.bindScroller(scroller)
+    const unguard = guardMobileNativeChatAgainstPageZoom(scroller())
+    return () => {
+      unguard()
+      pinchAnchor?.bindScroller(null)
+    }
+  }, [pinchAnchor, scroller])
+
+  const laidOut = useRef(layoutKey)
   const heldRenderItem = held?.renderItem
   const liveRenderInWindow = heldRenderItem && first >= heldFrom ? null : renderItem
   const drawnAbove = useRef('')
@@ -397,6 +428,9 @@ export function MobileNativeChatPageList(props: Props): ReactElement {
     if (unchanged && heldRef.current !== null) {
       return
     }
+    // A pinch's mark is read as its size draws, before any place is read.
+    const pinched = laidOut.current === layoutKey ? null : (pinchAnchor?.settle() ?? null)
+    laidOut.current = layoutKey
     // Chromium keeps a touch scroll's offset from the top, so rows or a header that change above would carry the reader with them; a write hands the scroll the end-anchored offset.
     const above = `${keys[first]}:${rowsBoxRef.current?.offsetTop}`
     if (!aligning.current && above !== drawnAbove.current) {
@@ -409,7 +443,7 @@ export function MobileNativeChatPageList(props: Props): ReactElement {
     }
     // Track bottom-spacer shrink (not `last` index) so history prepends do not look like below-viewport mounts.
     const force = slack.layout(rowsBoxRef.current, bottomSpacerHeight, !resting() && !isFollowing())
-    settleLayout(s, force, true)
+    settleLayout(s, force, true, pinched)
   })
 
   // Content and viewport resizes (e.g. the composer growing) bypass commits; restore nested scroll boxes first.

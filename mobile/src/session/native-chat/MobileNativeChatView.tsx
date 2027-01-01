@@ -185,7 +185,7 @@ export function MobileNativeChatView({
   const underlay = useMobileNativeChatUnderlay()
   const t = useMobileTranslation()
   const { bottomInset, composerFit, transcriptInset } = useChatBottomFit(keyboardInset)
-  const { fontScale, pinchGesture } = useMobileNativeChatPinchGesture()
+  const { fontScale, pinchGesture, pinchAnchor } = useMobileNativeChatPinchGesture()
   const subagent = useMobileNativeChatSubagentTranscript({
     messages,
     folded,
@@ -549,7 +549,7 @@ export function MobileNativeChatView({
                             roots: disclosures.roots,
                             contentContainerStyle: styles.listContent
                           }}
-                          {...{ itemJump, pinchGesture, promptCardState }}
+                          {...{ itemJump, pinchGesture, pinchAnchor, promptCardState }}
                         />
                       </View>
                     </MobileNativeChatChangedFilesCardContext>
