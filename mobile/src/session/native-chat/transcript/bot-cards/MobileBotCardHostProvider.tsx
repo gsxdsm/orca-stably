@@ -15,6 +15,7 @@ import { useOpenMobileSession } from '../../../use-open-mobile-session'
 import { useOpenMobileAutomations } from '../../../../automations/use-open-mobile-automations'
 import type { RpcClient } from '../../../../transport/rpc/rpc-client-contract'
 import { WorkspaceServerContext } from '../../../../worktree/execution-hosts/workspace-server-context'
+import { useWorkspaceClient } from '../../../../worktree/execution-hosts/use-workspace-client'
 import { publishHostBot, useHostBotsEntry } from '../../../../bots/core/host-bot-store'
 import { MobileNewBotSheet } from '../../../../bots/create/MobileNewBotSheet'
 import {
@@ -27,7 +28,6 @@ import { botCardChatOpener } from './mobile-bot-card-chat-open'
 import { useMobileTranslation } from '../../../../i18n/use-mobile-translation'
 import { useOptionalHostProtocolGates } from '../../../../components/host-connection/host-protocol-gates-context'
 import { useDirectPairingInstallations } from '../../../../host-descriptors/direct-pairing-installations'
-import { useWorkspaceClient } from '../../../../worktree/execution-hosts/use-workspace-client'
 import { useRelayHosts } from '../../../../worktree/execution-hosts/relay-hosts-feed'
 import { rpcClientForExecutionHost } from '../../../../worktree/execution-hosts/execution-host-scoped-rpc-client'
 import { acceptMobileRemoteBotOffer } from './mobile-bot-remote-offer-operations'
@@ -148,6 +148,7 @@ export function MobileBotCardHostProvider({
       openBotChat: chatOpener.open,
       openBotHome: chatOpener.home,
       client,
+      pairedHostClient,
       hostKey: hostBotsKey(pairedHostId, executionHost),
       pairedHostId,
       ...(executionHost ? { executionHost } : {}),
@@ -159,6 +160,7 @@ export function MobileBotCardHostProvider({
     }),
     [
       client,
+      pairedHostClient,
       pairedHostId,
       executionHost,
       server,

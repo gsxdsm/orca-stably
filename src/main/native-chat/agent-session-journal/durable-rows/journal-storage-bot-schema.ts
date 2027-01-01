@@ -175,6 +175,16 @@ export const storedAutomationSaved = {
           .optional()
       })
       .optional()
+  ),
+  host: lazyZodSchema(() =>
+    z
+      .object({
+        environmentId: text,
+        installationId: text,
+        label: text,
+        botName: text
+      })
+      .optional()
   )
 }
 

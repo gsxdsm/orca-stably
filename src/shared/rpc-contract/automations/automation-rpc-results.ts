@@ -33,6 +33,7 @@ export type AutomationRpcResults = {
   'automation.create': AutomationSaved
   'automation.delete': { removed: boolean; id: string }
   'automation.list': AutomationListed
+  'automation.recordSavedCard': { recorded: boolean }
   'automation.rerun': { run: ReadonlyAutomationRun }
   'automation.runNow': { run: ReadonlyAutomationRun }
   /** One run for a `runId`, else a list: hosts before v1.4.252 ignore `runId`, before v1.4.197 paging. */

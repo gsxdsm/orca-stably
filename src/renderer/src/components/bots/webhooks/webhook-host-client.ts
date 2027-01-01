@@ -44,6 +44,14 @@ export type WebhookErrorCode =
   | 'webhook_gone_or_not_shared'
   | 'failed'
 
+const OFFLINE_RPC_CODES = new Set([
+  'host_offline',
+  'remote_runtime_unavailable',
+  'runtime_unavailable',
+  'environment_not_found',
+  'timeout'
+])
+
 /** Why a webhooks.* call failed, in the host's codes; a host without the methods needs an update. */
 export function webhookErrorCode(error: unknown): WebhookErrorCode {
   if (isMethodMissing(error, HOSTS_BEFORE.v1_4_265)) {
@@ -55,6 +63,9 @@ export function webhookErrorCode(error: unknown): WebhookErrorCode {
   // Only the host's teammate guard refuses with this code.
   if (error.code === 'not_found') {
     return 'webhook_gone_or_not_shared'
+  }
+  if (OFFLINE_RPC_CODES.has(error.code)) {
+    return 'host_offline'
   }
   // The host sends its code as the message of a runtime_error.
   return (

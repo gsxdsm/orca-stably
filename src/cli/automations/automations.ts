@@ -57,6 +57,7 @@ import {
   editNeedsBot,
   getBotTargetEditFlags,
   getBotTargetFlags,
+  recordRemoteAutomationSavedCard,
   resolveBotAgentSetupEdit
 } from './automation-bot-create'
 import { findBot } from '../bots/bot-client'
@@ -233,6 +234,9 @@ export const AUTOMATION_HANDLERS: Record<string, CommandHandler> = {
       ...callerChat()
     })
     const saved = result.result.automation
+    await recordRemoteAutomationSavedCard(client, 'updated', saved, {
+      botName: liveBot?.name
+    })
     const showsNextRun = saved.once !== undefined || hasAutomationSchedule(saved)
     // The host names a paused bot only for an automation that is on, so ask again after turning it on.
     const shown =

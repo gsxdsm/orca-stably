@@ -22,6 +22,17 @@ export type WebhookErrorCode =
   | 'webhook_gone_or_not_shared'
   | 'failed'
 
+const OFFLINE_REPLY_CODES = new Set([
+  'host_offline',
+  'remote_runtime_unavailable',
+  'runtime_unavailable',
+  'environment_not_found',
+  'disconnected',
+  'socket-closed',
+  'timeout',
+  'request_failed'
+])
+
 /** A refused webhooks.* reply in the host's codes, or null when no reply came back. A host without
  *  the methods needs an update. */
 export function webhookReplyErrorCode(
@@ -33,6 +44,9 @@ export function webhookReplyErrorCode(
   // Only the host's teammate guard refuses with this code.
   if (error?.code === 'not_found') {
     return 'webhook_gone_or_not_shared'
+  }
+  if (error?.code !== undefined && OFFLINE_REPLY_CODES.has(error.code)) {
+    return 'host_offline'
   }
   // The host sends its code as the message of a runtime_error.
   return (

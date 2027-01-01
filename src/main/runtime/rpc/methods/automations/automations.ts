@@ -15,6 +15,7 @@ import {
   AutomationCreate,
   AutomationId,
   AutomationList,
+  AutomationRecordSavedCard,
   AutomationRerun,
   AutomationRunNow,
   AutomationRunRef,
@@ -23,7 +24,10 @@ import {
 } from '../../../../../shared/rpc-contract/automations/automation-params'
 import type { AddedReplyField } from '#shared/rpc-contract/added-reply-field'
 import type { RpcResultByMethod } from '#shared/rpc-contract/rpc-result-by-method'
-import { recordAutomationSavedCard } from '../../../automation-saved-card'
+import {
+  recordAutomationSavedCard,
+  recordRemoteAutomationSavedCardParams
+} from '../../../automation-saved-card'
 import { deleteAutomationRecordingCancelledWait } from '../../../../bots/automations/bot-wait-cancel'
 import { LOOK_AROUND_REFUSAL } from '../../../../bots/bot-look-around-policy'
 import { automationForClient, rulesFromClient } from '../../automation-rules-for-client'
@@ -235,6 +239,22 @@ export const AUTOMATION_METHODS = [
         ...(params.updates.on ? await hearingNotes(context, automation) : {})
       }
     }
+  }),
+  defineMethod({
+    name: 'automation.recordSavedCard',
+    permission: 'workspace',
+    share: 'not-shared',
+    callers: { phone: 'refused', teammate: 'refused' },
+    params: AutomationRecordSavedCard,
+    handler: async (
+      { callerSessionId, ...params },
+      context
+    ): Promise<RpcResultByMethod['automation.recordSavedCard']> => ({
+      recorded: recordRemoteAutomationSavedCardParams(
+        chatOfCaller(callerSessionId, context),
+        params
+      )
+    })
   }),
   defineMethod({
     name: 'automation.delete',
