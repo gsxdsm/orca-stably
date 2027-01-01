@@ -43,7 +43,8 @@ import { resolveClaudeLaunchFlags } from './claude-structured-launch-flags'
 import { withNativeChatVisualsEnv } from '../../../native-chat/conversation-files/native-chat-visuals-delivery'
 import {
   claudeLastLaunchedHome,
-  claudeLaunchResumesTranscript
+  claudeLaunchResumesTranscript,
+  claudeOverlayConfigDir
 } from './claude-structured-launch-home'
 import type { StructuredAgentLaunchPartResolver } from '../../../runtime/agent-session/launch/structured-agent-launch-composition'
 import { claudeSessionIdForOrcaSession } from '../lifecycle/claude-structured-session-id'
@@ -205,6 +206,7 @@ export function claudeStructuredLaunchPart(
       router,
       recordHome: accountHome.path,
       ...(launchedHome ? { launchedHome } : {}),
+      envClaudeConfigDir: claudeOverlayConfigDir(sources.overlay),
       cwd,
       hasTranscript,
       followDesktopSelection

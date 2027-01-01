@@ -19,6 +19,7 @@ export function resolveClaudeLaunchPartFixture(
     readOnly?: ReadOnlySessionMode | null
     tools?: SessionMcpTools
     workspaceTrust?: StructuredChatWorkspaceTrust
+    launchEnv?: Record<string, string>
   },
   deps: Partial<ClaudeStructuredLaunchPartDeps> = {}
 ) {
@@ -33,7 +34,7 @@ export function resolveClaudeLaunchPartFixture(
       record,
       launchDirectory: async () => launch.cwd,
       baseEnvironment: async () => ({}),
-      launchEnv: () => ({}),
+      launchEnv: () => launch.launchEnv ?? {},
       environment: async () => ({}),
       visuals: async () => null,
       instructions: async () => null,
