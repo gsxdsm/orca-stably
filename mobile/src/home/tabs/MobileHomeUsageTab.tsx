@@ -15,6 +15,10 @@ import { useShownAfter } from '../../components/motion/use-shown-after'
 import { MOTION_ROLES } from '../../components/motion/motion-roles'
 import { NavBarButton } from '../../components/nav-bar/NavBarButton'
 import { hostPickerOptions } from '../../host-catalog/selection/use-connected-host-picker'
+import { BottomDrawerModalHost } from '../../components/bottom-drawer/bottom-drawer-modal-host'
+import type { UsageProviderKey } from '../../composer-usage/agent-usage-provider'
+import { ComposerUsageSheet } from '../../composer-usage/ComposerUsageSheet'
+import { listRailUsage } from '../../rail-usage/rail-usage-model'
 import { useNow } from '../../hooks/use-now'
 import type { Translate } from '../../i18n/mobile-i18n'
 import { useMobileTranslation } from '../../i18n/use-mobile-translation'
@@ -42,6 +46,26 @@ import { cliLoginLabel } from '#shared/agent-accounts/cli-login-label'
 import { getManagedAccountPrimaryLabel } from '#shared/agent-accounts/managed-account-display-names'
 import { usageAfterReset } from '#shared/agent-usage/display/usage-after-reset'
 import { getProviderDisplayName } from '#shared/agent-usage/display/usage-provider-windows'
+
+function usageProviderKeyForCard(provider: string): UsageProviderKey | null {
+  switch (provider) {
+    case 'claude':
+    case 'codex':
+    case 'gemini':
+    case 'kimi':
+    case 'antigravity':
+    case 'grok':
+    case 'cursor':
+    case 'minimax':
+    case 'zcode':
+    case 'muse':
+      return provider
+    case 'opencode-go':
+      return 'opencodeGo'
+    default:
+      return null
+  }
+}
 
 function formatUpdatedLabel(
   updatedAt: number | null,
@@ -200,6 +224,18 @@ function HostUsage(props: {
   const now = useNow(60_000, props.connected && props.active)
   // The tab's first desktop appears in place; only a switch to another one fades in.
   const [initialHostId] = useState(props.host.id)
+  const [selectedProvider, setSelectedProvider] = useState<UsageProviderKey | null>(null)
+  // Kept after close so the sheet slides out still showing what it showed.
+  const [shownProvider, setShownProvider] = useState<UsageProviderKey | null>(null)
+  const usages = listRailUsage(props.snapshot)
+  const sheetUsage =
+    (shownProvider ? usages.find((usage) => usage.provider === shownProvider) : null) ??
+    usages[0] ??
+    null
+  const openDetail = (provider: UsageProviderKey): void => {
+    setShownProvider(provider)
+    setSelectedProvider(provider)
+  }
 
   if (!props.connected) {
     return (
@@ -227,38 +263,65 @@ function HostUsage(props: {
     )
   }
   return (
-    <Animated.View
-      key={props.host.id}
-      entering={reducedMotion || props.host.id === initialHostId ? undefined : FadeIn.duration(180)}
-    >
-      {sections.map((section, index) => (
-        <View key={section.id}>
-          <MobileHomeSectionHeading
-            title={
-              section.id === 'other'
-                ? sections.length === 1
-                  ? t('home.tabs.agents', 'Agents')
-                  : t('accounts.screen.otherAgents', 'Other agents')
-                : getProviderDisplayName(section.id)
-            }
-            first={props.first && index === 0}
-            aside={formatUpdatedLabel(section.updatedAt, now, t)}
-          />
-          <View style={homeListStyles.group}>
-            {section.cards.map((card, cardIndex) => (
-              <UsageCard
-                key={card.key}
-                card={card}
-                separated={cardIndex > 0}
-                now={now}
-                reducedMotion={reducedMotion}
-                onPress={() => props.onOpenAccounts(props.host.id)}
-              />
-            ))}
+    <>
+      <Animated.View
+        key={props.host.id}
+        entering={
+          reducedMotion || props.host.id === initialHostId ? undefined : FadeIn.duration(180)
+        }
+      >
+        {sections.map((section, index) => (
+          <View key={section.id}>
+            <MobileHomeSectionHeading
+              title={
+                section.id === 'other'
+                  ? sections.length === 1
+                    ? t('home.tabs.agents', 'Agents')
+                    : t('accounts.screen.otherAgents', 'Other agents')
+                  : getProviderDisplayName(section.id)
+              }
+              first={props.first && index === 0}
+              aside={formatUpdatedLabel(section.updatedAt, now, t)}
+            />
+            <View style={homeListStyles.group}>
+              {section.cards.map((card, cardIndex) => {
+                const candidateProvider = usageProviderKeyForCard(card.provider)
+                const detailProvider =
+                  candidateProvider !== null &&
+                  usages.some((usage) => usage.provider === candidateProvider)
+                    ? candidateProvider
+                    : null
+                return (
+                  <UsageCard
+                    key={card.key}
+                    card={card}
+                    separated={cardIndex > 0}
+                    now={now}
+                    reducedMotion={reducedMotion}
+                    hasDetail={detailProvider !== null}
+                    onPress={() =>
+                      detailProvider !== null
+                        ? openDetail(detailProvider)
+                        : props.onOpenAccounts(props.host.id)
+                    }
+                  />
+                )
+              })}
+            </View>
           </View>
-        </View>
-      ))}
-    </Animated.View>
+        ))}
+      </Animated.View>
+      {sheetUsage ? (
+        <BottomDrawerModalHost>
+          <ComposerUsageSheet
+            visible={selectedProvider !== null}
+            onClose={() => setSelectedProvider(null)}
+            usage={sheetUsage}
+            snapshot={props.snapshot}
+          />
+        </BottomDrawerModalHost>
+      ) : null}
+    </>
   )
 }
 
@@ -267,6 +330,7 @@ function UsageCard(props: {
   separated: boolean
   now: number
   reducedMotion: boolean
+  hasDetail: boolean
   onPress: () => void
 }) {
   const styles = useThemedStyles(mobileHomeUsageStylesSheet)
@@ -295,11 +359,16 @@ function UsageCard(props: {
     : []
   return (
     <Pressable
+      testID={`home-usage-card-${card.provider}-${card.accountId ?? 'default'}`}
       accessibilityRole="button"
       accessibilityLabel={[title, subtitle, card.active ? t('home.usage.active', 'Active') : null]
         .filter(Boolean)
         .join(', ')}
-      accessibilityHint={t('home.usage.openComputerAccountsHint', 'Opens this computer’s accounts')}
+      accessibilityHint={
+        props.hasDetail
+          ? t('home.usage.openDetailHint', 'Opens detailed usage and history')
+          : t('home.usage.openComputerAccountsHint', 'Opens this computer’s accounts')
+      }
       onPress={props.onPress}
     >
       {({ pressed }) => (
