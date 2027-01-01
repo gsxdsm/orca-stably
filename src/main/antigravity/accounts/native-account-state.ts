@@ -1,15 +1,16 @@
 import { orderedAntigravityVault } from './native-account-order'
-import type {
-  AntigravityAccountState,
-  AntigravityAccountSummary
-} from '#shared/agent-accounts/antigravity/antigravity-account-types'
+import type { AntigravityAccountState } from '#shared/agent-accounts/antigravity/antigravity-account-types'
 import { errorMessage } from '#shared/errors/error-message'
 import {
   parseAntigravityNativeCredential,
   resolveAntigravityLoginEmail,
-  resolveStoredAntigravityEmail,
   type AntigravityNativeCredential
 } from '../credentials/native-credential-codec'
+import {
+  ANTIGRAVITY_USAGE_HOST_TARGET,
+  antigravityAccountSummariesWithUsage,
+  type RateLimitRuntimeTarget
+} from './native-account-usage-reading'
 import type { AntigravityLoginResolver } from './native-account-match'
 export { resolveAntigravityLogin, type AntigravityLoginResolver } from './native-account-match'
 import { rememberRemovedLogin } from './native-account-removed-logins'
@@ -223,10 +224,6 @@ export const antigravityLoginIsDead = (
   login: NonNullable<AntigravityAccountState['currentAccount']>
 ): boolean => !login.identityKnown && login.cannotRefresh === true && login.expiredAt !== undefined
 
-/** Stops the build when a new stored field, which may be a secret, would be sent. */
-type OnlySummaryFields<Sent> = {
-  [Field in keyof Sent]: Field extends keyof AntigravityAccountSummary ? unknown : never
-}
 type CurrentLogin = NonNullable<AntigravityAccountState['currentAccount']>
 type LoginAdds<Field extends keyof CurrentLogin> = AddedReplyField<CurrentLogin, Field>
 
@@ -235,21 +232,11 @@ export function antigravityAccountState(
   vault: AntigravityAccountVault,
   login: AntigravityLoginView | 'unread' | null,
   restoresSelectionAtLaunch: boolean,
-  now: number
+  now: number,
+  target: RateLimitRuntimeTarget = ANTIGRAVITY_USAGE_HOST_TARGET
 ): AntigravityAccountState {
   const known = login === 'unread' ? null : login
-  const accounts = vault.accounts.map((account) => {
-    const {
-      credentials: _credentials,
-      usage: _usage,
-      signedOutAt: _signedOutAt,
-      ...summary
-    } = account
-    return {
-      ...(summary satisfies OnlySummaryFields<typeof summary>),
-      email: resolveStoredAntigravityEmail(account)
-    }
-  })
+  const accounts = antigravityAccountSummariesWithUsage(vault.accounts, target)
   const activeAccount = known?.accountId
     ? accounts.find((entry) => entry.id === known.accountId)
     : undefined

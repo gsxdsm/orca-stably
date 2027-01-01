@@ -40,6 +40,7 @@ export function AntigravitySavedAccountCard({
   busy,
   rename,
   signInAgain,
+  extraActions,
   savedAccountFallback,
   t,
   onSelect,
@@ -64,6 +65,7 @@ export function AntigravitySavedAccountCard({
   busy: boolean
   rename?: AntigravityAccountRename
   signInAgain?: { disabled: boolean; onClick: () => void }
+  extraActions?: React.ReactNode
   savedAccountFallback: string
   t: Translate
   onSelect: () => void
@@ -177,13 +179,18 @@ export function AntigravitySavedAccountCard({
       selecting={selecting}
       selectDisabled={busy}
       action={
-        problem && signInAgain ? (
-          <SignInAgainButton
-            identity={label}
-            problem={problem}
-            disabled={busy || signInAgain.disabled}
-            onSignIn={signInAgain.onClick}
-          />
+        extraActions || (problem && signInAgain) ? (
+          <>
+            {extraActions}
+            {problem && signInAgain ? (
+              <SignInAgainButton
+                identity={label}
+                problem={problem}
+                disabled={busy || signInAgain.disabled}
+                onSignIn={signInAgain.onClick}
+              />
+            ) : null}
+          </>
         ) : undefined
       }
       menu={moreMenu}

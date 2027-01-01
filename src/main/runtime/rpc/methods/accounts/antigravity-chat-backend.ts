@@ -138,14 +138,18 @@ export async function withAntigravityChatBackend(
   target: AntigravityAccountTarget,
   state: AntigravityAccountState
 ): Promise<AntigravityAccountState> {
+  const accountState: AntigravityAccountState = {
+    ...state,
+    usageEnabled: true
+  }
   // Chats never run in WSL; attach the concrete distro so "WSL default" callers invalidate only it.
   if (target.runtime !== 'host') {
     const trimmed = target.wslDistro?.trim()
     const resolved =
       trimmed || (await resolveWslDefaultDistro().catch(() => UNRESOLVED_WSL_DEFAULT))
     return typeof resolved === 'string' && resolved
-      ? ({ ...state, resolvedWslDistro: resolved } satisfies Adds<'resolvedWslDistro'>)
-      : state
+      ? ({ ...accountState, resolvedWslDistro: resolved } satisfies Adds<'resolvedWslDistro'>)
+      : accountState
   }
   // Found as a launch finds it (PATH, then Google's install folders), on the host, not in WSL.
   const input = await withTimeout(
@@ -178,11 +182,11 @@ export async function withAntigravityChatBackend(
     antigravityLaunchSettingsSignature(runtime.parts.host.requireStore().getSettings()) ===
       antigravityLaunchSettingsSignature(input.settings)
   if (!stillCurrent) {
-    return state
+    return accountState
   }
   const withAdc: AntigravityAccountState = adc
-    ? ({ ...state, agyAdcAuth: true } satisfies Adds<'agyAdcAuth'>)
-    : state
+    ? ({ ...accountState, agyAdcAuth: true } satisfies Adds<'agyAdcAuth'>)
+    : accountState
   if (route === null) {
     return { ...withAdc, ...installed }
   }

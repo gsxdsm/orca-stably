@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- Why: the fork's additions sit beside upstream's in this owner after the upstream merge. */
 // Keep Electron imports out: both desktop and orcad bundle these account services.
 import { join } from 'node:path'
 import { isTuiAgentEnabled } from '#shared/agent-launch/catalog/tui-agent-selection'
@@ -20,6 +21,7 @@ import { UsageLastGoodStore } from '../../rate-limits/usage-last-good/usage-last
 import { resolveKimiHome } from '../../kimi/kimi-runtime-home'
 import { resolveLocalAccountUsageTarget } from '../../../shared/agent-accounts/local-account-runtime'
 import { resolveCodexRateLimitHomeUnlessStopped } from '../../rate-limits/providers/codex/codex-rate-limit-wsl-home-gate'
+import { registerAntigravityUsage } from './provider-antigravity-usage'
 import { createAccountRuntimeTargetSettingsSync } from '../../rate-limits/service/account-runtime-target-sync'
 import { resolveInactiveCodexAccounts } from '../../rate-limits/inactive-codex-accounts'
 import { resolveInactiveClaudeAccounts } from '../../rate-limits/inactive-claude-accounts'
@@ -69,6 +71,7 @@ export function createProviderAccountServices(
         : null
     )
   )
+  registerAntigravityUsage(store, rateLimits)
   const accountSwitchingEnabled = () => true
   rateLimits.setLiveUsageAccountResolver(providerLiveUsageAccounts(() => store.getSettings()))
   rateLimits.setAccountUsageDeltasEnabled(accountSwitchingEnabled)

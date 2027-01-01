@@ -119,7 +119,8 @@ export function selectProviderUsage(
   }
   const limits = readProviderLimits(snapshot, provider)
   const windows = limits ? listUsageWindows(limits) : []
-  return windows.length > 0 ? { provider, windows, notice: limits?.notice ?? null } : null
+  const notice = typeof limits?.notice === 'string' ? limits.notice : null
+  return windows.length > 0 ? { provider, windows, notice } : null
 }
 
 const UsageHistoryCarrierSchema = z.object({ usageHistory: z.unknown().optional() })

@@ -6,6 +6,7 @@ import type { CodexUsageAccount } from './codex-usage-account'
 import { listInactiveUsage } from './inactive-account-readings'
 import type { InactiveClaudeUsage } from './inactive-claude-usage'
 import type { InactiveCodexUsage } from './inactive-codex-usage'
+import type { ProviderUsageGate } from './provider-usage-gate'
 import { withoutExpiredMuseWeekly } from './service-muse-usage-fetch'
 import { readPersistedCredentialFlags } from './service-window-lifecycle'
 import type { SiblingProviders } from './sibling-providers/sibling-providers'
@@ -13,6 +14,7 @@ import type { AccountStreamUsage, UsageStatePublisher } from './usage-state-publ
 
 /** Everything clients see, gathered from its owners. */
 export async function readUsageState(parts: {
+  gate: ProviderUsageGate
   readings: ActiveReadings
   publisher: UsageStatePublisher
   claude: ClaudeUsageAccount
@@ -24,10 +26,12 @@ export async function readUsageState(parts: {
   usageHistory?: () => UsageHistoryRecorder | null
 }): Promise<AccountStreamUsage> {
   const persisted = await readPersistedCredentialFlags()
-  const { readings, publisher, claude, codex, inactiveClaude, inactiveCodex, siblings } = parts
+  const { gate, readings, publisher, claude, codex, inactiveClaude, inactiveCodex, siblings } =
+    parts
   const { accounts, billing, inactive } = parts.antigravity
   inactiveClaude.prune()
   inactiveCodex.prune()
+  const omitHistory = gate.isEnabled('antigravity') ? undefined : 'antigravity'
   return {
     usageRevision: publisher.deltas.revision,
     rateLimits: {
@@ -47,7 +51,7 @@ export async function readUsageState(parts: {
       inactiveCodexAccounts: listInactiveUsage(inactiveCodex.cache, inactiveCodex.fetching),
       antigravityAccounts: accounts.list,
       inactiveAntigravityReads: inactive.publishedReads(),
-      usageHistory: parts.usageHistory?.()?.snapshot()
+      usageHistory: parts.usageHistory?.()?.snapshot(Date.now(), omitHistory)
     }
   }
 }

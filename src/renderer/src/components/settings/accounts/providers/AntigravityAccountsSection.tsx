@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- Why: the fork's additions sit beside upstream's in this owner after the upstream merge. */
 import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
 import { hostRpcErrorText } from '@/lib/host-copy/host-copy-text'
 import { runWithFinally } from '@/lib/run-with-finally'
@@ -59,6 +60,9 @@ import {
   type AntigravityAccountAction,
   type AntigravityAccountError
 } from './AntigravityAgyAccountRows'
+import { AntigravityUsageSourceSetting } from './AntigravityUsageSourceSetting'
+import type { UsageHostSettingsModel } from '../usage/use-usage-host-settings'
+import type { FeatureInteractionId } from '../../../../../../shared/feature-education/interactions/feature-interaction-catalog'
 import { AntigravityAgyCliRow } from './AntigravityAgyCliRow'
 
 export function AntigravityAccountsSection({
@@ -72,7 +76,9 @@ export function AntigravityAccountsSection({
   accountUsage,
   inactiveReads,
   renameHostLabel,
-  ownerPlatform
+  ownerPlatform,
+  usageSettings,
+  recordFeatureInteraction
 }: {
   owner: RuntimeClientTarget
   accountSwitchingEnabled: boolean
@@ -85,6 +91,8 @@ export function AntigravityAccountsSection({
   inactiveReads?: Parameters<typeof agyAccountView>[3]
   renameHostLabel: string | null
   ownerPlatform?: string | null
+  usageSettings?: UsageHostSettingsModel
+  recordFeatureInteraction?: (feature: FeatureInteractionId) => void
 }): React.JSX.Element {
   const t = useTranslate()
   const locale = useIntlLocale()
@@ -407,6 +415,12 @@ export function AntigravityAccountsSection({
         terminalOnly={chatAuth.skipsGoogleLogin}
         {...(signInControls ? { signIn: signInControls } : {})}
       />
+      {usageSettings && showSetup ? (
+        <AntigravityUsageSourceSetting
+          usageSettings={usageSettings}
+          recordFeatureInteraction={recordFeatureInteraction}
+        />
+      ) : null}
       {chats && showSetup ? (
         <AntigravityAgyCliRow
           owner={owner}

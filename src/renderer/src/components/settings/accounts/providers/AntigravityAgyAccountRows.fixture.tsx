@@ -14,7 +14,8 @@ const saved = {
   subject: 'work',
   authMethod: 'consumer',
   createdAt: Date.UTC(2026, 10, 20),
-  updatedAt: Date.UTC(2026, 10, 20)
+  updatedAt: Date.UTC(2026, 10, 20),
+  usage: null
 }
 const personal = { ...saved, id: 'personal', email: 'personal@example.com', subject: 'personal' }
 

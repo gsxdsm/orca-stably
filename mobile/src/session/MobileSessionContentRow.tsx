@@ -20,10 +20,6 @@ import {
   MobileSessionCommandDock,
   type MobileSessionCommandDockController
 } from './MobileSessionCommandDock'
-import {
-  MobileSessionConnectionBanner,
-  type MobileSessionConnectionBannerController
-} from './MobileSessionConnectionBanner'
 import { MobileSessionPausedBotBanner } from './MobileSessionPausedBotBanner'
 import { MobileBotPausedContext, useMobilePausedBot } from './native-chat/use-mobile-paused-bot'
 import {
@@ -37,6 +33,10 @@ import {
   SideStripReservedByRowProvider,
   useSessionSideStripInset
 } from './session-side-strip-inset'
+import {
+  MobileSessionConnectionBanner,
+  type MobileSessionConnectionBannerController
+} from './MobileSessionConnectionBanner'
 import { MobileDictationLiveContext } from '../dictation/mobile-dictation-live-context'
 import { useMobileDictationLive } from '../dictation/use-mobile-dictation-live'
 import { useThemedStyles } from '../theme/themed-styles'
@@ -103,14 +103,6 @@ export const MobileSessionContentRow = memo(function MobileSessionContentRow({
   const { botPanel } = controller.bot
   const { botItemsPageSlot } = controller.sheets
   const dictationLive = useMobileDictationLive(dictation, cancelDictation, hostId)
-  const tabAgent =
-    (controller.selection.activeSessionTab &&
-      getMobileTerminalTabHostAgentIdentity(
-        controller.selection.activeSessionTab,
-        controller.terminalState.terminals
-      )) ??
-    null
-  const strip = useSessionSideStripInset(canDockPanel && activePanel !== null)
   // The phone dock's open keys cover the terminal's bottom; its output lifts by that much.
   const [dockOverlap, setDockOverlap] = useState(0)
   const [terminalHeight, setTerminalHeight] = useState(0)
@@ -122,6 +114,14 @@ export const MobileSessionContentRow = memo(function MobileSessionContentRow({
       controller.bulkClose.activeMarkdownTab != null ||
       controller.selection.activeSessionTab?.type === 'terminal'
   )
+  const tabAgent =
+    (controller.selection.activeSessionTab &&
+      getMobileTerminalTabHostAgentIdentity(
+        controller.selection.activeSessionTab,
+        controller.terminalState.terminals
+      )) ??
+    null
+  const strip = useSessionSideStripInset(canDockPanel && activePanel !== null)
   const setColumn = useCallback(
     (node: HostInstance | null) => {
       columnRef.current = node

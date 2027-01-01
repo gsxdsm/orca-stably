@@ -115,22 +115,17 @@ function useComposerUsageReading(agent: string | null | undefined): Reading | nu
 
 /** The composer action row's flexible gap, with the compact usage meter centered in it unless it sits above. */
 export function ComposerUsageSlot({ agent }: Props): React.JSX.Element {
-  const composerInputStyles = useThemedStyles(composerInputStylesSheet)
   const styles = useThemedStyles(stylesSheet)
   const position = useComposerUsagePosition()
   const [room, setRoom] = useState<number | null>(null)
   // The full meter's width, whatever part of it shows, so the row never re-splits as parts drop.
   const [basis, setBasis] = useState<number | null>(null)
   if (position === 'above') {
-    return <View style={[composerInputStyles.actionSpacer, styles.emptySlot]} />
+    return <View style={[{ flex: 1 }, styles.emptySlot]} />
   }
   return (
     <View
-      style={[
-        composerInputStyles.actionSpacer,
-        styles.slot,
-        basis !== null && { flexBasis: basis }
-      ]}
+      style={[{ flex: 1 }, styles.slot, basis !== null && { flexBasis: basis }]}
       onLayout={(event) => setRoom(event.nativeEvent.layout.width)}
     >
       <ComposerUsageMeter agent={agent} room={room} onFullWidth={setBasis} />

@@ -262,6 +262,7 @@ export function useStatusBarController(floatingTerminalOpen: boolean) {
   }
 
   return {
+    antigravityAccounts: rateLimits.antigravityAccounts,
     answeredUsageProviders,
     anyFetching,
     anyVisible,

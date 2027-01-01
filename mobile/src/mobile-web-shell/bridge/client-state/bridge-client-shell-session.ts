@@ -265,9 +265,7 @@ export function createBridgeClientShellSession(args: {
         announce(movedApp, appFactsListeners, app)
       }
       if (movedHostArea) {
-        for (const listener of hostAreaListeners) {
-          listener(ownsHostArea)
-        }
+        hostAreaListeners.forEach((listener) => listener(ownsHostArea))
       }
       // Only a route that moved is an update. The shell answers every `ready` with the route it
       // holds, and the page re-asks after a refused `state` frame, so publishing each of those

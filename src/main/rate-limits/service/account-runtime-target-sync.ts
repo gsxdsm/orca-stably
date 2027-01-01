@@ -13,8 +13,8 @@ type AccountRuntimeRateLimitService = Pick<
   | 'getState'
   | 'refreshClaudeForTarget'
   | 'refreshCodexForTarget'
-  | 'refresh'
   | 'setAntigravityFetchTarget'
+  | 'refresh'
 >
 
 type RuntimeTarget = {
@@ -45,6 +45,9 @@ export function createAccountRuntimeTargetSettingsSync(
       return
     }
 
+    if (usageTargetChanged) {
+      rateLimits.setAntigravityFetchTarget(nextSettingsTargets.usage)
+    }
     const current = await rateLimits.getState()
     const refreshes: Promise<RateLimitState>[] = []
     if (claudePolicyChanged && !isSameTarget(current.claudeTarget, nextSettingsTargets.claude)) {

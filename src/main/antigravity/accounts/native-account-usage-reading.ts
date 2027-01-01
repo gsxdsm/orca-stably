@@ -1,10 +1,17 @@
+/* eslint-disable max-lines -- Why: the fork's additions sit beside upstream's in this owner after the upstream merge. */
 import { errorMessage } from '#shared/errors/error-message'
+import type { AntigravityAccountSummary } from '../../../shared/agent-accounts/antigravity/antigravity-account-types'
 import type {
   AntigravityAccountUsage,
   ProviderRateLimits,
   RateLimitRuntimeTarget
 } from '#shared/agent-usage/rate-limits/rate-limit-types'
-import type { AntigravityAccountStore, AntigravityAccountVault } from './native-account-store'
+import { ANTIGRAVITY_USAGE_HOST_TARGET } from '../../rate-limits/providers/antigravity/antigravity-account-usage'
+import type {
+  AntigravityAccountStore,
+  AntigravityAccountVault,
+  StoredAntigravityAccount
+} from './native-account-store'
 import {
   resolveAntigravityLoginEmail,
   resolveStoredAntigravityEmail,
@@ -23,11 +30,38 @@ import {
   withStoredAntigravityReading
 } from './native-account-usage-schema'
 
+export { ANTIGRAVITY_USAGE_HOST_TARGET }
+export type { RateLimitRuntimeTarget }
 export {
   antigravityTargetMatchesFetchTarget,
+  isSameAntigravityLogin,
   sanitizeStoredAntigravityUsage,
   type StoredAntigravityUsage
 } from './native-account-usage-schema'
+
+/** Stops the build when a new stored field, which may be a secret, would be sent. */
+type OnlySummaryFields<Sent> = {
+  [Field in keyof Sent]: Field extends keyof AntigravityAccountSummary ? unknown : never
+}
+
+export function antigravityAccountSummariesWithUsage(
+  accounts: StoredAntigravityAccount[],
+  target: RateLimitRuntimeTarget
+): AntigravityAccountSummary[] {
+  return accounts.map((account) => {
+    const {
+      credentials: _credentials,
+      usage: _usage,
+      signedOutAt: _signedOutAt,
+      ...summary
+    } = account
+    return {
+      ...(summary satisfies OnlySummaryFields<typeof summary>),
+      email: resolveStoredAntigravityEmail(account),
+      usage: storedAntigravityReading(account, target)
+    }
+  })
+}
 
 export type AntigravityUsageLoginToken = (
   | {

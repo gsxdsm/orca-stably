@@ -1,5 +1,5 @@
 import { usageBandColor } from '../accounts/usage/UsageBar'
-import type { MobilePalette } from '../theme/mobile-theme'
+import { getMobilePalette, type MobilePalette } from '../theme/mobile-theme'
 import type { UsagePace } from './usage-window-pace'
 
 /** How a window is burning against an even pace; `over` would hit the limit before it resets. */
@@ -29,7 +29,7 @@ export function usagePaceTone(pace: UsagePace): UsagePaceTone {
 export function usagePaceColor(
   pace: UsagePace,
   usedPercent: number | null,
-  colors: MobilePalette
+  colors: MobilePalette = getMobilePalette()
 ): string {
   switch (usagePaceTone(pace)) {
     case 'under':

@@ -7,6 +7,10 @@ import { useMobileTranslation } from '../i18n/use-mobile-translation'
 
 export type ManagedDataProvider = 'opencode' | 'devin' | 'muse'
 
+export function managedDataBusyId(provider: ManagedDataProvider, accountId: string | null): string {
+  return `data:${provider}:${accountId ?? 'default'}`
+}
+
 // Selection only; profiles are added and removed on desktop.
 export function ManagedDataAccountSection({
   provider,

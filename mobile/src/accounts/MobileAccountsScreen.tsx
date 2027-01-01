@@ -46,11 +46,11 @@ import { useRouteHandoff } from '../navigation/route-handoff'
 import { accountPlace, accountPlaceNames, systemDefaultPlace } from './account-place'
 import { useMobileAccountsSnapshot } from './use-mobile-accounts-snapshot'
 import { ProviderAccountSections } from './provider-account-sections'
-import { ProviderUsageSection } from './provider-usage-section'
+import { AntigravityUsageSection } from './antigravity-account-section'
+import { DedicatedProviderUsageSections, withoutDedicatedUsage } from './provider-usage-section'
 import { requestProviderAccountSelect } from './provider-account-select'
 import { useAccountPicks } from './use-account-picks'
 import { cliLoginLabel } from '../../../src/shared/agent-accounts/cli-login-label'
-import type { AccountsSnapshot } from './accounts-snapshot'
 import {
   getManagedAccountInlineLabel,
   getManagedAccountPrimaryLabel
@@ -416,12 +416,17 @@ export function MobileAccountsScreen() {
               />
               {snapshot ? (
                 <>
-                  <ProviderUsageSection provider="gemini" snapshot={snapshot} now={now} />
-                  <ProviderUsageSection provider="opencodeGo" snapshot={snapshot} now={now} />
-                  <ProviderUsageSection provider="minimax" snapshot={snapshot} now={now} />
-                  <ProviderUsageSection provider="grok" snapshot={snapshot} now={now} />
-                  <ProviderUsageSection provider="cursor" snapshot={snapshot} now={now} />
-                  <ProviderUsageSection provider="zcode" snapshot={snapshot} now={now} />
+                  <AntigravityUsageSection
+                    client={client}
+                    live={live}
+                    snapshot={snapshot}
+                    now={now}
+                    reloadKey={providerAccountsReload}
+                    switchBlocked={picks.size > 0 || resettingCodex || !live}
+                    onNotice={setNotice}
+                    onSwitched={showSwitched}
+                  />
+                  <DedicatedProviderUsageSections snapshot={snapshot} now={now} />
                 </>
               ) : null}
               {signIn.supported ? null : <ManageOnDesktopHint />}
@@ -449,20 +454,4 @@ export function MobileAccountsScreen() {
       />
     </SafeAreaView>
   )
-}
-
-// These providers have their own usage sections. Leave them out of Other agents.
-function withoutDedicatedUsage(snapshot: AccountsSnapshot): AccountsSnapshot {
-  return {
-    ...snapshot,
-    rateLimits: {
-      ...snapshot.rateLimits,
-      gemini: null,
-      opencodeGo: null,
-      minimax: null,
-      grok: null,
-      cursor: null,
-      zcode: null
-    }
-  }
 }

@@ -24,6 +24,7 @@ import { FullCyclePreparation } from './service-full-cycle-preparation'
 import { createInactiveClaudeCoord } from './service-inactive-claude-coordination'
 import { runMuseUsageCycle, type MuseUsageAccount } from './service-muse-usage-fetch'
 import { applyStalePolicy, withFetchingStatus } from './service-result-policy'
+import type { InternalRateLimitState } from './service-types'
 import { SharedFetchQueue } from './shared-fetch-queue'
 import { CursorSignInRefresh } from './sibling-providers/cursor-sign-in-refresh'
 import { createSiblingProviders } from './sibling-providers/sibling-providers'
@@ -39,10 +40,14 @@ import { setStoppedWslUsageReread } from '../../wsl/discovery/wsl-stopped-usage-
 /** Builds the service's collaborators and hands each one the others it needs. */
 export function createRateLimitServiceParts(host: {
   networkProxySettings: () => ClaudeUsageProxySettings | undefined
+  usageHistory?: () => UsageHistoryRecorder | null
+  onStateUpdated?: (next: InternalRateLimitState) => void
+  onAntigravityTargetMoved?: () => void
 }) {
   const { networkProxySettings } = host
   const isStopped = (): boolean => lifecycle.stopped
-  const readState = (): Promise<AccountStreamUsage> => readUsageState(parts)
+  const readState = (): Promise<AccountStreamUsage> =>
+    readUsageState({ ...parts, usageHistory: () => host.usageHistory?.() ?? null })
   const getState = async (): Promise<RateLimitState> => (await readState()).rateLimits
 
   const gate = new ProviderUsageGate()
@@ -65,7 +70,8 @@ export function createRateLimitServiceParts(host: {
         : provider === 'codex'
           ? codex.target.runtime
           : undefined,
-    usageHistory
+    usageHistory,
+    host.onStateUpdated
   )
   const publisher: UsageStatePublisher = new UsageStatePublisher({
     window,
@@ -119,7 +125,8 @@ export function createRateLimitServiceParts(host: {
   const antigravity: AntigravityUsage = new AntigravityUsage({
     ...shared,
     isDue: (now) => plan.isDue('antigravity', now),
-    onLaneSettled: () => polling.afterLaneSettled()
+    onLaneSettled: () => polling.afterLaneSettled(),
+    onTargetMoved: host.onAntigravityTargetMoved
   })
   const claudeCycle = new ClaudeUsageCycle(shared)
   const codexCycle = new CodexUsageCycle(shared)

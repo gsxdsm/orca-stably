@@ -17,10 +17,12 @@ import {
 } from '#shared/agent-hook-listener/transport/agent-hook-relay'
 import type { createHookTransportInterferenceTracker } from '#shared/agent-hook-listener/transport/agent-hook-transport-interference'
 import { OPENCODE_STARTUP_PROMPT_CLAIM_PATH } from '#shared/agent-launch/startup/opencode-startup-prompt'
+import { ANTIGRAVITY_STATUSLINE_PATHNAME } from '#shared/agent-usage/rate-limits/antigravity-statusline-usage'
 import {
   CLAUDE_STATUSLINE_PATHNAME,
   readClaudeStatusLineForm
 } from '#shared/agent-usage/rate-limits/claude-statusline-rate-limits'
+import { ingestAntigravityStatusLineForm } from '../../../antigravity/statusline/antigravity-statusline-feed'
 import { isAgentHookLateStage } from '#shared/telemetry/schemas/telemetry-daemon-runtime-event-schemas'
 import { respondAfterAgentToolPluginHooks } from '../../tool-events/agent-tool-plugin-hooks'
 import type { ClaudePermissionHookHolds } from '../claude/claude-permission-hook-hold'
@@ -115,6 +117,11 @@ export class HookRequestHandler {
       await this.parts.owner.load()
       if (!live()) {
         respond(res, disabledHookStatus)
+        return
+      }
+      if (pathname === ANTIGRAVITY_STATUSLINE_PATHNAME) {
+        ingestAntigravityStatusLineForm(body)
+        respond(res, 204)
         return
       }
       if (pathname === CLAUDE_STATUSLINE_PATHNAME) {

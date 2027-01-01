@@ -10,12 +10,14 @@ import type { FailureBackoff } from './failure-backoff'
 import type { FetchCycles } from './fetch-cycles'
 import { InactiveAntigravityUsage } from './inactive-antigravity-usage'
 import type { ProviderUsageGate } from './provider-usage-gate'
+import { AntigravityUsageSourceOwner } from './service-antigravity-source'
 import type { UsageReadingHistory } from './usage-reading-history'
 
 /** Antigravity keeps many accounts behind one slow CLI, so it is read apart from the other providers. */
 export class AntigravityUsage {
   readonly lane: AntigravityFetchLane
   readonly accounts: AntigravityUsageAccounts
+  readonly source: AntigravityUsageSourceOwner
   readonly inactive: InactiveAntigravityUsage
   readonly targetUsage: AntigravityTargetUsage
   readonly billing: AntigravityChatBilling
@@ -32,6 +34,7 @@ export class AntigravityUsage {
     getState: () => Promise<RateLimitState>
     networkProxySettings: () => ClaudeUsageProxySettings | undefined
     onLaneSettled: () => void
+    onTargetMoved?: () => void
   }) {
     this.lane = new AntigravityFetchLane({
       ...deps,
@@ -44,10 +47,14 @@ export class AntigravityUsage {
     this.accounts = new AntigravityUsageAccounts({
       ...deps,
       lane,
-      abortFetch: () => this.abortFetch()
+      abortFetch: () => this.abortFetch(),
+      onClearLiveUsage: () => this.source.clearLiveUsage(),
+      onTargetMoved: deps.onTargetMoved
     })
     const { accounts } = this
-    const cycle = new AntigravityUsageCycle({ ...deps, lane, accounts })
+    this.source = new AntigravityUsageSourceOwner({ ...deps, accounts })
+    const { source } = this
+    const cycle = new AntigravityUsageCycle({ ...deps, lane, accounts, source })
     this.inactive = new InactiveAntigravityUsage({ ...deps, lane, accounts })
     this.targetUsage = new AntigravityTargetUsage({ ...deps, lane, accounts })
     this.billing = new AntigravityChatBilling(deps.gate, deps.readings, deps.push)

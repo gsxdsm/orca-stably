@@ -1,4 +1,4 @@
-/* eslint-disable max-lines -- Why: the fork's additions sit beside upstream's in this owner after the upstream merge. */
+/* eslint-disable max-lines -- Why: the fork's additions (including previous-message alignment) sit beside upstream's in this owner after the upstream merge. */
 import { KEYBOARD_RIDE_LAID } from '../../../../components/motion/keyboard-ride-laid'
 import type { MobileNativeChatItemJump } from './use-mobile-native-chat-item-navigation'
 import { useMobileNativeChatPageItemJump } from './use-mobile-native-chat-page-item-jump'
@@ -340,7 +340,6 @@ export function MobileNativeChatPageList(props: Props): ReactElement {
       write
     ]
   )
-
   useLayoutEffect(() => {
     onContactStartRef.current = align.cancelAlign
     const settled = (s: Scroller) => {

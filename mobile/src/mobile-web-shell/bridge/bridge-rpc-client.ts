@@ -28,10 +28,7 @@ import {
   createBridgeClientShellSession,
   shellSessionListeners
 } from './client-state/bridge-client-shell-session'
-import {
-  createBridgeInitHandshake,
-  createPageReadyFrame
-} from './client-state/bridge-client-init-handshake'
+import * as initHandshake from './client-state/bridge-client-init-handshake'
 import {
   BridgeClientCapExceededError,
   BridgeClientClosedError,
@@ -105,8 +102,8 @@ export function createBridgeRpcClient(options: BridgeRpcClientOptions): BridgeRp
     onDroppedBinaryFrame: () => report({ kind: 'binary-frame-dropped' })
   })
 
-  const handshake = createBridgeInitHandshake(() => {
-    sendFrame(createPageReadyFrame())
+  const handshake = initHandshake.createBridgeInitHandshake(() => {
+    sendFrame(initHandshake.createPageReadyFrame())
   })
 
   // Before-init calls expose mount-order bugs; after-close calls stay inert because teardown callers generally have no catch.

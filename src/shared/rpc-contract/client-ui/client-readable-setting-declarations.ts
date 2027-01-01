@@ -82,6 +82,7 @@ export const CLIENT_READABLE_SETTINGS = {
   minimaxUsageModels: { read: (saved) => saved ?? 'general' },
   minimaxEndpoint: { read: (saved) => saved ?? 'overseas' },
   zcodePlanSite: { read: (saved) => saved ?? 'zai' },
+  antigravityUsageSource: { read: (saved) => saved ?? 'both' },
   prBotAuthorOverrides: { read: (saved) => saved ?? [] },
   // Paired clients order their Source Control lists the way this desktop does.
   sourceControlGroupOrder: {

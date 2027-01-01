@@ -53,6 +53,7 @@ export function AccountCard({
   orderHandle,
   tags,
   active = false,
+  activeLabel,
   paused = false,
   editing = false,
   renaming = false,
@@ -78,6 +79,7 @@ export function AccountCard({
   orderHandle?: ReactNode
   tags?: ReactNode
   active?: boolean
+  activeLabel?: string
   paused?: boolean
   editing?: boolean
   renaming?: boolean
@@ -146,7 +148,7 @@ export function AccountCard({
       {renaming && !editing ? <LoadingSpinner className="size-3" /> : null}
       {active && (
         <Badge variant="accountTag" className="shrink-0">
-          {currentText}
+          {activeLabel ?? currentText}
         </Badge>
       )}
       {tags}

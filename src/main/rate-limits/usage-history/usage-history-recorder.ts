@@ -123,10 +123,13 @@ export class UsageHistoryRecorder {
   }
 
   /** The active account's current windows, keyed `${provider}:${windowId}` as clients read them. */
-  snapshot(now: number = Date.now()): UsageHistoryByWindow {
+  snapshot(now: number = Date.now(), excludedProvider?: string): UsageHistoryByWindow {
     const shown: UsageHistoryByWindow = {}
     for (const entry of this.series.values()) {
-      if (entry.account === (this.activeAccounts.get(entry.provider) ?? '')) {
+      if (
+        entry.provider !== excludedProvider &&
+        entry.account === (this.activeAccounts.get(entry.provider) ?? '')
+      ) {
         shown[usageHistoryKey(entry.provider, entry.windowId)] = entry.history
       }
     }

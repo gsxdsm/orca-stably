@@ -25,7 +25,7 @@ export const pillFieldTop = (textScale: number) =>
   )
 
 const composerInset = {
-  paddingHorizontal: spacing.lg,
+  paddingHorizontal: spacing.md,
   paddingTop: COMPOSER_INSET_TOP,
   paddingBottom: spacing.sm
 }

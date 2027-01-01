@@ -9,7 +9,7 @@ import { MOBILE_AGENT_CATALOG } from '../../agents/mobile-agent-catalog'
 import { useRegisteredAgentMark } from '../../agents/registered-agent-marks'
 import { formatAgentTypeLabel } from '#shared/agent-status/presentation/agent-type-label'
 import { MOBILE_AGENT_ICON_ASSETS } from './mobile-agent-icon-assets'
-import { ClaudeIcon, MiniMaxIcon, OpenAIIcon, OpenCodeGoIcon } from './AgentIcons'
+import { AntigravityIcon, ClaudeIcon, MiniMaxIcon, OpenAIIcon, OpenCodeGoIcon } from './AgentIcons'
 
 const iconAssets: Partial<Record<string, ImageSourcePropType>> = MOBILE_AGENT_ICON_ASSETS
 
@@ -105,6 +105,7 @@ const DRAWN_AGENT_ICONS = new Set([
   'claude',
   'claude-agent-teams',
   'codex',
+  'antigravity',
   'pi',
   'omp',
   'aider',
@@ -187,6 +188,9 @@ export function MobileAgentIcon({
   }
   if (agentId === 'codex') {
     return <OpenAIIcon size={size} />
+  }
+  if (agentId === 'antigravity') {
+    return <AntigravityIcon size={size} />
   }
   if (agentId === 'pi') {
     return <PiIcon size={size} />

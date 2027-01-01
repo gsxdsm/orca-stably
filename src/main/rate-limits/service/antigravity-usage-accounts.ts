@@ -42,6 +42,8 @@ export class AntigravityUsageAccounts {
       history: UsageReadingHistory
       lane: AntigravityFetchLane
       abortFetch: () => void
+      onClearLiveUsage?: () => void
+      onTargetMoved?: () => void
       push: () => void
       getState: () => Promise<RateLimitState>
     }
@@ -55,16 +57,18 @@ export class AntigravityUsageAccounts {
   }
 
   setTarget(target: LocalAccountRuntimeTarget): void {
-    const { abortFetch, backoff, gate, readings } = this.deps
+    const { abortFetch, backoff, gate, readings, onClearLiveUsage, onTargetMoved } = this.deps
     const changed =
       localAccountRuntimeTargetKey(this.target) !== localAccountRuntimeTargetKey(target)
-    this.target = target
     if (!changed) {
       return
     }
+    this.target = { ...target }
+    onTargetMoved?.()
     abortFetch()
     this.generation += 1
     this.snapshotGeneration += 1
+    onClearLiveUsage?.()
     this.list = []
     backoff.streaks.antigravity = 0
     gate.clearSuspendedReading('antigravity')
@@ -206,6 +210,7 @@ export class AntigravityUsageAccounts {
     const snapshotGeneration = (this.snapshotGeneration += 1)
     backoff.streaks.antigravity = 0
     gate.clearSuspendedReading('antigravity')
+    this.deps.onClearLiveUsage?.()
     const enabled = gate.isEnabled('antigravity')
     const nextAgy = enabled && options?.skipFetch ? null : this.pendingReading(enabled)
     readings.set('antigravity', nextAgy)

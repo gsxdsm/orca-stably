@@ -37,7 +37,8 @@ export class ActiveReadings {
     private readonly history: Pick<UsageReadingHistory, 'recordChanges'>,
     private readonly push: () => void,
     private readonly fetchRuntime: (provider: ApiSpendProvider) => 'host' | 'wsl' | undefined,
-    private readonly usageHistory?: () => UsageHistoryRecorder | null
+    private readonly usageHistory?: () => UsageHistoryRecorder | null,
+    private readonly onUpdate?: (next: InternalRateLimitState) => void
   ) {}
 
   // Why here: every active-slot write passes through, so inactive-account readings never start a read.
@@ -72,9 +73,23 @@ export class ActiveReadings {
   private apply(next: InternalRateLimitState): void {
     const previous = this.current
     this.current = next
-    this.usageHistory?.()?.record(next)
+    this.recordUsageHistory(next)
+    this.onUpdate?.(next)
     this.push()
     this.history.recordChanges(previous, next)
+  }
+
+  /** The recorder's argument is a string map; provider slots are a fixed object. */
+  private recordUsageHistory(next: InternalRateLimitState): void {
+    const recorder = this.usageHistory?.()
+    if (!recorder) {
+      return
+    }
+    const reading: Record<string, ProviderRateLimits | null> = {}
+    for (const provider of Object.keys(next) as (keyof InternalRateLimitState)[]) {
+      reading[provider] = next[provider]
+    }
+    recorder.record(reading)
   }
 
   /** API-key slots keep today's last spend while a fresh read runs; every other reading drops it. */

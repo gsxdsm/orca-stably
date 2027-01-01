@@ -10,7 +10,11 @@ import { errorMessage } from '#shared/errors/error-message'
 type UsageHostSettings = Partial<
   Pick<
     GlobalSettings,
-    'minimaxEndpoint' | 'minimaxGroupId' | 'minimaxUsageModels' | 'zcodePlanSite'
+    | 'minimaxEndpoint'
+    | 'minimaxGroupId'
+    | 'minimaxUsageModels'
+    | 'zcodePlanSite'
+    | 'antigravityUsageSource'
   >
 >
 
@@ -25,7 +29,8 @@ function pickUsageHostSettings(settings: UsageHostSettings): UsageHostSettings {
     minimaxEndpoint: settings.minimaxEndpoint,
     minimaxGroupId: settings.minimaxGroupId,
     minimaxUsageModels: settings.minimaxUsageModels,
-    zcodePlanSite: settings.zcodePlanSite
+    zcodePlanSite: settings.zcodePlanSite,
+    antigravityUsageSource: settings.antigravityUsageSource
   }
 }
 
