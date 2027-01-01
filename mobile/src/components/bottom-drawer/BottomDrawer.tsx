@@ -66,6 +66,7 @@ type Props = {
   fullWidth?: MountedBottomDrawerProps['fullWidth']
   /** Floats over the sheet's foot and stays put as it slides; it pads the bottom safe area itself. */
   footer?: ReactNode
+  spanReleasedSide?: boolean
   position?: MountedBottomDrawerProps['position']
 }
 

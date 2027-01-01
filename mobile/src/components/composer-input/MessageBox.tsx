@@ -40,6 +40,10 @@ type MessageBoxProps = Omit<
   leading?: ReactNode
   /** Controls at the end of the action row, before Send. */
   trailing?: ReactNode
+  /** Centered in the gap between leading and trailing. */
+  middle?: ReactNode
+  /** A bar floating at the bottom of the screen; casts the composer's shadow. */
+  docked?: boolean
   monospace?: boolean
   /** One pill-shaped row with its controls beside the text, for short replies. */
   inline?: boolean
@@ -68,6 +72,8 @@ export function MessageBox({
   sendAccessibilityLabel,
   leading,
   trailing,
+  middle,
+  docked = false,
   monospace = false,
   inline = false,
   lines,
@@ -87,7 +93,9 @@ export function MessageBox({
   useCaretAfterOpeningText(ref, inputProps.autoFocus)
   const [fieldHeight, setFieldHeight] = useState(0)
   const contentHeight = useTextInputContentHeight(ref, value)
-  const hasActions = leading !== undefined || trailing !== undefined || onSend !== undefined
+  const hasMiddle = middle !== undefined && middle !== null
+  const hasActions =
+    leading !== undefined || trailing !== undefined || onSend !== undefined || hasMiddle
   const lineHeight = large ? LARGE_LINE_HEIGHT : COMPOSER_LINE_HEIGHT
   const minHeight = lines
     ? linesHeight(lines.min, lineHeight)
@@ -103,6 +111,7 @@ export function MessageBox({
         // A box with its own controls is the chat composer; a bare one is a grouped row, like TextField.
         !hasActions && styles.formBox,
         inline && styles.inlineBox,
+        docked && styles.docked,
         style
       ]}
     >
@@ -143,8 +152,12 @@ export function MessageBox({
               {leading}
             </View>
           ) : null}
+          {middle}
           {trailing || onSend ? (
-            <ReadFirst inBox style={[styles.trailingActions, !inline && styles.trailingActionsEnd]}>
+            <ReadFirst
+              inBox
+              style={[styles.trailingActions, !inline && !hasMiddle && styles.trailingActionsEnd]}
+            >
               {trailing}
               {onSend ? (
                 <ComposerSendButton

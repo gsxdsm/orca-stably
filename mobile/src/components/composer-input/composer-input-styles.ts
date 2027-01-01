@@ -178,6 +178,9 @@ export const composerInputStylesSheet = themedStyleSheet((colors) => ({
   trailingActionsEnd: {
     marginLeft: 'auto'
   },
+  actionSpacer: {
+    flex: 1
+  },
   controlButton: {
     ...roundControl,
     backgroundColor: colors.composerControl

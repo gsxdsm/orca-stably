@@ -1,5 +1,5 @@
 import { View, Text, type StyleProp, type ViewStyle } from 'react-native'
-import { spacing, type, type MobilePalette } from '../../theme/mobile-theme'
+import { getMobilePalette, spacing, type, type MobilePalette } from '../../theme/mobile-theme'
 import { themedStyleSheet, useThemedStyles } from '../../theme/themed-styles'
 import { useMobileColors } from '../../theme/use-mobile-color-scheme'
 import { cssTransition, MotionView } from '../../components/motion/css-transition'
@@ -55,6 +55,17 @@ export function formatUsageBarValue(
     : `${shown}%`
 }
 
+// Fork meters (composer, server resources) color a percent without drawing a bar.
+export function usageBandColor(
+  usedPercent: number | null,
+  colors: MobilePalette = getMobilePalette()
+): string {
+  if (usedPercent == null || !Number.isFinite(usedPercent)) {
+    return colors.textMuted
+  }
+  return usageBarFill(usedPercent, false, 'used', colors).color
+}
+
 // Match desktop/harness consumption meters: fresh empty/green, depleted full/red.
 export function UsageBar({
   label,
@@ -64,6 +75,8 @@ export function UsageBar({
   earlier = false,
   resetText,
   wideLabel = false,
+  display: displayOverride,
+  paceMarkerPercent = null,
   style
 }: {
   label: string
@@ -75,13 +88,18 @@ export function UsageBar({
   resetText?: string | null
   /** For long pool names: the label sits on its own line above the track. */
   wideLabel?: boolean
+  /** Overrides the accounts used/remaining preference, for meters with their own toggle. */
+  display?: UsagePercentageDisplay
+  /** Tick where an even burn would put the fill (0–100, in the bar's display); null hides it. */
+  paceMarkerPercent?: number | null
   style?: StyleProp<ViewStyle>
 }) {
   const colors = useMobileColors()
   const styles = useThemedStyles(stylesSheet)
   const t = useMobileTranslation()
   const reduceMotion = useReduceMotion()
-  const display = useUsagePercentageDisplay()
+  const preferredDisplay = useUsagePercentageDisplay()
+  const display = displayOverride ?? preferredDisplay
   const { shown, color } = usageBarFill(usedPercent, unavailable, display, colors)
   return (
     <View style={[wideLabel ? styles.usageBarStack : styles.usageBarRow, style]}>
@@ -90,23 +108,35 @@ export function UsageBar({
       </Text>
       <View style={[styles.usageBarBody, !wideLabel && styles.usageBarBodyBeside]}>
         <View style={styles.usageBar}>
-          <View style={styles.usageTrack}>
-            <MotionView
-              // A first reading is drawn in place; only a change to one moves.
-              key={shown === null ? 'unread' : 'read'}
-              style={[
-                styles.usageFill,
-                {
-                  transform: [{ translateX: `${(shown ?? 0) - 100}%` }],
-                  backgroundColor: earlier ? colors.textMuted : color
-                },
-                cssTransition(
-                  ['transform', 'backgroundColor'],
-                  reduceMotion ? 0 : FILL_MS,
-                  EASE_OUT
-                )
-              ]}
-            />
+          <View style={styles.usageTrackSlot}>
+            <View style={styles.usageTrack}>
+              <MotionView
+                // A first reading is drawn in place; only a change to one moves.
+                key={shown === null ? 'unread' : 'read'}
+                style={[
+                  styles.usageFill,
+                  {
+                    transform: [{ translateX: `${(shown ?? 0) - 100}%` }],
+                    backgroundColor: earlier ? colors.textMuted : color
+                  },
+                  cssTransition(
+                    ['transform', 'backgroundColor'],
+                    reduceMotion ? 0 : FILL_MS,
+                    EASE_OUT
+                  )
+                ]}
+              />
+            </View>
+            {paceMarkerPercent != null ? (
+              <View
+                pointerEvents="none"
+                testID="usage-bar-pace-marker"
+                style={[
+                  styles.usagePaceMarker,
+                  { left: `${Math.max(0, Math.min(100, paceMarkerPercent))}%` }
+                ]}
+              />
+            ) : null}
           </View>
           {loading ? (
             <WaitSpinner style={styles.usageSpinner} />
@@ -149,13 +179,26 @@ const stylesSheet = themedStyleSheet((colors) => ({
     color: colors.textMuted,
     minWidth: 22
   },
-  usageTrack: {
+  usageTrackSlot: {
     flex: 1,
+    justifyContent: 'center'
+  },
+  usageTrack: {
     height: 6,
     borderRadius: 3,
     // Not bgRaised: in dark that is the grouped list's own fill, which would hide the track.
     backgroundColor: colors.translucentFill,
     overflow: 'hidden'
+  },
+  // Taller than the track so it reads over any fill colour; centred on its position.
+  usagePaceMarker: {
+    position: 'absolute',
+    top: -3,
+    bottom: -3,
+    width: 2,
+    marginLeft: -1,
+    borderRadius: 1,
+    backgroundColor: colors.textPrimary
   },
   // Full width and slid left by what is missing, so its end stays round as it moves.
   usageFill: {

@@ -47,6 +47,7 @@ import {
 } from '../nav-bar/sheet-page-scroll'
 import { useWindowLayout } from '../../layout/responsive-layout'
 import { useWindowSafeAreaInsets } from '../../layout/side-safe-area'
+import { useReleasedSideInset } from '../../layout/released-side-inset'
 import { RouteModal } from '../../navigation/route-modal'
 import { stretchDoubleTap } from '../../platform/repeat-tap'
 import {
@@ -88,6 +89,8 @@ export type MountedBottomDrawerProps = {
   zIndex?: number
   /** When this changes to a non-null value the content scrolls back to its top, e.g. a new page. */
   scrollResetKey?: string | null
+  /** Span a side the session lays its chat across (the Duo's status column), as that chat's composer does. */
+  spanReleasedSide?: boolean
   /** The content runs to the sheet's edges and under its grabber, e.g. a picture across the top. */
   edgeToEdge?: boolean
   /** The whole width on a tablet too, for content that wants the room, e.g. a chart. */
@@ -119,7 +122,8 @@ export function MountedBottomDrawer({
   edgeToEdge = false,
   fullWidth = false,
   footer,
-  position
+  position,
+  spanReleasedSide = false
 }: MountedBottomDrawerProps) {
   const styles = useThemedStyles(bottomDrawerStylesSheet)
   const t = useMobileTranslation()
@@ -180,6 +184,8 @@ export function MountedBottomDrawer({
     bottomInset: insets.bottom,
     fillAvailable
   })
+  const spanned = useReleasedSideInset()?.side
+  const spannedSide = spanReleasedSide ? spanned : undefined
   // Cap/center tablet width while retaining phone’s bottom anchor and drag/keyboard transforms.
   const { isWideLayout, modalMaxWidth } = useWindowLayout()
   const insideModalHost = useBottomDrawerModalHost() !== null
@@ -447,7 +453,13 @@ export function MountedBottomDrawer({
         </Animated.View>
 
         <View
-          style={[styles.frame, { paddingLeft: insets.left, paddingRight: insets.right }]}
+          style={[
+            styles.frame,
+            {
+              paddingLeft: spannedSide === 'left' ? 0 : insets.left,
+              paddingRight: spannedSide === 'right' ? 0 : insets.right
+            }
+          ]}
           pointerEvents="box-none"
         >
           <View style={styles.anchor} pointerEvents="box-none">

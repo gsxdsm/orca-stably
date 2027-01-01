@@ -1,6 +1,9 @@
 import { useRouteHandoff } from '../navigation/route-handoff'
 import { useState } from 'react'
 import { GestureHandlerRootView } from 'react-native-gesture-handler'
+import { ComposerUsageDisplayPicker } from '../composer-usage/ComposerUsageDisplayPicker'
+import { ComposerUsagePositionPicker } from '../composer-usage/ComposerUsagePositionPicker'
+import { ComposerUsageWindowPicker } from '../composer-usage/ComposerUsageWindowPicker'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { TransientToast, useTransientToast } from '../components/feedback/TransientToast'
 import { ListRow } from '../components/list/ListGroup'
@@ -133,6 +136,18 @@ export default function NativeChatSettingsScreen({ onBack }: { onBack?: () => vo
               testIDPrefix="chat-text-spacing-"
             />
           </StackedRow>
+        </SettingsSection>
+
+        <SettingsSection
+          title={t('settings.nativeChatSettingsScreen.composerUsageHeading', 'COMPOSER USAGE')}
+          footer={t(
+            'settings.nativeChatSettingsScreen.composerUsageDescription',
+            'Chat and agent terminal composers show your agent plan as used or left. Tap the meter for every window, reset times and pace.'
+          )}
+        >
+          <ComposerUsageWindowPicker inSettings />
+          <ComposerUsageDisplayPicker inSettings />
+          <ComposerUsagePositionPicker inSettings />
         </SettingsSection>
 
         <Presence>
