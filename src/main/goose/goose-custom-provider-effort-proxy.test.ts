@@ -243,4 +243,65 @@ describe('goose effort proxy server', () => {
       undefined
     )
   })
+
+  it('forwards start received callback with enriched configOptions so ACP handshake opens', async () => {
+    const provider = makeProvider()
+    let proxyEffort: 'off' | 'low' | 'medium' | 'high' | undefined = 'medium'
+    const fakeConnection = {
+      start: vi.fn(
+        async (
+          _options: unknown,
+          received?: (started: {
+            kind: 'new'
+            sessionId: string
+            response: { sessionId: string; configOptions: SessionConfigOption[] }
+          }) => void
+        ) => {
+          const started = {
+            kind: 'new' as const,
+            sessionId: 's-new',
+            response: {
+              sessionId: 's-new',
+              configOptions: makeRawConfigOptions('local-smart', ['off'])
+            }
+          }
+          received?.(started)
+          return started
+        }
+      ),
+      setConfigOption: vi.fn(async () => ({ configOptions: [] }))
+    }
+    const wrapped = wrapGooseAcpConnection(fakeConnection, provider, {
+      setEffort: (e) => {
+        proxyEffort = e
+      },
+      getEffort: () => proxyEffort
+    })
+
+    const receivedCalls: {
+      sessionId: string
+      configOptions?: readonly SessionConfigOption[] | null
+    }[] = []
+    const started = await wrapped.start({ cwd: '/tmp', mcpServers: [] }, (accepted) => {
+      receivedCalls.push({
+        sessionId: accepted.sessionId,
+        configOptions: accepted.response.configOptions
+      })
+    })
+
+    expect(receivedCalls).toHaveLength(1)
+    expect(receivedCalls[0]?.sessionId).toBe('s-new')
+    const acceptedEffort = receivedCalls[0]?.configOptions?.find((o) => o.id === 'thinking_effort')
+    expect(acceptedEffort?.type === 'select' && acceptedEffort.currentValue).toBe('medium')
+    expect(
+      acceptedEffort?.type === 'select' &&
+        acceptedEffort.options.map((o) => ('value' in o ? o.value : ''))
+    ).toEqual(['off', 'low', 'medium', 'high'])
+    const acceptedModel = receivedCalls[0]?.configOptions?.find((o) => o.id === 'model')
+    expect(acceptedModel?.type === 'select' && acceptedModel.options[0]).toMatchObject({
+      value: 'local-smart',
+      name: 'Local Smart (Muse Glimmer 1.5 -> NemoChonk Nano 95B -> Qwen4 35B)'
+    })
+    expect(started.sessionId).toBe('s-new')
+  })
 })
