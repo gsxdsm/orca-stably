@@ -36,6 +36,9 @@ const STATUS_COLUMN_SLACK_UNFOLDED = 26
  */
 const FOCUS_ROW_MARGIN = 13
 
+/** The rings in a rail of their own (a tablet's), sized for its larger screen. */
+export const STANDALONE_RING_DIAMETER = 60
+
 /** The host's usage rings for the Duo side rail; empty until it reports a provider. */
 export function HostRailUsageStack({ hostId }: { hostId: string }): React.JSX.Element | null {
   const { client } = useHostClient(hostId)
@@ -68,9 +71,12 @@ function useStatusColumnLift(atStripTop: boolean): number {
 
 /** A scrolling column of usage rings; a tap opens the usage sheet on that provider, with tabs for the rest. */
 export function RailUsageStack({
-  snapshot
+  snapshot,
+  standalone = false
 }: {
   snapshot: AccountsSnapshot | null
+  /** Centred in its own column rather than on the Duo status glyph's axis. */
+  standalone?: boolean
 }): React.JSX.Element | null {
   const colors = useMobileColors()
   const styles = useThemedStyles(stylesSheet)
@@ -86,9 +92,10 @@ export function RailUsageStack({
   const center = useRailRingCenter(strip)
   // The band the rail gives the stack; a chat's composer can leave less than the whole column.
   const [room, setRoom] = useState<number | null>(null)
-  const lift = useStatusColumnLift(useContext(RailBandAtStripTopContext))
+  // A tablet's own rail has no status column to rise into.
+  const lift = useStatusColumnLift(useContext(RailBandAtStripTopContext) && !standalone)
   const fit = railRingStackFit({
-    count: usages.length,
+    count: standalone ? 0 : usages.length,
     room,
     ring: DUO_STATUS_RING_DIAMETER,
     overhang: RING_LABEL_OVERHANG,
@@ -98,7 +105,7 @@ export function RailUsageStack({
     paddingBottom: COLUMN_PADDING_BOTTOM,
     peek: CUT_FADE
   })
-  if (usages.length === 0 || strip === null) {
+  if (usages.length === 0 || (strip === null && !standalone)) {
     return null
   }
   const sheetUsage = usages.find((usage) => usage.provider === shown) ?? usages[0]
@@ -116,11 +123,13 @@ export function RailUsageStack({
           style={fit.height === null ? styles.scroll : { flexGrow: 0, height: fit.height }}
           contentContainerStyle={[
             styles.column,
-            {
-              paddingLeft: center - DUO_STATUS_RING_DIAMETER / 2,
-              gap: fit.gap,
-              paddingBottom: fit.paddingBottom
-            }
+            standalone
+              ? styles.centered
+              : {
+                  paddingLeft: center - DUO_STATUS_RING_DIAMETER / 2,
+                  gap: fit.gap,
+                  paddingBottom: fit.paddingBottom
+                }
           ]}
           showsVerticalScrollIndicator={false}
           // Shown in part, the stack rests on whole rings.
@@ -133,6 +142,7 @@ export function RailUsageStack({
               key={usage.provider}
               usage={usage}
               now={now}
+              diameter={standalone ? STANDALONE_RING_DIAMETER : undefined}
               onPress={() => open(usage.provider)}
             />
           ))}
@@ -167,6 +177,11 @@ const stylesSheet = themedStyleSheet(() => ({
   column: {
     alignItems: 'flex-start',
     paddingTop: COLUMN_PADDING_TOP
+  },
+  centered: {
+    alignItems: 'center',
+    gap: spacing.lg,
+    paddingBottom: COLUMN_PADDING_BOTTOM
   },
   cut: {
     position: 'absolute',

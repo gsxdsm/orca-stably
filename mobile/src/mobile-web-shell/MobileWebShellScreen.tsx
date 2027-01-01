@@ -82,6 +82,7 @@ import { usePageFoldDivision, usePublishedFoldDivision } from './page-geometry/p
 import { usePageFontScale } from './page-geometry/page-font-scale'
 import { usePublishedShellKeyRail, useShellKeyRail } from './terminal-controls/use-shell-key-rail'
 import { useShellUsageRail } from '../rail-usage/use-shell-usage-rail'
+import { TabletUsageRail, useTabletUsageRail } from '../rail-usage/TabletUsageRail'
 import { pageSideStripRoom } from '../rail-usage/side-strip-holder'
 import { useRailRingsDuringChats } from '../rail-usage/rail-rings-during-chats-preference'
 import type { BridgeSideStripFree } from './bridge/page-geometry/bridge-side-strip-cover'
@@ -190,6 +191,7 @@ export function MobileWebShellScreen({
       return () => setShellFocused(false)
     }, [])
   )
+  const tabletRail = useTabletUsageRail(hostId, pageFold.onShellLayout, !overlay)
   // What this document last reported about itself; a restarted document starts unknown.
   const reportEpoch = useDocumentReportEpoch(documentLoaded)
   const [pageLocation, setPageLocation] = useState<{
@@ -513,8 +515,11 @@ export function MobileWebShellScreen({
         key={state.sessionId}
         ref={bridge.viewRef}
         // Overlays cannot cover the screen beneath; hide their opaque WebView until first paint.
-        style={{ flex: 1, opacity: overlay && pageFrame !== 'painted' ? 0 : undefined }}
-        onLayout={pageFold.onShellLayout}
+        style={[
+          { flex: 1, opacity: overlay && pageFrame !== 'painted' ? 0 : undefined },
+          tabletRail.pageStyle
+        ]}
+        onLayout={tabletRail.onPageLayout}
         generationDirectory={state.generationDirectory}
         sessionId={state.sessionId}
         bridgeEnabled={bridge.bridgeEnabled}
@@ -543,6 +548,7 @@ export function MobileWebShellScreen({
           }
         }}
       />
+      <TabletUsageRail rail={tabletRail} />
       {overlay ? null : <ShellPageCover label={openingLabel} visible={pageFrame === 'unpainted'} />}
       {/* A wide window's sidebar, when it is drawn here, has its own. */}
       {pageFrame === 'painted' && !backClaimed && (!isWideLayout || ownsHostArea) ? floating : null}
