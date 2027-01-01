@@ -6,7 +6,13 @@ import { persistMirrored } from '../storage/mirrored-storage-keys'
 // Per device: show every bot across all machines without capping, folding, or hiding quiet/paused bots.
 export const ALWAYS_SHOW_ALL_BOTS_KEY = 'orca:alwaysShowAllBots'
 
-let enabled = false
+export const DEFAULT_ALWAYS_SHOW_ALL_BOTS = true
+
+export function parseAlwaysShowAllBots(raw: string | null | undefined): boolean {
+  return raw === 'false' ? false : DEFAULT_ALWAYS_SHOW_ALL_BOTS
+}
+
+let enabled = DEFAULT_ALWAYS_SHOW_ALL_BOTS
 let revision = 0
 let writeChain: Promise<void> = Promise.resolve()
 const listeners = new Set<() => void>()
@@ -32,7 +38,7 @@ export async function reloadAlwaysShowAllBots(): Promise<void> {
   }
   // A choice made while reading is newer than what storage held.
   if (revision === loadRevision) {
-    publish(raw === 'true')
+    publish(parseAlwaysShowAllBots(raw))
   }
 }
 
@@ -64,9 +70,11 @@ function subscribe(listener: () => void): () => void {
 
 const read = (): boolean => enabled
 
-/** Whether this device shows every bot without capping or folding. Off until the user turns it on. */
+/** Whether this device shows every bot without capping or folding. On by default. */
 export function useAlwaysShowAllBots(): boolean {
   const shellStorage = useShellStorage()
   const saved = useSyncExternalStore(subscribe, read, read)
-  return shellStorage === null ? saved : shellStorage[ALWAYS_SHOW_ALL_BOTS_KEY] === 'true'
+  return shellStorage === null
+    ? saved
+    : parseAlwaysShowAllBots(shellStorage[ALWAYS_SHOW_ALL_BOTS_KEY])
 }
