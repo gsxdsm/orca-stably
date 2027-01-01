@@ -46,11 +46,7 @@ import { BotSidebarVirtualRows } from './rows/BotSidebarVirtualRows'
 import { useBotSidebarReorder } from './ordering/use-bot-sidebar-reorder'
 import { useBotSidebarSelection } from './ordering/use-bot-sidebar-selection'
 import { BotWindowOfflineStrip, BotWindowUnresolvedBotRow } from './rows/BotWindowOfflineRows'
-import {
-  collectUnresolvedBotWindowClaims,
-  useBotWindowScopedLists,
-  useBotWindowShortcutTargetsSync
-} from '../hosts/bot-window-scope'
+import * as ws from '../hosts/bot-window-scope'
 import { appStoreActions } from '@/store/actions'
 import * as cycle from './ordering/bots-keyboard-cycle-publication'
 
@@ -90,7 +86,7 @@ export function SidebarBotsSectionContent({
   const activeWorkspaceId = activeRoomId === null ? cycleOrigin : null
   const botWorkspaceId =
     tabScoped && activeWorkspaceId ? physicalWorkspaceOf(activeWorkspaceId) : activeWorkspaceId
-  const scoped = useBotWindowScopedLists(windowScoped, scopedClaims)
+  const scoped = ws.useBotWindowScopedLists(windowScoped, scopedClaims)
   // Bots and groups share one list and one order; the folded header shows bots only.
   const { windowClaims, allBots, bots, groups, savedEntries, allEntries, order } = scoped
   const { primaryBotId, primaryHostId, offlineStripDown } = scoped
@@ -99,7 +95,7 @@ export function SidebarBotsSectionContent({
   const [newMenuOpen, setNewMenuOpen] = useState(false)
   const [editingGroup, setEditingGroup] = useState<BotGroup | 'new' | null>(null)
   const unresolvedClaims = windowScoped
-    ? collectUnresolvedBotWindowClaims(windowClaims, bots, savedEntries)
+    ? ws.collectUnresolvedBotWindowClaims(windowClaims, bots, savedEntries)
     : []
   const foldersEnabled = !tabScoped
   const listRef = useRef<HTMLDivElement>(null)
@@ -137,7 +133,7 @@ export function SidebarBotsSectionContent({
     activeGroupId
   })
   const fillsWindow = windowScoped && !mixedSidebar
-  const onShortcutWorkersChange = useBotWindowShortcutTargetsSync(fillsWindow, entries, collapsed)
+  const onWorkers = ws.useBotWindowShortcutTargetsSync(fillsWindow, entries, collapsed)
   // The + menu unmounts with the folded header's controls; a fold it didn't see must not reopen it on unfold.
   if (collapsed && newMenuOpen) {
     setNewMenuOpen(false)
@@ -197,6 +193,10 @@ export function SidebarBotsSectionContent({
       appStoreActions.toggleCollapsedGroup(group.BOTS_GROUP_KEY)
     }
   }
+
+  const pad = list.shown || hasRequests || unresolvedClaims.length > 0 || paired.length > 0
+  const showEmpty =
+    !hasEntries && !hasRequests && !windowScoped && knownNoBot && paired.length === 0
 
   const section = (
     // The sidebar's SidebarBotsSplit owns this section's height cap.
@@ -278,8 +278,7 @@ export function SidebarBotsSectionContent({
               className={cn(
                 'bot-sidebar-scrollbar relative flex min-h-0 flex-col overflow-y-auto overscroll-y-contain [overflow-anchor:none]',
                 fillsWindow && 'flex-1',
-                (list.shown || hasRequests || unresolvedClaims.length > 0 || paired.length > 0) &&
-                  'pb-1 px-1',
+                pad && 'pb-1 px-1',
                 collapsed && 'hidden'
               )}
             >
@@ -291,11 +290,7 @@ export function SidebarBotsSectionContent({
                   {hasEntries && !arranged.length && (
                     <BotSidebarFilterHint focusRef={search.buttonRef} />
                   )}
-                  {!hasEntries &&
-                    !hasRequests &&
-                    !windowScoped &&
-                    knownNoBot &&
-                    paired.length === 0 && <SidebarBotsEmptyState onNewBot={creation.openNew} />}
+                  {showEmpty && <SidebarBotsEmptyState onNewBot={creation.openNew} />}
                   <BotPinnedHeader list={list} onReview={review} />
                   {rows.length > 0 ? (
                     <BotSidebarVirtualRows
@@ -370,7 +365,7 @@ export function SidebarBotsSectionContent({
                           dragIndex,
                           alwaysExpanded: tabScoped,
                           ignoreSleepingWorkers: tabScoped,
-                          onShortcutWorkersChange,
+                          onShortcutWorkersChange: onWorkers,
                           onReview: reviewBot,
                           ...rename,
                           selection: selectionForEntry(entry)
@@ -386,12 +381,8 @@ export function SidebarBotsSectionContent({
                       }}
                     />
                   ) : null}
-                  {unresolvedClaims.map(({ claim, bot }) => (
-                    <BotWindowUnresolvedBotRow
-                      key={`${claim.hostId}|${claim.botId}`}
-                      claim={claim}
-                      bot={bot}
-                    />
+                  {unresolvedClaims.map((u) => (
+                    <BotWindowUnresolvedBotRow key={`${u.claim.hostId}|${u.claim.botId}`} {...u} />
                   ))}
                   {showNoFolder && (
                     <div

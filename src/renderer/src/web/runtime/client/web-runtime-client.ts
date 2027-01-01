@@ -107,7 +107,7 @@ export class WebRuntimeClient {
     params?: unknown,
     options?: Parameters<WebRuntimeConnectionTransport['call']>[2] & { force?: true }
   ): Promise<RuntimeRpcResponse<unknown>> {
-    return method === 'status.get' && this.statusOwner
+    return method === 'status.get' && this.statusOwner && options?.executionHost === undefined
       ? this.statusOwner.refresh(options)
       : this.transport.call(method, params, options)
   }

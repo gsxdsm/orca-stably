@@ -102,10 +102,12 @@ export async function enrollWebRuntimeSubscription({
   throwIfSignalAborted(options?.signal)
   options?.assertCurrent?.()
   const id = nextId()
+  const executionHost = options?.executionHost
   const subscription = {
     id,
     method,
     params,
+    ...(executionHost ? { executionHost } : {}),
     callbacks,
     needsReplay: false,
     awaitingFirstResponse: true
@@ -116,7 +118,8 @@ export async function enrollWebRuntimeSubscription({
       id,
       deviceToken,
       method,
-      params
+      params,
+      ...(executionHost ? { executionHost } : {})
     })
   ) {
     subscriptions.delete(id)
@@ -131,7 +134,8 @@ export async function enrollWebRuntimeSubscription({
           id: nextId(),
           deviceToken,
           method: teardown.method,
-          params: teardown.params
+          params: teardown.params,
+          ...(executionHost ? { executionHost } : {})
         })
       }
     },

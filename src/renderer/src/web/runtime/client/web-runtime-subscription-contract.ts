@@ -19,6 +19,7 @@ export type WebRuntimeTransportSubscription = {
   id: string
   method: string
   params: unknown
+  executionHost?: string
   callbacks: WebRuntimeSubscriptionCallbacks
   needsReplay: boolean
   awaitingFirstResponse: boolean
@@ -26,6 +27,7 @@ export type WebRuntimeTransportSubscription = {
 
 export type WebRuntimeSubscribeOptions = {
   expectedEnvironmentRuntimeId?: string
+  executionHost?: string
   beforeSend?: () => void
   signal?: AbortSignal
   timeoutMs?: number
@@ -75,7 +77,8 @@ export async function pinWebRuntimeSubscription(
   const status = await client.call('status.get', undefined, {
     timeoutMs: options.timeoutMs,
     signal: options.signal,
-    expectedConnectionEpoch: epoch
+    expectedConnectionEpoch: epoch,
+    ...(options.executionHost ? { executionHost: options.executionHost } : {})
   })
   if (!status.ok || status._meta?.runtimeId !== options.expectedEnvironmentRuntimeId) {
     throw new Error(RUNTIME_CONNECTION_CHANGED_MESSAGE)

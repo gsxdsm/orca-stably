@@ -88,6 +88,14 @@ describe('a relayed desktop/web client on the WSL host', () => {
     expect(registry.validateToken(child!.token)).toBeNull()
   })
 
+  it('is minted on any Orca host, not only WSL orcad, for paired-server relay', () => {
+    const { registry, windows, sync } = wslHost()
+    wslOrcad.is = false
+    const { devices } = sync(windows.deviceId, [phone, client])
+    expect(devices.map((device) => device.phoneKey)).toEqual([phone.phoneKey, client.phoneKey])
+    expect(registry.getDevice(devices[1]!.deviceId)?.scope).toBe('runtime')
+  })
+
   it('is never minted by a session-only key or over a browser tab’s socket', () => {
     const { server, registry, windows, sync } = wslHost()
     const tab = registry.forkDeviceKey(
