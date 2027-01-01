@@ -1,5 +1,6 @@
 import type { AgentSessionConversationCommand } from '../../../../../../src/shared/agent-session/conversation-context/agent-session-conversation-command'
 import type { AgentSessionSlashCommand } from '../../../../../../src/shared/agent-session/agent-session-wire'
+import type { PendingNativeChatFile } from '../attachments/mobile-native-chat-file-attachment'
 import {
   getAgentAnsweredNativeChatCommands,
   getNativeChatAgentProfile,
@@ -247,4 +248,15 @@ export function openFileMenuEdit(
     draft: before + lead + value.slice(cursor),
     caret: before.length + lead.length
   }
+}
+
+export type MobileNativeChatStructuredComposer = {
+  catalog: MobileComposerStructuredCatalog
+  onSlashMenuOpen: () => void
+  onOpenFile?: (path: string) => void
+  onSlashMenuDemand?: (open: boolean) => void
+  onAttachFiles?: () => void
+  // An uploading attachment must hold Send.
+  files: readonly PendingNativeChatFile[]
+  onRemoveFile: (id: string) => void
 }

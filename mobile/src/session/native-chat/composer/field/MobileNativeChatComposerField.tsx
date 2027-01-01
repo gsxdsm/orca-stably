@@ -18,6 +18,8 @@ export function MobileNativeChatComposerField({
   dictationPreview,
   placeholder,
   ref,
+  onPasteImages: _onPasteImages,
+  readClipboardImage: _readClipboardImage,
   onKeyboardSubmit: _onKeyboardSubmit,
   onAcceptSuggestion: _onAcceptSuggestion,
   onWebPaste: _onWebPaste,

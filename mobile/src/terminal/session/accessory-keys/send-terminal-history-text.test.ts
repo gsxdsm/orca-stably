@@ -42,9 +42,9 @@ function makeController({
     streams: { ptyModesRef: { current: modes } },
     attachments: {
       handlePaste: vi.fn<TerminalHistorySendController['attachments']['handlePaste']>(
-        async (text?: string) => {
-          if (text !== undefined) {
-            pasted.push(text)
+        async (input) => {
+          if (typeof input === 'string') {
+            pasted.push(input)
           }
         }
       )

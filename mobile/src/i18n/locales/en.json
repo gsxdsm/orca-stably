@@ -4280,7 +4280,9 @@
       "sendSteerHint": "Goes into what the agent is doing now",
       "promptSuggestionHint": "Swipe right to accept suggestion",
       "acceptPromptSuggestion": "Accept suggestion",
-      "draftNotSaved": "Draft couldn't be saved. It may be lost if you close the app."
+      "draftNotSaved": "Draft couldn't be saved. It may be lost if you close the app.",
+      "skippedUnsupportedPaste_one": "Skipped {{count}} unsupported file",
+      "skippedUnsupportedPaste_other": "Skipped {{count}} unsupported files"
     },
     "contextUsage": {
       "title": "Context",

@@ -4,6 +4,10 @@ import { themedStyleSheet } from '../../../../theme/themed-styles'
 import type { ComposerRoomMention } from '../menus/MobileNativeChatComposerMenu'
 import type { MentionBots } from '../menus/use-mobile-native-chat-mention-bots'
 import type { MobileSelectionEvent } from '../../../../dictation/mobile-dictation-text-insertion'
+import type {
+  MobileComposerImagePasteHandler,
+  MobileComposerPastedImage
+} from '../mobile-native-chat-composer-image-paste'
 
 export type MobileNativeChatComposerFieldProps = Omit<
   TextInputProps,
@@ -32,6 +36,8 @@ export type MobileNativeChatComposerFieldProps = Omit<
   imageCount?: number
   roomMentions?: readonly ComposerRoomMention[]
   draftScopeKey?: string | null
+  onPasteImages?: MobileComposerImagePasteHandler
+  readClipboardImage?: () => Promise<MobileComposerPastedImage | null>
 }
 
 // Use the field’s exact font so the web overlay and transparent textarea occupy identical space.
