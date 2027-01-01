@@ -1,3 +1,4 @@
+import { routedSessionLaunch } from '../../../shared/agent-launch/model-routes/agent-model-routes'
 import {
   antigravityChatAuthEnvironment,
   launchAntigravityChatAuth
@@ -86,6 +87,7 @@ async function readAcpLaunchInvocation(
     overlayEnvironmentVariables(base, launchEnv, process.platform)
   )
   inheritWindowsDiscoveryPath(base, env)
+  Object.assign(env, deps.resolveRouteEnv?.())
   const commandSettings = deps.resolveCommandSettings?.()
   const builtInAgent = isTuiAgent(baseSpec.agent) ? baseSpec.agent : null
   const settingsKey =
@@ -155,7 +157,7 @@ export function acpStructuredLaunchPart(
       chat: identity.sessionId,
       resolveEnvironment: basis.baseEnvironment,
       resolveLaunchEnv: () => basis.launchEnv(),
-      resolveCommandSettings: basis.commandSettings,
+      ...routedSessionLaunch(basis),
       refreshEnvironmentAfterMiss: basis.refreshAfterMissingProgram,
       resolveWorkingDirectory: basis.launchDirectory,
       ...(deps.resolveCommand ? { resolveCommand: deps.resolveCommand } : {}),

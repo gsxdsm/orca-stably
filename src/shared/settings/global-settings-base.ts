@@ -1,3 +1,4 @@
+import type { AgentModelRouteSettings } from '../agent-launch/model-routes/agent-model-routes'
 import type { UnifiedSidebarIntro } from './unified-sidebar-intro'
 import type { UnifiedSidebarView } from './unified-sidebar-view'
 import type { SettingsFileState } from './settings-file/settings-file-types'
@@ -87,6 +88,7 @@ type DesktopWindowSettings = {
 /** Settings groups owned by their feature modules and composed into GlobalSettings. */
 export type GlobalSettingsBase = AntigravityChatAuthSettings &
   AntigravityUsageSourceSettings &
+  AgentModelRouteSettings &
   PairingInterfaceSettings &
   DefaultWorktreeHostSettings &
   UncHostGlobalSettings &

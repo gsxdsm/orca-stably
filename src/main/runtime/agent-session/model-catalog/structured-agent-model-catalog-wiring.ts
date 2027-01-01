@@ -1,3 +1,4 @@
+import { withRoutedModelsInCatalog } from '../../../native-chat/agent-model-catalog/agent-model-catalog-routed-models'
 import type { AgentModelCatalogRunningAccountDeps } from '../../../native-chat/agent-model-catalog/agent-model-catalog-running-account'
 import type { StructuredAgentSessionHost } from '../../../native-chat/agent-session-wire/host/structured-agent-session-host'
 import { agentModelCatalogStore } from '../../../native-chat/agent-model-catalog/agent-model-catalog-store'
@@ -181,21 +182,25 @@ async function constructCatalogOwner(
             import('../../../native-chat/agent-session-wire/providers/structured-agent-session-provider-support'),
             import('../records/agent-session-passive-read-folder')
           ])
-          return createAgentModelCatalogService({
-            store: agentModelCatalogStore,
-            getConversation: (id) => access?.store.getConversation(id) ?? undefined,
-            getRecord: (id) => access?.store.getRecord(id) ?? undefined,
-            drivesRecord: (record) => agentDrivesSession(agents, record),
-            resolveAccountHome: deps.resolveAgentAccountHome!,
-            ...structuredAgentModelCatalogAccountReads(() => access?.host ?? null),
-            recordWorkspacePath: (record) =>
-              chatPassiveReadFolder(record, deps.resolveWorkspacePath).catch(() => null),
-            agentReadsProjectModelConfig,
-            workspaceMayOverrideDefaultModel,
-            hasChatRecords: (agent) =>
-              (access?.store.listConversations() ?? []).some((record) => record.provider === agent),
-            ...discovery
-          })
+          return withRoutedModelsInCatalog(
+            createAgentModelCatalogService({
+              store: agentModelCatalogStore,
+              getConversation: (id) => access?.store.getConversation(id) ?? undefined,
+              getRecord: (id) => access?.store.getRecord(id) ?? undefined,
+              drivesRecord: (record) => agentDrivesSession(agents, record),
+              resolveAccountHome: deps.resolveAgentAccountHome!,
+              ...structuredAgentModelCatalogAccountReads(() => access?.host ?? null),
+              recordWorkspacePath: (record) =>
+                chatPassiveReadFolder(record, deps.resolveWorkspacePath).catch(() => null),
+              agentReadsProjectModelConfig,
+              workspaceMayOverrideDefaultModel,
+              hasChatRecords: (agent) =>
+                (access?.store.listConversations() ?? []).some(
+                  (record) => record.provider === agent
+                ),
+              ...discovery
+            })
+          )
         })()
       : undefined
     return {

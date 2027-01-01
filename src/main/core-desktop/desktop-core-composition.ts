@@ -1,3 +1,4 @@
+import { bindAgentModelRouteStore } from '../agent-launch/model-routes/agent-model-route-store'
 import { sweepOrphanedAgentBrowserSessionsIfPresent } from '../browser/agent-browser/helper-process/sweep-orphaned-sessions'
 import { registerAgentCliConsent } from '../runtime/host-runtime-capabilities'
 import { agentCliAutoUpdate } from '../runtime/construction/runtime-agent-cli-auto-update'
@@ -82,6 +83,7 @@ function startCoreObservers(core: DesktopCore, store: Store, deps: DesktopCoreCo
     () => core.runtime?.parts.tabs
   )
   core.skillTransactionRecovery = startSkillTransactionRecovery(paths.userData)
+  bindAgentModelRouteStore(store)
   core.stats = new StatsCollector()
   feedAgentSessionStats(core.stats, agentHookServer)
   feedPRRefreshStats(core.stats, () => store.getRepos())
