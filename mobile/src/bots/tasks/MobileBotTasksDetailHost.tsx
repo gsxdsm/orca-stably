@@ -3,17 +3,17 @@ import { useRouter } from 'expo-router'
 import { chatPaneKey } from '../../../../src/shared/agent-session/view/structured-agent-session-projection'
 import type { BotChatTreeWorker } from '../../../../src/shared/bots/chat-tree/bot-chat-tree'
 import type { BotItem } from '../../../../src/shared/bots/items/bot-items'
-import {
-  LOCAL_EXECUTION_HOST_ID,
-  parseExecutionHostId
-} from '../../../../src/shared/execution-host/execution-host'
+import { LOCAL_EXECUTION_HOST_ID } from '../../../../src/shared/execution-host/execution-host'
 import { HostStatusGatesContext } from '../../components/host-connection/host-protocol-gates-context'
+import type { ToastContent } from '../../components/feedback/toast-content'
 import { useMobileTranslation } from '../../i18n/use-mobile-translation'
 import type { MobileGroupRoomTarget } from '../../session/native-chat/agent-session/mobile-group-member-room'
 import { openMobileStructuredSession } from '../../session/native-chat/agent-session/open-mobile-structured-session'
 import { botCardChatOpener } from '../../session/native-chat/transcript/bot-cards/mobile-bot-card-chat-open'
+import type { MobileSessionRouteParams } from '../../session/mobile-session-route'
 import { useOpenMobileSession } from '../../session/use-open-mobile-session'
 import { useHostStatusGates } from '../../transport/connection/host-status-gates'
+import { useRpcClientContext } from '../../transport/connection/client-context'
 import { botGroupRouteHref } from '../bot-group-room-host'
 import { botHomeWorktreeId } from '../core/host-bots-read'
 import { openBotItemFile, type OpenBotItemFileOptions } from '../items/bot-item-file-open'
@@ -47,7 +47,7 @@ export function MobileBotTasksDetailHost({
   onBack: () => void
   onItemMutated: () => void
   onItemMovedAcrossHosts: (createdItem: BotItem, target: MobileBotTarget) => void
-  showToast: (message: string) => void
+  showToast: (toast: string | ToastContent) => void
 }): React.JSX.Element {
   const { target, uid } = selected
   const [sheet, setSheet] = useState<BotItemSheet | null>(null)
@@ -56,6 +56,7 @@ export function MobileBotTasksDetailHost({
   const router = useRouter()
   const openMobileSession = useOpenMobileSession()
   const openBotHome = useOpenBotHome()
+  const rpcClients = useRpcClientContext()
   const cancelOpenRef = useRef<(() => void) | null>(null)
   useEffect(() => () => cancelOpenRef.current?.(), [])
 
@@ -122,31 +123,43 @@ export function MobileBotTasksDetailHost({
       cancelOpenRef.current = () => {
         live = false
       }
-      openBotItemWorker(worker, {
+      const workerDeps = {
         client: target.client,
-        loaded: [],
-        open: (found) => {
-          if (!found.worktreeId) {
-            return
-          }
-          const workerHost = parseExecutionHostId(found.hostId)
-          const executionHost =
-            workerHost?.kind === 'runtime' && target.executionHost === LOCAL_EXECUTION_HOST_ID
-              ? workerHost.id
-              : target.executionHost
-          openMobileSession({
-            hostId: target.pairedHostId,
-            worktreeId: found.worktreeId,
-            ...(found.paneKey ? { paneKey: found.paneKey } : {}),
-            ...(executionHost !== LOCAL_EXECUTION_HOST_ID ? { executionHost } : {})
-          })
+        loaded: [] as readonly BotChatTreeWorker[],
+        hostId: target.pairedHostId,
+        executionHost: target.executionHost,
+        getAllClients: rpcClients.getAllClients,
+        hostContext: {
+          hostId: target.pairedHostId,
+          ...(target.executionHost !== LOCAL_EXECUTION_HOST_ID
+            ? { executionHost: target.executionHost }
+            : {}),
+          getAllClients: rpcClients.getAllClients
         },
-        room: pushRoom,
+        open: (session: MobileSessionRouteParams) => openMobileSession(session),
+        room: (
+          { groupId, threadId }: MobileGroupRoomTarget,
+          resolvedHost?: string | { hostId: string; executionHost?: typeof target.executionHost }
+        ) => {
+          const resolvedHostId =
+            typeof resolvedHost === 'string' ? resolvedHost : resolvedHost?.hostId
+          const resolvedExecutionHost =
+            typeof resolvedHost === 'string' ? LOCAL_EXECUTION_HOST_ID : resolvedHost?.executionHost
+          router.push(
+            botGroupRouteHref(
+              resolvedHostId ?? target.pairedHostId,
+              groupId,
+              resolvedExecutionHost ?? target.executionHost,
+              threadId
+            )
+          )
+        },
         current: () => live,
         showToast
-      })
+      }
+      openBotItemWorker(worker, workerDeps)
     },
-    [target, openMobileSession, pushRoom, showToast]
+    [target, openMobileSession, router, rpcClients.getAllClients, showToast]
   )
 
   const openFile = useCallback(
@@ -227,10 +240,11 @@ function TargetDetailInner({
   onCommentBoxHeight: (height: number) => void
   onItemMutated: () => void
   onItemMovedAcrossHosts: (createdItem: BotItem, target: MobileBotTarget) => void
-  showToast: (message: string) => void
+  showToast: (toast: string | ToastContent) => void
 }): React.JSX.Element {
   const moves = useBotItemMoves({
     client: target.client,
+    hostKey: target.hostKey,
     hostName: target.hostName,
     showToast
   })
@@ -253,6 +267,8 @@ function TargetDetailInner({
         onOpenFile={onOpenFile}
         onCommentBoxHeight={onCommentBoxHeight}
         stepper={null}
+        rowOf={() => null}
+        isNew={() => false}
         showToast={showToast}
         showMachineBadge={showMachineBadge}
         allBotTargets={allBotTargets}

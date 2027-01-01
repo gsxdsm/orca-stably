@@ -266,6 +266,7 @@ export function MobileBotTasksScreen(): React.JSX.Element {
                     id={id}
                     items={syntheticItems}
                     total={rows.length}
+                    online={rows.some((row) => row.target.online)}
                     onMoreClosed={null}
                     onCancelAll={null}
                     isUnseen={(synthetic) => entryByUid.get(synthetic.uid)?.unseen ?? false}

@@ -4,6 +4,7 @@ import type { Bot } from '../../../../src/shared/bot-types'
 import type { BotChatTreeWorker } from '../../../../src/shared/bots/chat-tree/bot-chat-tree'
 import type { BotItem } from '../../../../src/shared/bots/items/bot-items'
 import { ListRow } from '../../components/list/ListRow'
+import type { ToastContent } from '../../components/feedback/toast-content'
 import { useMobileTranslation } from '../../i18n/use-mobile-translation'
 import { radii, spacing, type } from '../../theme/mobile-theme'
 import { themedStyleSheet, useThemedStyles } from '../../theme/themed-styles'
@@ -33,7 +34,11 @@ export type MobileBotItemPageProps = {
   uid: string
   /** Up and down through the list the item opened from; null when it opened from elsewhere. */
   stepper: PhoneBotItemStepper | null
-  showToast: (message: string) => void
+  /** An item as the list shows it, drawn at once while its page is read; null when it isn't listed. */
+  rowOf: (uid: string) => BotItem | null
+  /** It changed since the owner last looked. */
+  isNew: (row: BotItem) => boolean
+  showToast: (toast: string | ToastContent) => void
   reads: number
   online: boolean
   hostName: string
@@ -46,6 +51,8 @@ export type MobileBotItemPageProps = {
   onOpenFile: (path: string, options?: OpenBotItemFileOptions) => void
   /** The docked box's height, so a toast sits just above it. */
   onCommentBoxHeight: (height: number) => void
+  /** What its parent keeps clear under the page; left out in a sheet, which lifts the page for the keyboard. */
+  roomBelow?: number
   /** Show the machine name beside the assigned bot (multi-machine Tasks view). */
   showMachineBadge?: boolean
   /** All bots across all machines for same-host reassign and cross-host move. */

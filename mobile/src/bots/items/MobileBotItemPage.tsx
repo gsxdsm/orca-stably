@@ -90,7 +90,7 @@ const NO_ROW = (): BotItem | null => null
 const NOT_NEW = (): boolean => false
 
 export function MobileBotItemPage(
-  props: MobileBotItemPageProps & {
+  props: Omit<MobileBotItemPageProps, 'rowOf' | 'isNew' | 'roomBelow'> & {
     /** An item as the list shows it, drawn at once while its page is read; null when it isn't listed. */
     rowOf?: (uid: string) => BotItem | null
     /** It changed since the owner last looked. */
