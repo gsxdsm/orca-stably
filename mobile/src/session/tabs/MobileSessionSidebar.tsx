@@ -1,3 +1,4 @@
+import type { MobileSessionGroups } from '../mobile-session-groups'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   Pressable,
@@ -13,16 +14,17 @@ import {
 import { MotionView } from '../../components/motion/css-transition'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Plus } from 'lucide-react-native'
+import { glassSurface } from '../../components/glass/glass-surface'
 import { pressFeedbackStyle } from '../../components/controls/press-feedback'
+import { DIM_FADE } from '../../components/motion/dim-fade'
 import { StatusDot } from '../../components/feedback/StatusDot'
 import { useNow } from '../../hooks/use-now'
 import { useMobileTranslation } from '../../i18n/use-mobile-translation'
-import { triggerSelection } from '../../platform/haptics/haptics'
 import { useReduceMotion } from '../../platform/accessibility/use-reduced-motion'
 import { feedback, radii, spacing, type } from '../../theme/mobile-theme'
 import { themedStyleSheet, useThemedStyles } from '../../theme/themed-styles'
 import { useMobileColors } from '../../theme/use-mobile-color-scheme'
-import type { MobileSessionController } from '../use-mobile-session-controller'
+import { mobileNativeChatHoldsUnsent } from '../native-chat/composer/drafts/mobile-native-chat-unsent'
 import type { MobileSessionTabSummary } from './mobile-session-tab-rows'
 import { MobileSessionOtherWorkspaces } from './MobileSessionOtherWorkspaces'
 import {
@@ -34,6 +36,7 @@ import {
   useTabSummaries,
   type MobileSessionTabSummaryChannel
 } from './use-mobile-session-tab-summaries'
+import { keepReturnedFile } from './pending-session-selection'
 import { SidebarFade } from './MobileSessionSidebarFade'
 import {
   useMobileSessionKeepRunningOnClose,
@@ -49,18 +52,16 @@ import type { MobileSessionSidebar as SidebarState } from './use-mobile-session-
 const PILL_HEIGHT = 48
 
 export type MobileSessionSidebarController = Pick<
-  MobileSessionController,
-  | 'hostId'
-  | 'worktreeId'
-  | 'worktreeName'
-  | 'client'
-  | 'activeSessionTabId'
-  | 'switchSessionTab'
-  | 'handleCloseSessionTab'
-  | 'handleOpenNewTab'
-  | 'createTabBusy'
-  | 'connState'
-  | 'statusDot'
+  MobileSessionGroups,
+  | 'route'
+  | 'connection'
+  | 'workspace'
+  | 'tabState'
+  | 'selection'
+  | 'tabSwitching'
+  | 'closeActions'
+  | 'presentation'
+  | 'panelRoutes'
 > &
   MobileSessionSidebarPlacesController
 
@@ -87,47 +88,58 @@ export function MobileSessionSidebar({
   const tabs = useTabSummaries(summaries)
   // The sidebar's one clock: the Older fold and the other workspaces' times read it.
   const now = useNow(60_000)
-  const {
-    hostId,
-    worktreeId,
-    worktreeName,
-    client,
-    activeSessionTabId,
-    switchSessionTab,
-    handleCloseSessionTab,
-    handleOpenNewTab,
-    createTabBusy,
-    connState,
-    statusDot
-  } = controller
+  const { hostId, worktreeId } = controller.route
+  const { worktreeName } = controller.workspace
+  const { client, presentedConnState } = controller.connection
+  const { activeSessionTabId } = controller.tabState
+  const { switchSessionTab } = controller.tabSwitching
+  const { askAboutUnsavedNote, handleCloseSessionTab } = controller.closeActions
+  const { handleOpenNewTab, createTabBusy } = controller.panelRoutes
+  const { statusDot } = controller.presentation
   const stopConfirm = useMobileSessionTabStopConfirm(
     handleCloseSessionTab,
     tabs,
     activeSessionTabId
   )
   const pick = (tab: MobileSessionTabSummary['tab']) => {
-    if (tab.id !== activeSessionTabId) {
-      // The one tab switch that buzzes: the user picked it. Landing tabs, splits and links stay quiet.
-      triggerSelection()
+    const pending = controller.selection.pendingSelectionRef.current
+    // A new tab still opening covers the current one, which then has to come back.
+    if (tab.id !== activeSessionTabId || controller.presentation.pendingTabCovers) {
       switchSessionTab(tab, { wakeWslDistro: true })
+    } else if (
+      (tab.type === 'terminal' || tab.type === 'agent-session') &&
+      pending?.kind === 'tab' &&
+      pending.tabId === tab.id &&
+      pending.fallbackTabId
+    ) {
+      switchSessionTab(tab, { wakeWslDistro: true })
+    } else {
+      keepReturnedFile(controller.selection.pendingSelectionRef, tab.id)
     }
     if (!sidebar.docked) {
       sidebar.close()
     }
   }
   // Stable for the memoized tab list; each call runs this render's handlers.
-  const latest = useRef({ pick, ask: stopConfirm.ask, close: handleCloseSessionTab })
+  const handlers = {
+    pick,
+    ask: stopConfirm.ask,
+    askNote: askAboutUnsavedNote
+  }
+  const latest = useRef(handlers)
   useEffect(() => {
-    latest.current = { pick, ask: stopConfirm.ask, close: handleCloseSessionTab }
+    latest.current = handlers
   })
   const onPick = useCallback((tab: MobileSessionTabSummary['tab']) => latest.current.pick(tab), [])
-  const closeTab = useCallback<typeof handleCloseSessionTab>(
-    (tab, closingTogether) => latest.current.close(tab, closingTogether),
-    []
-  )
+  const askNote = useCallback<typeof askAboutUnsavedNote>((tab) => latest.current.askNote(tab), [])
   const keepsRunningOnClose = useMobileSessionKeepRunningOnClose(client, tabs)
+  const holdsUnsent = useCallback(
+    (tab: MobileSessionTabSummary['tab']) =>
+      mobileNativeChatHoldsUnsent({ hostId, worktreeId }, tab.id),
+    [hostId, worktreeId]
+  )
   const onStopTabs = useCallback((stop: MobileSessionTabStop) => latest.current.ask(stop), [])
-  const createDisabled = createTabBusy || connState !== 'connected'
+  const createDisabled = createTabBusy || presentedConnState !== 'connected'
   const pillBottom = insets.bottom + spacing.md
   const reduceMotion = useReduceMotion()
   // Opening on a long list shows the current tab: scrolled to a third of the way down, once.
@@ -221,13 +233,15 @@ export function MobileSessionSidebar({
           <MobileSessionSidebarPlaces controller={controller} sidebar={sidebar} />
           <MobileSessionSidebarTabs
             activeSessionTabId={activeSessionTabId}
-            handleCloseSessionTab={closeTab}
+            askAboutUnsavedNote={askNote}
+            handleCloseSessionTab={handleCloseSessionTab}
             tabs={tabs}
             now={now}
             frozen={!sidebar.docked}
             onPick={onPick}
             onStopTabs={onStopTabs}
             keepsRunningOnClose={keepsRunningOnClose}
+            holdsUnsent={holdsUnsent}
             onCurrentLayout={revealCurrent}
           />
           <MobileSessionOtherWorkspaces
@@ -256,14 +270,14 @@ export function MobileSessionSidebar({
           <MotionView
             style={[
               styles.pill,
-              pressFeedbackStyle('surface', pressed, {
+              pressFeedbackStyle('glass', pressed, {
                 fill: colors.translucentFill,
                 reduceMotion
               }),
               createDisabled && styles.pillDisabled
             ]}
           >
-            <Plus size={18} color={colors.onCreateActionFill} strokeWidth={2.4} />
+            <Plus size={20} color={colors.textPrimary} strokeWidth={2} />
             <Text style={styles.pillText}>{t('session.sheets.newTab', 'New tab')}</Text>
           </MotionView>
         )}
@@ -294,7 +308,7 @@ const stylesSheet = themedStyleSheet((colors, scheme) => ({
   placeRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xsm, minWidth: 0 },
   placeText: { fontSize: 13, lineHeight: 18, flexShrink: 1, color: colors.textMuted },
   pillAnchor: { position: 'absolute', right: spacing.lg },
-  // Home's create button, as a labelled pill: the app's one create colour.
+  // Home's create button, as a labelled pill.
   pill: {
     height: PILL_HEIGHT,
     flexDirection: 'row',
@@ -303,13 +317,12 @@ const stylesSheet = themedStyleSheet((colors, scheme) => ({
     paddingLeft: spacing.lg,
     paddingRight: spacing.lgx,
     borderRadius: radii.pill,
-    backgroundColor: colors.createActionFill,
-    shadowColor: '#000',
-    shadowOpacity: 0.3,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 5 },
-    elevation: 6
+    ...glassSurface('control', scheme, {
+      backgroundColor: colors.sheetGroup,
+      borderWidth: StyleSheet.hairlineWidth,
+      borderColor: colors.composerBorder
+    })
   },
-  pillDisabled: { opacity: feedback.disabledOpacity },
-  pillText: { ...type.button, color: colors.onCreateActionFill }
+  pillDisabled: { opacity: feedback.disabledOpacity, ...DIM_FADE },
+  pillText: { ...type.button, color: colors.textPrimary }
 }))

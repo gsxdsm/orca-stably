@@ -6,19 +6,20 @@ import { z } from 'zod'
 import {
   bestEffortFsyncDirectorySync,
   writeDurableSecureJsonFile
-} from '../../shared/secure-storage/secure-file'
-import { E2EE_KEYPAIR_FILENAME } from '../../shared/remote-runtime/host-store/runtime-e2ee-keypair-file'
+} from '#shared/secure-storage/secure-file'
+import { E2EE_KEYPAIR_FILENAME } from '#shared/remote-runtime/host-store/runtime-e2ee-keypair-file'
 import { writeNewE2EEKeypair } from './rpc/server/pairing/e2ee-keypair'
 import {
   BOT_SHARE_DEVICES_FILENAME,
   DEVICE_REGISTRY_FILENAME
 } from './rpc/server/pairing/mobile-pairing-files'
 import { HOST_INSTALLATION_FILENAME } from './hosts/platform-probe/host-descriptor'
-import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
-import { isFileMissing } from '../../shared/errors/errno-code'
+import { lazyZodSchema } from '#shared/schema/lazy-zod-schema'
+import { isFileMissing } from '#shared/errors/errno-code'
+import { errorMessage } from '#shared/errors/error-message'
 
 export const HOST_INSTANCE_FILENAME = 'orca-host-instance.json'
-export const ORCA_INSTANCE_ID_ENV = 'ORCA_INSTANCE_ID'
+const ORCA_INSTANCE_ID_ENV = 'ORCA_INSTANCE_ID'
 const MAX_HOST_INSTANCE_FILE_BYTES = 4 * 1024
 const IDENTITY_FILENAMES = [
   E2EE_KEYPAIR_FILENAME,
@@ -28,7 +29,7 @@ const IDENTITY_FILENAMES = [
 ] as const
 const STAGED_SUFFIX = '.next'
 /** Replaced identity files are moved here so an unwanted rotation can be undone by hand. */
-export const IDENTITY_BACKUPS_DIRNAME = 'orca-identity-backups'
+const IDENTITY_BACKUPS_DIRNAME = 'orca-identity-backups'
 const MAX_IDENTITY_BACKUPS = 5
 const BACKUP_NAME_RE = /^\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}-\d{3}Z-[0-9a-f]{6}$/
 
@@ -58,7 +59,7 @@ export type HostIdentityWrite = (path: string, value: unknown) => boolean
 export class HostIdentityRotationNotStartedError extends Error {
   constructor(cause: unknown) {
     super(
-      `Could not write the new pairing identity; the current one is unchanged: ${cause instanceof Error ? cause.message : String(cause)}`,
+      `Could not write the new pairing identity; the current one is unchanged: ${errorMessage(cause)}`,
       { cause }
     )
     this.name = 'HostIdentityRotationNotStartedError'

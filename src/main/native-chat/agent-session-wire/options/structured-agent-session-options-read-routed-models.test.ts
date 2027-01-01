@@ -89,6 +89,7 @@ async function readLiveHermesOptions(model: string, live: StructuredAgentSession
         optionsContext: async () => ({ floor: null, goalSource: { goal: null, row: null } })
       },
       inputOrder: { hasInputs: () => false },
+      physicalCursor: () => ({ epoch: 'epoch-1', sequence: 0 }),
       visitItems: () => {},
       wroteBeforeOpen: () => false,
       submissions: () => []
@@ -180,36 +181,47 @@ describe('live ACP Hermes routed models', () => {
 
   it('keeps crossesAgentModelRoute safety intact for live Hermes model picks', async () => {
     let record = hermesSessionRecord('NemoChonk-Nano-95B')
-    const deps = {
-      store: {
-        getRecord: () => record,
-        replaceSessionOptions: async () => record,
-        updateRecord: async (
-          _sessionId: string,
-          command: Parameters<
-            Parameters<typeof recordStructuredAgentSessionOptionIntent>[0]['store']['updateRecord']
-          >[1]
-        ) => {
-          if (command.kind === 'pick-option') {
-            const picked = pickAgentSessionOption(record, command.args)
-            record = { ...record, options: { ...picked.options } }
+    type OptionIntentContext = Parameters<typeof recordStructuredAgentSessionOptionIntent>[0]
+    type OptionIntentTurn = Parameters<typeof recordStructuredAgentSessionOptionIntent>[1]
+    const context = {
+      deps: {
+        adapter: {},
+        store: {
+          getRecord: () => record,
+          replaceSessionOptions: async () => record,
+          updateRecord: async (
+            _sessionId: string,
+            command: Parameters<OptionIntentContext['deps']['store']['updateRecord']>[1]
+          ) => {
+            if (command.kind === 'pick-option') {
+              const picked = pickAgentSessionOption(record, command.args)
+              record = { ...record, options: { ...picked.options } }
+            }
+            return record
           }
-          return record
+        },
+        agents: {
+          definition: () => hermesDefinition
         }
-      } as Parameters<typeof recordStructuredAgentSessionOptionIntent>[0]['store'],
-      agents: {
-        definition: () => hermesDefinition
+      },
+      startFlights: {
+        get: () => undefined
       }
-    }
+    } as unknown as OptionIntentContext
     const ctx = {
       sessionId: 'session-1',
       fence: record.lease.runtimeFence,
+      journal: {
+        reads: {
+          input: async () => ({})
+        }
+      },
       publish: () => {},
       now: () => 100
-    }
+    } as unknown as OptionIntentTurn
 
     // Same route source (omlx-splash): allowed.
-    const sameSource = await recordStructuredAgentSessionOptionIntent(deps, ctx, {
+    const sameSource = await recordStructuredAgentSessionOptionIntent(context, ctx, {
       key: 'model',
       value: 'Qwen3.8-30B'
     })
@@ -217,7 +229,7 @@ describe('live ACP Hermes routed models', () => {
     expect(record.options?.model).toBe('Qwen3.8-30B')
 
     // Different route source (omniroute): refused.
-    const otherSource = await recordStructuredAgentSessionOptionIntent(deps, ctx, {
+    const otherSource = await recordStructuredAgentSessionOptionIntent(context, ctx, {
       key: 'model',
       value: 'omni-pro'
     })
@@ -227,7 +239,7 @@ describe('live ACP Hermes routed models', () => {
     }
 
     // Unrouted live model from a routed session: refused.
-    const unrouted = await recordStructuredAgentSessionOptionIntent(deps, ctx, {
+    const unrouted = await recordStructuredAgentSessionOptionIntent(context, ctx, {
       key: 'model',
       value: 'anthropic/claude-sonnet-4-6'
     })
