@@ -353,6 +353,10 @@ export const PROT_CHECKS = {
   ...checkTable(
     'floatingWorkspaceInSettings floatingTerminalDefaultedForAllUsers worktreeCardStyleInSettings workspaceBoardAvailable skillsPageAvailable orcaChatHistoryNoticeEligible agentCliAutoUpdatePromptSeen>b;disabledPlugins floatingTerminalTrustedCwds allowedUncHosts>sa;pluginConsents>sm;pluginExternalHostGrants>*=>sa;telemetry>so;activeRuntimeEnvironmentId>ns;settingsFileState>governed:sa pending:*=>so paused:t1?;accountCooldowns accountFallbackCooldowns>p=>*=>n;automaticAccountSwitchHandledCuts>p=>sa;automaticAccountSwitchFloors>p=>n;automaticAccountSwitchHistory>p=>so'
   ),
+  agentModelRoutes: rec(
+    (k) => ATOMS.t(k, false),
+    opt(arr(spec('model:s label:s command:s served:s? env:sm? shadows:sa? source:s? efforts:sa?')))
+  ),
   antigravityChatAuth: (v) =>
     ATOMS.so(v, false) && AntigravityChatAuthConfigSchema.safeParse(v).success,
   agentHookAdmission: or(

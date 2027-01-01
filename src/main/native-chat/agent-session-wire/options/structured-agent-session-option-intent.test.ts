@@ -34,31 +34,50 @@ function makeDeps(
   record: AgentSessionRecord
 ): Parameters<typeof recordStructuredAgentSessionOptionIntent>[0] {
   let current = record
-  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: minimal test double covering getRecord and pick-option updateRecord.
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: minimal test double covering getRecord, adapter, startFlights, and pick-option updateRecord.
   return {
-    store: {
-      getRecord: () => current,
-      replaceSessionOptions: async () => current,
-      updateRecord: async (
-        _sessionId: string,
-        mutation: { kind: string; args?: { key: string; value: string } }
-      ) => {
-        if (mutation.kind === 'pick-option' && mutation.args) {
-          current = {
-            ...current,
-            options: { ...current.options, [mutation.args.key]: mutation.args.value }
+    deps: {
+      store: {
+        getRecord: () => current,
+        replaceSessionOptions: async () => current,
+        updateRecord: async (
+          _sessionId: string,
+          mutation: { kind: string; args?: { key: string; value: string } }
+        ) => {
+          if (mutation.kind === 'pick-option' && mutation.args) {
+            current = {
+              ...current,
+              options: { ...current.options, [mutation.args.key]: mutation.args.value }
+            }
           }
+          return current
         }
-        return current
+      },
+      agents: {
+        definition: () => ({
+          restingOptions: { acceptsKey: (key: string) => key === 'model' }
+        })
+      },
+      adapter: {},
+      catalogs: {}
+    },
+    startFlights: new Map()
+  } as unknown as Parameters<typeof recordStructuredAgentSessionOptionIntent>[0]
+}
+
+function makeCtx(): Parameters<typeof recordStructuredAgentSessionOptionIntent>[1] {
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: minimal turn context fixture covering the fields recordStructuredAgentSessionOptionIntent reads.
+  return {
+    sessionId: 'sess-1',
+    fence: 1,
+    journal: {
+      reads: {
+        input: async () => ({ submission: undefined })
       }
     },
-    agents: {
-      definition: () => ({
-        restingOptions: { acceptsKey: (key: string) => key === 'model' }
-      })
-    },
-    catalogs: {}
-  } as unknown as Parameters<typeof recordStructuredAgentSessionOptionIntent>[0]
+    publish: () => {},
+    now: () => 1000
+  } as unknown as Parameters<typeof recordStructuredAgentSessionOptionIntent>[1]
 }
 
 function makeRecord(overrides: { model?: string; started?: boolean }): AgentSessionRecord {
@@ -94,7 +113,7 @@ describe('recordStructuredAgentSessionOptionIntent model route guard', () => {
 
     // Previous model came from a stopped server (routeEndpoint === undefined).
     const deps = makeDeps(makeRecord({ model: 'stopped-splash-model', started: false }))
-    const ctx = { sessionId: 'sess-1', fence: 1, publish: () => {}, now: () => 1000 }
+    const ctx = makeCtx()
 
     const toLive = await recordStructuredAgentSessionOptionIntent(deps, ctx, {
       key: 'model',
@@ -119,7 +138,7 @@ describe('recordStructuredAgentSessionOptionIntent model route guard', () => {
       updateSettings: () => {}
     })
 
-    const ctx = { sessionId: 'sess-1', fence: 1, publish: () => {}, now: () => 1000 }
+    const ctx = makeCtx()
 
     // Started chat pinned to a disappeared route -> live routed model: refused with modelRouteCrossed.
     const fromDisappeared = await recordStructuredAgentSessionOptionIntent(
