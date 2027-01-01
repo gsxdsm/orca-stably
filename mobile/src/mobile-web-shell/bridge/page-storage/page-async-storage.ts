@@ -37,6 +37,8 @@ export class PageStorageRefusedError extends Error {
 const values = new Map<string, string>()
 let snapshot: Readonly<Record<string, string>> | null = null
 const changeListeners = new Set<() => void>()
+let published = false
+const keyListeners = new Map<string, Set<(value: string | null) => void>>()
 
 function changed(): void {
   snapshot = null
@@ -74,6 +76,7 @@ export function publishPageStorage(
   forWorkspaceKeyReader: ((key: string) => Promise<string | null>) | null = null,
   forNativePreferenceReader: ((key: string) => Promise<string | null>) | null = null
 ): void {
+  published = true
   values.clear()
   oversizeKeys = new Set(forOversizeKeys)
   for (const [key, value] of Object.entries(entries)) {
@@ -87,7 +90,7 @@ export function publishPageStorage(
   changed()
 }
 
-/** Apply native terminal settings without replacing page-owned drafts or pending journals. */
+/** Apply terminal settings and the shared chat text size without replacing drafts the page still owns. */
 export function refreshPageTerminalSettings(
   entries: Readonly<Record<string, string>>,
   oversize: readonly string[]
@@ -97,10 +100,10 @@ export function refreshPageTerminalSettings(
     const value = entries[key]
     if (value === undefined) {
       if (!pageRefreshKeepsStoredValue(key)) {
-        values.delete(key)
+        put(key, null)
       }
     } else {
-      values.set(key, value)
+      put(key, value)
     }
     if (oversize.includes(key)) {
       nextOversize.add(key)
@@ -110,6 +113,50 @@ export function refreshPageTerminalSettings(
   }
   oversizeKeys = nextOversize
   changed()
+}
+
+export const refreshPageTerminalShortcuts = refreshPageTerminalSettings
+
+function put(key: string, value: string | null): void {
+  const had = values.has(key)
+  const prev = had ? (values.get(key) ?? null) : null
+  if ((value === null && !had) || prev === value) {
+    return
+  }
+  if (value === null) {
+    values.delete(key)
+  } else {
+    values.set(key, value)
+  }
+  // Drop the cached record before key listeners read it; refresh notifies once, after every key.
+  snapshot = null
+  for (const listener of keyListeners.get(key) ?? []) {
+    listener(value)
+  }
+}
+
+function subscribePageStorage(key: string, listener: (value: string | null) => void): () => void {
+  const forKey = keyListeners.get(key) ?? new Set<(value: string | null) => void>()
+  keyListeners.set(key, forKey)
+  forKey.add(listener)
+  return () => {
+    forKey.delete(listener)
+  }
+}
+
+// Undefined until publish: a missing key and a cache the shell has not primed are different answers.
+function getItemSync(key: string): string | null | undefined {
+  if (!published || (readWorkspaceKey !== null && isHostWorkspaceStorageKey(key, hostId))) {
+    return undefined
+  }
+  const held = values.get(key)
+  if (held !== undefined) {
+    return held
+  }
+  if (readNativePreference !== null && isNativePagePreferenceKey(key)) {
+    return undefined
+  }
+  return null
 }
 
 function rememberPreference(key: string, value: string | null): string | null {
@@ -161,11 +208,7 @@ function accept(key: string, value: string | null): PageStorageRefusal | null {
   if (!write(key, value)) {
     return 'not-delivered'
   }
-  if (value === null) {
-    values.delete(key)
-  } else {
-    values.set(key, value)
-  }
+  put(key, value)
   changed()
   return null
 }
@@ -203,6 +246,8 @@ function applyBatch(pairs: readonly (readonly [string, string | null])[]): Promi
 
 const pageAsyncStorage = {
   getItem,
+  getItemSync,
+  subscribePageStorage,
   setItem: (key: string, value: string): Promise<void> => settle(key, accept(key, value)),
   removeItem: (key: string): Promise<void> => settle(key, accept(key, null)),
   multiGet: (keys: readonly string[]): Promise<[string, string | null][]> =>
