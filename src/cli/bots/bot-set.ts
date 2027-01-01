@@ -1,6 +1,6 @@
 import type { RpcResultByMethod } from '#shared/rpc-contract/rpc-result-by-method'
 import type { RpcSendParamsExcept } from '#shared/rpc-contract/rpc-send-params'
-import { BOT_AGENTS } from '../../shared/bot-types'
+import { BOT_AGENTS, type Bot } from '../../shared/bot-types'
 import { readInjectedBotToken } from '../../shared/agent-session/lifecycle/launch/agent-session-caller-env'
 import {
   BOT_WORK_CHOICE_NAMES,
@@ -8,11 +8,16 @@ import {
   BotWorkChoicesEditSchema
 } from '#shared/bots/settings/bot-work-choices'
 import { BotSetupEditSchema, type BotSetupEdit } from '../../shared/rpc-contract/bots-params'
-import { getPresentNonBlankStringFlag, getRequiredStringFlag } from '../arguments/flags'
+import {
+  getOptionalStringFlag,
+  getPresentNonBlankStringFlag,
+  getRequiredStringFlag
+} from '../arguments/flags'
 import type { CommandHandler, HandlerContext } from '../dispatch/dispatch'
 import { printResult } from '../output/command-result-output'
 import { RuntimeClientError } from '../runtime/connection/types'
 import { resolveBotAgentId } from './bot-agent-id'
+import { botAvatarUploadPng, readBotAvatarFile, uploadBotAvatarPng } from './bot-avatar-file'
 import { callBots, findBot } from './bot-client'
 import { readCallerBot } from './caller-bot'
 
@@ -21,15 +26,21 @@ function invalid(message: string): never {
   throw new RuntimeClientError('invalid_argument', message)
 }
 
+function setupNote(updated: Bot): string {
+  const model = updated.launch?.model ?? 'the default model'
+  const effort = updated.launch?.options?.effort
+  return `Updated ${updated.name}'s default for future chats and automations to ${updated.agent} with ${model}${effort ? ` (effort ${effort})` : ''}. On hosts that sync bot settings to open chats, chats using its defaults switch on their next turn.`
+}
+
 async function parseBotSetSetupEdit({
   flags,
   client
-}: Pick<HandlerContext, 'flags' | 'client'>): Promise<BotSetupEdit> {
+}: Pick<HandlerContext, 'flags' | 'client'>): Promise<BotSetupEdit | undefined> {
   const rawAgent = getPresentNonBlankStringFlag(flags, 'agent')
   const rawModel = getPresentNonBlankStringFlag(flags, 'model')
   const rawEffort = getPresentNonBlankStringFlag(flags, 'effort')
   if (rawAgent === undefined && rawModel === undefined && rawEffort === undefined) {
-    invalid('Pass --agent, --model, --effort, or a combination; or --code-work, --questions.')
+    return undefined
   }
   if (rawAgent === 'bot') {
     invalid(`--agent bot is only for bot automations; pass one of: ${BOT_AGENTS.join(', ')}.`)
@@ -98,8 +109,8 @@ async function setWorkChoices(
   { flags, client, json }: HandlerContext,
   choices: BotWorkChoicesEdit
 ): Promise<void> {
-  if (['agent', 'model', 'effort'].some((flag) => flags.has(flag))) {
-    invalid('Set --code-work and --questions apart from --agent, --model and --effort.')
+  if (['agent', 'model', 'effort', 'avatar'].some((flag) => flags.has(flag))) {
+    invalid('Set --code-work and --questions apart from --agent, --model, --effort and --avatar.')
   }
   const name = getPresentNonBlankStringFlag(flags, 'bot')
   if (flags.has('all-bots')) {
@@ -137,20 +148,37 @@ export const BOT_SET_HANDLERS: Record<string, CommandHandler> = {
     if (flags.has('all-bots')) {
       invalid('--all-bots only goes with --code-work or --questions.')
     }
+    const avatarPath = flags.has('avatar') ? getOptionalStringFlag(flags, 'avatar') : undefined
+    if (flags.has('avatar') && !avatarPath) {
+      invalid('Missing --avatar <path-to-png>.')
+    }
     const setupEdit = await parseBotSetSetupEdit(ctx)
+    if (setupEdit === undefined && avatarPath === undefined) {
+      invalid(
+        'Pass --agent, --model, --effort, --avatar, or a combination; or --code-work, --questions.'
+      )
+    }
+    // The picture is read and checked here, before anything is written.
+    const png = avatarPath ? botAvatarUploadPng(await readBotAvatarFile(avatarPath)) : undefined
     const bot = await findBot(client, getRequiredStringFlag(flags, 'bot'))
     const botToken = !client.isRemote ? readInjectedBotToken() : undefined
-    const result = await onNewEnoughHost(
-      callBots(client, 'bots.update', {
-        botId: bot.id,
-        ...(botToken ? { botToken } : {}),
-        updates: { setupEdit }
-      })
+    const setupResult = setupEdit
+      ? await onNewEnoughHost(
+          callBots(client, 'bots.update', {
+            botId: bot.id,
+            ...(botToken ? { botToken } : {}),
+            updates: { setupEdit }
+          })
+        )
+      : undefined
+    // A setup write leaves the picture's revision alone, so the one read above still guards it.
+    const avatarResult = png ? await uploadBotAvatarPng(client, bot, png) : undefined
+    const result = avatarResult ?? setupResult!
+    printResult(result, json, ({ bot: updated }) =>
+      [
+        ...(setupResult ? [setupNote(setupResult.result.bot)] : []),
+        ...(avatarResult ? [`Set ${updated.name}'s picture.`] : [])
+      ].join('\n')
     )
-    printResult(result, json, ({ bot: updated }) => {
-      const model = updated.launch?.model ?? 'the default model'
-      const effort = updated.launch?.options?.effort
-      return `Updated ${updated.name}'s default for future chats and automations to ${updated.agent} with ${model}${effort ? ` (effort ${effort})` : ''}. On hosts that sync bot settings to open chats, chats using its defaults switch on their next turn.`
-    })
   }
 }

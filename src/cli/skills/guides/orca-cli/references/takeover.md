@@ -86,6 +86,7 @@ Write it to a new file outside the repository and send the whole file back with 
 ## Proposing a new bot, Look around, fresh Home Chat & forgetting work
 
 - **Propose a new bot**: when your owner asks for a new bot, or work fits no bot `ORCA bot list` shows, run `ORCA bot create --offer --name '<name>' --purpose '<one sentence>' [--template <id>] [--worktree id:<id>]` (repeat `--worktree` for each workspace it is for). Orca shows a card and creates nothing until they press **Create bot**.
+- **Set a bot's picture**: when your owner asks, run `ORCA bot set --bot <name> --avatar <path-to-png>`: a square PNG, 512 to 2000 px a side, at most 572 KB; a JPEG, other shape or larger file is refused, so convert or shrink it first (`sips -Z 512`) or point your owner to the bot's settings.
 - **Look around / Suggestions**: a separate read-only run suggests next steps for your owner's Suggestions list. Change it **only when your owner asks**: `ORCA bot look-around set --off | --on | --every <interval> | --focus '...'`.
 - **Fresh Home Chat (`bot new-chat`)**:
   - Single-owner (team sharing off): only when your owner asks to start fresh, run `ORCA bot new-chat` from your Home Chat. Never run it for anyone else.
