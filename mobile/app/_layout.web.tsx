@@ -7,6 +7,7 @@ import { useHomePanes } from '../src/layout/use-home-panes.web'
 import { SideRailProvider } from '../src/layout/side-rail'
 import { SideSafeArea } from '../src/layout/side-safe-area'
 import { isAppPagePathname } from '../src/mobile-web-shell/page-storage/page-storage-keys'
+import { SessionListLongPressProvider } from '../src/navigation/session-list-long-press'
 import { usePageBridgeClient } from '../src/transport/connection/client-context.web'
 import { themedStyleSheet, useThemedStyles } from '../src/theme/themed-styles'
 import { isOverlayPageRoute } from '../src/new-workspace/overlay-page-route'
@@ -18,6 +19,14 @@ const SESSION_ROUTE = /^\/h\/[^/]+\/session\//
 
 // Provide shell insets below ExpoRoot (WebView CSS env insets are zero); pad only sides to avoid DefaultNavigator’s duplicate all-edge SafeAreaView.
 export default function PageRootLayout() {
+  return (
+    <SessionListLongPressProvider>
+      <PageRootLayoutContent />
+    </SessionListLongPressProvider>
+  )
+}
+
+function PageRootLayoutContent() {
   const styles = useThemedStyles(stylesSheet)
   const client = usePageBridgeClient()
   const insets = useSyncExternalStore(
