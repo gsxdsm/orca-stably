@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- Why: the service wires the fork push prompt beside upstream delivery modes. */
 // Push authenticates with host keys, independent of cloud sign-in; retain gateway registrations and durable cleanup for accountless hosts too.
 import type {
   MobilePushTestResult,
@@ -11,6 +12,7 @@ import type { OrcaRuntimeRpcServer } from '../rpc/server/runtime-rpc'
 import { PushDispatcher, type PushCoverageRequest } from './push-dispatcher'
 import type { ExecutionHostPushCoverage } from './push-burst-slots'
 import { mobilePushTokenDigest } from './push-token-digest'
+import { desktopPushPrompt } from './desktop-push-prompt'
 import {
   storeDevicePushRegistration,
   unregisterDevicePushRegistration,
@@ -18,6 +20,7 @@ import {
 } from './linked-push-anchor'
 import { sendMobilePushTestNotification } from './push-test-result'
 import { PushGatewayClient } from './push-gateway-client'
+import type { PushPromptCategoryGate } from './push-prompt-category-gate'
 import { PushRegisterThrottle } from './push-register-throttle'
 import {
   readMobilePushDeliveryMode,
@@ -49,6 +52,7 @@ export class DesktopPushService {
   private readonly outbox: PushUnregisterOutbox
   private readonly client: PushGatewayClient
   private readonly dispatcher: PushDispatcher
+  private readonly promptCategory: PushPromptCategoryGate
   private readonly deliveryMode: MobilePushDeliveryMode
   private readonly registerThrottle: PushRegisterThrottle
   private readonly scheduleRetry: (run: () => void, delayMs: number) => void
@@ -70,11 +74,15 @@ export class DesktopPushService {
     this.registry = registry
     this.client = client
     this.outbox = options.runtimeRpc.getPushUnregisterOutbox()
+    const prompt = desktopPushPrompt(this.runtime, client)
+    this.promptCategory = prompt.gate
     this.deliveryMode = readMobilePushDeliveryMode()
     this.dispatcher = new PushDispatcher({
       client,
       registry,
       deliveryMode: this.deliveryMode,
+      promptCategory: prompt.gate,
+      promptFor: prompt.promptFor,
       coverage: options.coverage
     })
     this.registerThrottle = options.registerThrottle ?? new PushRegisterThrottle()
@@ -100,6 +108,7 @@ export class DesktopPushService {
 
   start(): void {
     this.stopped = false
+    this.promptCategory.refresh()
     this.dispatcher.start()
     this.runtime.parts.events.mobileNotifications.setPushRegistrar(this)
     this.unsubscribe = this.runtime.parts.events.mobileNotifications.onDispatched((event) => {
