@@ -26,7 +26,7 @@ import { useAccessRequests } from '@/lib/bot-access-requests'
 import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { useBotPermissionRowValue } from '../../settings/bots/BotGeneralSettings'
 import { unlistedModelLabel } from '../../../../../shared/agent-session/options/model-catalog/model-id-label'
-import { botMembersFrom, botPluginAccounts, tidyUpSupported, type Bot } from '#shared/bot-types'
+import { botMembersFrom, botPluginAccounts, tidyUpSupported, type Bot } from '../../../../../shared/bot-types'
 import {
   botLookAround,
   lookAroundRuns
@@ -115,7 +115,7 @@ function ScheduleGroup({
         value={
           looks
             ? lookAroundValue(lookAround)
-            : t('settings.bots.lookAround.needsAgent', 'Pick Claude Code or Codex')
+            : t('settings.bots.lookAround.needsAgent', 'Pick a supported agent')
         }
         page="look-around"
         onOpen={() => open('look-around')}

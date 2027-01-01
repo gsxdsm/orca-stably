@@ -176,6 +176,8 @@ export type RuntimeStore = {
     agentLaunchChoices?: GlobalSettings['agentLaunchChoices']
     agentDefaultArgs?: GlobalSettings['agentDefaultArgs']
     agentDefaultEnv?: GlobalSettings['agentDefaultEnv']
+    agentModelRoutes?: GlobalSettings['agentModelRoutes']
+    agentModelRouteSources?: GlobalSettings['agentModelRouteSources']
     customAcpAgents?: GlobalSettings['customAcpAgents']
     customCliAgents?: GlobalSettings['customCliAgents']
     agentPermissionDefault?: GlobalSettings['agentPermissionDefault']

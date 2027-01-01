@@ -1,4 +1,5 @@
 import type { AgentLaunchSettings } from '../../agent-launch/choices/agent-launch-settings'
+import type { AgentModelRoutes } from '../../agent-launch/model-routes/agent-model-routes'
 import type { NativeChatDefaultSettings } from '../../agent-launch/choices/structured-native-chat-launch-route'
 import type { ExecutionHostId } from '../../execution-host/execution-host'
 import type { GlobalWindowsRuntimeDefault } from '../../execution-host/project-runtime-preference'
@@ -55,6 +56,7 @@ export type RuntimeClientSettings = Pick<
   artifactSharingBlockedByTeam?: boolean
   /** Always set; older hosts omit it, so clients must not write it to them (settings.update is strict). */
   workspaceCleanupPolicy: WorkspaceCleanupRules
+  agentModelRoutes: AgentModelRoutes
   hostSettingOverrides: RuntimeHostDisplayLabelOverrides
   sourceControlAi: RuntimeClientSourceControlAi
   /** This host's Chat or CLI choice for new agents; null on a headless host nobody set one on. Absent on older hosts. */

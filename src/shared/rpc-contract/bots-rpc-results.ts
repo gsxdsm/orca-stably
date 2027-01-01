@@ -258,7 +258,7 @@ export type BotRpcResults = {
   'bots.kickoff.retry': { retried: boolean }
   'bots.list': BotsListAnswer
   'bots.lookAround.lookNow': { started: true }
-  'bots.lookAround.set': { change: string }
+  'bots.lookAround.set': { bot: Bot; change: string }
   'bots.memory.edit': { alreadyInMemory?: boolean }
   'bots.memory.forget': { forgot: boolean }
   'bots.memory.history': { rows: BotMemoryHistoryView[] }

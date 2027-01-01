@@ -86,8 +86,8 @@ async function readAcpLaunchInvocation(
     accountHome,
     overlayEnvironmentVariables(base, launchEnv, process.platform)
   )
-  inheritWindowsDiscoveryPath(base, env)
   Object.assign(env, deps.resolveRouteEnv?.())
+  inheritWindowsDiscoveryPath(base, env)
   const commandSettings = deps.resolveCommandSettings?.()
   const builtInAgent = isTuiAgent(baseSpec.agent) ? baseSpec.agent : null
   const settingsKey =

@@ -8,12 +8,12 @@ import { printResult } from '../output/command-result-output'
 import { RuntimeClientError } from '../runtime/connection/types'
 import { callerChat } from '../automations/automation-caller-chat'
 import { callBots, findBot } from './bot-client'
+import type { Bot } from '../../shared/bot-types'
 import {
   LookAroundAgentSetupSchema,
   lookAroundSupported
 } from '../../shared/bots/look-around/bot-look-around'
 import { sameBotAgentSetup } from '../../shared/bots/settings/bot-agent-setup'
-import type { Bot } from '../../shared/bot-types'
 
 /** `--on` / `--off` style pairs; both at once is a mistake, not a choice. */
 function choice(
@@ -54,13 +54,13 @@ export const BOT_LOOK_AROUND_HANDLERS: Record<string, CommandHandler> = {
     if ((model || effort) && (!agent || agent === 'bot')) {
       throw new RuntimeClientError(
         'invalid_argument',
-        'Use --agent claude|codex with --model or --effort; --agent bot restores the bot’s setup.'
+        'Use --agent claude|codex|antigravity|hermes|pi with --model or --effort; --agent bot restores the bot’s setup.'
       )
     }
     if (agent && agent !== 'bot' && !lookAroundSupported(agent)) {
       throw new RuntimeClientError(
         'invalid_argument',
-        'Look around needs Claude Code or Codex; use --agent claude, codex, or bot.'
+        'Look around needs Claude Code, Codex, Antigravity, Hermes, or Pi; use --agent claude, codex, antigravity, hermes, pi, or bot.'
       )
     }
     const launch =
