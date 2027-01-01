@@ -34,7 +34,9 @@ import { useNativeChatTextSettings } from './preferences/native-chat-text-settin
 import { useMobileNativeChatTailFollow } from './transcript/viewport/use-mobile-native-chat-tail-follow'
 import { useMobileNativeChatTurnDisclosure } from './transcript/turn-state/use-mobile-native-chat-turn-disclosure'
 import { mobileNativeChatComposerPlaceholder } from './composer/field/use-mobile-native-chat-input-lease'
-import { MobileNativeChatFloatingControls } from './lower-region/MobileNativeChatFloatingControls'
+import { GLASS_ON } from '../../components/glass/glass-surface'
+import { MobileEdgeFade } from '../../components/list/MobileEdgeFade'
+import { useMobileColors } from '../../theme/use-mobile-color-scheme'
 import { MobileNativeChatDraftComposer } from './composer/MobileNativeChatDraftComposer'
 import { MobileNativeChatComposerSlot } from './composer/MobileNativeChatComposerSlot'
 import { MobileNativeChatPromptCard } from './input/prompts/MobileNativeChatPromptCard'
@@ -51,6 +53,7 @@ import { MobileNativeChatScrollRootsBoundary } from './transcript/viewport/Mobil
 import { useMobileNativeChatPreviousStops } from './transcript/use-mobile-native-chat-previous-stops'
 import { useMobileNativeChatUnderfill } from './transcript/ingestion/use-mobile-native-chat-underfill'
 import { useChatBottomFit } from './composer/use-chat-bottom-fit'
+import { DuoRailComposerTop, MobileNativeChatJumpControls } from '../duo-rail-jump-controls'
 import { MobileNativeChatRowList } from './transcript/MobileNativeChatRowList'
 import { useMobileNativeChatRowRenderer } from './transcript/projection/use-mobile-native-chat-row-renderer'
 import { MobileNativeChatDeliveryContext } from './transcript/notices/mobile-native-chat-delivery'
@@ -175,6 +178,7 @@ export function MobileNativeChatView({
   keyboardInset = 0
 }: Props): React.JSX.Element {
   const styles = useThemedStyles(stylesSheet)
+  const colors = useMobileColors()
   const underlay = useMobileNativeChatUnderlay()
   const t = useMobileTranslation()
   const { bottomInset, composerFit, transcriptInset } = useChatBottomFit(keyboardInset)
@@ -420,11 +424,15 @@ export function MobileNativeChatView({
         {...{ questionAttachTo, onAnswerInTerminal, notice, collapsedPrompt: collapsed }}
       />
       <Install.MobileNativeChatInstallStrip install={agentInstall} emptyChat={data.length === 0} />
-      <MobileNativeChatComposerSlot
-        {...{ hidden: promptOwnsInput || offlineQueue.composerHidden, readOnly: member }}
-        dimmed={agentInstall !== null}
+      <DuoRailComposerTop
+        keyboardInset={keyboardInset}
+        hidden={promptOwnsInput || offlineQueue.composerHidden}
       >
-        {questionAnswer.strip}
+        <MobileNativeChatComposerSlot
+          {...{ hidden: promptOwnsInput || offlineQueue.composerHidden, readOnly: member }}
+          dimmed={agentInstall !== null}
+        >
+          {questionAnswer.strip}
         <MobileNativeChatDraftComposer
           {...composerFit}
           draftScopeKey={composerScopeKey}
@@ -443,7 +451,8 @@ export function MobileNativeChatView({
           {...{ filePaths, onNeedFiles, fileReference, skillDiscovery, onNeedSkills }}
           stop={canStop ? { onStop, held: turnIndicator?.stopRequestInFlight === true } : null}
         />
-      </MobileNativeChatComposerSlot>
+        </MobileNativeChatComposerSlot>
+      </DuoRailComposerTop>
     </>
   )
 
@@ -485,9 +494,16 @@ export function MobileNativeChatView({
               </MobileNativeChatScrollRootsBoundary>
             </MobileBotCardContexts>
           </MobileNativeChatDisclosureContext.Provider>
-          <MobileNativeChatFloatingControls
-            canvasFades
-            {...{ showJumpToTail: tail.showJumpToTail, onJumpToTail: jumpToTail }}
+          {/* Rows fade into the canvas under the tabs and above the composer, not at a hard edge; glass lets them run on under both. */}
+          {!GLASS_ON ? (
+            <>
+              <MobileEdgeFade edge="top" color={colors.chatCanvas} />
+              <MobileEdgeFade edge="bottom" color={colors.chatCanvas} />
+            </>
+          ) : null}
+          <MobileNativeChatJumpControls
+            showJumpToTail={tail.showJumpToTail}
+            onJumpToTail={jumpToTail}
             showPreviousMessage={tail.showPreviousMessage}
             onJumpToPrevious={jumpToPreviousMessage}
           />
