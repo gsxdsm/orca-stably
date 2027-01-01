@@ -1021,6 +1021,7 @@ export const DECLARED_RPC_CALLERS: Readonly<Record<string, RpcMethodCallers>> = 
   'host.peerDesktops': CALLERS_0,
   'host.platform': CALLERS_1,
   'host.pwsh.isAvailable': CALLERS_26,
+  'host.resources': CALLERS_1,
   'host.wsl.isAvailable': CALLERS_26,
   'host.wsl.listDistros': CALLERS_26,
   'hostedReview.create': CALLERS_9,
