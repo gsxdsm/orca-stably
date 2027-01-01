@@ -1,5 +1,5 @@
 import { parsePaneKey } from '../../../src/shared/workspace-layout/stable-pane-id'
-import { chatPaneKey } from '../../../src/shared/agent-session/view/structured-agent-session-projection'
+import { chatPaneKey } from '../../../src/shared/agent-session/view/chat-pane-address'
 
 export type SidebarSessionTab = {
   id: string

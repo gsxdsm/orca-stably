@@ -59,7 +59,7 @@ type Props = {
   /** The finger has stayed on the row, a moment before its tap ends. */
   onPressIn?: (item: Worktree) => void
   onPress: (item: Worktree) => void
-  onAgentPress?: (item: Worktree, paneKey: string) => void
+  onAgentPress?: (item: Worktree, paneKey: string, childId?: string) => void
   /** Phone view setting: session rows are taller and open that session. */
   selectableSessions?: boolean
   statusLive?: boolean
@@ -386,7 +386,9 @@ function WorktreeListRowComponent({
                 statusLive={statusLive}
                 isReadOnly={isReadOnly}
                 onAgentPress={
-                  openAgent ? (paneKey) => guardPress(() => openAgent(paneKey))() : undefined
+                  openAgent
+                    ? (paneKey, childId) => guardPress(() => openAgent(paneKey, childId))()
+                    : undefined
                 }
                 onAgentLongPress={openActions}
                 selectedPaneKey={sessionPress.highlightedPane}

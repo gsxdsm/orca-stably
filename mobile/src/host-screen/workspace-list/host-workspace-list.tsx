@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- Why: the list keeps selectable session rows beside upstream workspace rows. */
 import { useCallback, useEffect, useMemo, useRef } from 'react'
 import { Platform, SectionList, View } from 'react-native'
 import { RefreshControl } from '../../components/list/RefreshControl'
@@ -199,13 +200,14 @@ export function HostWorkspaceList({
   const toggleRowPin = useCallback((row: Worktree) => rowWrites.current.togglePin(row), [])
   // Opening a workspace reads its flag, as arriving at it on the desktop does.
   const openRow = useCallback(
-    (row: Worktree, paneKey?: string) => {
+    (row: Worktree, paneKey?: string, childId?: string) => {
       openWorktreeSession(
         row,
         paneKey,
         row.unread && !isReadOnly
           ? () => rowWrites.current.setWorktreeUnread(row, false, 'arrival')
-          : undefined
+          : undefined,
+        childId
       )
     },
     [isReadOnly, openWorktreeSession]

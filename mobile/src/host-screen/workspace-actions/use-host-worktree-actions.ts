@@ -25,9 +25,11 @@ import {
 import { noteLastVisitedWorktree } from '../../worktree/navigation/last-visited-worktree-by-host'
 import { isWorktreePinned } from '../../worktree/workspace-list/workspace-list-sections'
 import type { Worktree } from '../../worktree/workspace-list/workspace-list-types'
+import { agentPaneHomeLoaded, homeWorktreeForAgentPane } from '../agent-pane-home-worktree'
 import { worktreeSleep } from '../host-screen-operations'
 import { activateTappedWorktree } from '../worktree-activation'
 import { useHostNewWorkspaceActions } from '../use-host-new-workspace-actions'
+import { setPendingSubagentFocus } from '../../session/pending-subagent-focus'
 import { useNativeLauncher } from '../../new-workspace/use-native-launcher'
 import type { HostScreenState } from '../use-host-screen-state'
 import { removeHostErrorMessage, useHostWorktreeDelete } from './use-host-worktree-delete'
@@ -296,31 +298,41 @@ export function useHostWorktreeActions(args: {
   const openWorktreeSession = useCallback(
     // A row not listed yet (a bot's home just made) opens from these fields alone.
     // onArrive runs only once the open is accepted: a held leave keeps the target untouched.
-    (item: OpenTarget, paneKey?: string, onArrive?: () => void) => {
-      const server = serverWorkspaces.hosts.find((host) => host.hostId === item.hostId)
+    (item: OpenTarget, paneKey?: string, onArrive?: () => void, childId?: string) => {
+      const allWorktrees = [...worktrees, ...serverWorkspaces.worktrees]
+      const home = paneKey ? homeWorktreeForAgentPane(allWorktrees, paneKey, item) : item
+      // Never open the coordinator's mirrored copy while the stamped home card is still loading.
+      if (paneKey && !agentPaneHomeLoaded(allWorktrees, paneKey, home)) {
+        return
+      }
+      const server = serverWorkspaces.hosts.find((host) => host.hostId === home.hostId)
       if (server?.relay === 'update-needed') {
         setServerNotice(serverUpdateNeededNotice(server.label))
         return
       }
-      const routeHost = workspaceRouteExecutionHost(client, hostCapabilities, item.hostId)
+      const routeHost = workspaceRouteExecutionHost(client, hostCapabilities, home.hostId)
       if (routeHost === null) {
         return
       }
+      if (childId) {
+        setPendingSubagentFocus(home.worktreeId, childId)
+      }
       // Use an empty missing hostId: the shell refuses /h//session, whereas the string undefined would name an accepted host.
       const executionHost = routeHost ? `&executionHost=${encodeURIComponent(routeHost)}` : ''
-      const target = `/h/${encodeURIComponent(hostId ?? '')}/session/${encodeURIComponent(item.worktreeId)}?name=${encodeURIComponent(item.displayName || item.repo)}${executionHost}${paneKey ? `&paneKey=${encodeURIComponent(paneKey)}` : ''}&${BRIDGE_OPEN_INTENT_ROUTE_PARAM}=1`
+      const pane = paneKey ? `&paneKey=${encodeURIComponent(paneKey)}` : ''
+      const target = `/h/${encodeURIComponent(hostId ?? '')}/session/${encodeURIComponent(home.worktreeId)}?name=${encodeURIComponent(home.displayName || home.repo)}${executionHost}${pane}&${BRIDGE_OPEN_INTENT_ROUTE_PARAM}=1`
       navigateFromHostList(target, Boolean(paneKey), () => {
         onArrive?.()
         clearSleptRow(getWorktreeRowIdentity(item))
         // Record this phone’s visit before navigation; a session opened in another page cannot publish its stored write back here.
         if (!ORCA_SIDEBAR_INPUTS_IS_MAIN) {
-          setOptimisticActiveWorktreeIdentity(getWorktreeRowIdentity(item))
+          setOptimisticActiveWorktreeIdentity(getWorktreeRowIdentity(home))
         } else if (hostId) {
-          noteLastVisitedWorktree({ hostId, worktreeId: item.worktreeId, executionHost: routeHost })
+          noteLastVisitedWorktree({ hostId, worktreeId: home.worktreeId, executionHost: routeHost })
         }
-        const rowClient = clientForRow(item)
+        const rowClient = clientForRow(home)
         if (rowClient && connState === 'connected') {
-          activateTappedWorktree(rowClient, item.worktreeId)
+          activateTappedWorktree(rowClient, home.worktreeId)
         }
       })
     },
@@ -332,7 +344,8 @@ export function useHostWorktreeActions(args: {
       hostCapabilities,
       hostId,
       navigateFromHostList,
-      serverWorkspaces
+      serverWorkspaces,
+      worktrees
     ]
   )
 
