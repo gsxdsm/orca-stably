@@ -13,6 +13,10 @@ import type {
   ClaudeAccountSelectionTarget,
   NormalizedClaudeAccountSelectionTarget
 } from '../../claude-accounts/selection/runtime-selection'
+import {
+  USAGE_PROVIDER_KEYS,
+  type UsageLastGoodStore
+} from '../usage-last-good/usage-last-good-store'
 import type { AntigravityAccountUsageRecorder } from '../providers/antigravity/antigravity-account-usage'
 import type { InactiveClaudeAccount } from '../providers/claude/claude-managed-account-usage'
 import type { UsageReadingSource } from './usage-reading-source'
@@ -38,6 +42,7 @@ type Args<T, Method extends keyof T> = T[Method] extends (...args: infer A) => u
 export class RateLimitService {
   private networkProxySettingsResolver: (() => ClaudeUsageProxySettings) | null = null
   private usageHistory: UsageHistoryRecorder | null = null
+  private usageLastGood: UsageLastGoodStore | null = null
   private readonly parts = createRateLimitServiceParts({
     networkProxySettings: () => this.networkProxySettingsResolver?.()
   })
@@ -47,12 +52,27 @@ export class RateLimitService {
     this.parts.readings.update = (next) => {
       updateReadings(next)
       this.usageHistory?.record(this.parts.readings.current)
+      this.usageLastGood?.record(this.parts.readings.current)
     }
     const replaceReading = this.parts.readings.replace.bind(this.parts.readings)
     this.parts.readings.replace = (provider, reading) => {
       replaceReading(provider, reading)
       this.usageHistory?.record(this.parts.readings.current)
+      this.usageLastGood?.record(this.parts.readings.current)
     }
+  }
+
+  /** Shows each provider's persisted last windows until a poll replaces them. Loads well inside
+   *  the deferred startup poll; a provider already read by then keeps its own reading. */
+  setUsageLastGoodStore(store: UsageLastGoodStore): Promise<void> {
+    this.usageLastGood = store
+    return store.loaded.then((restored) => {
+      const seeded = { ...this.parts.readings.current }
+      for (const key of USAGE_PROVIDER_KEYS) {
+        seeded[key] ??= restored[key] ?? null
+      }
+      this.parts.readings.update(seeded)
+    })
   }
 
   private withUsageHistoryState(state: RateLimitState): RateLimitState {
