@@ -36,6 +36,8 @@ function BotActivityAge({ at }: { at: number }) {
   return useTimeAgo(at, t)
 }
 
+const FOLD_HIT_SLOP = { top: 0, bottom: 0, left: 12, right: 12 } as const
+
 /** The bot's home opens through the same workspace control as every other row. */
 export function MobileBotHomeRow({
   item,
@@ -179,8 +181,11 @@ export function MobileBotHomeRow({
       titleTrailing={
         <>
           {bot.upNext ? <MobileBotUpNextCount count={bot.upNext} /> : null}
+          {/* Every online bot keeps a fold chevron to collapse or expand its chats and workspaces. */}
           {fold ? (
             <Pressable
+              disabled={isReadOnly}
+              hitSlop={FOLD_HIT_SLOP}
               onPress={(event) => {
                 event.stopPropagation()
                 fold.toggle()
@@ -290,7 +295,7 @@ export function MobileBotGroupRow({
 
 const stylesSheet = themedStyleSheet((colors) => ({
   fold: {
-    minWidth: 44,
+    minWidth: 24,
     minHeight: 44,
     marginVertical: -12,
     flexDirection: 'row',
