@@ -1,3 +1,4 @@
+import { mergeLiveRoutedModels } from '../../agent-model-catalog/agent-model-catalog-routed-models'
 import type { AgentJournalCursor } from '#shared/agent-session/journal/agent-session-journal-identity'
 import type { AgentSessionRewindSupport } from '#shared/agent-session/lifecycle/rewind/agent-session-rewind'
 import { supportsSessionAccountUsage } from '../../../../shared/agent-session/lifecycle/accounts/agent-session-account-usage'
@@ -124,7 +125,7 @@ export async function readStructuredAgentSessionOptions(
         : {})
     }
   }
-  const resting = live ? restingOptions : null
+  options = live ? await mergeLiveRoutedModels(agent, options) : options
   const definition = agents.definition(agent)
   assertSameProvider(agent)
   const record = store.getConversation(sessionId)
@@ -132,13 +133,13 @@ export async function readStructuredAgentSessionOptions(
     ? structuredAgentSessionImmediatePermission(context.deps, record)
     : null
   const phase = record?.rewind?.phase
-  const selected = resting ?? options
+  const selected = live ? restingOptions : options
   const independent = independentAgentModelCatalog(agent)
+  const { inventory, fallback } = restingOptions
   const displayDefault =
-    resting && independent
-      ? (resting.inventory.origin === 'unknown' ? resting.fallback : resting.inventory.models).find(
-          (row) => row.isDefault
-        )?.id
+    live && independent
+      ? (inventory.origin === 'unknown' ? fallback : inventory.models).find((row) => row.isDefault)
+          ?.id
       : undefined
   const { model, saved, current, acceptedInputSources, defaulted, confirmed, reportedEffort } =
     structuredAgentSessionCurrentOptions({
