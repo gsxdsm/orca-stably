@@ -52,6 +52,7 @@ export const stylesSheet = themedStyleSheet((colors, scheme) => ({
     // Room for the previous-message button stacked on the jump-to-latest button.
     height: NATIVE_CHAT_FAB_SIZE * 2 + NATIVE_CHAT_FAB_GAP
   },
+  floatingControlsInRail: { display: 'none' },
   listWrap: {
     flex: 1,
     position: 'relative'

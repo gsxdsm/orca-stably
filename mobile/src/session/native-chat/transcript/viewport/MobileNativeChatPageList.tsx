@@ -334,7 +334,7 @@ export function MobileNativeChatPageList(props: Props): ReactElement {
     onSettledRef.current = (s) => slide.still(() => settled(s))
   }, [align.cancelAlign, drawAndFetch, foldStepsLeft, keepPlace, sendPin, slack, slide, topTrip])
 
-  useMobileNativeChatPageListHandle(ref, {
+  const { markRows } = useMobileNativeChatPageListHandle(ref, {
     scroller,
     write,
     sendPin,
@@ -346,7 +346,8 @@ export function MobileNativeChatPageList(props: Props): ReactElement {
     redraw,
     notePlace,
     slide,
-    cancelTopTrip: topTrip.cancel,
+    drawAndFetch,
+    topTrip,
     cancelAlign: align.cancelAlign,
     hasPreviousMessage: align.hasPreviousMessage,
     revealPreviousMessage: align.revealPreviousMessage
@@ -511,7 +512,7 @@ export function MobileNativeChatPageList(props: Props): ReactElement {
         <rowSlide.MobileNativeChatTurnEndMark
           scope={rowKeys.scope}
           turnEnds={held ? held.turnEnds : turnEnds}
-          mark={slide.mark}
+          mark={markRows}
         />
         {header}
         {rows.length === 0 ? (

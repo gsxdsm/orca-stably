@@ -4,10 +4,30 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('react-native', () => vi.importActual<typeof import('react-native')>('react-native-web'))
+vi.mock('react-native-reanimated', async () => {
+  const rn = await vi.importActual<typeof import('react-native')>('react-native-web')
+  return {
+    default: { View: rn.View },
+    cubicBezier: () => '',
+    Easing: { bezier: () => (value: number) => value },
+    ReduceMotion: { Never: 'never', System: 'system' },
+    cancelAnimation: () => {},
+    useAnimatedStyle: (style: () => unknown) => style(),
+    useSharedValue: (value: unknown) => ({ value }),
+    withSpring: (to: unknown) => to,
+    withTiming: (to: unknown) => to
+  }
+})
+vi.mock('../../layout/nav-rail', () => ({
+  NavRailSlot: () => null,
+  useNavRail: () => false,
+  useNavRailRoomOverKeyboard: () => null
+}))
 vi.mock('lucide-react-native', () => ({
   ArrowUp: () => createElement('svg', { 'data-icon': 'up' }, createElement('path', { d: 'M1 1' })),
   ArrowDown: () =>
-    createElement('svg', { 'data-icon': 'down' }, createElement('path', { d: 'M1 1' }))
+    createElement('svg', { 'data-icon': 'down' }, createElement('path', { d: 'M1 1' })),
+  ChevronLeft: () => createElement('svg', { 'data-icon': 'chevron-left' })
 }))
 
 import { MobileNativeChatFloatingControls } from './lower-region/MobileNativeChatFloatingControls'
