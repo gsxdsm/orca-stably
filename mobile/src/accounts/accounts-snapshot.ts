@@ -2,11 +2,20 @@ import * as z from 'zod'
 import { translate } from '../i18n/mobile-i18n'
 import {
   AccountIdSchema,
-  AccountProviderRateLimitsSchema,
-  ProviderRateLimitsSchema,
+  ProviderRateLimitsSchema as BaseProviderRateLimitsSchema,
   type RateLimitWindowSchema,
   TimestampSchema
 } from './accounts-snapshot-usage-schema'
+
+const ProviderRateLimitsSchema = BaseProviderRateLimitsSchema.extend({
+  // What an 'ok' reading needs said beside it, e.g. Muse before its first turn in a window.
+  notice: z.string().nullish().catch(undefined)
+}).passthrough()
+
+// The slots that carry accounts; their exact identity is checked against the slot below.
+const AccountProviderRateLimitsSchema = ProviderRateLimitsSchema.extend({
+  provider: z.enum(['claude', 'codex'])
+})
 
 export {
   AccountIdSchema,
