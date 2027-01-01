@@ -14,6 +14,7 @@ import type {
   BotToolProblem,
   BotTools
 } from '../bot-tools'
+import type { BotMigrationBundleV1, BotMigrationImportReport } from '../bots/bot-migration-bundle'
 import type { BotChatTreeRead } from '../bots/chat-tree/bot-chat-tree'
 import type { BotChatCloseOutcome, BotChatRow } from '../bots/chats/bot-chat-row'
 import type { BotChatSearchResult } from '../bots/chats/bot-chat-search'
@@ -202,6 +203,7 @@ export type BotRpcResults = {
   'bots.delete': BotDeleted
   'bots.deletePlan': BotDeletePlan
   'bots.discord.state': BotSlackResult<ConnectorDiscordState>
+  'bots.export': { bundle: BotMigrationBundleV1 }
   'bots.googleSetup.answer': BotGoogleSetupAnswer
   'bots.googleSetup.importHostKey': BotGoogleSetupAnswer &
     ({ found: true } | { found: false; candidates: GoogleSetupKeyCandidate[] })
@@ -221,6 +223,7 @@ export type BotRpcResults = {
   'bots.groups.stop': { results: AgentSessionMutationResult<AgentSessionCancelResult>[] }
   'bots.groups.turnRows': { items: AgentJournalRenderItem[] }
   'bots.groups.update': { group: BotGroup }
+  'bots.import': { report: BotMigrationImportReport }
   'bots.import.done': { message: string }
   'bots.import.plan': { message: string }
   'bots.import.sources': { sources: BotImportSource[] }
