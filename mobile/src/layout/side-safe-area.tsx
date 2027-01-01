@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useMemo, useState, type ReactNo
 import {
   ReleasedSideInsetContext,
   SideReleaseClaimContext,
+  resolveReleasedSideInset,
   type ReleasedSideInset
 } from './released-side-inset'
 import { Platform, StyleSheet, View } from 'react-native'
@@ -31,6 +32,7 @@ export function SideSafeArea({
   const insets = useSafeAreaInsets()
   const frame = useSafeAreaFrame()
   const windowInsets = useContext(WindowSafeAreaInsetsContext)
+  const parentReleased = useContext(ReleasedSideInsetContext)
   const [claims, setClaims] = useState(0)
   const claim = useCallback((claimed: boolean) => {
     if (!claimed) {
@@ -44,8 +46,8 @@ export function SideSafeArea({
     ? (releaseSide ?? (claims > 0 ? (insets.right >= insets.left ? 'right' : 'left') : null))
     : null
   const released = useMemo<ReleasedSideInset | null>(
-    () => (inset && side !== null && insets[side] > 0 ? { side, width: insets[side] } : null),
-    [inset, side, insets]
+    () => resolveReleasedSideInset({ inset, side, insets, parentReleased }),
+    [inset, side, insets, parentReleased]
   )
   const padLeft = inset ? (released?.side === 'left' ? 0 : insets.left) : 0
   const padRight = inset ? (released?.side === 'right' ? 0 : insets.right) : 0

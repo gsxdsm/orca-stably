@@ -1,3 +1,4 @@
+import { sideRailInUse, type SideRailStrip } from '../layout/side-rail-strip'
 import { BRIDGE_TERMINAL_KEY_RAIL_GRANT } from '../mobile-web-shell/bridge/native-capabilities/bridge-terminal-key'
 import type { BridgeSideStripFree } from '../mobile-web-shell/bridge/page-geometry/bridge-side-strip-cover'
 import { sessionOfPageLocation } from '../navigation/page-location-session'
@@ -46,4 +47,12 @@ export function pageSideStripRoom(view: SideStripPageView): SideStripRoom {
     sessionOfPageLocation(view.location) !== null
     ? NONE
     : WHOLE
+}
+
+/**
+ * Upstream Home places its vertical tab bar in the Duo side strip whenever `sideRailInUse(strip)`
+ * is true. Hide the fork's Home usage rings in that spot so the two never collide.
+ */
+export function homeUsageRailAllowed(strip: SideRailStrip | null): boolean {
+  return strip !== null && !sideRailInUse(strip)
 }
