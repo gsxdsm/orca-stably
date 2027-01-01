@@ -84,6 +84,7 @@ import { hostOs } from '../src/platform/host-os.web'
 import { startBlurringOnKeyboardClose } from '../src/platform/keyboard/keyboard-close-blur.web'
 import { publishShellKeyboardSource } from '../src/platform/keyboard/keyboard-occlusion.web'
 import { startKeepingArrowKeysInTextFields } from '../src/platform/keyboard/text-field-arrow-keys.web'
+import { startIgnoringPressableIconHits } from '../src/platform/pressable-svg-hits.web'
 import { startOpeningWhatWasPressed } from '../src/platform/pressed-target.web'
 import { startIgnoringRepeatTaps } from '../src/platform/repeat-tap.web'
 import { startTappingBesideGlides } from '../src/platform/tap-beside-glide.web'
@@ -327,6 +328,7 @@ bootstrapShellPage({
     // First, so a tap it ignores is not handed to what was pressed.
     startIgnoringRepeatTaps()
     startOpeningWhatWasPressed()
+    startIgnoringPressableIconHits()
     // Without a host in init, leave every storage key unwritable for older shells.
     const readNativeStorage = async (key: string) =>
       storageReadResultSchema.parse(
