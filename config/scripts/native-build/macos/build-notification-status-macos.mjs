@@ -21,7 +21,8 @@ if (process.platform !== 'darwin') {
 }
 
 const args = process.argv.slice(2)
-const bundleId = readArg('--bundle-id') ?? 'com.stablyai.orca'
+const bundleId =
+  readArg('--bundle-id') ?? (process.env.ORCA_MACOS_BUNDLE_ID?.trim() || 'com.stablyai.orca')
 const outputPath = readArg('--output') ?? defaultOutputPath
 // Why: dev launches only need the host architecture; release builds ship a
 // universal binary matching the app's x64 + arm64 targets.
