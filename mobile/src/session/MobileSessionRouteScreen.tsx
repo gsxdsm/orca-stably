@@ -24,6 +24,7 @@ import { useMobileSessionController } from './use-mobile-session-controller'
 import { Alert, StyleSheet, View } from 'react-native'
 import { useAppActive } from '../hooks/use-now'
 import { ScreenCoveredContext, useRouteShown } from '../navigation/route-shown'
+import { useSessionPageBackToHostList } from '../navigation/use-session-page-back-to-host-list'
 import { botLinkUnreachableLine } from '../bots/links/bot-link-copy'
 import { translate } from '../i18n/mobile-i18n'
 import { getUiIntlLocale } from '../i18n/ui-intl-locale'
@@ -220,6 +221,7 @@ function RetryBotHomeRead({ attempt, recheck }: { attempt: number; recheck: () =
 
 function MobileSessionRouteContent() {
   const controller = useMobileSessionController()
+  useSessionPageBackToHostList()
   // Readiness stays true on refocus so returning from Settings preserves mounted panes.
   if (
     !controller.preferenceFocus.terminalPreferencesReady ||

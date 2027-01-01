@@ -3,6 +3,7 @@ import { Platform, SectionList, View } from 'react-native'
 import { RefreshControl } from '../../components/list/RefreshControl'
 import { useMobileBotsListParts } from '../../bots/use-mobile-bots-list-parts'
 import type { MobileBotGroupEditor } from '../../bots/use-mobile-bot-group-editor'
+import { useSharedNow } from '../../hooks/use-now'
 import { useOptionalHostProtocolGates } from '../../components/host-connection/host-protocol-gates-context'
 import { isComputerOff, isConnectionOutage } from '../../transport/connection/connection-health'
 import { WorktreeListRow } from '../../worktree/row-presentation/WorktreeListRow'
@@ -43,6 +44,8 @@ import type { HostScreenController } from '../use-host-screen-controller'
 import { isWorktreePinned } from '../../worktree/workspace-list/workspace-list-sections'
 import { swipeable, unsavedRename } from './host-workspace-row-edits'
 import { useThemedStyles } from '../../theme/themed-styles'
+import { sidebarSessionAction } from '../sidebar-session-action'
+import { useSelectableSidebarSessions } from '../selectable-sidebar-sessions'
 import { useLatch, useWaitOver } from '../../home/feed-preview-layout'
 import { SimpleSectionBlock } from '../../home/list-style/SimpleSectionHeading'
 import { SimpleWorkspaceRow } from '../../home/list-style/SimpleWorkspaceRow'
@@ -75,6 +78,7 @@ export function HostWorkspaceList({
   const rowStyles = useThemedStyles(rowStylesSheet)
   const colors = useMobileColors()
   const colorScheme = useMobileColorScheme()
+  const selectableSessions = useSelectableSidebarSessions()
   const {
     actions,
     catalog,
@@ -92,6 +96,14 @@ export function HostWorkspaceList({
     state
   } = controller
   const { sections, repoById } = sectionsResult
+  const { setSessionAction } = state
+  const now = useSharedNow(30_000)
+  const openSessionMenu = useCallback(
+    (item: Worktree, paneKey: string) => {
+      setSessionAction(sidebarSessionAction(item, paneKey, now))
+    },
+    [now, setSessionAction]
+  )
   const chatsHidden = useOptionalHostProtocolGates()?.agentSessionsHidden === true
   const bots = useMobileBotsListParts(controller, botGroupEditor)
   const { pending } = settings.pendingViewChanges
@@ -285,9 +297,11 @@ export function HostWorkspaceList({
                 onPressIn={readRowAhead}
                 onPress={openRow}
                 onAgentPress={openRow}
+                selectableSessions={selectableSessions}
                 statusLive={statusLive && !view.hostContextHealthLabel}
                 // A bot's home goes through the bot's own delete, not the workspace menu.
                 onLongPress={item.botHome === true || view.botFacts ? undefined : setActionTarget}
+                onSessionLongPress={openSessionMenu}
                 onToggleLineage={
                   view.botFacts
                     ? // A search lists every bot's matches open.
@@ -331,6 +345,8 @@ export function HostWorkspaceList({
       readRowAhead,
       statusLive,
       setActionTarget,
+      selectableSessions,
+      openSessionMenu,
       isSearching,
       toggleWorktreeLineage,
       offline,

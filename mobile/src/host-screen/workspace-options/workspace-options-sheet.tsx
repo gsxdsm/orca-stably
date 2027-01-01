@@ -1,3 +1,4 @@
+import { FORK_SIDEBAR_SESSIONS_ENABLED } from '#shared/fork-sidebar-sessions-flag'
 import { useLayoutEffect, type ReactNode } from 'react'
 import { View } from 'react-native'
 import {
@@ -17,9 +18,13 @@ import { useMobileTranslation } from '../../i18n/use-mobile-translation'
 import { hostScreenStylesSheet as stylesSheet } from '../host-screen-styles'
 import type { HostScreenController } from '../use-host-screen-controller'
 import { ListGroup, ListRow, SectionHeader } from '../../components/list/ListGroup'
-import { DrillRow } from './workspace-option-rows'
+import { DrillRow, SwitchRow } from './workspace-option-rows'
 import { WORKSPACE_OPTION_CONTROLS, type WorkspaceOptionProps } from './workspace-option-controls'
 import { useHostWorkspaceOptionsModel, type WorkspaceOptionsModel } from './workspace-options-model'
+import {
+  setSelectableSidebarSessions,
+  useSelectableSidebarSessions
+} from '../selectable-sidebar-sessions'
 import { useThemedStyles } from '../../theme/themed-styles'
 
 function workspaceOptionLabels(t: Translate): Record<WorkspaceViewOptionKey, string> {
@@ -153,6 +158,7 @@ function WorkspaceOptionsContent({
 }) {
   const styles = useThemedStyles(stylesSheet)
   const t = useMobileTranslation()
+  const selectableSessions = useSelectableSidebarSessions()
   const { settings, view } = model
   const optionLabels = workspaceOptionLabels(t)
   const sectionLabels = workspaceSectionLabels(t)
@@ -268,6 +274,24 @@ function WorkspaceOptionsContent({
           </View>
         )
       })}
+      {FORK_SIDEBAR_SESSIONS_ENABLED ? (
+        <View testID="workspace-option-section-phone">
+          <SectionHeader
+            title={t('hostScreen.workspaceOptionsSheet.onThisPhone', 'On this phone')}
+          />
+          <ListGroup style={styles.optionGroup}>
+            <SwitchRow
+              label={t('hostScreen.workspaceOptionsSheet.selectSessions', 'Select sessions')}
+              subtitle={t(
+                'hostScreen.workspaceOptionsSheet.selectSessionsDetail',
+                'Taller rows you can tap to open that session.'
+              )}
+              value={selectableSessions}
+              onChange={setSelectableSidebarSessions}
+            />
+          </ListGroup>
+        </View>
+      ) : null}
     </>
   )
 

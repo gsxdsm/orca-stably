@@ -30,6 +30,8 @@ export type ActionSheetAction = {
   loading?: boolean
   skipAutoClose?: boolean
   closeBeforePress?: boolean
+  /** Caps the label. Absent keeps the full label. */
+  lines?: number
   /** A menu's row, once the finger has stayed on it: reads what its screen opens on. */
   readAhead?: () => void
   onPress: () => void
@@ -191,6 +193,8 @@ export function ActionSheetContent({
               <ListRow
                 key={action.id ?? action.label}
                 title={action.label}
+                wrapTitle={action.lines !== undefined}
+                titleLines={action.lines}
                 subtitle={action.hint}
                 subtitleLines={action.hintLines}
                 accessibilityLabel={action.accessibilityLabel}
