@@ -13,11 +13,13 @@ import type {
 
 const platform = vi.hoisted(() => ({ OS: 'web' }))
 const scrollerSlot = vi.hoisted((): { current: ScrollNode | null } => ({ current: null }))
-const nativeApi = vi.hoisted(() => {
-  const offsets: { offset: number; animated: boolean }[] = []
-  const indexes: { index: number; animated: boolean }[] = []
-  return { offsets, indexes, drags: 0 }
-})
+const nativeApi = vi.hoisted(
+  (): {
+    offsets: { offset: number; animated: boolean }[]
+    indexes: { index: number; animated: boolean }[]
+    drags: number
+  } => ({ offsets: [], indexes: [], drags: 0 })
+)
 
 vi.mock('react-native-gesture-handler', () => ({
   GestureDetector: 'GestureDetector'
@@ -112,11 +114,10 @@ function pageScroller(): ScrollNode {
     { id: 'm1', doc: 500 },
     { id: 'm2', doc: 1_000 }
   ]
-  const writes: number[] = []
   const node: ScrollNode & { top: number } = {
     scrollHeight: 1_400,
     clientHeight: 400,
-    writes,
+    writes: [],
     top: 0,
     get scrollTop(): number {
       return this.top
@@ -135,9 +136,9 @@ function pageScroller(): ScrollNode {
         return null
       }
       return {
-        getBoundingClientRect: () => ({ top: 0, bottom: 400 }),
-        getAttribute: () => null,
-        querySelectorAll: () => [],
+        getBoundingClientRect: node.getBoundingClientRect,
+        getAttribute: node.getAttribute,
+        querySelectorAll: node.querySelectorAll,
         children: docs.map((row) => ({
           getAttribute: (name: string) => (name === 'data-testid' ? `chat-row:${row.id}` : null),
           getBoundingClientRect: () => {
@@ -268,7 +269,7 @@ function Host(props: {
     promptCardState: null,
     onScroll: () => {},
     hasHeader: false,
-    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: The mocked gesture detector does not use the gesture.
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the test replaces GestureDetector with a host tag that never reads the gesture.
     pinchGesture: {} as never
   })
 }

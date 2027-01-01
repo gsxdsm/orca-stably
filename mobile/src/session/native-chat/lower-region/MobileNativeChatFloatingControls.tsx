@@ -15,8 +15,8 @@ import { NavBarButton } from '../../../components/nav-bar/NavBarButton'
 import { NavRailButton } from '../../../components/nav-bar/NavRailButton'
 import { useNavRail, useNavRailRoomOverKeyboard } from '../../../layout/nav-rail'
 import { useIsStepping } from '../../../navigation/open-beside'
-import { MobileEdgeFade } from '../../../components/list/MobileEdgeFade'
 import { useMobileTranslation } from '../../../i18n/use-mobile-translation'
+import { MobileEdgeFade } from '../../../components/list/MobileEdgeFade'
 import { useThemedStyles } from '../../../theme/themed-styles'
 import type { DuoRailControlFrame, DuoRailJumpFrames } from '../../../layout/duo-status-row'
 
@@ -195,12 +195,7 @@ export function MobileNativeChatFloatingControls({
   return (
     <>
       {/* Rows fade into the canvas under the tabs and above the composer, not at a hard edge; glass lets them run on under both. */}
-      {canvasFades && !GLASS_ON ? (
-        <>
-          <MobileEdgeFade edge="top" color={colors.chatCanvas} />
-          <MobileEdgeFade edge="bottom" color={colors.chatCanvas} />
-        </>
-      ) : null}
+      {canvasFades && !GLASS_ON ? <MobileNativeChatCanvasFades /> : null}
       {inRail && showJumpToTail ? (
         <NavRailButton slot="latest">
           <NavBarButton icon={ArrowDown} accessibilityLabel={jumpLabel} onPress={onJumpToTail} />
@@ -235,6 +230,16 @@ export function MobileNativeChatFloatingControls({
           icon={<ArrowDown size={iconSize} color={colors.textPrimary} strokeWidth={iconStroke} />}
         />
       </View>
+    </>
+  )
+}
+
+export function MobileNativeChatCanvasFades() {
+  const colors = useMobileColors()
+  return (
+    <>
+      <MobileEdgeFade edge="top" color={colors.chatCanvas} />
+      <MobileEdgeFade edge="bottom" color={colors.chatCanvas} />
     </>
   )
 }

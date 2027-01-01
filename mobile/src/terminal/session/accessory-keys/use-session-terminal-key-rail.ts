@@ -23,6 +23,7 @@ export type SessionTerminalKeyRailController = Pick<
   | 'keyPreferences'
   | 'selection'
   | 'liveInput'
+  | 'terminalMessageMode'
   | 'streamDisplay'
   | 'terminalSend'
   | 'dockKeys'
@@ -45,7 +46,9 @@ export function useSessionTerminalKeyRail(controller: SessionTerminalKeyRailCont
   const { terminalModes } = controller.terminalState
   // A tab on its way stands over this terminal, so its keys wait too.
   const covered = controller.presentation.pendingTabCovers
+  const { canCompose, liveInputRef } = controller.liveInput
   const canSend = controller.liveInput.canSend && !covered
+  const { terminalMessageMode, messageInputRef } = controller.terminalMessageMode
   const { directionPadEnabled } = controller.keyPreferences
   const { dockKeys } = controller
   const [moreKeysVisible, setMoreKeysVisible] = useState(false)
@@ -61,16 +64,24 @@ export function useSessionTerminalKeyRail(controller: SessionTerminalKeyRailCont
   const toolbar = useMemo<BridgeTerminalToolbar>(
     () => ({
       canSend,
-      // There is no composer to switch to: shipped shells grey their input-mode key, newer ones hide it.
-      canCompose: false,
+      canCompose,
       keyboardVisible,
-      liveInputEnabled: true,
+      liveInputEnabled: !terminalMessageMode,
       phoneDisplayMode,
       runsAgent,
       modifiers,
       directionPadEnabled
     }),
-    [canSend, keyboardVisible, phoneDisplayMode, runsAgent, modifiers, directionPadEnabled]
+    [
+      canSend,
+      canCompose,
+      keyboardVisible,
+      terminalMessageMode,
+      phoneDisplayMode,
+      runsAgent,
+      modifiers,
+      directionPadEnabled
+    ]
   )
   const railKeys = useShellTerminalKeyRail(
     railShown,
@@ -82,13 +93,15 @@ export function useSessionTerminalKeyRail(controller: SessionTerminalKeyRailCont
       if (id === 'toggleKeyboard') {
         if (keyboardVisible) {
           controller.terminalSend.dismissSoftwareKeyboard()
-        } else if (canSend) {
-          controller.liveInput.liveInputRef.current?.focus()
+        } else if (terminalMessageMode ? canCompose : canSend) {
+          ;(terminalMessageMode ? messageInputRef : liveInputRef).current?.focus()
         }
         return
       }
-      // Sent by shipped shells only; the terminal has one input now.
       if (id === 'toggleInputMode') {
+        if (canCompose) {
+          controller.terminalSend.toggleInputMode()
+        }
         return
       }
       if (id === 'moreKeys') {

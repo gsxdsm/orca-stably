@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- Why: the fork's additions sit beside upstream's in this owner after the upstream merge. */
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Platform, type LayoutChangeEvent } from 'react-native'
 import type { NativeChatTurnJournal } from '#shared/native-chat/transcript/turns/native-chat-turn-membership'
@@ -51,6 +52,8 @@ export type MobileNativeChatListHandle = {
   scrollToEnd: (params: { animated: boolean }) => void
   hasPreviousMessage?: (keys: readonly string[]) => boolean
   revealPreviousMessage?: (keys: readonly string[], animated: boolean) => void
+  /** Puts the drawn row `key`'s start at the top of the view; only the page list draws row keys. */
+  scrollRowToTop?: (key: string) => void
   /** Lists that ease their own jumps; others jump. */
   easeToEnd?: () => void
   /** Lists that pin a sent message to the top note which row is newest before the send. */

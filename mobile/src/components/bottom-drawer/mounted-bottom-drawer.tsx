@@ -47,7 +47,7 @@ import {
 } from '../nav-bar/sheet-page-scroll'
 import { useWindowLayout } from '../../layout/responsive-layout'
 import { useWindowSafeAreaInsets } from '../../layout/side-safe-area'
-import { useReleasedSideInset } from '../../layout/released-side-inset'
+import { useReleasedSideFramePadding } from '../../layout/released-side-inset'
 import { RouteModal } from '../../navigation/route-modal'
 import { stretchDoubleTap } from '../../platform/repeat-tap'
 import {
@@ -172,6 +172,7 @@ export function MountedBottomDrawer({
   const sheetHeight = useSharedValue(screenHeight)
   const shrinking = useShrinkingSheet()
   const insets = useWindowSafeAreaInsets()
+  const framePadding = useReleasedSideFramePadding(insets, spanReleasedSide)
   const focus = useFocusHandBack(visible, onLeave, onDismissChange)
   const { leaving } = focus
   const {
@@ -184,8 +185,6 @@ export function MountedBottomDrawer({
     bottomInset: insets.bottom,
     fillAvailable
   })
-  const spanned = useReleasedSideInset()?.side
-  const spannedSide = spanReleasedSide ? spanned : undefined
   // Cap/center tablet width while retaining phone’s bottom anchor and drag/keyboard transforms.
   const { isWideLayout, modalMaxWidth } = useWindowLayout()
   const insideModalHost = useBottomDrawerModalHost() !== null
@@ -452,16 +451,7 @@ export function MountedBottomDrawer({
           ) : null}
         </Animated.View>
 
-        <View
-          style={[
-            styles.frame,
-            {
-              paddingLeft: spannedSide === 'left' ? 0 : insets.left,
-              paddingRight: spannedSide === 'right' ? 0 : insets.right
-            }
-          ]}
-          pointerEvents="box-none"
-        >
+        <View style={[styles.frame, framePadding]} pointerEvents="box-none">
           <View style={styles.anchor} pointerEvents="box-none">
             {/* The page moves this view, so the footer stays where it is. */}
             <View

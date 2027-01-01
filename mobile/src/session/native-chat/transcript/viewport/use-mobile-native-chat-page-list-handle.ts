@@ -31,6 +31,11 @@ export function useMobileNativeChatPageListHandle<
     touching: RefObject<boolean>
     isFollowing: () => boolean
     unhold: () => void
+    align?: {
+      cancelAlign: () => void
+      hasPreviousMessage: (keys: readonly string[]) => boolean
+      revealPreviousMessage: (keys: readonly string[], animated: boolean) => void
+    }
     redraw: () => void
     notePlace: (s: S) => void
     slide: MobileNativeChatRowSlide
@@ -46,15 +51,10 @@ export function useMobileNativeChatPageListHandle<
   markRows: () => S | null
 } {
   const { scroller, write, sendPin, latest, setDrawn, touching, isFollowing, unhold, redraw } = args
-  const {
-    drawAndFetch,
-    notePlace,
-    slide,
-    topTrip,
-    cancelAlign,
-    hasPreviousMessage,
-    revealPreviousMessage
-  } = args
+  const { drawAndFetch, notePlace, slide, topTrip, align } = args
+  const cancelAlign = args.cancelAlign ?? align?.cancelAlign
+  const hasPreviousMessage = args.hasPreviousMessage ?? align?.hasPreviousMessage
+  const revealPreviousMessage = args.revealPreviousMessage ?? align?.revealPreviousMessage
   const markRows = useCallback(() => {
     const s = scroller()
     if (s) {

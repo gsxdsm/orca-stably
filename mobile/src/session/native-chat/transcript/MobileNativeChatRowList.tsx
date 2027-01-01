@@ -11,7 +11,6 @@ import type { LegacyComposedGesture } from 'react-native-gesture-handler'
 import { MobileNativeChatPinchZoom } from './viewport/mobile-native-chat-pinch-zoom'
 import type { MobileNativeChatRowKeys } from './projection/mobile-native-chat-row-keys'
 import { MobileNativeChatPageList } from './viewport/MobileNativeChatPageList'
-import type { NativeChatMessage } from '../../../../../src/shared/native-chat/native-chat-types'
 import {
   NativeJumpContext,
   PreviousMessageCell,
@@ -92,11 +91,21 @@ export function MobileNativeChatRowList(props: Props): ReactElement {
 }
 
 function MobileNativeChatRows(props: Props): ReactElement {
-  const { tail, rowKeys, rows, renderItem, contentContainerStyle, onScroll, footer } = props
-  const { header, emptyStateView } = props
   if (Platform.OS === 'web') {
-    const { roots, runs, resolveRow, layoutKey, onNearTop, onUnderfilled, itemJump } = props
-    const { turnEnds, onStepsLeft } = props
+    const { tail, rowKeys, rows, renderItem, contentContainerStyle, onScroll, footer } = props
+    const {
+      header,
+      emptyStateView,
+      roots,
+      runs,
+      resolveRow,
+      layoutKey,
+      onNearTop,
+      onUnderfilled,
+      itemJump,
+      turnEnds,
+      onStepsLeft
+    } = props
     return (
       <MobileNativeChatPinchZoom gesture={props.pinchGesture}>
         <MobileNativeChatPageList
@@ -180,7 +189,7 @@ function MobileNativeChatNativeRowList({
     },
     [visibility, onScreen]
   )
-  const flatRef = useRef<FlatList<NativeChatMessage>>(null)
+  const flatRef = useRef<FlatList<ChatRow>>(null)
   const bag = useRef<NativeJumpBag | null>(null)
   if (bag.current === null) {
     bag.current = {
@@ -392,10 +401,7 @@ function MobileNativeChatNativeRowList({
                 }
                 const landed = jump.inflightKey ? jump.layouts.get(jump.inflightKey) : undefined
                 // The stop along the way is short of the committed row. Only a real landing ends the chain.
-                if (
-                  landed !== undefined &&
-                  Math.abs(offset - landed) <= PREVIOUS_MESSAGE_ALIGN_PX
-                ) {
+                if (landed !== undefined && Math.abs(offset - landed) <= PREVIOUS_MESSAGE_ALIGN_PX) {
                   jump.inflightKey = null
                 } else if (
                   jump.inflightKey &&

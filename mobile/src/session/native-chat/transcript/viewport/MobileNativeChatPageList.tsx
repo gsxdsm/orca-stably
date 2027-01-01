@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- Why: the fork's additions sit beside upstream's in this owner after the upstream merge. */
 import { KEYBOARD_RIDE_LAID } from '../../../../components/motion/keyboard-ride-laid'
 import type { MobileNativeChatItemJump } from './use-mobile-native-chat-item-navigation'
 import { useMobileNativeChatPageItemJump } from './use-mobile-native-chat-page-item-jump'
@@ -343,6 +344,7 @@ export function MobileNativeChatPageList(props: Props): ReactElement {
     touching,
     isFollowing,
     unhold,
+    align,
     redraw,
     notePlace,
     slide,
@@ -358,8 +360,8 @@ export function MobileNativeChatPageList(props: Props): ReactElement {
     scroller,
     forgetPlace: topTrip.forgetPlace,
     first,
-    keepDrawn: (at) => setDrawn(chatWindow.drawnStateFor(rowKeys.scope, keys, at, last)),
-    write
+    write,
+    keepDrawn: (at) => setDrawn(chatWindow.drawnStateFor(rowKeys.scope, keys, at, last))
   })
 
   const heldRenderItem = held?.renderItem
@@ -468,6 +470,7 @@ export function MobileNativeChatPageList(props: Props): ReactElement {
       drawAndFetch(s)
     },
     [
+      align,
       onScroll,
       scroller,
       onEndDistance,
@@ -501,10 +504,8 @@ export function MobileNativeChatPageList(props: Props): ReactElement {
 
   return (
     <MobileNativeChatPageScroll
-      ref={scroll}
-      contentContainerStyle={contentContainerStyle}
-      // Let link/file taps land while the composer keyboard is up
-      // instead of being swallowed by the dismiss gesture.
+      {...{ ref: scroll, contentContainerStyle }}
+      // Let link/file taps land while the composer keyboard is up instead of being swallowed by dismiss.
       keyboardShouldPersistTaps="handled"
       onScroll={(event) => slide.still(() => scrolled(event))}
       scrollEventThrottle={16}

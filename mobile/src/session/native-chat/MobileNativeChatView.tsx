@@ -35,9 +35,6 @@ import { useNativeChatTextSettings } from './preferences/native-chat-text-settin
 import { useMobileNativeChatTailFollow } from './transcript/viewport/use-mobile-native-chat-tail-follow'
 import { useMobileNativeChatTurnDisclosure } from './transcript/turn-state/use-mobile-native-chat-turn-disclosure'
 import { mobileNativeChatComposerPlaceholder } from './composer/field/use-mobile-native-chat-input-lease'
-import { GLASS_ON } from '../../components/glass/glass-surface'
-import { MobileEdgeFade } from '../../components/list/MobileEdgeFade'
-import { useMobileColors } from '../../theme/use-mobile-color-scheme'
 import { MobileNativeChatDraftComposer } from './composer/MobileNativeChatDraftComposer'
 import { MobileNativeChatComposerSlot } from './composer/MobileNativeChatComposerSlot'
 import { MobileNativeChatPromptCard } from './input/prompts/MobileNativeChatPromptCard'
@@ -185,7 +182,6 @@ export function MobileNativeChatView({
   keyboardInset = 0
 }: Props): React.JSX.Element {
   const styles = useThemedStyles(stylesSheet)
-  const colors = useMobileColors()
   const underlay = useMobileNativeChatUnderlay()
   const t = useMobileTranslation()
   const { bottomInset, composerFit, transcriptInset } = useChatBottomFit(keyboardInset)
@@ -365,6 +361,7 @@ export function MobileNativeChatView({
     actionablePromptIds
   })
 
+  const composerHidden = promptOwnsInput || offlineQueue.composerHidden
   const { list } = useMobileBotUpdateList(turns, renderItem, {
     workerReceipts,
     workerDock,
@@ -469,10 +466,7 @@ export function MobileNativeChatView({
         {...{ questionAttachTo, onAnswerInTerminal, notice, collapsedPrompt: collapsed }}
       />
       <Install.MobileNativeChatInstallStrip install={agentInstall} emptyChat={data.length === 0} />
-      <DuoRailComposerTop
-        keyboardInset={keyboardInset}
-        hidden={promptOwnsInput || offlineQueue.composerHidden}
-      >
+      <DuoRailComposerTop keyboardInset={keyboardInset} hidden={composerHidden}>
         <MobileNativeChatActivityBar
           list={subagent.taskList}
           subagents={subagent.subagents}
@@ -482,28 +476,32 @@ export function MobileNativeChatView({
           onFocusSubagent={subagent.onFocusSubagent}
         />
         <MobileNativeChatComposerSlot
-          {...{ hidden: promptOwnsInput || offlineQueue.composerHidden, readOnly: member }}
+          hidden={composerHidden}
+          readOnly={member}
           dimmed={agentInstall !== null}
         >
           {questionAnswer.strip}
-        <MobileNativeChatDraftComposer
-          {...composerFit}
-          draftScopeKey={composerScopeKey}
-          structured={structuredActivityUi ? structured : null}
-          {...{ draftKey, sendSurfaceId, readOnly: member }}
-          {...{ onChangeText: onComposerTextChange, onSend: questionAnswer.send }}
-          {...{ getSendCompletionGeneration, getComposerEditGeneration, inputRef, sendFollowUp }}
-          {...{ steerHead: tray.steerHead, agent, sessionOptions, contextUsage }}
-          {...{ onAttachImage, onPasteImages, attachments, onRemoveAttachment }}
-          {...{ isAttaching, onMicPress, micActive, micStarting, micProcessing }}
-          {...{ dictationMode, onMicPressIn, onMicPressOut }}
-          {...{ ...offlineQueue.composerLock, ...Install.mobileInstallComposerLock(agentInstall) }}
-          sendDisabled={botPaused || (!structuredActivityUi && hasPrompt)}
-          placeholder={questionAnswer.placeholder ?? composerPlaceholder}
-          promptSuggestion={hasPrompt || offlineQueue.sends.length ? null : promptSuggestion}
-          {...{ filePaths, onNeedFiles, fileReference, skillDiscovery, onNeedSkills }}
-          stop={canStop ? { onStop, held: turnIndicator?.stopRequestInFlight === true } : null}
-        />
+          <MobileNativeChatDraftComposer
+            {...composerFit}
+            draftScopeKey={composerScopeKey}
+            structured={structuredActivityUi ? structured : null}
+            {...{ draftKey, sendSurfaceId, readOnly: member }}
+            {...{ onChangeText: onComposerTextChange, onSend: questionAnswer.send }}
+            {...{ getSendCompletionGeneration, getComposerEditGeneration, inputRef, sendFollowUp }}
+            {...{ steerHead: tray.steerHead, agent, sessionOptions, contextUsage }}
+            {...{ onAttachImage, onPasteImages, attachments, onRemoveAttachment }}
+            {...{ isAttaching, onMicPress, micActive, micStarting, micProcessing }}
+            {...{ dictationMode, onMicPressIn, onMicPressOut }}
+            {...{
+              ...offlineQueue.composerLock,
+              ...Install.mobileInstallComposerLock(agentInstall)
+            }}
+            sendDisabled={botPaused || (!structuredActivityUi && hasPrompt)}
+            placeholder={questionAnswer.placeholder ?? composerPlaceholder}
+            promptSuggestion={hasPrompt || offlineQueue.sends.length ? null : promptSuggestion}
+            {...{ filePaths, onNeedFiles, fileReference, skillDiscovery, onNeedSkills }}
+            stop={canStop ? { onStop, held: turnIndicator?.stopRequestInFlight === true } : null}
+          />
         </MobileNativeChatComposerSlot>
       </DuoRailComposerTop>
     </>
@@ -560,18 +558,13 @@ export function MobileNativeChatView({
               </MobileBotCardContexts>
             </MobileNativeChatOpenSubagentProvider>
           </MobileNativeChatDisclosureContext.Provider>
-          {/* Rows fade into the canvas under the tabs and above the composer, not at a hard edge; glass lets them run on under both. */}
-          {!GLASS_ON ? (
-            <>
-              <MobileEdgeFade edge="top" color={colors.chatCanvas} />
-              <MobileEdgeFade edge="bottom" color={colors.chatCanvas} />
-            </>
-          ) : null}
           <MobileNativeChatJumpControls
-            showJumpToTail={tail.showJumpToTail}
-            onJumpToTail={jumpToTail}
-            showPreviousMessage={tail.showPreviousMessage}
-            onJumpToPrevious={jumpToPreviousMessage}
+            canvasFades
+            {...{
+              showJumpToTail: tail.showJumpToTail,
+              showPreviousMessage: tail.showPreviousMessage
+            }}
+            {...{ onJumpToTail: jumpToTail, onJumpToPrevious: jumpToPreviousMessage }}
           />
         </LoadedContent>
       </View>

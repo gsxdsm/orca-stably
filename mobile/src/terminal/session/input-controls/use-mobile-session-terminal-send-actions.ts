@@ -21,25 +21,27 @@ import { useTerminalTextFieldSubmitBinding } from '../../live-input/use-terminal
 import { useAgentSendKeyboardDismissal } from './use-agent-send-keyboard-dismissal'
 import { useNotedTerminalQuestion } from '../accessory-keys/send-agent-smart-key'
 import { touchLandedAt } from '../../../platform/repeat-tap'
+import { useTerminalMessageSendAction } from './use-terminal-message-send-action'
 import type { TerminalLiveInputSender } from '../../live-input/terminal-live-input-sender'
 import { useOptionalHostProtocolGates } from '../../../components/host-connection/host-protocol-gates-context'
 import { classifyPredictiveInput } from '#shared/terminal/predictive-echo/policy'
 
-export function useMobileSessionTerminalSendActions(
-  scope: Pick<
-    MobileSessionGroups,
-    | 'connection'
-    | 'tabState'
-    | 'connectionRefs'
-    | 'streams'
-    | 'selection'
-    | 'liveInput'
-    | 'feedback'
-    | 'nativeChat'
-    | 'terminalWebview'
-    | 'hostSettings'
-  >
-) {
+export type MobileSessionTerminalSendActionsScope = Pick<
+  MobileSessionGroups,
+  | 'connection'
+  | 'tabState'
+  | 'connectionRefs'
+  | 'streams'
+  | 'selection'
+  | 'liveInput'
+  | 'terminalMessageMode'
+  | 'feedback'
+  | 'nativeChat'
+  | 'terminalWebview'
+  | 'hostSettings'
+>
+
+export function useMobileSessionTerminalSendActions(scope: MobileSessionTerminalSendActionsScope) {
   const { client } = scope.connection
   const { sendTerminalOrderedInput } = scope.terminalWebview
   const { terminalRefs, ptyModesRef, terminalResume } = scope.streams
@@ -57,6 +59,7 @@ export function useMobileSessionTerminalSendActions(
     handleLiveInputSubmit,
     canSend
   } = scope.liveInput
+  const { messageInputRef } = scope.terminalMessageMode
   const { getSendCompletionGeneration, showNativeChat } = scope.nativeChat
   const { showToast, refusesTerminalInput } = scope.feedback
   const { terminalScrollOnUserInput } = scope.hostSettings
@@ -70,6 +73,7 @@ export function useMobileSessionTerminalSendActions(
       dismissKeyboard: () => Keyboard.dismiss(),
       liveInput: liveInputRef.current
     })
+    messageInputRef.current?.blur()
   }, [])
   const dismissKeyboardAfterAgentSend = useAgentSendKeyboardDismissal(
     dismissSoftwareKeyboard,
@@ -102,6 +106,11 @@ export function useMobileSessionTerminalSendActions(
     },
     handleLiveInputCompositionEnd,
     () => liveInputHiddenRef?.current === true
+  )
+
+  const { handleSendTerminalMessage, toggleInputMode } = useTerminalMessageSendAction(
+    scope,
+    dismissKeyboardAfterAgentSend
   )
 
   async function handleAccessoryKey(
@@ -256,6 +265,8 @@ export function useMobileSessionTerminalSendActions(
 
   return {
     handleAccessoryKey,
+    handleSendTerminalMessage,
+    toggleInputMode,
     sendLiveTerminalInput,
     dismissSoftwareKeyboard,
     dismissKeyboardAfterAgentSend,

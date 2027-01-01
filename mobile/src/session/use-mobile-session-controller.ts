@@ -21,7 +21,8 @@ export function useMobileSessionController(): MobileSessionGroups {
     sheets,
     dictationSettings,
     toastState,
-    liveInputDraft
+    liveInputDraft,
+    terminalMessageMode
   } = useMobileSessionScreenState({ route })
   const {
     paneTerminalHandles,
@@ -40,7 +41,8 @@ export function useMobileSessionController(): MobileSessionGroups {
     connection,
     tabState,
     terminalState,
-    liveInputDraft
+    liveInputDraft,
+    terminalMessageMode
   })
   const { hostFeatures, feedback } = useMobileSessionFeedbackCapabilities({
     route,
@@ -72,6 +74,7 @@ export function useMobileSessionController(): MobileSessionGroups {
         streams,
         selection,
         liveInput,
+        terminalMessageMode,
         hostFeatures,
         feedback
       },
@@ -95,6 +98,7 @@ export function useMobileSessionController(): MobileSessionGroups {
     dictationSettings,
     toastState,
     liveInputDraft,
+    terminalMessageMode,
     hostDetails,
     connectionRefs,
     panes,

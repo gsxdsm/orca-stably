@@ -24,9 +24,9 @@ import { KeyboardYieldingHeader } from '../components/nav-bar/KeyboardYieldingHe
 import { useNavRail } from '../layout/nav-rail'
 import { useResponsiveLayout } from '../layout/responsive-layout'
 import { useReleasedSideInset } from '../layout/released-side-inset'
-import { DuoRailJumpHost, DuoRailJumpOverlay } from './duo-rail-jump-controls'
 import { useKeyboardOcclusion } from '../platform/keyboard/keyboard-occlusion'
 import { DuoRailBackButton } from './DuoRailBackButton'
+import { DuoRailJumpHost, DuoRailJumpOverlay } from './duo-rail-jump-controls'
 import { sideStripPadding } from './session-side-strip-inset'
 import { useIsBesideHome, useOpensBeside } from '../navigation/open-beside'
 import {
@@ -74,6 +74,7 @@ type MobileSessionSurfaceController = Pick<
   | 'presentation'
   | 'bot'
   | 'nativeSessions'
+  | 'markdownActions'
 > &
   SessionThreadsController &
   MobileSessionSidebarController &
@@ -94,7 +95,6 @@ export function MobileSessionSurface({
   const inRail = useNavRail()
   // Enter is last in the strip there.
   const keysInRail = useTerminalRailGround(controller) !== null
-  const onRailBack = useSessionRailBack(controller.markdownActions.requestLeaveSession)
   const { itemsOnPhone, openBotPanel, routeBot, openItemNumber } = controller.bot
   const { rememberChat } = controller.fileActions.chatReturn
   const latestChatTabScope: BotChatTabScope = {
@@ -160,6 +160,13 @@ export function MobileSessionSurface({
         : null,
     [itemsOnPhone, routeBotId, openBotPanel, automationIds]
   )
+  const onRailBack = useSessionRailBack(() => {
+    if (sidebarOpen && !sidebarDocked) {
+      closeSidebar()
+    } else {
+      controller.markdownActions.requestLeaveSession()
+    }
+  })
   // With Home's list folded away a lone chat stays as wide as reads well, in the middle.
   const besideHome = useIsBesideHome()
   const opensBeside = useOpensBeside()
